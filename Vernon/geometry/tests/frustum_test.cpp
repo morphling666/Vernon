@@ -18,14 +18,14 @@ Frustum3f boxRegion() {
     return region;
 }
 
-/// \brief an OpenGL perspective looking down -z
+/// \brief a perspective looking down -z, onto normalized device depth [0, 1]
 Matrix4d perspective(double vertical_fov, double aspect, double z_near, double z_far) {
     const double focal = 1 / std::tan(vertical_fov / 2);
     Matrix4d projection = Matrix4d::Zero();
     projection(0, 0) = focal / aspect;
     projection(1, 1) = focal;
-    projection(2, 2) = (z_far + z_near) / (z_near - z_far);
-    projection(2, 3) = 2 * z_far * z_near / (z_near - z_far);
+    projection(2, 2) = z_far / (z_near - z_far);
+    projection(2, 3) = z_far * z_near / (z_near - z_far);
     projection(3, 2) = -1;
     return projection;
 }

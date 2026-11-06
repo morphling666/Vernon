@@ -14,7 +14,7 @@ struct SDL_GLContextState;
 
 namespace vernon {
 
-/// ImGui's renderer backend: draws every ImGui viewport into its window through a VernonRHI surface
+/// ImGui's renderer backend: draws every ImGui viewport into its window through a VernonHal surface
 /// (specs/render/frame_graph.md section 17).
 class UiRenderer {
 public:
@@ -22,7 +22,7 @@ public:
     using FrameReader = std::function<void(const render::Texture2D &)>;
 
     /// Installs a renderer in the current ImGui context, whose SDL3 platform backend must be initialized.
-    /// `device_context` is the OpenGL context the RHI device runs on. Without `vsync` the main window presents as soon
+    /// `device_context` is the OpenGL context the HAL device runs on. Without `vsync` the main window presents as soon
     /// as it is drawn.
     static Result<std::unique_ptr<UiRenderer>, std::string> install(SDL_Window *main_window,
                                                                     SDL_GLContextState *device_context, bool vsync);

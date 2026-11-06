@@ -83,17 +83,12 @@ ProgramGraph::add(const ProgramAsset &asset, const VernonProgramVariantSelector 
     if (asset.runtime_ != state_->runtime) {
         return Err("Program graph nodes must use the same runtime context");
     }
-    auto node_program = asset.resolve(selector);
-    if (!node_program) {
-        return Err(std::move(node_program).unwrap_err());
-    }
     VernonProgramNodeId node{};
     if (vernonRuntimeProgramGraphAddProgram(state_->handle, asset.bundle_, selector, {label.data(), label.size()},
                                             &node) != VERNON_STATUS_OK) {
         return Err(runtimeError(state_->runtime->context(), "Failed to add Program graph node"));
     }
     state_->nodes.push_back(node);
-    state_->node_programs.emplace(node, std::move(node_program).unwrap());
     return Ok(ProgramNode(state_, node));
 }
 

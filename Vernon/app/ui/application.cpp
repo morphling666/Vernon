@@ -1,5 +1,10 @@
 #include "application.h"
+#include "render/frame/render_graph.h"
 #include "utils/format.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
 
 namespace vernon {
 
@@ -30,6 +35,33 @@ bool Application::shouldClose() const {
 }
 
 Result<Unit, std::string> Application::update() {
+    if (!frame_stats_.enabled) {
+        return frame();
+    }
+    const auto begin = std::chrono::steady_clock::now();
+    const u64 waited = render::frameRetireWaitNanoseconds();
+    auto framed = frame();
+    FrameStats &stats = frame_stats_;
+    const auto elapsed = std::chrono::steady_clock::now() - begin;
+    stats.elapsed += elapsed;
+    stats.longest = std::max(stats.longest, elapsed);
+    stats.waited += render::frameRetireWaitNanoseconds() - waited;
+    if (++stats.frames % frame_stats_window == 0) {
+        const f64 frame_us = std::chrono::duration<f64, std::micro>(stats.elapsed).count() / frame_stats_window;
+        const f64 wait_us = static_cast<f64>(stats.waited) / 1000.0 / frame_stats_window;
+        const f64 longest_us = std::chrono::duration<f64, std::micro>(stats.longest).count();
+        std::fprintf(
+            stderr, "[frame-stats] frames %llu-%llu: frame %.1f us wait %.1f us host %.1f us longest %.1f us\n",
+            static_cast<unsigned long long>(stats.frames - frame_stats_window),
+            static_cast<unsigned long long>(stats.frames - 1), frame_us, wait_us, frame_us - wait_us, longest_us);
+        stats.elapsed = {};
+        stats.longest = {};
+        stats.waited = 0;
+    }
+    return framed;
+}
+
+Result<Unit, std::string> Application::frame() {
     if (gui_) {
         gui_->beginFrame();
     }

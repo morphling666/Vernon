@@ -4,6 +4,7 @@
 #include "render/frame/cascaded_shadows.h"
 #include "render/frame/frame_feature.h"
 #include "render/frame/frame_inputs.h"
+#include "render/frame/post_passes.h"
 #include "render/frame/render_graph.h"
 #include "render/frame/scene_passes.h"
 #include "render/material/material_instance_table.h"
@@ -30,6 +31,8 @@ struct FrameSettings {
     /// None runs the high tier where the device has its capabilities and the compatibility tier elsewhere. A tier the
     /// device lacks the capabilities of fails the compile.
     Option<FrameTier> tier;
+    /// Temporal antialiasing jitters every frame, so frames that must match exact images leave it off.
+    Antialiasing antialiasing{Antialiasing::None};
     /// Features whose passes join the built-in ones, in stage order and then in this order
     /// (specs/render/frame_graph.md section 14).
     std::vector<std::shared_ptr<FrameFeature>> extensions;

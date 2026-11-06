@@ -3,6 +3,7 @@
 #include "program/core/program_binding.h"
 #include "program/core/program_invocation.h"
 #include "program/core/program_provider.h"
+#include "program/core/program_schedule.h"
 #include "render/frame/device_buffer.h"
 #include "render/texture/texture.h"
 #include "render/texture/texture_storage.h"
@@ -38,7 +39,7 @@ protected:
         ProgramGraphicsTest::SetUp();
         pass_ = resolveTestProgram("opengl_recorded_opaque", "tests/recorded_opaque");
         blended_ = resolveTestProgram("opengl_recorded_blended", "tests/recorded_blended");
-        auto vertices = render::DeviceBuffer::upload(full_triangle.data(), sizeof(full_triangle), alignof(f32));
+        auto vertices = render::DeviceBuffer::upload(full_triangle.data(), sizeof(full_triangle));
         ASSERT_TRUE(vertices) << vertices.unwrap_err();
         vertices_ = std::move(vertices).unwrap();
         render::Texture2DDescriptor descriptor;
@@ -47,7 +48,6 @@ protected:
         descriptor.usage = render::TextureUsage::ColorAttachment | render::TextureUsage::TransferSource;
         ASSERT_TRUE(target_.createTexture(render::defaultResidentStorage(), descriptor, {}));
     }
-
     program::ProgramBufferBinding position() const { return render::table(vertices_, VERNON_DATA_F32, {3, 2}); }
 
     std::shared_ptr<const program::ProgramSealedBindingSet>
@@ -76,9 +76,7 @@ protected:
         return render(bindings, recorded.unwrap(), telemetry);
     }
 
-    cv::Vec4b render(const program::ProgramBindingSet &bindings, std::shared_ptr<program::ProgramRecording> recording,
-                     program::ProgramGraphicsTelemetry &telemetry) {
-        program::ProgramInvocation invocation(bindings);
+    program::ProgramColorTargetBinding clearedTarget() const {
         auto view = target_.deviceViewHandle();
         EXPECT_TRUE(view) << view.unwrap_err();
         program::ProgramColorTargetBinding color;
@@ -86,21 +84,37 @@ protected:
         color.extent = target_.descriptor().size;
         color.load_operation = program::ProgramAttachmentLoadOperation::Clear;
         color.retained_resource = std::make_shared<render::Texture2D>(target_);
-        EXPECT_TRUE(invocation.target(std::move(color)));
-        EXPECT_TRUE(invocation.bindRecording(std::move(recording)));
-        auto invoked = invocation.invoke();
-        EXPECT_TRUE(invoked) << invoked.unwrap_err();
-        if (invoked) {
-            const auto counted = invoked.unwrap().graphicsTelemetry();
-            EXPECT_TRUE(counted.has_value());
-            telemetry = counted.value_or(program::ProgramGraphicsTelemetry{});
+        return color;
+    }
+
+    program::ProgramSchedule &schedule() {
+        if (schedule_ == nullptr) {
+            auto linked = program::ProgramSchedule::link(pass_);
+            EXPECT_TRUE(linked) << linked.unwrap_err();
+            schedule_ = std::move(linked).unwrap();
         }
+        return *schedule_;
+    }
+
+    cv::Vec4b render(const program::ProgramBindingSet &bindings, std::shared_ptr<program::ProgramRecording> recording,
+                     program::ProgramGraphicsTelemetry &telemetry) {
+        program::ProgramInvocation invocation(bindings);
+        EXPECT_TRUE(invocation.target(clearedTarget()));
+        EXPECT_TRUE(invocation.bindRecording(recording));
+        auto called = invocation.call(schedule());
+        EXPECT_TRUE(called) << called.unwrap_err();
+        if (called) {
+            auto waited = called.unwrap().wait();
+            EXPECT_TRUE(waited) << waited.unwrap_err();
+        }
+        telemetry = recording->telemetry();
         auto captured = render::captureTexture(target_);
         EXPECT_TRUE(captured) << captured.unwrap_err();
         return std::move(captured).unwrap().at<cv::Vec4b>(8, 8);
     }
 
     std::shared_ptr<program::ProgramExecutable> pass_;
+    std::unique_ptr<program::ProgramSchedule> schedule_;
     std::shared_ptr<program::ProgramExecutable> blended_;
     std::shared_ptr<render::DeviceBuffer> vertices_;
     render::Texture2D target_;
@@ -208,9 +222,9 @@ TEST_F(RecordedPassTest, SetDrawReplacesTheValuesOfOneDrawWithoutRecording) {
     auto geometry = geometry_bindings.seal(pipeline);
     ASSERT_TRUE(geometry) << geometry.unwrap_err();
     const std::vector<u32> triangle_indices{0, 1, 2};
-    auto indices = render::upload(triangle_indices, VERNON_RHI_BUFFER_INDEX);
+    auto indices = render::upload(triangle_indices, VERNON_HAL_BUFFER_INDEX);
     ASSERT_TRUE(indices) << indices.unwrap_err();
-    auto other_indices = render::upload(triangle_indices, VERNON_RHI_BUFFER_INDEX);
+    auto other_indices = render::upload(triangle_indices, VERNON_HAL_BUFFER_INDEX);
     ASSERT_TRUE(other_indices) << other_indices.unwrap_err();
     const auto indexed = [](const std::shared_ptr<render::DeviceBuffer> &buffer, u32 instances) {
         program::ProgramIndexedDraw draw{{buffer->handle(), 0, buffer->byteSize(), 3, buffer}};
@@ -283,23 +297,19 @@ TEST_F(RecordedPassTest, DebugLabelsLeaveDrawsUnchangedAndMustBalance) {
     EXPECT_EQ(labelled, plain);
 
     program::ProgramBindingSet bindings(pass_);
-    ASSERT_TRUE(bindings.bind("position", position()));
-    const std::array<f32, 4> tint{0.0F, 0.0F, 1.0F, 1.0F};
-    ASSERT_TRUE(bindings.bindValue("tint", tint.data(), sizeof(tint)));
-    program::ProgramInvocation invocation(bindings);
-    auto view = target_.deviceViewHandle();
-    ASSERT_TRUE(view) << view.unwrap_err();
-    program::ProgramColorTargetBinding color;
-    color.view = view.unwrap();
-    color.extent = target_.descriptor().size;
-    ASSERT_TRUE(invocation.target(std::move(color)));
-    auto unbalanced = program::ProgramRecording::create(bindings);
-    ASSERT_TRUE(unbalanced) << unbalanced.unwrap_err();
-    ASSERT_TRUE(unbalanced.unwrap()->record(record(true, false)));
-    ASSERT_TRUE(invocation.bindRecording(unbalanced.unwrap()));
-    auto invoked = invocation.invoke();
-    ASSERT_FALSE(invoked);
-    EXPECT_NE(invoked.unwrap_err().find("PROGRAM_RECORDING_INVALID"), std::string::npos) << invoked.unwrap_err();
+    bindInitial(bindings);
+    auto created_recording = program::ProgramRecording::create(bindings);
+    ASSERT_TRUE(created_recording) << created_recording.unwrap_err();
+    const std::shared_ptr<program::ProgramRecording> recording = created_recording.unwrap();
+    auto unbalanced = recording->record(record(true, false));
+    ASSERT_FALSE(unbalanced);
+    EXPECT_EQ(unbalanced.unwrap_err(), "Program graphics recording leaves a debug group open");
+    EXPECT_EQ(recording->passTable(), nullptr);
+    program::ProgramGraphicsRecording popped;
+    popped.popDebugGroup();
+    auto underflow = recording->record(std::move(popped));
+    ASSERT_FALSE(underflow);
+    EXPECT_EQ(underflow.unwrap_err(), "Program graphics recording pops a debug group it did not push");
 }
 
 TEST_F(RecordedPassTest, RejectsMisuseBeforeTheRuntime) {
@@ -317,25 +327,15 @@ TEST_F(RecordedPassTest, RejectsMisuseBeforeTheRuntime) {
     const std::array<f32, 4> tint{1.0F, 0.0F, 0.0F, 1.0F};
     ASSERT_TRUE(pass_bindings.bindValue("tint", tint.data(), sizeof(tint)));
     program::ProgramInvocation invocation(pass_bindings);
-    auto view = target_.deviceViewHandle();
-    ASSERT_TRUE(view) << view.unwrap_err();
-    program::ProgramColorTargetBinding color;
-    color.view = view.unwrap();
-    color.extent = target_.descriptor().size;
-    ASSERT_TRUE(invocation.target(std::move(color)));
+    ASSERT_TRUE(invocation.target(clearedTarget()));
     auto empty = program::ProgramRecording::create(pass_bindings);
     ASSERT_TRUE(empty) << empty.unwrap_err();
+    ASSERT_TRUE(empty.unwrap()->record({}));
     ASSERT_TRUE(invocation.bindRecording(empty.unwrap()));
     ASSERT_TRUE(invocation.setVertexCount(3));
-    program::ProgramInvocationOptions timed;
-    timed.timings = true;
-    auto untimed = invocation.invoke(timed);
-    ASSERT_FALSE(untimed);
-    EXPECT_EQ(untimed.unwrap_err(),
-              "Program invocation timings are read from its submission, so they require asynchronous completion");
-    auto invoked = invocation.invoke();
-    ASSERT_FALSE(invoked);
-    EXPECT_EQ(invoked.unwrap_err(), "Program graphics node has both a recording and a draw command");
+    auto both = invocation.call(schedule());
+    ASSERT_FALSE(both);
+    EXPECT_EQ(both.unwrap_err(), "Program graphics node has both a recording and a draw command");
 }
 
 TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
@@ -349,7 +349,7 @@ TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
     ASSERT_TRUE(executable) << executable.unwrap_err();
 
     const std::array<float, 6> positions{-0.75F, -0.75F, 0.75F, -0.75F, 0.0F, 0.75F};
-    auto vertices = render::DeviceBuffer::upload(positions.data(), sizeof(positions), alignof(float));
+    auto vertices = render::DeviceBuffer::upload(positions.data(), sizeof(positions));
     ASSERT_TRUE(vertices) << vertices.unwrap_err();
 
     render::Texture2DDescriptor descriptor;
@@ -378,8 +378,12 @@ TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
     color_target.retained_resource = std::make_shared<render::Texture2D>(target);
     ASSERT_TRUE(invocation.target(std::move(color_target)));
     ASSERT_TRUE(invocation.setVertexCount(3));
-    auto invoked = invocation.invoke();
-    ASSERT_TRUE(invoked) << invoked.unwrap_err();
+    auto schedule = program::ProgramSchedule::link(executable.unwrap());
+    ASSERT_TRUE(schedule) << schedule.unwrap_err();
+    auto called = invocation.call(*schedule.unwrap());
+    ASSERT_TRUE(called) << called.unwrap_err();
+    auto waited = called.unwrap().wait();
+    ASSERT_TRUE(waited) << waited.unwrap_err();
 
     auto captured = render::captureTexture(target);
     ASSERT_TRUE(captured) << captured.unwrap_err();

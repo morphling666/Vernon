@@ -5,36 +5,31 @@ Overall render architecture (scene proxies, materials, passes, frame graph):
 
 ## Target hardware architecture
 
-Vernon rendering uses two independent lower layers:
+Vernon rendering sits on VernonDSL's two lower layers
+(VernonDSL `specs/runtime/architecture_v2.md`):
 
-- `VernonRHI` owns devices, queues, resources, views, pipelines, descriptors,
-  commands, barriers, and completion. Compute, Graphics, and NativeInterop are
-  separate capability facets.
-- `VernonRuntimeCore` owns ProgramAsset reflection and binding plans. Vernon
-  connects it to VernonRHI through `VernonRuntimeRHIAdapter`.
+- The HAL (`VernonHal.h`) owns devices, buffers, images, views, samplers,
+  surfaces, host transfers and timeline points.
+- Linked schedules (`VernonSchedule.h`) own ProgramAsset reflection, binding
+  plans and command recording; the HAL device records and submits them.
 
 Every frame is a [FrameGraph](frame_graph.md) of Program passes; the name
 `RenderGraph` belongs only to its declarative pass and texture graph
 (frame_graph.md section 14). Material, Scene, and asset policy remain Engine
-systems and must not move into RHI or RuntimeCore. Engine resources hold
-VernonRHI generational handles directly, so Runtime programs and Engine
-resources share one allocation and state tracker.
+systems and must not move into VernonDSL. Engine resources hold HAL objects
+directly, so Runtime programs and Engine resources share one allocation and
+state tracker.
 
 The Engine issues no pipeline state of its own (`glEnable`, blend, depth,
 scissor, write masks, framebuffer scopes). That state is cooked into each
-Program and applied by the Runtime adapter on every draw, which claims state
-statelessly and restores nothing afterwards; any Engine draw outside a
-Program would inherit whatever the previous Program left.
+Program and applied by the HAL device on every draw, which restores nothing
+afterwards; any Engine draw outside a Program would inherit whatever the
+previous Program left.
 
-RuntimeCore depends only on its opaque `RuntimeDeviceProvider` SPI, not on
-VernonRHI. Other engines may implement that SPI with their own RHI or adopt
-VernonRHI and the official adapter.
-
-Engine texture storage talks to `VernonRhiDevice` directly; there is no
-Engine `Device` resource CRUD layer. OpenGL moves first to preserve current
-Engine behavior; CUDA is compute-only, while D3D12 and Vulkan provide Compute
-and Graphics as RHI capability facets on one device. There is no Engine-side
-ComputeDevice root.
+Engine texture storage talks to the `VernonHalDevice` directly; there is no
+Engine `Device` resource CRUD layer. CUDA is compute-only; Vulkan and
+OpenGL provide compute and graphics on one device (OpenGL 3.3 runs compute
+on the CPU device). There is no Engine-side ComputeDevice root.
 
 ## Engine Runtime
 
@@ -140,8 +135,8 @@ the allocation. Allocation and device handles use generations so reused slots
 reject stale handles.
 
 `TextureStorage` owns allocation policy and deferred release while talking to
-`VernonRhiDevice` directly for image, view, and sampler operations; textures
-expose only RHI handles, never native API names. Cube kinds and arrays are
+the `VernonHalDevice` directly for image, view, and sampler operations;
+textures expose only HAL objects, never native API names. Cube kinds and arrays are
 resident only.
 
 `TextureStorage::upload` writes regions of a live allocation, validated
@@ -149,16 +144,17 @@ against the info it was created with, and does not regenerate mips. It exists
 for ImGui's font atlas, whose updates mark rectangles of a texture that draws
 recorded in earlier frames still read; recreating the atlas per update would
 re-upload it whole and drop the sets that cache it. Virtual and imported
-storage reject it. `ImportedTextureStorage` adopts an RHI image and view
-another owner created (a surface image) and only forgets them on release; a
-handle is valid only while the device still reports the image alive, so a
-stale adoption cannot outlive the surface's present.
+storage reject it. `ImportedTextureStorage` adopts a HAL image and view
+another owner created (a surface image) and only forgets them on release.
+HAL handles are objects with no registry to ask whether they still live, so
+the owner releases the adoption before it destroys the image, as a surface
+image is released before its present.
 
 All five dimensions use dimension-parameterized texture, upload, and sampler
 descriptors. Each `TextureUploadDescriptor` identifies one mip and array
 layer, so cube faces (`cube * 6 + face`) and array layers use ordinary layer
 uploads rather than special payloads. Storage translates descriptors into
-VernonRHI calls and destroys the texture view, sampler, and texture if
+HAL calls and destroys the texture view, sampler, and texture if
 publication fails. Code holding a dimension-erased `TextureCreateInfo`, such as
 the asset providers, creates typed textures through
 `typedTextureDescriptor<D>`, which rejects any info the typed descriptor
@@ -170,14 +166,14 @@ dimension and format mapping cannot diverge between call sites.
 resources: 2D returns `Unsupported` and 3D returns `UnsupportedDimension`.
 There is no resident fallback for an explicitly virtual asset.
 
-A `ResidentTextureStorage` may outlive its device. VernonRHI refuses to destroy
-a device that still owns images, and a leaked device makes the RHI device
-registry abort at process exit. So every resident storage registers itself, and
-a Runtime pre-shutdown hook releases the textures of every storage on the device
-being shut down. The storage survives as an empty object, and its textures
-report invalid. `Runtime::shutdown` checks the status `vernonRhiDestroyDevice`
-returns, so any other resource kept past shutdown (for example a `SamplerCache`
-sampler) is reported at shutdown rather than as a silent abort at exit.
+A `ResidentTextureStorage` may outlive its device. `vernonHalDestroyDevice`
+refuses to destroy a device that still has objects. So every resident storage
+registers itself, and a Runtime pre-shutdown hook releases the textures of
+every storage on the device being shut down. The storage survives as an empty
+object, and its textures report invalid. The Program runtime asserts on the
+status `vernonHalDestroyDevice` returns, and `Runtime::shutdown` on a Program
+runtime still held, so any other resource kept past shutdown (for example a
+`SamplerCache` sampler) is reported at shutdown rather than leaked.
 
 ## Backend-neutral texture creation
 
@@ -188,12 +184,12 @@ transfer aspect, offset, extent, source data format and type, and payload.
 and anisotropy rules. A high-level texture may retain a `default_sampler`, but
 the texture and sampler remain separate device resources.
 
-Native constants are mapped when translating descriptors into VernonRHI;
-invalid enums fail descriptor validation before any RHI call.
+Native constants are mapped when translating descriptors into HAL
+descriptors; invalid enums fail descriptor validation before any HAL call.
 `TextureFormat` names exact GPU storage formats and never derives storage from
 the upload data type. `TextureDataFormat` and `TextureDataType` describe only
 the source or destination transfer layout. `TextureUsage` is a bitmask matching
-RHI capabilities; asset uploads request transfer destination explicitly, while
+HAL image usage; asset uploads request transfer destination explicitly, while
 runtime mip generation additionally requires transfer source. Descriptors state
 their mip count explicitly: render targets and ordinary uploads default to one
 level, precomputed assets publish their payload count, and runtime generation
@@ -209,8 +205,8 @@ linear space. Shaders must therefore not gamma-decode color maps again
 
 Frame attachments are FrameGraph textures (frame_graph.md); there is no
 Engine render-target or framebuffer type. `captureTexture` downloads the
-storage-native transfer layout required by VernonRHI, then quantizes to BGRA8
-on the CPU for tests and tools; it does not ask the RHI to invent SDR
+storage-native transfer layout the HAL requires, then quantizes to BGRA8
+on the CPU for tests and tools; it does not ask the HAL to invent SDR
 conversions.
 
 Runtime sampled-texture imports cross an explicit portability boundary:
@@ -220,8 +216,8 @@ independent; unsized and depth formats are rejected.
 Resolved executables query Program Version 1 reflection:
 dimension must match, while format is checked only when the manifest declares
 the optional canonical `texture_format` constraint.
-OpenGL Program bindings pass VernonRHI image views and samplers without
-transferring ownership. Frame attachments pass image views through invocation
+Program bindings pass HAL image views and samplers without transferring
+ownership. Frame attachments pass image views through invocation
 graphics controls, including floating-point scene attachments.
 
 ## Persistent Program bindings
@@ -285,7 +281,7 @@ validated by the same rules; there is no second binding API in the Engine.
   geometry set serves the depth, shadow and forward pipelines.
 - Shader leaves declare their native group by update frequency
   (`uniform(set=N)`, `resource(set=N)`; VernonDSL
-  `specs/runtime/binding_groups.md` section 3):
+  `specs/language/placement.md` sections 2 and 3):
 
   | Set | Owner | Leaves |
   |---|---|---|
@@ -338,8 +334,8 @@ a = 1, and UI presents only that image (`SceneViewport::display()`), because
 ImGui multiplies by texel alpha. `pipelines/display_resolve` is a plain HDR
 copy that the frame-graph tests use as an overlay feature.
 
-Windows are VernonRHI surfaces that only `UiRenderer` writes: each frame its `imgui`
-pass clears an acquired surface image and draws ImGui into it, and the RHI's
+Windows are HAL surfaces that only `UiRenderer` writes: each frame its `imgui`
+pass clears an acquired surface image and draws ImGui into it, and the HAL's
 present blit is the only write to framebuffer 0
 ([frame_graph.md](frame_graph.md) section 17).
 
@@ -360,7 +356,7 @@ present blit is the only write to framebuffer 0
   `WantDestroy` releases the atlas at once.
 - The renderer does not call `RenderPlatformWindowsDefault`: the SDL3
   backend's `Platform_SwapBuffers` would swap secondary windows a second time
-  after the RHI present.
+  after the HAL present.
 
 ## RenderScene proxies
 
@@ -545,8 +541,8 @@ texture serves both tiers with one Program.
 `GeometryUsage::Dynamic` rows take `GeometryTable::write`: new streams of
 the same vertex and index counts and the same indices, under the same
 revision. A row's `writes` counter tells ScenePasses to rewrite the row's
-buffers in place; a new revision still allocates new ones. Device uploads
-(`vernonRhiDeviceUploadBuffer`) are queue-ordered, so frames submitted
+buffers in place; a new revision still allocates new ones. Host writes
+(`vernonHalBufferWrite`) are ordered on the device's timeline, so frames submitted
 before a write read the old streams and one buffer set per row suffices.
 Rejected: one copy per frame in flight, which the queue order makes
 redundant. Only `StaticMesh` rows may be Dynamic, because a skinned mesh
@@ -600,15 +596,15 @@ only add latency. The Runtime retains every resource a pending frame bound,
 so the engine keeps no per-frame copies of buffers, sets or attachments, and
 consecutive frames share attachments in queue order. Rejected: engine-owned
 fences or per-frame resource rings, which would duplicate the Runtime's
-lifetime authority. `ProgramInvocationOptions::completion` selects the mode
-for any invocation, and `ProgramSubmission` is the RAII handle to its work.
+lifetime authority. Every schedule call is asynchronous, and
+`ProgramScheduleCall` is the RAII handle to its work.
 
 Programs are the exception: a pending frame's sealed sets lease the
 executables they were made from, and destroying an executable fails while
 such a set lives (VernonDSL `recorded_draws.md` section 4). A destroyed
 `FrameGraph` therefore waits for its pending frames before its features
 release their pipelines; the other order leaked the executables and kept the
-RHI device from being destroyed.
+HAL device from being destroyed.
 
 Every frame requests scope timings (VernonDSL `gpu_profiling.md`), and the
 wait for frame f - 2 reads them into `RenderGraphTelemetry::timings` as one
@@ -628,7 +624,7 @@ Measured on the Editor drawing 1000 boxes (OpenGL, NVIDIA, no vsync): 7.6 ms
 per frame on the CPU, of which 5.7 ms is Runtime Execute, 1.0 ms
 `scene.prepare` and 0.4 ms UI; the GPU takes 1.8 ms, 1.5 ms of it the 4000
 shadow draws. The driver calls that draw and bind take about 0.1 ms, so the
-RHI abstraction itself is not the limit: the costs are per-command
+device abstraction itself is not the limit: the costs are per-command
 validation and reference counting, per-Execute rebuilding, diagnostics that
 wait for the driver thread, and drawing each object separately.
 
@@ -645,20 +641,12 @@ before the next starts:
    without its debug groups); cave and acrobot 2.8 to 2.1 ms (Execute 1.8 to
    1.2 ms). Engine test processes that install their own GL debug callback
    clear `DevicePreference::owns_debug_output`.
-2. **Stored plans with packet batches** (VernonDSL
-   `specs/runtime/stored_plans.md`): a steady-state Execute builds nothing,
-   allocates nothing and looks the device up once per batch.
-   Packet batches are done: Runtime Core records each Execute into one
-   provider batch per RHI encode callback, and the adapters resolve objects,
-   retain, collect writes and drop labels once per batch. 1000 boxes 6.8 to
-   4.9 ms per frame (Execute 5.0 to 2.7 ms); cave and acrobot 2.1 to 1.6 ms
-   (Execute 1.2 to 0.8 ms). Next: binding revisions with dynamic offsets, then
-   the stored plan and its cache. Revisions come first because the passes
-   rebind their per-frame values (view, lighting, shadows) every frame: while
-   a group's identity is its binding, those groups are remade every frame and
-   a stored plan's signature would change every frame.
-   Stored graphics scopes (VernonDSL `stored_plans.md` section 12) replay each
-   rendering scope's packet batch. Culling is draw payload, not recording
+2. **Recordings replayed by the HAL** (VernonDSL
+   `specs/runtime/architecture_v2.md` sections 7 and 16.3): a steady-state
+   Execute builds nothing and allocates nothing. The HAL device keeps the
+   native recording of each pass and a call writes only the bytes that vary,
+   so per-frame values (view, lighting, shadows) are payload rather than new
+   groups. Culling is draw payload, not recording
    structure: the shadow, depth and forward passes record every candidate
    draw whatever the view (every Visible proxy, and every caster once per
    cascade), and a culled draw has an instance count of 0.
@@ -673,7 +661,7 @@ before the next starts:
    reference counts), while a draw names its sets by address, which stays
    unique because the recording holds every set it binds. `record` itself no
    longer diffs. So a moving view keeps the recordings' structure and
-   replays the stored scopes with patched payload.
+   replays them with patched payload.
    Translucent draws stay view-culled, because their back-to-front order
    depends on the view. The same recordings serve step 3's compute culling,
    which writes the counts on the GPU. With 1000 boxes and the camera
@@ -1292,6 +1280,77 @@ maps and dithers to `RGBA8UNorm`.
   GLSL 330 like every Program both tiers run; only the high tier's metering
   Module needs 4.30 (frame_graph.md section 16).
 
+## Temporal antialiasing
+
+`FrameSettings::antialiasing` (`Antialiasing::Temporal`) jitters the camera's
+passes and resolves the HDR color against its history before bloom
+(`pipelines/post/temporal`). Scene viewports turn it on by default. Frame
+graphs, and viewports whose tests compare images exactly, leave it off.
+
+- **Why TAA:** the aliasing that crawls as the camera moves is mostly
+  sub-pixel: grass blades, alpha-tested needles and leaves, distant fences
+  and roof lines. Post-process filters (FXAA, SMAA) only see edges that one
+  frame resolves, so they cannot stop that crawl. MSAA covers neither
+  alpha-tested coverage nor sub-pixel triangles without alpha-to-coverage and
+  per-sample targets on every backend. Temporal accumulation supersamples
+  all of it in one fragment pass at both tiers.
+- **Jitter:** points 1 to 8 of the Halton (2, 3) sequence, each within the
+  pixel around its center, as Unreal uses. Point 0 is skipped because it is
+  the pixel's corner in both bases. The jitter is applied as a normalized
+  device offset on `FrameView::jitter`, which the scene's raster passes and
+  the sky's screen-to-world map use. Culling, the shadow cascades and the
+  overlays keep the unjittered projection, so cascade texel snapping and
+  selection outlines do not move with it.
+- **Reprojection from depth** (Karis 2014, "High Quality Temporal
+  Supersampling"): a texel takes the motion of the nearest depth in its
+  3x3 neighborhood, so an edge follows the object in front of it. The motion
+  comes from the depth reconstructed through the jittered inverse
+  view-projection, moved by the camera's motion, which the host subtracts in
+  f64, and projected by the previous frame's unjittered view-projection. It
+  is measured from the point's unjittered position in this frame, not from
+  the texel's center, because the texel's sample lies a jitter away from it.
+  Measured from the center, a still camera's history would move by each
+  frame's jitter and be resampled at a new offset every frame. That blurred
+  a still edge to about twice the width of the jittered average.
+  Nothing writes per-object motion vectors yet. A moving or animated surface
+  (the walker, wind) is therefore reprojected as if static, and only the
+  clipping below keeps its history from ghosting. A velocity target in the
+  opaque passes is the next step if that ghosting shows.
+- **History** is sampled with Catmull-Rom in five bilinear taps (Jimenez
+  2016, "Filmic SMAA"), because bilinear history blurs a little more every
+  frame. It is clipped toward the mean of the current 3x3 neighborhood in
+  YCoCg, to a box of one standard deviation (Salvi 2016, variance clipping;
+  Pedersen 2016, clipping toward the center keeps the history's hue).
+- **Blend:** the current sample takes 0.1, weighted together with the
+  history by 1 / (1 + exposed luminance) (Karis 2014), so a bright sample
+  does not flicker through. The exposure is the previous frame's, because
+  this frame's is metered from the resolved color. A history coordinate
+  outside the image, or behind the previous camera, takes the current sample
+  alone.
+- **History storage:** the resolve cannot write the image it reads, so it
+  writes a frame texture that the bloom and the display read, and a copy pass
+  carries that texture into a persistent frame-relative `RGBA16Float`
+  history. The copy costs one full-screen pass. It is preferred to
+  ping-ponging two histories, which the graph cannot do because its passes'
+  bindings are fixed at compile time. The history is zero, which no resolve
+  writes (its alpha is 1), after creation and after every resize, so a
+  resized frame starts over.
+- **Recovering detail:** averaging jittered samples low-pass filters the
+  image by about half a texel, and the Catmull-Rom history and the clipping
+  keep that from growing but cannot undo it. Two things give the detail
+  back, as Unreal and FidelityFX do. Material textures sample half a mip
+  level sharper (`FrameView::texture_bias`, -0.5 under TAA), through VernonDSL's
+  `texture_sample_bias` in `surface()`. The bias is in the shader rather
+  than in the sampler, because Metal, OpenGL ES and WebGPU samplers have no
+  LOD bias. Opacity masks in the depth and shadow passes stay unbiased: the
+  shadow map is not resolved temporally, and its passes share the mask's
+  fragment. The display then sharpens with contrast-adaptive sharpening
+  (Lottes 2019, FidelityFX CAS), `FramePost::sharpness`, which is 0.5 by
+  default. Its weight is a 5-tap cross on compressed exposed luminance,
+  scaled down where the cross already has contrast so edges do not ring.
+  The sharpened difference is added to the linear HDR sample before tone
+  mapping. Without TAA there is nothing to recover, so both are off.
+
 ## Image row order
 
 VernonDSL stores image row 0 at normalized device y = +1 on every target. So:
@@ -1363,7 +1422,7 @@ slot needs a parameter, and every parameter key and Struct member needs a
 slot or leaf, so renaming a params field breaks the material loudly
 instead of leaving a default. Geometry-only contexts compile no material
 parameters. Textures resolve through `AssetService` and samplers through a
-`SamplerCache` that shares one RHI sampler per descriptor; bindings retain
+`SamplerCache` that shares one HAL sampler per descriptor; bindings retain
 both. Built-in materials reference neutral textures, `textures/white` and
 `textures/flat_normal`, so a material without its own maps still binds every
 texture slot.
@@ -1493,7 +1552,7 @@ positions; VernonDSL marks every vertex position output `invariant` for this
 (VernonDSL `specs/compiler/design.md`), and both context templates compute it
 with the same expression.
 
-Geometry kinds are params classes (VernonDSL `specs/runtime/binding_groups.md`)
+Geometry kinds are params classes (VernonDSL `specs/language/placement.md`)
 whose `attribute()` fields are vertex inputs bound from the geometry's
 binding set, so a context template reads `geometry.fetch()` and never sees
 `vertex_index`. A row binds one vertex per corner: point columns (position,

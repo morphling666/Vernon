@@ -156,6 +156,9 @@ public:
     /// \brief `triangulatePolygon` of the face's corners: every consumer of triangles (tangents, charts, render
     /// streams) uses this one so that what is derived from triangles matches what is drawn
     std::vector<std::array<CornerIndex, 3>> faceTriangles(FaceIndex face) const;
+    /// \brief appends `faceTriangles(face)` to `triangles`, allocating only for faces other than triangles and convex
+    /// quads
+    void appendFaceTriangles(FaceIndex face, std::vector<std::array<CornerIndex, 3>> &triangles) const;
     /// \brief Newell normal: the best-fit plane normal of a non-planar polygon, twice the area long for a planar one,
     /// zero for a degenerate one
     Eigen::Vector3f faceNormal(FaceIndex face) const;

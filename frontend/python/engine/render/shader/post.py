@@ -1,6 +1,8 @@
-"""Post-processing: bloom, exposure and the display transform.
+"""Post-processing: temporal antialiasing, bloom, exposure and the display
+transform.
 
-After translucency, fragment passes build the bloom chain from the HDR scene
+After translucency, temporal antialiasing resolves the jittered HDR scene
+against its history. Fragment passes build the bloom chain from the result
 and the exposure Module adapts the exposure to a luminance histogram of the
 chain's first level. The display resolve then composites bloom, applies the
 exposure and AgX, and dithers to 8 bits. design.md, "Post-processing",
@@ -14,7 +16,7 @@ from typing import Annotated
 import vernon_dsl as vd
 
 from .common import xyz
-from .screen import fullscreen_vertex
+from .screen import frame_texel, fullscreen_vertex
 
 BLOOM_LEVELS = 6
 TILE = 16
@@ -25,6 +27,12 @@ LN2 = 0.6931471805599453
 # log2(100 / 12.5): EV100 of a luminance for ISO 100 and the reflected-light
 # meter constant K = 12.5.
 EV100_OFFSET = 3.0
+
+# Temporal antialiasing: this frame's share of the resolved color where the
+# history is valid, and how many standard deviations of the neighborhood the
+# history may stray from its mean.
+TEMPORAL_CURRENT_WEIGHT = 0.1
+TEMPORAL_VARIANCE_GAMMA = 1.0
 
 # Whether a downsample reads the HDR scene, which only the first level does.
 KARIS = vd.specialization("karis", vd.bool)
@@ -45,6 +53,8 @@ class PostConstants:
     speed_up: vd.f32
     speed_down: vd.f32
     delta_seconds: vd.f32
+    # In [0, 1]; 0 leaves the scene color unsharpened.
+    sharpness: vd.f32
 
 
 @vd.func
@@ -318,6 +328,241 @@ def fixed_exposure_fragment(
     return exposure_state(post, post.fixed_ev100)
 
 
+@vd.struct
+class TemporalConstants:
+    # Map from (NDC x, NDC y, stored depth, 1) of this frame's jittered
+    # passes to camera-relative world space in meters.
+    screen_to_world: vd.Matrix[vd.f32, 4, 4]
+    # This frame's and the previous frame's unjittered view-projections, of
+    # positions relative to their cameras.
+    view_projection: vd.Matrix[vd.f32, 4, 4]
+    previous_view_projection: vd.Matrix[vd.f32, 4, 4]
+    # This frame's camera position less the previous frame's, in meters.
+    camera_motion: vd.Vector[vd.f32, 4]
+
+
+@vd.func
+def ycocg(color: vd.Vector[vd.f32, 3]) -> vd.Vector[vd.f32, 3]:
+    return vd.Vector(
+        [
+            vd.dot(color, vd.Vector([0.25, 0.5, 0.25])),
+            vd.dot(color, vd.Vector([0.5, 0.0, -0.5])),
+            vd.dot(color, vd.Vector([-0.25, 0.5, -0.25])),
+        ]
+    )
+
+
+@vd.func
+def rgb_from_ycocg(color: vd.Vector[vd.f32, 3]) -> vd.Vector[vd.f32, 3]:
+    return vd.Vector(
+        [
+            color[0] + color[1] - color[2],
+            color[0] + color[2],
+            color[0] - color[1] - color[2],
+        ]
+    )
+
+
+@vd.func
+def neighbor_texel(
+    texel: vd.Vector[vd.i32, 2],
+    column: vd.i32,
+    row: vd.i32,
+    size: vd.Vector[vd.u32, 2],
+) -> vd.Vector[vd.i32, 2]:
+    # Texel (column, row) of the 3x3 neighborhood whose center is (1, 1)
+    # at `texel`, clamped to the image.
+    last = vd.Vector([vd.i32(size[0]), vd.i32(size[1])]) - 1
+    return vd.clamp(texel + vd.Vector([column, row]) - 1, 0, last)
+
+
+@vd.func
+def texel_coordinate(
+    texel: vd.Vector[vd.i32, 2], extent: vd.Vector[vd.f32, 2]
+) -> vd.Vector[vd.f32, 2]:
+    return (vd.Vector([vd.f32(texel[0]), vd.f32(texel[1])]) + 0.5) / extent
+
+
+@vd.func
+def screen_coordinate(clip: vd.Vector[vd.f32, 4]) -> vd.Vector[vd.f32, 2]:
+    # Normalized device y = +1 is row 0 on every backend.
+    return vd.Vector(
+        [clip[0] / clip[3] * 0.5 + 0.5, 0.5 - clip[1] / clip[3] * 0.5]
+    )
+
+
+@vd.func
+def reprojection(
+    temporal: TemporalConstants,
+    scene_depth: vd.Texture["2d", vd.f32],  # noqa: F722
+    texel: vd.Vector[vd.i32, 2],
+    size: vd.Vector[vd.u32, 2],
+    extent: vd.Vector[vd.f32, 2],
+) -> vd.Vector[vd.f32, 3]:
+    # The motion of the texel's history in texture coordinates, and 1 where
+    # the surface was in front of the previous camera, else 0. Karis 2014:
+    # the nearest surface of the 3x3 neighborhood moves the texel, so an edge
+    # follows the object in front of it.
+    nearest = texel
+    nearest_depth = vd.texture_load(scene_depth, texel)[0]
+    for index in range(9):
+        neighbor = neighbor_texel(texel, index % 3, index // 3, size)
+        depth = vd.texture_load(scene_depth, neighbor)[0]
+        if depth < nearest_depth:
+            nearest_depth = depth
+            nearest = neighbor
+    coordinate = texel_coordinate(nearest, extent)
+    # Normalized device y = +1 is row 0 on every backend.
+    ndc = vd.Vector([coordinate[0] * 2.0 - 1.0, 1.0 - coordinate[1] * 2.0])
+    point = vd.matmul(
+        temporal.screen_to_world, vd.Vector([ndc, nearest_depth, 1.0])
+    )
+    position = xyz(point) / point[3]
+    # The texel's sample lies a jitter away from its center, so the motion is
+    # between the surface's unjittered positions; from the texel's center it
+    # would move the history by this frame's jitter.
+    current = vd.matmul(temporal.view_projection, vd.Vector([position, 1.0]))
+    clip = vd.matmul(
+        temporal.previous_view_projection,
+        vd.Vector([position + xyz(temporal.camera_motion), 1.0]),
+    )
+    in_front = 1.0 if clip[3] > 0.0 else 0.0
+    return vd.Vector(
+        [screen_coordinate(clip) - screen_coordinate(current), in_front]
+    )
+
+
+@vd.func
+def catmull_rom(
+    history: vd.Texture["2d", vd.f32],  # noqa: F722
+    linear: vd.Sampler,
+    coordinate: vd.Vector[vd.f32, 2],
+    extent: vd.Vector[vd.f32, 2],
+) -> vd.Vector[vd.f32, 4]:
+    # Jimenez 2016 (Filmic SMAA): the Catmull-Rom filter in five bilinear
+    # taps, dropping its four corners. Bilinear history would blur a little
+    # more every frame.
+    position = coordinate * extent
+    center = vd.floor(position - 0.5) + 0.5
+    f = position - center
+    w0 = f * (f * (f * -0.5 + 1.0) - 0.5)
+    w1 = f * f * (f * 1.5 - 2.5) + 1.0
+    w2 = f * (f * (f * -1.5 + 2.0) + 0.5)
+    w3 = f * f * (f * 0.5 - 0.5)
+    w12 = w1 + w2
+    middle = (center + w2 / w12) / extent
+    before = (center - 1.0) / extent
+    after = (center + 2.0) / extent
+    top = w12[0] * w0[1]
+    left = w0[0] * w12[1]
+    inner = w12[0] * w12[1]
+    right = w3[0] * w12[1]
+    bottom = w12[0] * w3[1]
+    total = (
+        vd.texture_sample(
+            history, linear, vd.Vector([middle[0], before[1]]), 0.0
+        )
+        * top
+        + vd.texture_sample(
+            history, linear, vd.Vector([before[0], middle[1]]), 0.0
+        )
+        * left
+        + vd.texture_sample(history, linear, middle, 0.0) * inner
+        + vd.texture_sample(
+            history, linear, vd.Vector([after[0], middle[1]]), 0.0
+        )
+        * right
+        + vd.texture_sample(
+            history, linear, vd.Vector([middle[0], after[1]]), 0.0
+        )
+        * bottom
+    )
+    return total / (top + left + inner + right + bottom)
+
+
+@vd.func
+def clip_to_neighborhood(
+    history: vd.Vector[vd.f32, 3],
+    mean: vd.Vector[vd.f32, 3],
+    deviation: vd.Vector[vd.f32, 3],
+) -> vd.Vector[vd.f32, 3]:
+    # Pedersen 2016 (INSIDE): clipping toward the box's center, rather than
+    # clamping each axis, keeps the history's hue.
+    offset = history - mean
+    units = vd.abs(offset) / (deviation + 1.0e-5)
+    largest = vd.max(units[0], vd.max(units[1], units[2]))
+    clipped = history
+    if largest > 1.0:
+        clipped = mean + offset / largest
+    return clipped
+
+
+@vd.fragment
+def temporal_fragment(
+    temporal: Annotated[TemporalConstants, vd.uniform()],
+    scene_color: vd.Texture["2d", vd.f32],  # noqa: F722
+    scene_depth: vd.Texture["2d", vd.f32],  # noqa: F722
+    history: vd.Texture["2d", vd.f32],  # noqa: F722
+    linear: vd.Sampler,
+    exposure: vd.Texture["2d", vd.f32],  # noqa: F722
+) -> vd.Vector[vd.f32, 4]:
+    pixel = vd.fragment_coord().xy
+    texel = vd.Vector([vd.i32(pixel[0]), vd.i32(pixel[1])])
+    size = vd.texture_size(scene_color)
+    extent = vd.Vector([vd.f32(size[0]), vd.f32(size[1])])
+    current = ycocg(xyz(vd.texture_load(scene_color, texel)))
+    # Salvi 2016: the history may stray from the mean of the neighborhood by
+    # its standard deviation per axis, a tighter box than its extremes.
+    first = vd.Vector([0.0, 0.0, 0.0])
+    second = vd.Vector([0.0, 0.0, 0.0])
+    for index in range(9):
+        neighbor = neighbor_texel(texel, index % 3, index // 3, size)
+        sample = ycocg(xyz(vd.texture_load(scene_color, neighbor)))
+        first = first + sample
+        second = second + sample * sample
+    mean = first / 9.0
+    deviation = (
+        vd.sqrt(vd.max(second / 9.0 - mean * mean, 0.0))
+        * TEMPORAL_VARIANCE_GAMMA
+    )
+    motion = reprojection(temporal, scene_depth, texel, size, extent)
+    previous = texel_coordinate(texel, extent) + motion.xy
+    sampled = catmull_rom(history, linear, previous, extent)
+    # The history is zero, which no resolve writes, until the first resolve
+    # after it is created or resized.
+    inside = (
+        previous[0] >= 0.0
+        and previous[0] <= 1.0
+        and previous[1] >= 0.0
+        and previous[1] <= 1.0
+    )
+    history_weight = 0.0
+    if inside and motion[2] > 0.0 and sampled[3] > 0.5:
+        history_weight = 1.0 - TEMPORAL_CURRENT_WEIGHT
+    clipped = clip_to_neighborhood(
+        ycocg(vd.max(xyz(sampled), 0.0)), mean, deviation
+    )
+    # Karis 2014: weighting each by the inverse of its exposed luminance
+    # blends as if tone mapped, so a bright sample does not flicker through.
+    scale = vd.texture_load(exposure, vd.Vector([vd.i32(0), vd.i32(0)]))[1]
+    current_weight = (1.0 - history_weight) / (1.0 + current[0] * scale)
+    history_weight = history_weight / (1.0 + clipped[0] * scale)
+    resolved = (current * current_weight + clipped * history_weight) / (
+        current_weight + history_weight
+    )
+    return vd.Vector([rgb_from_ycocg(resolved), 1.0])
+
+
+@vd.fragment
+def copy_fragment(
+    source: vd.Texture["2d", vd.f32],  # noqa: F722
+) -> vd.Vector[vd.f32, 4]:
+    pixel = vd.fragment_coord().xy
+    return vd.texture_load(
+        source, vd.Vector([vd.i32(pixel[0]), vd.i32(pixel[1])])
+    )
+
+
 @vd.func
 def agx(
     color: vd.Vector[vd.f32, 3], contrast: vd.f32, saturation: vd.f32
@@ -410,6 +655,59 @@ def interleaved_gradient_noise(pixel: vd.Vector[vd.f32, 2]) -> vd.f32:
     return outer - vd.floor(outer)
 
 
+@vd.func
+def compressed_luminance(color: vd.Vector[vd.f32, 3], scale: vd.f32) -> vd.f32:
+    exposed = luminance(color) * scale
+    return exposed / (1.0 + exposed)
+
+
+@vd.func
+def sharpening(
+    scene_color: vd.Texture["2d", vd.f32],  # noqa: F722
+    texel: vd.Vector[vd.i32, 2],
+    size: vd.Vector[vd.u32, 2],
+    scale: vd.f32,
+    sharpness: vd.f32,
+) -> vd.Vector[vd.f32, 3]:
+    # AMD FidelityFX CAS (Lottes 2019) on the cross around the texel: the
+    # negative lobe shrinks where the cross's luminance nears 0 or 1, so
+    # edges that are already contrasted do not ring. It reads the luminance
+    # exposed and compressed into [0, 1), as CAS expects, and sharpens the
+    # linear HDR color by the same weights, so the hue stays.
+    zero = vd.i32(0)
+    one = vd.i32(1)
+    two = vd.i32(2)
+    center = xyz(vd.texture_load(scene_color, texel))
+    up = xyz(
+        vd.texture_load(scene_color, neighbor_texel(texel, one, zero, size))
+    )
+    left = xyz(
+        vd.texture_load(scene_color, neighbor_texel(texel, zero, one, size))
+    )
+    right = xyz(
+        vd.texture_load(scene_color, neighbor_texel(texel, two, one, size))
+    )
+    down = xyz(
+        vd.texture_load(scene_color, neighbor_texel(texel, one, two, size))
+    )
+    lc = compressed_luminance(center, scale)
+    lu = compressed_luminance(up, scale)
+    ll = compressed_luminance(left, scale)
+    lr = compressed_luminance(right, scale)
+    ld = compressed_luminance(down, scale)
+    low = vd.min(lc, vd.min(vd.min(lu, ll), vd.min(lr, ld)))
+    high = vd.max(lc, vd.max(vd.max(lu, ll), vd.max(lr, ld)))
+    amplitude = vd.sqrt(
+        vd.clamp(vd.min(low, 1.0 - high) / vd.max(high, 1.0e-6), 0.0, 1.0)
+    )
+    # Sharpness 1 is CAS's strongest lobe, -1/5; its weakest, -1/8, is 0.625.
+    weight = amplitude * sharpness * -0.2
+    sharpened = (center + (up + left + right + down) * weight) / (
+        1.0 + 4.0 * weight
+    )
+    return vd.max(sharpened, 0.0) - center
+
+
 @vd.fragment
 def display_fragment(
     post: Annotated[PostConstants, vd.uniform()],
@@ -422,6 +720,12 @@ def display_fragment(
     coordinate = pixel / vd.resolution()
     hdr = xyz(vd.texture_sample(scene_color, linear, coordinate, 0.0))
     scale = vd.texture_load(exposure, vd.Vector([vd.i32(0), vd.i32(0)]))[1]
+    if post.sharpness > 0.0:
+        size = vd.texture_size(scene_color)
+        texel = frame_texel(vd.fragment_coord(), vd.resolution(), size)
+        # What sharpening adds at the texel, so a display of another extent
+        # than the frame keeps its filtered sample.
+        hdr = hdr + sharpening(scene_color, texel, size, scale, post.sharpness)
     # The first level holds the sum of all levels, so their mean keeps a
     # uniform image unchanged.
     blurred = xyz(vd.texture_sample(bloom, linear, coordinate, 0.0)) * (
@@ -446,6 +750,20 @@ display_asset = vd.program_asset(
     variants=({},),
 )
 BLOOM_TARGETS = vd.target_formats(colors={0: vd.rgba16_float})
+temporal_asset = vd.program_asset(
+    id="pipelines/post/temporal",
+    program=vd.pipeline(
+        fullscreen_vertex, temporal_fragment, targets=BLOOM_TARGETS
+    ),
+    variants=({},),
+)
+copy_asset = vd.program_asset(
+    id="pipelines/post/copy",
+    program=vd.pipeline(
+        fullscreen_vertex, copy_fragment, targets=BLOOM_TARGETS
+    ),
+    variants=({},),
+)
 # Adds the upsampled coarser levels onto a level's own downsample.
 BLOOM_ADD = vd.graphics_state(
     color_blends={

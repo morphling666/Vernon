@@ -11,7 +11,8 @@
 namespace {
 
 constexpr std::string_view usage = "usage: Editor [--no-vsync] [--open <file>]... [--demo <dog|planet|bodies>] "
-                                   "[--simulate] [--orbit <degrees per second>] [--labels] [--validation]";
+                                   "[--simulate] [--orbit <degrees per second>] [--labels] [--validation] "
+                                   "[--frames <count>] [--frame-stats] [--device <opengl|vulkan|directx|metal>]";
 
 } // namespace
 
@@ -19,6 +20,9 @@ int main(int argc, char **argv) {
     bool vsync = true;
     bool simulate = false;
     double orbit = 0.0;
+    // Zero runs until the window closes.
+    long long frames = 0;
+    bool frame_stats = false;
     std::vector<std::string> opened;
     std::string demo;
     vernon::backend::DevicePreference device = vernon::backend::devicePreference();
@@ -39,6 +43,22 @@ int main(int argc, char **argv) {
             demo = argv[++arg];
         } else if (option == "--orbit" && has_value) {
             orbit = std::strtod(argv[++arg], nullptr) * EIGEN_PI / 180.0;
+        } else if (option == "--frames" && has_value) {
+            frames = std::strtoll(argv[++arg], nullptr, 10);
+        } else if (option == "--frame-stats") {
+            frame_stats = true;
+        } else if (option == "--device" && has_value && std::string_view(argv[arg + 1]) == "opengl") {
+            device.backend = vernon::backend::DeviceBackend::OpenGL;
+            ++arg;
+        } else if (option == "--device" && has_value && std::string_view(argv[arg + 1]) == "vulkan") {
+            device.backend = vernon::backend::DeviceBackend::Vulkan;
+            ++arg;
+        } else if (option == "--device" && has_value && std::string_view(argv[arg + 1]) == "directx") {
+            device.backend = vernon::backend::DeviceBackend::DirectX;
+            ++arg;
+        } else if (option == "--device" && has_value && std::string_view(argv[arg + 1]) == "metal") {
+            device.backend = vernon::backend::DeviceBackend::Metal;
+            ++arg;
         } else {
             std::cerr << usage << '\n';
             return 2;
@@ -61,10 +81,13 @@ int main(int argc, char **argv) {
     }
     simulator.simulate(simulate);
     simulator.orbit(orbit);
+    simulator.setFrameStats(frame_stats);
 
-    if (auto ran = simulator.run(); ran.is_err()) {
-        std::cerr << ran.unwrap_err() << '\n';
-        return 1;
+    for (long long frame = 0; (frames <= 0 || frame < frames) && !simulator.shouldClose(); ++frame) {
+        if (auto updated = simulator.update(); updated.is_err()) {
+            std::cerr << updated.unwrap_err() << '\n';
+            return 1;
+        }
     }
     return 0;
 }

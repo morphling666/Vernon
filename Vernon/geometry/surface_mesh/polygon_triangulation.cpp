@@ -15,14 +15,14 @@ namespace {
 
 using Triangles = std::vector<std::array<u32, 3>>;
 
-/// Points in the plane of the Newell normal, ccw where the loop winds ccw about it; none when the loop encloses no
-/// area along any axis.
-Option<std::vector<Eigen::Vector2d>> projectOntoNewellPlane(const std::vector<Eigen::Vector3f> &polygon) {
+/// The axes (u, v) of the plane of the Newell normal n of the loop of `n` points `at(0)`, ..., `at(n - 1)`, with
+/// u x v = n so that the projection keeps the loop's winding; none when the loop encloses no area along any axis.
+template <typename At> Option<std::pair<Eigen::Vector3d, Eigen::Vector3d>> newellAxes(usize n, const At &at) {
     Eigen::Vector3d normal = Eigen::Vector3d::Zero();
     f64 extent = 0.0;
-    for (usize i = 0; i < polygon.size(); ++i) {
-        const Eigen::Vector3d from = polygon[i].cast<f64>();
-        const Eigen::Vector3d to = polygon[(i + 1) % polygon.size()].cast<f64>();
+    for (usize i = 0; i < n; ++i) {
+        const Eigen::Vector3d from = at(i).template cast<f64>();
+        const Eigen::Vector3d to = at((i + 1) % n).template cast<f64>();
         normal += from.cross(to);
         extent = std::max(extent, (to - from).squaredNorm());
     }
@@ -35,8 +35,17 @@ Option<std::vector<Eigen::Vector2d>> projectOntoNewellPlane(const std::vector<Ei
     normal.cwiseAbs().minCoeff(&smallest);
     axis[smallest] = 1.0;
     const Eigen::Vector3d u = normal.cross(axis).normalized();
-    // u x v = n, so (u, v) keeps the loop's winding about n.
-    const Eigen::Vector3d v = normal.cross(u);
+    return std::make_pair(u, Eigen::Vector3d(normal.cross(u)));
+}
+
+/// Points in the plane of the Newell normal, ccw where the loop winds ccw about it; none when the loop encloses no
+/// area along any axis.
+Option<std::vector<Eigen::Vector2d>> projectOntoNewellPlane(const std::vector<Eigen::Vector3f> &polygon) {
+    const auto axes = newellAxes(polygon.size(), [&](usize i) -> const Eigen::Vector3f & { return polygon[i]; });
+    if (!axes) {
+        return none;
+    }
+    const auto &[u, v] = *axes;
     std::vector<Eigen::Vector2d> projected;
     projected.reserve(polygon.size());
     for (const Eigen::Vector3f &point : polygon) {
@@ -51,7 +60,7 @@ f64 orient(const Eigen::Vector2d &a, const Eigen::Vector2d &b, const Eigen::Vect
 
 /// The Delaunay diagonal of a strictly convex quad, which is what CDT returns for one without building a triangulation;
 /// none for any other quad.
-Option<Triangles> convexQuad(const std::vector<Eigen::Vector2d> &p) {
+Option<QuadTriangles> convexQuad(const Eigen::Vector2d *p) {
     for (usize i = 0; i < 4; ++i) {
         if (!(orient(p[i], p[(i + 1) % 4], p[(i + 2) % 4]) > 0.0)) {
             return none;
@@ -64,9 +73,9 @@ Option<Triangles> convexQuad(const std::vector<Eigen::Vector2d> &p) {
         incircle.row(static_cast<Eigen::Index>(row)) << d.x(), d.y(), d.squaredNorm();
     }
     if (incircle.determinant() > 0.0) {
-        return Triangles{{0, 1, 3}, {1, 2, 3}};
+        return QuadTriangles{{{0, 1, 3}, {1, 2, 3}}};
     }
-    return Triangles{{0, 1, 2}, {0, 2, 3}};
+    return QuadTriangles{{{0, 1, 2}, {0, 2, 3}}};
 }
 
 /// None when CDT rejects the loop (crossing or overlapping edges, coincident points) or returns anything but a
@@ -185,8 +194,8 @@ std::vector<std::array<u32, 3>> triangulatePolygon(const std::vector<Eigen::Vect
     }
     if (auto projected = projectOntoNewellPlane(polygon)) {
         if (polygon.size() == 4) {
-            if (auto quad = convexQuad(*projected)) {
-                return std::move(quad).unwrap();
+            if (auto quad = convexQuad(projected->data())) {
+                return Triangles(quad->begin(), quad->end());
             }
         }
         if (auto delaunay = constrainedDelaunay(*projected)) {
@@ -194,6 +203,19 @@ std::vector<std::array<u32, 3>> triangulatePolygon(const std::vector<Eigen::Vect
         }
     }
     return minimumDihedralTriangulation(polygon);
+}
+
+Option<QuadTriangles> triangulateConvexQuad(const std::array<Eigen::Vector3f, 4> &quad) {
+    const auto axes = newellAxes(4, [&](usize i) -> const Eigen::Vector3f & { return quad[i]; });
+    if (!axes) {
+        return none;
+    }
+    const auto &[u, v] = *axes;
+    std::array<Eigen::Vector2d, 4> projected;
+    for (usize i = 0; i < 4; ++i) {
+        projected[i] = {quad[i].cast<f64>().dot(u), quad[i].cast<f64>().dot(v)};
+    }
+    return convexQuad(projected.data());
 }
 
 bool isPolygonTriangulation(usize n, const std::vector<std::array<u32, 3>> &triangles) {

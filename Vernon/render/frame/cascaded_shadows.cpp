@@ -51,10 +51,10 @@ Result<Frustum, std::string> unproject(const Eigen::Matrix4f &projection) {
     Frustum frustum;
     const std::array<std::array<f64, 2>, 4> corners{{{-1.0, -1.0}, {1.0, -1.0}, {1.0, 1.0}, {-1.0, 1.0}}};
     for (usize corner = 0; corner < corners.size(); ++corner) {
-        frustum.near_corners[corner] = point(corners[corner][0], corners[corner][1], -1.0);
+        frustum.near_corners[corner] = point(corners[corner][0], corners[corner][1], 0.0);
         frustum.far_corners[corner] = point(corners[corner][0], corners[corner][1], 1.0);
     }
-    frustum.near_center = point(0.0, 0.0, -1.0);
+    frustum.near_center = point(0.0, 0.0, 0.0);
     frustum.far_center = point(0.0, 0.0, 1.0);
     const Eigen::Vector3d axis = frustum.far_center - frustum.near_center;
     if (!axis.allFinite() || axis.norm() == 0.0) {
@@ -99,9 +99,9 @@ void project(const ShadowBasis &basis, const Eigen::Vector3d &camera, ShadowCasc
     const f64 radius = cascade.radius;
     // Camera-relative positions skip the planet-scale camera: only its small offset from the box enters f32.
     const Eigen::Vector3d offset = camera - cascade.center;
-    // Light depth d = toward_light . p + offset maps near to clip depth -1 and -radius to +1.
-    const f64 depth_scale = -2.0 / (cascade.near + radius);
-    const f64 depth_bias = (cascade.near - radius) / (cascade.near + radius);
+    // Light depth d = toward_light . p + offset maps near to clip depth 0 and -radius to 1.
+    const f64 depth_scale = -1.0 / (cascade.near + radius);
+    const f64 depth_bias = cascade.near / (cascade.near + radius);
     Eigen::Matrix4d caster = Eigen::Matrix4d::Zero();
     caster.block<1, 3>(0, 0) = basis.right.transpose() / radius;
     caster(0, 3) = offset.dot(basis.right) / radius;
@@ -117,8 +117,6 @@ void project(const ShadowBasis &basis, const Eigen::Vector3d &camera, ShadowCasc
     // The shadow pass rasterizes normalized device y = +1 into the tile's first row, as VernonDSL does on every target.
     texels(1, 1) = -half;
     texels(1, 3) = cascade.tile[1] + half;
-    texels(2, 2) = 0.5;
-    texels(2, 3) = 0.5;
     cascade.caster = caster.cast<f32>();
     cascade.receiver = (texels * caster).cast<f32>();
 }
@@ -165,9 +163,12 @@ CullVolume CascadedShadows::casterVolume(const ShadowCascade &cascade, u8 classe
 }
 
 void CascadedShadows::includeCaster(usize index, const geometry::AxisAlignedBound3d &bounds) {
+    const Eigen::Vector3d offset = bounds.center() - cascades[index].center;
+    includeCasterReach(index, offset.dot(basis.toward_light) + basis.toward_light.cwiseAbs().dot(bounds.halfExtent()));
+}
+
+void CascadedShadows::includeCasterReach(usize index, f64 furthest) {
     ShadowCascade &cascade = cascades[index];
-    const Eigen::Vector3d offset = bounds.center() - cascade.center;
-    const f64 furthest = offset.dot(basis.toward_light) + basis.toward_light.cwiseAbs().dot(bounds.halfExtent());
     const f64 near = std::min(furthest, cascade.radius + caster_distance);
     if (near > cascade.near) {
         cascade.near = near;

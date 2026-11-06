@@ -11,7 +11,7 @@ add_library(VernonBackendOpenGL STATIC ${VERNON_OPENGL_LOADER_SOURCE} OpenGL/ope
 target_include_directories(VernonBackendOpenGL PUBLIC ${CMAKE_SOURCE_DIR}/Vernon
                                                       ${CMAKE_CURRENT_SOURCE_DIR}/${VERNON_OPENGL_LOADER_INCLUDE})
 
-target_link_libraries(VernonBackendOpenGL PUBLIC Vernon::RHI)
+target_link_libraries(VernonBackendOpenGL PUBLIC Vernon::Runtime)
 
 add_library(VernonBackendRuntime STATIC runtime.cpp)
 

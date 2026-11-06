@@ -303,33 +303,9 @@ Eigen::Matrix3d GlobalPosition::getENUBasisFromDirection(const Eigen::Vector3d &
 TerrainCameraParam calculateTerrainCameraParam(const TerrainCamera &camera, const Eigen::Vector3d &anchor_ecef,
                                                const Eigen::Matrix3d &enu_basis) {
     TerrainCameraParam param;
-    geometry::Frustum3d region;
-    f64 fov = camera.vertical_fov;
-    f64 near_z = camera.z_near;
-    f64 far_z = camera.z_far;
-    f64 half_h = far_z * std::tan(fov * 0.5);
-    f64 aspect = camera.width / camera.height;
-    f64 half_w = half_h * aspect;
-    Eigen::Vector3d camera_pos_ecef = anchor_ecef + (enu_basis * camera.anchor_from_camera.translation());
-    Eigen::Matrix3d camera_global_rotation = enu_basis * camera.anchor_from_camera.rotation().matrix();
-
-    Eigen::Vector3d dir = -camera_global_rotation.col(2);
-    Eigen::Vector3d u = -camera_global_rotation.col(0);
-    Eigen::Vector3d v = camera_global_rotation.col(1);
-
-    Eigen::Vector3d far_dist = far_z * dir;
-    const Eigen::Vector3d &position = camera_pos_ecef;
-
-    region.planes = {geometry::PlaneSurface3d(position, v.cross(far_dist + half_w * u)),
-                     geometry::PlaneSurface3d(position, -v.cross(far_dist - half_w * u)),
-                     geometry::PlaneSurface3d(position, u.cross(far_dist - half_h * v)),
-                     geometry::PlaneSurface3d(position, -u.cross(far_dist + half_h * v)),
-                     geometry::PlaneSurface3d(position + near_z * dir, -dir),
-                     geometry::PlaneSurface3d(position + far_z * dir, dir)};
-    param.frustum = std::move(region);
-    param.fov = static_cast<f32>(fov);
-    param.position_ecef = std::move(camera_pos_ecef);
-    param.rotation_ecef = std::move(camera_global_rotation);
+    param.fov = static_cast<f32>(camera.vertical_fov);
+    param.position_ecef = anchor_ecef + (enu_basis * camera.anchor_from_camera.translation());
+    param.rotation_ecef = enu_basis * camera.anchor_from_camera.rotation().matrix();
     param.screen_width = static_cast<f32>(camera.width);
     param.screen_height = static_cast<f32>(camera.height);
     return param;

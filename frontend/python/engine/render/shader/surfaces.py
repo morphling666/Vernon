@@ -94,32 +94,38 @@ class DefaultLitSurface:
         geometry: GEOMETRY_DATA,
         context: SurfaceContext,
     ) -> DefaultLit:
-        return default_lit(self, inputs)
+        return default_lit(self, inputs, context)
 
 
 @vd.func
-def default_lit(surface, inputs: SurfaceInputs) -> DefaultLit:
+def default_lit(
+    surface, inputs: SurfaceInputs, context: SurfaceContext
+) -> DefaultLit:
     """DefaultLitSurface's shading of any surface with its parameters."""
     uv = inputs.uv
     params = surface.params
+    bias = context.texture_bias
     tint = (
-        vd.texture_sample(
-            surface.base_color_map, surface.base_color_sampler, uv
+        vd.texture_sample_bias(
+            surface.base_color_map, surface.base_color_sampler, uv, bias
         )
         * params.base_color
         * inputs.color
     )
-    metallic_roughness = vd.texture_sample(
-        surface.metallic_roughness_map, surface.metallic_roughness_sampler, uv
+    metallic_roughness = vd.texture_sample_bias(
+        surface.metallic_roughness_map,
+        surface.metallic_roughness_sampler,
+        uv,
+        bias,
     )
-    normal_texel = vd.texture_sample(
-        surface.normal_map, surface.normal_sampler, uv
+    normal_texel = vd.texture_sample_bias(
+        surface.normal_map, surface.normal_sampler, uv, bias
     )
-    occlusion_texel = vd.texture_sample(
-        surface.occlusion_map, surface.occlusion_sampler, uv
+    occlusion_texel = vd.texture_sample_bias(
+        surface.occlusion_map, surface.occlusion_sampler, uv, bias
     )
-    emissive_texel = vd.texture_sample(
-        surface.emissive_map, surface.emissive_sampler, uv
+    emissive_texel = vd.texture_sample_bias(
+        surface.emissive_map, surface.emissive_sampler, uv, bias
     )
     return DefaultLit(
         xyz(tint),
@@ -221,7 +227,9 @@ class FoliageSurface:
         geometry: GEOMETRY_DATA,
         context: SurfaceContext,
     ) -> DefaultLit:
-        return default_lit(self, patch_tint(self.patch_tint, inputs, context))
+        return default_lit(
+            self, patch_tint(self.patch_tint, inputs, context), context
+        )
 
 
 @vd.struct(shared=True)
@@ -251,7 +259,9 @@ class UnlitSurface:
         geometry: GEOMETRY_DATA,
         context: SurfaceContext,
     ) -> Unlit:
-        texel = vd.texture_sample(self.color_map, self.color_sampler, inputs.uv)
+        texel = vd.texture_sample_bias(
+            self.color_map, self.color_sampler, inputs.uv, context.texture_bias
+        )
         tint = texel * self.params.color * inputs.color
         return Unlit(xyz(tint), tint[3])
 
@@ -270,8 +280,11 @@ def layer_color(
     sampler: vd.Sampler,
     uv: vd.Vector[vd.f32, 2],
     layer: vd.f32,
+    bias: vd.f32,
 ) -> vd.Vector[vd.f32, 3]:
-    return xyz(vd.texture_sample(layers, sampler, vd.Vector([uv, layer])))
+    return xyz(
+        vd.texture_sample_bias(layers, sampler, vd.Vector([uv, layer]), bias)
+    )
 
 
 @vd.params
@@ -310,11 +323,16 @@ class TerrainSurface:
         remainder = vd.clamp(
             1.0 - (weights[0] + weights[1] + weights[2] + weights[3]), 0.0, 1.0
         )
+        bias = context.texture_bias
         land = (
-            layer_color(self.layers, self.layer_sampler, uv, 0.0) * remainder
-            + layer_color(self.layers, self.layer_sampler, uv, 1.0) * weights[0]
-            + layer_color(self.layers, self.layer_sampler, uv, 2.0) * weights[1]
-            + layer_color(self.layers, self.layer_sampler, uv, 3.0) * weights[2]
+            layer_color(self.layers, self.layer_sampler, uv, 0.0, bias)
+            * remainder
+            + layer_color(self.layers, self.layer_sampler, uv, 1.0, bias)
+            * weights[0]
+            + layer_color(self.layers, self.layer_sampler, uv, 2.0, bias)
+            * weights[1]
+            + layer_color(self.layers, self.layer_sampler, uv, 3.0, bias)
+            * weights[2]
         )
         # The water layer draws as water (water.py). The ground under it lies
         # at its level surface, so its depth comes as data.

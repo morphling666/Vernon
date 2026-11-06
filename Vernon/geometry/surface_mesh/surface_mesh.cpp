@@ -255,17 +255,44 @@ PointIndex SurfaceMesh::otherPoint(EdgeIndex edge, PointIndex point) const {
 }
 
 std::vector<std::array<CornerIndex, 3>> SurfaceMesh::faceTriangles(FaceIndex face) const {
+    std::vector<std::array<CornerIndex, 3>> result;
+    appendFaceTriangles(face, result);
+    return result;
+}
+
+void SurfaceMesh::appendFaceTriangles(FaceIndex face, std::vector<std::array<CornerIndex, 3>> &triangles) const {
+    const u32 size = faceSize(face);
+    const CornerIndex first = faceFirst(face);
+    if (size == 3) {
+        const CornerIndex second = cornerNext(first);
+        triangles.push_back({first, second, cornerNext(second)});
+        return;
+    }
+    if (size == 4) {
+        std::array<CornerIndex, 4> corners{first, CornerIndex{}, CornerIndex{}, CornerIndex{}};
+        std::array<Eigen::Vector3f, 4> quad;
+        for (usize i = 0; i < 4; ++i) {
+            if (i > 0) {
+                corners[i] = cornerNext(corners[i - 1]);
+            }
+            quad[i] = positions()[cornerPoint(corners[i]).value];
+        }
+        if (const auto split = triangulateConvexQuad(quad)) {
+            for (const std::array<u32, 3> &triangle : *split) {
+                triangles.push_back({corners[triangle[0]], corners[triangle[1]], corners[triangle[2]]});
+            }
+            return;
+        }
+    }
     const std::vector<CornerIndex> corners = faceCorners(face).collect();
     std::vector<Eigen::Vector3f> polygon;
     polygon.reserve(corners.size());
     for (const CornerIndex corner : corners) {
         polygon.push_back(positions()[cornerPoint(corner).value]);
     }
-    std::vector<std::array<CornerIndex, 3>> result;
     for (const std::array<u32, 3> &triangle : triangulatePolygon(polygon)) {
-        result.push_back({corners[triangle[0]], corners[triangle[1]], corners[triangle[2]]});
+        triangles.push_back({corners[triangle[0]], corners[triangle[1]], corners[triangle[2]]});
     }
-    return result;
 }
 
 Eigen::Vector3f SurfaceMesh::faceNormal(FaceIndex face) const {

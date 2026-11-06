@@ -17,7 +17,44 @@ MainWindow::MainWindow(const std::string &name, int width, int height, GUIDispla
         VERNON_PANIC("Error: SDL_Init(): {}", SDL_GetError());
         return;
     }
+    const backend::DeviceBackend device_backend = backend::devicePreference().backend;
+    const bool opengl = device_backend == backend::DeviceBackend::OpenGL;
+    // A Vulkan device presents through a surface it creates over the native window, so the window has no context.
+    SDL_WindowFlags window_flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    if (flags & SDL_WINDOW_RESIZABLE) {
+        window_flags |= SDL_WINDOW_RESIZABLE;
+    }
+    if (flags & SDL_WINDOW_BORDERLESS) {
+        window_flags |= SDL_WINDOW_BORDERLESS;
+    }
+    if (opengl) {
+        setOpenGLAttributes();
+        window_flags |= SDL_WINDOW_OPENGL;
+    }
+    const float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    window_ = SDL_CreateWindow(name.c_str(), (int)(width * main_scale), (int)(height * main_scale), window_flags);
+    if (window_ == nullptr) {
+        VERNON_PANIC("Error: SDL_CreateWindow(): {}", SDL_GetError());
+        return;
+    }
+    if (flags & FullScreen) {
+        SDL_SetWindowFullscreen(window_, true);
+    }
+    if (opengl) {
+        createOpenGLContext();
+    }
+    SDL_SetWindowPosition(window_, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    SDL_ShowWindow(window_);
 
+    auto initialized = backend::Runtime::initialize(device_backend);
+    if (!initialized) {
+        VERNON_PANIC("Failed to initialize graphics runtime: {}", initialized.unwrap_err());
+        return;
+    }
+    owns_graphics_runtime_ = true;
+}
+
+void MainWindow::setOpenGLAttributes() {
     // before create window, we cannot safely get version, at least 3.3 as window hint
     OpenGLVersionInfo info{330, 330, 3, 3};
     // Decide GL+GLSL versions
@@ -49,22 +86,9 @@ MainWindow::MainWindow(const std::string &name, int width, int height, GUIDispla
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-    SDL_WindowFlags window_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    if (flags & SDL_WINDOW_RESIZABLE) {
-        window_flags |= SDL_WINDOW_RESIZABLE;
-    }
-    if (flags & SDL_WINDOW_BORDERLESS) {
-        window_flags |= SDL_WINDOW_BORDERLESS;
-    }
-    window_ = SDL_CreateWindow(name.c_str(), (int)(width * main_scale), (int)(height * main_scale), window_flags);
-    if (flags & FullScreen) {
-        SDL_SetWindowFullscreen(window_, true);
-    }
-    if (window_ == nullptr) {
-        VERNON_PANIC("Error: SDL_CreateWindow(): {}", SDL_GetError());
-        return;
-    }
+}
+
+void MainWindow::createOpenGLContext() {
 #if defined(IMGUI_IMPL_OPENGL_ES2) || defined(IMGUI_IMPL_OPENGL_ES3) || defined(__APPLE__)
     gl_context_ = SDL_GL_CreateContext(window_);
 #else
@@ -103,15 +127,6 @@ MainWindow::MainWindow(const std::string &name, int width, int height, GUIDispla
 #endif
 
     SDL_GL_MakeCurrent(window_, gl_context_);
-    SDL_SetWindowPosition(window_, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-    SDL_ShowWindow(window_);
-
-    auto initialized = backend::Runtime::initialize(backend::devicePreference().backend);
-    if (!initialized) {
-        VERNON_PANIC("Failed to initialize graphics runtime: {}", initialized.unwrap_err());
-        return;
-    }
-    owns_graphics_runtime_ = true;
 }
 
 MainWindow::~MainWindow() { destroy(); }
@@ -136,7 +151,9 @@ void MainWindow::destroy() {
         backend::Runtime::shutdown();
         owns_graphics_runtime_ = false;
     }
-    SDL_GL_DestroyContext(gl_context_);
+    if (gl_context_ != nullptr) {
+        SDL_GL_DestroyContext(gl_context_);
+    }
     SDL_DestroyWindow(window_);
     gl_context_ = nullptr;
     window_ = nullptr;

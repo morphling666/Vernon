@@ -72,7 +72,7 @@ public:
 /// Resolves textures through `AssetService` and shares samplers through a `SamplerCache` on `device`.
 class AssetMaterialResourceResolver final : public MaterialResourceResolver {
 public:
-    explicit AssetMaterialResourceResolver(VernonRhiDevice device) : samplers_(device) {}
+    explicit AssetMaterialResourceResolver(VernonHalDevice *device) : samplers_(device) {}
 
     /// Material textures are 2D textures or 2D texture arrays.
     Result<program::ProgramImageBinding, std::string> image(const asset::AssetId &texture,

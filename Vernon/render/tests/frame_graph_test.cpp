@@ -7,6 +7,7 @@
 #include "probe_geometry_kind.h"
 #include "program/core/program_graph.h"
 #include "program/core/program_invocation.h"
+#include "program/core/program_schedule.h"
 #include "render/frame/debug_draw.h"
 #include "render/frame/device_buffer.h"
 #include "render/frame/frame_graph.h"
@@ -41,6 +42,8 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <numeric>
+#include <set>
 #include <sstream>
 
 namespace vernon::render {
@@ -175,6 +178,30 @@ TEST(GeometryKindPassesTest, EveryBuiltInKindHasAFrameHalfAndEachNameIsTakenOnce
     EXPECT_NE(missing.unwrap_err().find(unframed_name), std::string::npos) << missing.unwrap_err();
 }
 
+class DeviceBufferTest : public AppTestEnvironment {};
+
+TEST_F(DeviceBufferTest, RegionWritesReplaceOnlyTheirRegions) {
+    std::vector<u32> values(16);
+    std::iota(values.begin(), values.end(), 0U);
+    auto created = DeviceBuffer::upload(values.data(), values.size() * sizeof(u32));
+    ASSERT_TRUE(created) << created.unwrap_err();
+    const std::shared_ptr<DeviceBuffer> buffer = std::move(created).unwrap();
+    const std::array<u32, 2> head{100, 101};
+    const std::array<u32, 3> tail{110, 111, 112};
+    auto written = buffer->write(std::vector<VernonHalBufferWrite>{{1 * sizeof(u32), head.data(), sizeof(head)},
+                                                                   {10 * sizeof(u32), tail.data(), sizeof(tail)}});
+    ASSERT_TRUE(written) << written.unwrap_err();
+    std::vector<u32> read(values.size());
+    auto got = buffer->read(0, read.data(), read.size() * sizeof(u32));
+    ASSERT_TRUE(got) << got.unwrap_err();
+    std::vector<u32> expected = values;
+    std::copy(head.begin(), head.end(), expected.begin() + 1);
+    std::copy(tail.begin(), tail.end(), expected.begin() + 10);
+    EXPECT_EQ(read, expected);
+    EXPECT_TRUE(buffer->write(std::vector<VernonHalBufferWrite>{}));
+    EXPECT_FALSE(buffer->write(std::vector<VernonHalBufferWrite>{{14 * sizeof(u32), tail.data(), sizeof(tail)}}));
+}
+
 /// The bound-attachment frame of `specs/render/frame_graph.md`: depth prepass, forward with depth EQUAL and the
 /// display resolve as three unlinked nodes of one graph, sharing a depth and an HDR color image by binding.
 class FrameGraphLinkTest : public AppTestEnvironment {
@@ -254,17 +281,17 @@ protected:
 
     void createMesh() {
         const auto stream = [](std::shared_ptr<DeviceBuffer> &buffer, const auto &values, u32 usage) {
-            auto uploaded = DeviceBuffer::upload(values.data(), sizeof(values), alignof(f32), usage);
+            auto uploaded = DeviceBuffer::upload(values.data(), sizeof(values), usage);
             ASSERT_TRUE(uploaded) << uploaded.unwrap_err();
             buffer = std::move(uploaded).unwrap();
         };
-        constexpr u32 vertex = VERNON_RHI_BUFFER_STORAGE | VERNON_RHI_BUFFER_VERTEX;
+        constexpr u32 vertex = VERNON_HAL_BUFFER_STORAGE | VERNON_HAL_BUFFER_VERTEX;
         stream(positions_, quad_positions, vertex);
         stream(normals_, quad_normals, vertex);
         stream(tangents_, quad_tangents, vertex);
         stream(uvs_, quad_uvs, vertex);
         stream(colors_, quad_colors, vertex);
-        stream(indices_, quad_indices, VERNON_RHI_BUFFER_INDEX);
+        stream(indices_, quad_indices, VERNON_HAL_BUFFER_INDEX);
     }
 
     static void createTexture(Texture2D &texture, TextureFormat format, TextureUsage usage) {
@@ -299,7 +326,7 @@ protected:
         const std::array<u32, 2> uints{object.id, 0};
         instances_.write(row, floats.data(), uints.data());
         ASSERT_TRUE(instances_.flush());
-        auto rows = DeviceBuffer::upload(&row, sizeof(row), alignof(u32), vertex_buffer_usage);
+        auto rows = DeviceBuffer::upload(&row, sizeof(row), vertex_buffer_usage);
         ASSERT_TRUE(rows) << rows.unwrap_err();
         auto transforms = programImageBinding(instances_.floats());
         ASSERT_TRUE(transforms) << transforms.unwrap_err();
@@ -347,7 +374,8 @@ protected:
                                                         {"camera_high", {0.0F, 0.0F, 0.0F, 0.0F}},
                                                         {"camera_low", {0.0F, 0.0F, 0.0F, 0.0F}},
                                                         {"time", {0.0F, 0.0F, 0.0F, 0.0F}},
-                                                        {"camera_wrapped", {0.0F, 0.0F, 0.0F, 0.0F}}});
+                                                        {"camera_wrapped", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                                        {"texture_bias", {0.0F}}});
         EXPECT_TRUE(bindings.bindValue(prefix + "view", view.data(), view.size()));
     }
 
@@ -398,7 +426,7 @@ protected:
     std::shared_ptr<program::ProgramExecutable> depth_program_;
     std::shared_ptr<program::ProgramExecutable> forward_program_;
     std::shared_ptr<program::ProgramExecutable> display_program_;
-    material::AssetMaterialResourceResolver resources_{backend::Runtime::rhiDevice()};
+    material::AssetMaterialResourceResolver resources_{backend::Runtime::halDevice()};
     InstanceTable instances_{5, 2};
     std::shared_ptr<DeviceBuffer> positions_;
     std::shared_ptr<DeviceBuffer> normals_;
@@ -510,7 +538,7 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
     const auto view = [](const Texture2D &texture) {
         auto handle = texture.deviceViewHandle();
         EXPECT_TRUE(handle) << handle.unwrap_err();
-        return handle ? handle.unwrap() : VernonRhiImageView{};
+        return handle ? handle.unwrap() : nullptr;
     };
     for (const usize node : {depth_node, forward_node}) {
         program::ProgramDepthTargetBinding depth_target;
@@ -541,17 +569,23 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
     display_target.extent = {extent, extent};
     display_target.retained_resource = std::make_shared<Texture2D>(display_);
     ASSERT_TRUE(invocation.target(std::move(display_target), display_node));
-    ASSERT_TRUE(invocation.bindRecording(record(depth_pipeline.unwrap(), depth_sets, depth_node)));
-    ASSERT_TRUE(invocation.bindRecording(record(forward_pipeline.unwrap(), forward_sets, forward_node)));
+    const std::array<std::shared_ptr<program::ProgramRecording>, 2> recordings{
+        record(depth_pipeline.unwrap(), depth_sets, depth_node),
+        record(forward_pipeline.unwrap(), forward_sets, forward_node)};
+    for (const auto &recording : recordings) {
+        ASSERT_TRUE(invocation.bindRecording(recording));
+    }
     ASSERT_TRUE(invocation.setVertexCount(3, display_node));
-    auto invoked = invocation.invoke();
-    ASSERT_TRUE(invoked) << invoked.unwrap_err();
+    auto schedule = program::ProgramSchedule::link(frame);
+    ASSERT_TRUE(schedule) << schedule.unwrap_err();
+    auto called = invocation.call(*schedule.unwrap());
+    ASSERT_TRUE(called) << called.unwrap_err();
+    auto waited = called.unwrap().wait();
+    ASSERT_TRUE(waited) << waited.unwrap_err();
 
-    for (const usize node : {depth_node, forward_node}) {
-        const auto telemetry = invoked.unwrap().graphicsTelemetry(node);
-        ASSERT_TRUE(telemetry.has_value()) << node;
-        EXPECT_EQ(telemetry->render_scopes, 1U) << node;
-        EXPECT_EQ(telemetry->draws, 2U) << node;
+    for (const auto &recording : recordings) {
+        EXPECT_EQ(recording->telemetry().render_scopes, 1U) << recording->graphicsNode();
+        EXPECT_EQ(recording->telemetry().draws, 2U) << recording->graphicsNode();
     }
 
     auto captured = captureTexture(display_);
@@ -719,9 +753,10 @@ protected:
         return added.unwrap();
     }
 
-    void compile(Option<FrameTier> tier = none) {
+    void compile(Option<FrameTier> tier = none, Antialiasing antialiasing = Antialiasing::None) {
         FrameSettings settings{{size, size}};
         settings.tier = tier;
+        settings.antialiasing = antialiasing;
         auto compiled = FrameGraph::compile(settings, scene_, geometry_, materials_);
         ASSERT_TRUE(compiled) << compiled.unwrap_err();
         frame_ = std::move(compiled).unwrap();
@@ -940,9 +975,25 @@ protected:
         return before;
     }
 
+    /// `spans` after the instance cull, which the high tier runs before every other pass.
+    std::vector<std::vector<std::string>> afterCull(std::vector<std::vector<std::string>> spans) const {
+        if (frame_->tier() == FrameTier::High) {
+            spans.insert(spans.begin(), {"instance_cull"});
+        }
+        return spans;
+    }
+
     /// The spans cover exactly `expected`, in execution order, from the first pass's begin.
     static void expectSpans(const FrameTimings &timings, const std::vector<std::vector<std::string>> &expected) {
-        ASSERT_EQ(timings.spans.size(), expected.size());
+        std::string actual;
+        for (const FramePassTiming &timing : timings.spans) {
+            actual += " {";
+            for (const std::string &pass : timing.passes) {
+                actual += " " + pass;
+            }
+            actual += " }";
+        }
+        ASSERT_EQ(timings.spans.size(), expected.size()) << actual;
         EXPECT_EQ(timings.spans.front().begin_nanoseconds, 0U);
         for (usize span = 0; span < expected.size(); ++span) {
             const FramePassTiming &timing = timings.spans[span];
@@ -1021,12 +1072,14 @@ TEST_F(FrameGraphTest, TelemetryTimesTheFrameEachRenderWaitedOn) {
     const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
     ASSERT_TRUE(timings);
     EXPECT_EQ(timings->frame, frames - 1);
-    expectSpans(*timings, aroundPost({{"shadow"}, {"depth"}, {"forward"}, {"translucent"}}, {{"display"}}));
-    EXPECT_EQ(timings->find("exposure"), &timings->spans[4 + PostPasses::bloom_levels]);
+    const std::vector<std::vector<std::string>> spans =
+        afterCull(aroundPost({{"shadow"}, {"depth"}, {"forward"}, {"translucent"}}, {{"display"}}));
+    expectSpans(*timings, spans);
+    EXPECT_EQ(timings->find("exposure"), &timings->spans[spans.size() - 1 - PostPasses::bloom_levels]);
     EXPECT_EQ(timings->find("sky"), nullptr);
 }
 
-// A device object the destroyed frame graph leaked keeps Runtime::shutdown from destroying the RHI device, which
+// A device object the destroyed frame graph leaked keeps Runtime::shutdown from destroying the HAL device, which
 // aborts the test process at exit.
 TEST_F(FrameGraphTest, DestroyingAFrameGraphWithFramesInFlightReleasesEverything) {
     addFloor({0.0, 0.0, -20.0}, lit_);
@@ -1507,6 +1560,9 @@ struct LabelledDevice {
 class FrameGraphLabelTest : private LabelledDevice, public FrameGraphTest {};
 
 TEST_F(FrameGraphLabelTest, ForwardDrawsGroupByMaterialInstance) {
+    if (backend::devicePreference().backend != backend::DeviceBackend::OpenGL) {
+        GTEST_SKIP() << "debug groups are observed through the GL context's debug output";
+    }
     addFloor({0.0, 0.0, -20.0}, lit_);
     addSphere({-1.5, 0.0, -5.0}, lit_);
     addSphere({1.5, 0.0, -5.0}, unlit_);
@@ -2348,16 +2404,16 @@ TEST_F(FrameGraphSkyTest, TimingsAndTelemetryCoverTheSkyPasses) {
     ASSERT_TRUE(finished) << finished.unwrap_err();
     const FrameTelemetry telemetry = frame_->telemetry();
     ASSERT_TRUE(telemetry.graph.timings);
-    expectSpans(*telemetry.graph.timings, aroundPost({{"transmittance"},
-                                                      {"multi_scattering"},
-                                                      {"sky_view"},
-                                                      {"aerial_perspective"},
-                                                      {"shadow"},
-                                                      {"depth"},
-                                                      {"forward"},
-                                                      {"sky"},
-                                                      {"translucent"}},
-                                                     {{"display"}}));
+    expectSpans(*telemetry.graph.timings, afterCull(aroundPost({{"transmittance"},
+                                                                {"multi_scattering"},
+                                                                {"sky_view"},
+                                                                {"aerial_perspective"},
+                                                                {"shadow"},
+                                                                {"depth"},
+                                                                {"forward"},
+                                                                {"sky"},
+                                                                {"translucent"}},
+                                                               {{"display"}})));
     // Sun and atmosphere changes are values: no pipeline is rebuilt.
     const u64 pipeline_builds = telemetry.scene.pipeline_builds;
     FrameLighting changed = sunAt(5);
@@ -2567,9 +2623,91 @@ TEST_F(FrameGraphPostTest, ResizedFramesPostProcessLikeFreshlyCompiledOnes) {
     EXPECT_EQ(maxDifference(display(post), resized), 0.0);
 }
 
+TEST_F(FrameGraphPostTest, TemporalAntialiasingLeavesAUniformImageAsItIs) {
+    addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
+    compile();
+    const FramePost post = fixedAt(unit_exposure_ev100);
+    const cv::Mat aliased = display(post);
+    compile(none, Antialiasing::Temporal);
+    cv::Mat resolved;
+    for (u64 frame = 0; frame < PostPasses::jitter_period * 2; ++frame) {
+        resolved = display(post);
+    }
+    // The resolve rounds through RGBA16Float once more, which may move a dithered value by a step.
+    EXPECT_LE(maxDifference(resolved, aliased), 1.0);
+}
+
+TEST_F(FrameGraphPostTest, TemporalAntialiasingBlendsAnEdgeWithWhatLiesBehindIt) {
+    addSphere({0.0, 0.0, -5.0}, grey(0.18F));
+    const FramePost post = fixedAt(unit_exposure_ev100);
+    // Neither the background nor the sphere, which shows at about 127, nor dither away from either.
+    const auto blended = [](const cv::Mat &pixels) {
+        int count = 0;
+        for (int row = 0; row < pixels.rows; ++row) {
+            for (int column = 0; column < pixels.cols; ++column) {
+                const int shown = red(pixels, row, column);
+                count += shown > 8 && shown < 119 ? 1 : 0;
+            }
+        }
+        return count;
+    };
+    compile();
+    const int aliased = blended(display(post));
+    compile(none, Antialiasing::Temporal);
+    cv::Mat resolved;
+    for (u64 frame = 0; frame < PostPasses::jitter_period * 2; ++frame) {
+        resolved = display(post);
+    }
+    // The sphere is about 25 pixels across, so its outline crosses about 80 pixels.
+    EXPECT_GE(blended(resolved), aliased + 30) << aliased;
+    // A still camera reprojects every texel onto itself, so the history only averages the jittered samples, which lie
+    // within the pixel: the outline blends about a pixel wide. History moved by each frame's jitter blends about 130.
+    EXPECT_LE(blended(resolved), aliased + 90) << aliased;
+}
+
+TEST_F(FrameGraphPostTest, SharpeningRaisesTheContrastAcrossAResolvedEdge) {
+    addSphere({0.0, 0.0, -5.0}, grey(0.18F));
+    compile(none, Antialiasing::Temporal);
+    // The sum of the red steps between horizontal neighbors, which sharpening raises across an edge.
+    const auto contrast = [](const cv::Mat &pixels) {
+        f64 sum = 0.0;
+        for (int row = 0; row < pixels.rows; ++row) {
+            for (int column = 1; column < pixels.cols; ++column) {
+                sum += std::abs(red(pixels, row, column) - red(pixels, row, column - 1));
+            }
+        }
+        return sum;
+    };
+    const auto resolved = [&](f32 sharpness) {
+        FramePost post = fixedAt(unit_exposure_ev100);
+        post.sharpness = sharpness;
+        cv::Mat pixels;
+        for (u64 frame = 0; frame < PostPasses::jitter_period * 2; ++frame) {
+            pixels = display(post);
+        }
+        return pixels;
+    };
+    const f64 soft = contrast(resolved(0.0F));
+    EXPECT_GT(contrast(resolved(1.0F)), soft * 1.05) << soft;
+}
+
+TEST(PostPassesTest, TheJitterStaysWithinThePixelAndRepeatsEveryPeriod) {
+    const std::array<u32, 2> extent{64, 32};
+    std::set<std::pair<f32, f32>> seen;
+    for (u64 frame = 0; frame < PostPasses::jitter_period; ++frame) {
+        const Eigen::Vector2f jitter = PostPasses::jitter(frame, extent);
+        // Half a pixel either way is 1 / extent in normalized device units, which span 2 across the image.
+        EXPECT_LT(std::abs(jitter.x()), 1.0F / static_cast<f32>(extent[0])) << frame;
+        EXPECT_LT(std::abs(jitter.y()), 1.0F / static_cast<f32>(extent[1])) << frame;
+        EXPECT_EQ(PostPasses::jitter(frame + PostPasses::jitter_period, extent), jitter) << frame;
+        seen.insert({jitter.x(), jitter.y()});
+    }
+    EXPECT_EQ(seen.size(), PostPasses::jitter_period);
+}
+
 TEST_F(FrameGraphPostTest, RejectsPostSettingsOutsideTheirDomains) {
     compile();
-    const std::array<std::pair<std::function<void(FramePost &)>, const char *>, 8> cases{{
+    const std::array<std::pair<std::function<void(FramePost &)>, const char *>, 9> cases{{
         {[](FramePost &post) { post.exposure.low_fraction = 0.9F; }, "fractions"},
         {[](FramePost &post) { post.exposure.high_fraction = 1.5F; }, "fractions"},
         {[](FramePost &post) { post.exposure.min_ev100 = 30.0F; }, "min_ev100"},
@@ -2578,6 +2716,7 @@ TEST_F(FrameGraphPostTest, RejectsPostSettingsOutsideTheirDomains) {
         {[](FramePost &post) { post.exposure.compensation = std::numeric_limits<f32>::infinity(); }, "finite"},
         {[](FramePost &post) { post.bloom_intensity = 2.0F; }, "bloom intensity"},
         {[](FramePost &post) { post.contrast = 0.0F; }, "contrast"},
+        {[](FramePost &post) { post.sharpness = -0.5F; }, "sharpness"},
     }};
     for (const auto &[mutate, expected] : cases) {
         FramePost post;
@@ -2669,8 +2808,8 @@ TEST_F(FrameGraphExtensionTest, OverlayPassDrawsOverTheDisplayTarget) {
     EXPECT_LE(maxDifference(shown, resolved), 1.0);
     const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
     ASSERT_TRUE(timings);
-    expectSpans(*timings,
-                aroundPost({{"shadow"}, {"depth"}, {"forward"}, {"translucent"}}, {{"display"}, {"overlay"}}));
+    expectSpans(*timings, afterCull(aroundPost({{"shadow"}, {"depth"}, {"forward"}, {"translucent"}},
+                                               {{"display"}, {"overlay"}})));
 }
 
 TEST_F(FrameGraphExtensionTest, PassesOfAnEarlierStageRunFirstWhateverTheOrderTheyWereAdded) {
@@ -2679,7 +2818,8 @@ TEST_F(FrameGraphExtensionTest, PassesOfAnEarlierStageRunFirstWhateverTheOrderTh
     renderAndFinish(cameraView(), ambient(), {});
     const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
     ASSERT_TRUE(timings);
-    expectSpans(*timings, aroundPost({{"probe"}, {"shadow"}, {"depth"}, {"forward"}, {"translucent"}}, {{"display"}}));
+    expectSpans(*timings,
+                afterCull(aroundPost({{"probe"}, {"shadow"}, {"depth"}, {"forward"}, {"translucent"}}, {{"display"}})));
 }
 
 TEST_F(FrameGraphExtensionTest, AFeatureServesOneFrameGraphAtATime) {
@@ -3000,12 +3140,29 @@ TEST_F(RenderGraphCompileTest, RejectsAFrameTextureNoPassReadsUnlessItIsExported
     expectCompiles(std::move(builder));
 }
 
-TEST_F(RenderGraphCompileTest, RejectsAPersistentTextureWithAFrameRelativeExtent) {
+TEST_F(RenderGraphCompileTest, APersistentFrameRelativeTextureStartsOverAtZeroWhenTheFrameResizes) {
     RenderGraphBuilder builder;
     const GraphTexture state = builder.createTexture({"state", TextureDimension::Texture2D, TextureFormat::RGBA16Float,
-                                                      FrameRelative{}, TextureLifetime::Persistent});
+                                                      FrameRelative{}, TextureLifetime::Persistent, true});
     transmittance(builder, state);
-    expectRejected(std::move(builder), {"texture state", "persistent"});
+    auto compiled = std::move(builder).compile(frame_extent);
+    ASSERT_TRUE(compiled) << compiled.unwrap_err();
+    const std::unique_ptr<RenderGraph> graph = std::move(compiled).unwrap();
+    auto invoked = graph->invoke();
+    ASSERT_TRUE(invoked) << invoked.unwrap_err();
+    auto finished = graph->finish();
+    ASSERT_TRUE(finished) << finished.unwrap_err();
+    // Through an empty medium the transmittance is 1 everywhere.
+    auto written = captureFloatTexels(graph->texture2D(state));
+    ASSERT_TRUE(written) << written.unwrap_err();
+    EXPECT_GT(cv::norm(written.unwrap(), cv::NORM_INF), 0.0);
+
+    auto resized = graph->resize({frame_extent[0] / 2, frame_extent[1] / 2});
+    ASSERT_TRUE(resized) << resized.unwrap_err();
+    auto restarted = captureFloatTexels(graph->texture2D(state));
+    ASSERT_TRUE(restarted) << restarted.unwrap_err();
+    EXPECT_EQ(restarted.unwrap().cols, static_cast<int>(frame_extent[0] / 2));
+    EXPECT_EQ(cv::norm(restarted.unwrap(), cv::NORM_INF), 0.0);
 }
 
 TEST_F(RenderGraphCompileTest, RejectsUndeclaredParametersAndDeclarationsNamingNone) {

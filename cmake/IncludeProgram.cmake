@@ -42,8 +42,8 @@ else()
     message(STATUS "Using VernonRuntime from vernon-lang: ${_vernon_runtime_source_dir}")
 endif()
 
-# Static on every platform: mobile/web require it, and on desktop it removes the need to stage VernonRuntime/VernonRHI
-# DLLs next to every executable and libvcore.
+# Static on every platform: mobile/web require it, and on desktop it removes the need to stage VernonRuntime DLLs next
+# to every executable and libvcore.
 set(VERNON_RUNTIME_LIBRARY_TYPE
     STATIC
     CACHE STRING "Runtime library type: SHARED or STATIC")
@@ -52,7 +52,7 @@ set(_vernon_include_current_dir "${CMAKE_INCLUDE_CURRENT_DIR}")
 set(CMAKE_INCLUDE_CURRENT_DIR OFF)
 add_subdirectory("${_vernon_runtime_source_dir}" "${CMAKE_BINARY_DIR}/VernonRuntime")
 set(CMAKE_INCLUDE_CURRENT_DIR "${_vernon_include_current_dir}")
-target_link_libraries(VCore PUBLIC Vernon::Runtime Vernon::RHI)
+target_link_libraries(VCore PUBLIC Vernon::Runtime)
 
 # The cooker must come from the same VernonDSL as the Runtime above, so a local checkout cooks with its own Python
 # sources and compiler module rather than the vernon-lang wheel installed in this project.

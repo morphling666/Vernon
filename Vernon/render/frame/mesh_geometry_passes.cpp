@@ -4,6 +4,10 @@
 #include "render/scene/mesh_geometry.h"
 #include "render/texture/texture_binding.h"
 
+#include <algorithm>
+#include <iterator>
+#include <map>
+#include <string>
 #include <utility>
 
 namespace vernon::render {
@@ -30,19 +34,36 @@ std::vector<T> gather(const std::vector<T> &point_values, const std::vector<geom
     return corners;
 }
 
-/// Uploads the ranges of `attribute` written since `revision`, or all of it when those are unknown; counts the bytes.
+/// Writes `values` over rows [first_row, first_row + rows) of `buffer`, which they must fill; counts the bytes.
 template <typename T>
-Result<Unit, std::string> writeChanged(DeviceBuffer &buffer, const geometry::MeshAttributes &store,
-                                       const geometry::Attribute<T> &attribute, u64 revision, u64 &bytes) {
+Result<Unit, std::string> writeWhole(DeviceBuffer &buffer, u64 first_row, u64 rows, const std::vector<T> &values,
+                                     u64 &bytes) {
+    if (values.size() != rows) {
+        return Err("a mesh written in place keeps its " + std::to_string(rows) + " rows, not " +
+                   std::to_string(values.size()));
+    }
+    bytes += values.size() * sizeof(T);
+    return buffer.write(first_row * sizeof(T), values.data(), values.size() * sizeof(T));
+}
+
+/// Uploads the ranges of `attribute` written since `revision` into the mesh's rows from `first_row`, or all of it when
+/// there is no revision or the ranges are unknown; counts the bytes.
+template <typename T>
+Result<Unit, std::string> writeChanged(DeviceBuffer &buffer, u64 first_row, u64 rows,
+                                       const geometry::MeshAttributes &store, const geometry::Attribute<T> &attribute,
+                                       Option<u64> revision, u64 &bytes) {
     const std::vector<T> &values = store.get(attribute).unwrap().get();
-    const Option<std::vector<geometry::ChangedRange>> changed = store.changedSince(attribute.name, revision);
+    const Option<std::vector<geometry::ChangedRange>> changed =
+        revision ? store.changedSince(attribute.name, *revision) : none;
     if (!changed) {
-        bytes += values.size() * sizeof(T);
-        return buffer.write(values);
+        return writeWhole(buffer, first_row, rows, values, bytes);
     }
     for (const geometry::ChangedRange &range : changed.unwrap()) {
+        if (range.last > rows) {
+            return Err("a mesh written in place keeps its " + std::to_string(rows) + " rows");
+        }
         const usize size = (range.last - range.first) * sizeof(T);
-        auto written = buffer.write(range.first * sizeof(T), values.data() + range.first, size);
+        auto written = buffer.write((first_row + range.first) * sizeof(T), values.data() + range.first, size);
         if (!written) {
             return written;
         }
@@ -71,13 +92,12 @@ fromRows(const std::vector<Eigen::Vector3f> &positions, const std::vector<Eigen:
          const std::vector<Eigen::Vector4f> &colors, const std::vector<u32> &triangle_indices) {
     MeshBuffers buffers;
     buffers.corners = positions.size();
-    buffers.uploaded_indices = triangle_indices;
     auto position = upload(positions, vertex_buffer_usage);
     auto normal = upload(normals, vertex_buffer_usage);
     auto tangent = upload(tangents, vertex_buffer_usage);
     auto uv0 = upload(uvs, vertex_buffer_usage);
     auto color0 = upload(colors, vertex_buffer_usage);
-    auto indices = upload(triangle_indices, VERNON_RHI_BUFFER_INDEX);
+    auto indices = upload(triangle_indices, VERNON_HAL_BUFFER_INDEX);
     for (auto *created : {&position, &normal, &tangent, &uv0, &color0, &indices}) {
         if (!*created) {
             return Err(std::move(*created).unwrap_err());
@@ -92,45 +112,305 @@ fromRows(const std::vector<Eigen::Vector3f> &positions, const std::vector<Eigen:
     return Ok(std::move(buffers));
 }
 
-class StaticMeshMirror final : public GeometryRowMirror {
+/// The rows one mesh holds in columns laid out like MeshBuffers': `corners` corners from `first_corner` and `indices`
+/// indices from `first_index`. The indices are the mesh's own, which draws offset by `first_corner` as base vertex.
+struct MeshRows {
+    u64 first_corner{};
+    u64 corners{};
+    u64 first_index{};
+    u64 indices{};
+    /// What the rows hold: the revisions of position, normal, tangent, uv0 and color0 (0 while the mesh has no
+    /// color0), and the indices.
+    std::array<u64, 5> revisions{};
+    std::vector<u32> uploaded_indices;
+};
+
+/// Uploads `geometry` into `rows` of `columns`: all of it when `whole`, else what changed since the rows were
+/// written. A mesh keeps its corner and index counts. Returns the bytes uploaded.
+Result<u64, std::string> writeRows(const MeshBuffers &columns, MeshRows &rows, const Geometry &geometry, bool whole) {
+    const geometry::SurfaceMesh &mesh = *geometryMesh(geometry);
+    const geometry::MeshAttributes &store = mesh.attributes();
+    u64 bytes = 0;
+    if (whole || store.revision(attributes::position.name) != rows.revisions[0]) {
+        auto written = writeWhole(*columns.position, rows.first_corner, rows.corners,
+                                  gather(mesh.positions(), mesh.cornerPoints()), bytes);
+        if (!written) {
+            return Err(std::move(written).unwrap_err());
+        }
+    }
+    const auto since = [&](usize column) { return whole ? Option<u64>(none) : Option<u64>(rows.revisions[column]); };
+    for (auto written :
+         {writeChanged(*columns.normal, rows.first_corner, rows.corners, store, attributes::normal, since(1), bytes),
+          writeChanged(*columns.tangent, rows.first_corner, rows.corners, store, attributes::tangent, since(2), bytes),
+          writeChanged(*columns.uv0, rows.first_corner, rows.corners, store, attributes::uv0, since(3), bytes)}) {
+        if (!written) {
+            return Err(std::move(written).unwrap_err());
+        }
+    }
+    // A color0 the mesh gained is written whole, as no range log reaches revision 0; one it lost turns white.
+    if (whole || store.revision(attributes::color0.name) != rows.revisions[4]) {
+        Result<Unit, std::string> written = Ok(unit);
+        if (store.has(attributes::color0.name)) {
+            written = writeChanged(*columns.color0, rows.first_corner, rows.corners, store, attributes::color0,
+                                   since(4), bytes);
+        } else {
+            written = writeWhole(*columns.color0, rows.first_corner, rows.corners, cornerColors(mesh), bytes);
+        }
+        if (!written) {
+            return Err(std::move(written).unwrap_err());
+        }
+    }
+    const std::vector<u32> &written_indices = meshIndices(geometry);
+    if (whole || written_indices != rows.uploaded_indices) {
+        auto written = writeWhole(*columns.indices, rows.first_index, rows.indices, written_indices, bytes);
+        if (!written) {
+            return Err(std::move(written).unwrap_err());
+        }
+        rows.uploaded_indices = written_indices;
+    }
+    rows.revisions = revisionsOf(store);
+    return Ok(bytes);
+}
+
+/// First-fit ranges of a column, coalesced when released. Empty ranges take no room.
+class RangeAllocator {
 public:
-    StaticMeshMirror(MeshBuffers buffers, SealedSet set) : buffers_(std::move(buffers)), set_(std::move(set)) {}
-
-    program::ProgramIndexedDraw draw(const GeometrySection &section) const override { return buffers_.draw(section); }
-
-    Result<const SealedSet *, std::string> geometrySet(const RenderProxy &proxy, GeometryPassContext &) override {
-        return sharedGeometrySet(proxy, set_);
+    explicit RangeAllocator(u64 capacity) : capacity_(capacity) {
+        if (capacity_ != 0) {
+            free_.emplace(0, capacity_);
+        }
     }
 
-    Result<u64, std::string> write(const Geometry &geometry) override { return buffers_.update(geometry); }
-
-    Result<Unit, std::string> validate(LiveSets &geometry_sets) const override {
-        if (!buffers_.valid() || set_ == nullptr) {
-            return Err(std::string("static mesh mirror has no buffers or geometry set"));
+    Option<u64> allocate(u64 size) {
+        if (size == 0) {
+            return Option<u64>(0);
         }
-        geometry_sets.insert(set_.get());
+        for (auto range = free_.begin(); range != free_.end(); ++range) {
+            if (range->second < size) {
+                continue;
+            }
+            const u64 offset = range->first;
+            const u64 left = range->second - size;
+            free_.erase(range);
+            if (left != 0) {
+                free_.emplace(offset + size, left);
+            }
+            used_ += size;
+            return Option<u64>(offset);
+        }
+        return none;
+    }
+
+    void release(u64 offset, u64 size) {
+        if (size == 0) {
+            return;
+        }
+        used_ -= size;
+        u64 begin = offset;
+        u64 end = offset + size;
+        auto next = free_.lower_bound(offset);
+        if (next != free_.begin()) {
+            auto previous = std::prev(next);
+            if (previous->first + previous->second == begin) {
+                begin = previous->first;
+                free_.erase(previous);
+            }
+        }
+        if (next != free_.end() && next->first == end) {
+            end += next->second;
+            free_.erase(next);
+        }
+        free_.emplace(begin, end - begin);
+    }
+
+    bool empty() const { return used_ == 0; }
+
+    /// The free ranges lie inside the column, apart from each other, and leave exactly the used rows.
+    Result<Unit, std::string> validate() const {
+        u64 free_rows = 0;
+        u64 last_end = 0;
+        bool first = true;
+        for (const auto &[offset, size] : free_) {
+            if (size == 0 || offset + size > capacity_ || (!first && offset <= last_end)) {
+                return Err(std::string("mesh chunk free ranges overlap, touch or leave the column"));
+            }
+            free_rows += size;
+            last_end = offset + size;
+            first = false;
+        }
+        if (free_rows + used_ != capacity_) {
+            return Err(std::string("mesh chunk free and used rows do not fill the column"));
+        }
         return Ok(unit);
     }
 
 private:
-    MeshBuffers buffers_;
-    SealedSet set_;
+    u64 capacity_;
+    u64 used_{};
+    // By offset: the size of each free range.
+    std::map<u64, u64> free_;
+};
+
+/// Columns static meshes share, so the draws of one material set over the chunk's meshes bind one geometry set and
+/// the pass table merges them into one draw stream. A chunk never grows: its set stays the one batches and
+/// recordings name, and a mesh that fits in no chunk opens another.
+struct MeshChunk {
+    MeshBuffers columns;
+    SealedSet set;
+    RangeAllocator corners;
+    RangeAllocator indices;
+};
+
+class StaticMeshState;
+
+class StaticMeshMirror final : public GeometryRowMirror {
+public:
+    StaticMeshMirror(StaticMeshState &state, std::shared_ptr<MeshChunk> chunk, MeshRows rows)
+        : state_(state), chunk_(std::move(chunk)), rows_(std::move(rows)) {}
+    ~StaticMeshMirror() override;
+    StaticMeshMirror(const StaticMeshMirror &) = delete;
+    StaticMeshMirror &operator=(const StaticMeshMirror &) = delete;
+
+    program::ProgramIndexedDraw draw(const GeometrySection &section) const override {
+        GeometrySection placed = section;
+        placed.first_index += static_cast<u32>(rows_.first_index);
+        program::ProgramIndexedDraw draw = indexedDraw(chunk_->columns.indices, placed);
+        draw.base_vertex = static_cast<i32>(rows_.first_corner);
+        return draw;
+    }
+
+    Result<const SealedSet *, std::string> geometrySet(const RenderProxy &proxy, GeometryPassContext &) override {
+        return sharedGeometrySet(proxy, chunk_->set);
+    }
+
+    Result<u64, std::string> write(const Geometry &geometry) override {
+        return writeRows(chunk_->columns, rows_, geometry, false);
+    }
+
+    /// Writes all of `geometry`, the row's first contents.
+    Result<u64, std::string> upload(const Geometry &geometry) {
+        return writeRows(chunk_->columns, rows_, geometry, true);
+    }
+
+    Result<Unit, std::string> validate(LiveSets &geometry_sets) const override {
+        if (chunk_ == nullptr || !chunk_->columns.valid() || chunk_->set == nullptr ||
+            rows_.first_corner + rows_.corners > chunk_->columns.corners ||
+            rows_.first_index + rows_.indices > chunk_->columns.indices->byteSize() / sizeof(u32)) {
+            return Err(std::string("static mesh mirror lies outside its chunk"));
+        }
+        geometry_sets.insert(chunk_->set.get());
+        return Ok(unit);
+    }
+
+private:
+    StaticMeshState &state_;
+    std::shared_ptr<MeshChunk> chunk_;
+    MeshRows rows_;
 };
 
 class StaticMeshState final : public GeometryKindState {
 public:
     Result<std::unique_ptr<GeometryRowMirror>, std::string> mirror(const Geometry &geometry,
                                                                    GeometryPassContext &context) override {
-        auto pipeline = context.depthPipeline(geometry.kind);
+        const u64 corners = geometryMesh(geometry)->cornerPoints().size();
+        const u64 indices = meshIndices(geometry).size();
+        auto placed = place(corners, indices, context);
+        if (!placed) {
+            return Err(std::move(placed).unwrap_err());
+        }
+        auto [chunk, rows] = std::move(placed).unwrap();
+        // The mirror releases its rows if the upload fails.
+        auto mirrored = std::make_unique<StaticMeshMirror>(*this, std::move(chunk), std::move(rows));
+        auto written = mirrored->upload(geometry);
+        if (!written) {
+            return Err(std::move(written).unwrap_err());
+        }
+        return Ok<std::unique_ptr<GeometryRowMirror>>(std::move(mirrored));
+    }
+
+    void release(const std::shared_ptr<MeshChunk> &chunk, const MeshRows &rows) {
+        chunk->corners.release(rows.first_corner, rows.corners);
+        chunk->indices.release(rows.first_index, rows.indices);
+        // An empty chunk other than the last goes with its last mirror; the sets of recordings keep its buffers.
+        if (chunk->corners.empty() && chunk->indices.empty() && chunks_.size() > 1) {
+            chunks_.erase(std::remove(chunks_.begin(), chunks_.end(), chunk), chunks_.end());
+        }
+    }
+
+    Result<Unit, std::string> validate(LiveSets &geometry_sets) const override {
+        for (const std::shared_ptr<MeshChunk> &chunk : chunks_) {
+            if (chunk == nullptr || !chunk->columns.valid() || chunk->set == nullptr) {
+                return Err(std::string("static mesh chunk has no columns or geometry set"));
+            }
+            for (auto valid : {chunk->corners.validate(), chunk->indices.validate()}) {
+                if (!valid) {
+                    return valid;
+                }
+            }
+            geometry_sets.insert(chunk->set.get());
+        }
+        return Ok(unit);
+    }
+
+private:
+    static constexpr u64 min_chunk_rows = u64{1} << 16U;
+    static constexpr u64 max_chunk_rows = u64{1} << 20U;
+
+    /// Rows for a mesh of `corners` corners and `indices` indices in the first chunk with room for both.
+    Result<std::pair<std::shared_ptr<MeshChunk>, MeshRows>, std::string> place(u64 corners, u64 indices,
+                                                                               GeometryPassContext &context) {
+        for (const std::shared_ptr<MeshChunk> &chunk : chunks_) {
+            const Option<u64> first_corner = chunk->corners.allocate(corners);
+            if (!first_corner) {
+                continue;
+            }
+            const Option<u64> first_index = chunk->indices.allocate(indices);
+            if (!first_index) {
+                chunk->corners.release(*first_corner, corners);
+                continue;
+            }
+            MeshRows rows;
+            rows.first_corner = *first_corner;
+            rows.corners = corners;
+            rows.first_index = *first_index;
+            rows.indices = indices;
+            return Ok(std::make_pair(chunk, std::move(rows)));
+        }
+        auto opened = openChunk(std::max({next_chunk_rows_, corners, indices}), context);
+        if (!opened) {
+            return Err(std::move(opened).unwrap_err());
+        }
+        next_chunk_rows_ = std::min(next_chunk_rows_ * 2, max_chunk_rows);
+        chunks_.push_back(std::move(opened).unwrap());
+        return place(corners, indices, context);
+    }
+
+    static Result<std::shared_ptr<MeshChunk>, std::string> openChunk(u64 rows, GeometryPassContext &context) {
+        auto pipeline = context.depthPipeline(staticMeshKind());
         if (!pipeline) {
             return Err(std::move(pipeline).unwrap_err());
         }
-        auto buffers = MeshBuffers::create(geometry);
-        if (!buffers) {
-            return Err(std::move(buffers).unwrap_err());
+        MeshBuffers columns;
+        columns.corners = rows;
+        auto position = DeviceBuffer::create(rows * sizeof(Eigen::Vector3f), vertex_buffer_usage);
+        auto normal = DeviceBuffer::create(rows * sizeof(Eigen::Vector3f), vertex_buffer_usage);
+        auto tangent = DeviceBuffer::create(rows * sizeof(Eigen::Vector4f), vertex_buffer_usage);
+        auto uv0 = DeviceBuffer::create(rows * sizeof(Eigen::Vector2f), vertex_buffer_usage);
+        auto color0 = DeviceBuffer::create(rows * sizeof(Eigen::Vector4f), vertex_buffer_usage);
+        auto indices = DeviceBuffer::create(rows * sizeof(u32), VERNON_HAL_BUFFER_INDEX);
+        for (auto *created : {&position, &normal, &tangent, &uv0, &color0, &indices}) {
+            if (!*created) {
+                return Err(std::move(*created).unwrap_err());
+            }
         }
+        columns.position = std::move(position).unwrap();
+        columns.normal = std::move(normal).unwrap();
+        columns.tangent = std::move(tangent).unwrap();
+        columns.uv0 = std::move(uv0).unwrap();
+        columns.color0 = std::move(color0).unwrap();
+        columns.indices = std::move(indices).unwrap();
         program::ProgramBindingSet set(pipeline.unwrap()->program);
-        auto bound = buffers.unwrap().bind(set, "", mesh_geometry_group);
+        auto bound = columns.bind(set, "", mesh_geometry_group);
         if (!bound) {
             return Err(std::move(bound).unwrap_err());
         }
@@ -138,10 +418,16 @@ public:
         if (!sealed) {
             return Err(std::move(sealed).unwrap_err());
         }
-        return Ok<std::unique_ptr<GeometryRowMirror>>(
-            std::make_unique<StaticMeshMirror>(std::move(buffers).unwrap(), std::move(sealed).unwrap()));
+        return Ok(std::make_shared<MeshChunk>(
+            MeshChunk{std::move(columns), std::move(sealed).unwrap(), RangeAllocator(rows), RangeAllocator(rows)}));
     }
+
+    // The chunks with room for meshes, the last opened last.
+    std::vector<std::shared_ptr<MeshChunk>> chunks_;
+    u64 next_chunk_rows_{min_chunk_rows};
 };
+
+StaticMeshMirror::~StaticMeshMirror() { state_.release(chunk_, rows_); }
 
 /// A skinned row's mesh and the joint influences of its points, gathered to its corners like the positions.
 struct SkinnedBuffers {
@@ -369,64 +655,14 @@ public:
 Result<MeshBuffers, std::string> MeshBuffers::create(const Geometry &geometry) {
     const geometry::SurfaceMesh &mesh = *geometryMesh(geometry);
     const geometry::MeshAttributes &store = mesh.attributes();
-    auto buffers = fromRows(gather(mesh.positions(), mesh.cornerPoints()), store.get(attributes::normal).unwrap().get(),
-                            store.get(attributes::tangent).unwrap().get(), store.get(attributes::uv0).unwrap().get(),
-                            cornerColors(mesh), meshIndices(geometry));
-    if (buffers) {
-        buffers.unwrap().revisions = revisionsOf(store);
-    }
-    return buffers;
+    return fromRows(gather(mesh.positions(), mesh.cornerPoints()), store.get(attributes::normal).unwrap().get(),
+                    store.get(attributes::tangent).unwrap().get(), store.get(attributes::uv0).unwrap().get(),
+                    cornerColors(mesh), meshIndices(geometry));
 }
 
 Result<MeshBuffers, std::string> MeshBuffers::placeholder() {
     return fromRows({Eigen::Vector3f::Zero()}, {Eigen::Vector3f::UnitZ()}, {Eigen::Vector4f(1.0F, 0.0F, 0.0F, 1.0F)},
                     {Eigen::Vector2f::Zero()}, {Eigen::Vector4f::Ones()}, {0});
-}
-
-Result<u64, std::string> MeshBuffers::update(const Geometry &geometry) {
-    const geometry::SurfaceMesh &mesh = *geometryMesh(geometry);
-    const geometry::MeshAttributes &store = mesh.attributes();
-    u64 bytes = 0;
-    if (store.revision(attributes::position.name) != revisions[0]) {
-        const std::vector<Eigen::Vector3f> gathered = gather(mesh.positions(), mesh.cornerPoints());
-        auto written = position->write(gathered);
-        if (!written) {
-            return Err(std::move(written).unwrap_err());
-        }
-        bytes += gathered.size() * sizeof(Eigen::Vector3f);
-    }
-    for (auto written : {writeChanged(*normal, store, attributes::normal, revisions[1], bytes),
-                         writeChanged(*tangent, store, attributes::tangent, revisions[2], bytes),
-                         writeChanged(*uv0, store, attributes::uv0, revisions[3], bytes)}) {
-        if (!written) {
-            return Err(std::move(written).unwrap_err());
-        }
-    }
-    // A color0 the mesh gained is written whole, as no range log reaches revision 0; one it lost turns white.
-    if (store.revision(attributes::color0.name) != revisions[4]) {
-        Result<Unit, std::string> written = Ok(unit);
-        if (store.has(attributes::color0.name)) {
-            written = writeChanged(*color0, store, attributes::color0, revisions[4], bytes);
-        } else {
-            const std::vector<Eigen::Vector4f> white = cornerColors(mesh);
-            bytes += white.size() * sizeof(Eigen::Vector4f);
-            written = color0->write(white);
-        }
-        if (!written) {
-            return Err(std::move(written).unwrap_err());
-        }
-    }
-    const std::vector<u32> &written_indices = meshIndices(geometry);
-    if (written_indices != uploaded_indices) {
-        auto written = indices->write(written_indices);
-        if (!written) {
-            return Err(std::move(written).unwrap_err());
-        }
-        bytes += written_indices.size() * sizeof(u32);
-        uploaded_indices = written_indices;
-    }
-    revisions = revisionsOf(store);
-    return Ok(bytes);
 }
 
 Result<Unit, std::string> MeshBuffers::bind(program::ProgramBindingSet &bindings, const std::string &prefix,

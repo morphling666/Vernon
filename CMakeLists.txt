@@ -436,7 +436,8 @@ endif()
 include(cmake/IncludeProgram.cmake)
 
 # Cooked built-ins mirror assets/builtin/ under the build tree, the models in builtin_models/; createEngineAssetConfig()
-# mounts every root, and duplicate asset ids across them are rejected.
+# mounts every root, and duplicate asset ids across them are rejected. Vulkan builds cook each graphics Program a second
+# time under vulkan/; the Program provider loads the copy for the device's backend and skips the other.
 set(VERNON_COOKED_ASSET_DIR "${CMAKE_BINARY_DIR}/assets")
 set(VERNON_SHADER_LIBRARY "${CMAKE_SOURCE_DIR}/frontend/python/engine/render/shader")
 file(
@@ -460,11 +461,14 @@ foreach(
         "HighSkyAerialPerspective|atmosphere.py:aerial_perspective_asset|high/sky/aerial_perspective|430"
         "CompatibilitySkyAtmosphere|sky.py:atmosphere_atlas_sky_asset|compatibility/sky/atmosphere|330"
         "CompatibilitySkyAerialPerspective|atmosphere.py:aerial_perspective_atlas_asset|compatibility/sky/aerial_perspective|330"
+        "PostTemporal|post.py:temporal_asset|post/temporal|330"
+        "PostCopy|post.py:copy_asset|post/copy|330"
         "PostBloomDownsample|post.py:bloom_downsample_asset|post/bloom_downsample|330"
         "PostBloomUpsample|post.py:bloom_upsample_asset|post/bloom_upsample|330"
         "HighPostExposure|post.py:exposure_asset|high/post/exposure|430"
         "CompatibilityPostExposure|post.py:fixed_exposure_asset|compatibility/post/exposure|330"
         "PostDisplay|post.py:display_asset|post/display|330"
+        "HighInstanceCull|cull.py:high_instance_cull_asset|high/instance_cull|430"
         "EditorOutline|outline.py:outline_asset|editor/outline|330"
         "EditorDebugLines|debug.py:debug_lines_asset|editor/debug_lines|330"
         "EditorImGui|imgui.py:imgui_asset|editor/imgui|330")
@@ -509,7 +513,66 @@ foreach(
         DEPENDS
         ${VERNON_SHADER_LIBRARY_SOURCES})
     target_link_libraries(VCore PRIVATE VernonBuiltin${suffix})
+    if(VERNON_ENABLE_VULKAN_RUNTIME)
+        vernon_add_program_asset(
+            VernonBuiltinVulkan${suffix}
+            SOURCE
+            "${VERNON_SHADER_LIBRARY}/${declaration}"
+            TARGET
+            vulkan
+            OUTPUT_DIRECTORY
+            "${VERNON_COOKED_ASSET_DIR}/vulkan/builtin/shaders/${directory}"
+            PYTHON_PATH
+            "${CMAKE_SOURCE_DIR}/frontend/python"
+            DEPENDS
+            ${VERNON_SHADER_LIBRARY_SOURCES})
+        target_link_libraries(VCore PRIVATE VernonBuiltinVulkan${suffix})
+    endif()
+    if(VERNON_ENABLE_DIRECTX12_RUNTIME)
+        vernon_add_program_asset(
+            VernonBuiltinDirectX${suffix}
+            SOURCE
+            "${VERNON_SHADER_LIBRARY}/${declaration}"
+            TARGET
+            directx
+            OUTPUT_DIRECTORY
+            "${VERNON_COOKED_ASSET_DIR}/directx/builtin/shaders/${directory}"
+            PYTHON_PATH
+            "${CMAKE_SOURCE_DIR}/frontend/python"
+            DEPENDS
+            ${VERNON_SHADER_LIBRARY_SOURCES})
+        target_link_libraries(VCore PRIVATE VernonBuiltinDirectX${suffix})
+    endif()
+    if(VERNON_ENABLE_METAL_RUNTIME)
+        vernon_add_program_asset(
+            VernonBuiltinMetal${suffix}
+            SOURCE
+            "${VERNON_SHADER_LIBRARY}/${declaration}"
+            TARGET
+            metal
+            OUTPUT_DIRECTORY
+            "${VERNON_COOKED_ASSET_DIR}/metal/builtin/shaders/${directory}"
+            PYTHON_PATH
+            "${CMAKE_SOURCE_DIR}/frontend/python"
+            DEPENDS
+            ${VERNON_SHADER_LIBRARY_SOURCES})
+        target_link_libraries(VCore PRIVATE VernonBuiltinMetal${suffix})
+    endif()
 endforeach()
+# The scene passes' instance cull where the device has no compute shaders or device draw streams.
+vernon_add_program_asset(
+    VernonBuiltinInstanceCull
+    SOURCE
+    "${VERNON_SHADER_LIBRARY}/cull.py:instance_cull_asset"
+    TARGET
+    cpu
+    OUTPUT_DIRECTORY
+    "${VERNON_COOKED_ASSET_DIR}/builtin/programs/instance_cull"
+    PYTHON_PATH
+    "${CMAKE_SOURCE_DIR}/frontend/python"
+    DEPENDS
+    ${VERNON_SHADER_LIBRARY_SOURCES})
+target_link_libraries(VCore PRIVATE VernonBuiltinInstanceCull)
 include(cmake/VernonMaterialPrograms.cmake)
 vernon_add_material_programs(
     VernonBuiltinMaterialPrograms
@@ -520,6 +583,39 @@ vernon_add_material_programs(
     OUTPUT_DIRECTORY
     "${VERNON_COOKED_ASSET_DIR}/builtin")
 target_link_libraries(VCore PRIVATE VernonBuiltinMaterialPrograms)
+if(VERNON_ENABLE_VULKAN_RUNTIME)
+    vernon_add_material_programs(
+        VernonBuiltinVulkanMaterialPrograms
+        MATERIALS
+        "${CMAKE_SOURCE_DIR}/assets/builtin/materials"
+        TARGET
+        vulkan
+        OUTPUT_DIRECTORY
+        "${VERNON_COOKED_ASSET_DIR}/vulkan/builtin")
+    target_link_libraries(VCore PRIVATE VernonBuiltinVulkanMaterialPrograms)
+endif()
+if(VERNON_ENABLE_DIRECTX12_RUNTIME)
+    vernon_add_material_programs(
+        VernonBuiltinDirectXMaterialPrograms
+        MATERIALS
+        "${CMAKE_SOURCE_DIR}/assets/builtin/materials"
+        TARGET
+        directx
+        OUTPUT_DIRECTORY
+        "${VERNON_COOKED_ASSET_DIR}/directx/builtin")
+    target_link_libraries(VCore PRIVATE VernonBuiltinDirectXMaterialPrograms)
+endif()
+if(VERNON_ENABLE_METAL_RUNTIME)
+    vernon_add_material_programs(
+        VernonBuiltinMetalMaterialPrograms
+        MATERIALS
+        "${CMAKE_SOURCE_DIR}/assets/builtin/materials"
+        TARGET
+        metal
+        OUTPUT_DIRECTORY
+        "${VERNON_COOKED_ASSET_DIR}/metal/builtin")
+    target_link_libraries(VCore PRIVATE VernonBuiltinMetalMaterialPrograms)
+endif()
 include(cmake/VernonTextureAssets.cmake)
 vernon_add_texture_assets(
     VernonBuiltinTextures

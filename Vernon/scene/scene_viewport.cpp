@@ -24,6 +24,7 @@ SceneViewport::SceneViewport(world::World &world, render::TextureCubeMap sky)
 
 Result<std::unique_ptr<SceneViewport>, std::string>
 SceneViewport::create(world::World &world, std::array<u32, 2> extent, const std::string &sky,
+                      render::Antialiasing antialiasing,
                       std::vector<std::shared_ptr<render::FrameFeature>> extensions) {
     auto loaded = asset::AssetService::load<render::TextureCubeMap>(sky);
     if (!loaded) {
@@ -37,6 +38,7 @@ SceneViewport::create(world::World &world, std::array<u32, 2> extent, const std:
     render::FrameSettings settings;
     settings.extent = extent;
     settings.sky = render::SkyKind::CubeMap;
+    settings.antialiasing = antialiasing;
     settings.extensions = std::move(extensions);
     auto compiled = render::FrameGraph::compile(settings, viewport->tables_.renderScene(), viewport->tables_.geometry(),
                                                 viewport->tables_.materials());

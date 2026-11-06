@@ -33,7 +33,7 @@ TEST(FrameViewTest, PerspectiveMapsTheFrustumOntoTheClipCube) {
         EXPECT_NEAR(right.y(), 0.0F, 1e-6F) << depth;
     }
     const auto depthOf = [&](f32 depth) { return ndc(projection, -depth * Eigen::Vector3f::UnitZ()).z(); };
-    EXPECT_NEAR(depthOf(z_near), -1.0F, 1e-5F);
+    EXPECT_NEAR(depthOf(z_near), 0.0F, 1e-5F);
     EXPECT_NEAR(depthOf(z_far), 1.0F, 1e-4F);
     EXPECT_LT(depthOf(3.0F), depthOf(4.0F));
 }

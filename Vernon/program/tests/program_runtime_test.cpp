@@ -3,6 +3,7 @@
 #include "program/core/program_graph.h"
 #include "program/core/program_invocation.h"
 #include "program/core/program_provider.h"
+#include "program/core/program_schedule.h"
 
 #include <gtest/gtest.h>
 
@@ -20,6 +21,14 @@ struct AssetServiceGuard {
 
 std::string toString(VernonStringView value) {
     return value.data != nullptr ? std::string(value.data, value.size) : std::string{};
+}
+
+Result<Unit, std::string> callOnce(ProgramInvocation &invocation, ProgramSchedule &schedule) {
+    auto called = invocation.call(schedule);
+    if (!called) {
+        return Err(std::move(called).unwrap_err());
+    }
+    return called.unwrap().wait();
 }
 
 void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend backend) {
@@ -47,19 +56,20 @@ void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend 
     ASSERT_TRUE(bindings.bind("values", tensor));
     ASSERT_TRUE(bindings.bind("factor", 3.0F));
     ASSERT_FALSE(bindings.bind("unknown", tensor));
-    EXPECT_FALSE(hasProgramAutodiff(*executable.unwrap()));
+    auto schedule = ProgramSchedule::link(executable.unwrap());
+    ASSERT_TRUE(schedule) << schedule.unwrap_err();
 
     ProgramInvocation first(bindings);
     first.setComputeGrid(4);
-    auto invoked = first.invoke();
-    ASSERT_TRUE(invoked) << invoked.unwrap_err();
+    auto called = callOnce(first, *schedule.unwrap());
+    ASSERT_TRUE(called) << called.unwrap_err();
     EXPECT_EQ(values, (std::array<float, 4>{3.0F, 6.0F, 9.0F, 12.0F}));
 
     ASSERT_TRUE(bindings.update("factor", 2.0F));
     ProgramInvocation second(bindings);
     second.setComputeGrid(4);
-    invoked = second.invoke();
-    ASSERT_TRUE(invoked) << invoked.unwrap_err();
+    called = callOnce(second, *schedule.unwrap());
+    ASSERT_TRUE(called) << called.unwrap_err();
     EXPECT_EQ(values, (std::array<float, 4>{6.0F, 12.0F, 18.0F, 24.0F}));
 }
 
@@ -103,28 +113,22 @@ TEST(ProgramRuntimeTest, ResolvesTypeVariantsAndBindsStructValues) {
     const std::array<float, 2> double_plus_one{2.0F, 1.0F};
     EXPECT_FALSE(bindings.bindValue("operator.affine", double_plus_one.data(), sizeof(float)));
     ASSERT_TRUE(bindings.bindValue("operator.affine", double_plus_one.data(), sizeof(double_plus_one)));
+    auto scaled_schedule = ProgramSchedule::link(scaled.unwrap());
+    ASSERT_TRUE(scaled_schedule) << scaled_schedule.unwrap_err();
     ProgramInvocation first(bindings);
     first.setComputeGrid(3);
-    ASSERT_TRUE(first.invoke());
+    auto called = callOnce(first, *scaled_schedule.unwrap());
+    ASSERT_TRUE(called) << called.unwrap_err();
     EXPECT_EQ(values, (std::array<float, 3>{3.0F, 5.0F, 7.0F}));
 
     const std::array<float, 2> halve{0.5F, 0.0F};
     ASSERT_TRUE(bindings.updateValue("operator.affine", halve.data(), sizeof(halve)));
     EXPECT_FALSE(bindings.update("operator.affine", 1.0F));
-    const u64 reused_before_change = bindings.telemetry().unwrap().reuse_count;
     ProgramInvocation second(bindings);
     second.setComputeGrid(3);
-    ASSERT_TRUE(second.invoke());
+    called = callOnce(second, *scaled_schedule.unwrap());
+    ASSERT_TRUE(called) << called.unwrap_err();
     EXPECT_EQ(values, (std::array<float, 3>{1.5F, 2.5F, 3.5F}));
-    const u64 reused_after_change = bindings.telemetry().unwrap().reuse_count;
-
-    ASSERT_TRUE(bindings.updateValue("operator.affine", halve.data(), sizeof(halve)));
-    ProgramInvocation unchanged(bindings);
-    unchanged.setComputeGrid(3);
-    ASSERT_TRUE(unchanged.invoke());
-    EXPECT_EQ(values, (std::array<float, 3>{0.75F, 1.25F, 1.75F}));
-    EXPECT_GT(bindings.telemetry().unwrap().reuse_count - reused_after_change,
-              reused_after_change - reused_before_change);
     values = {1.5F, 2.5F, 3.5F};
 
     ProgramVariant clamped_variant;
@@ -137,9 +141,12 @@ TEST(ProgramRuntimeTest, ResolvesTypeVariantsAndBindsStructValues) {
                                       ProgramTensorView::host(values.data(), VERNON_DATA_F32, VERNON_ACCESS_READ_WRITE,
                                                               {3}, {sizeof(float)}, sizeof(values))));
     ASSERT_TRUE(clamped_bindings.bind("operator.limit", 2.0F));
+    auto clamped_schedule = ProgramSchedule::link(clamped.unwrap());
+    ASSERT_TRUE(clamped_schedule) << clamped_schedule.unwrap_err();
     ProgramInvocation third(clamped_bindings);
     third.setComputeGrid(3);
-    ASSERT_TRUE(third.invoke());
+    called = callOnce(third, *clamped_schedule.unwrap());
+    ASSERT_TRUE(called) << called.unwrap_err();
     EXPECT_EQ(values, (std::array<float, 3>{1.5F, 2.0F, 2.0F}));
 
     ProgramVariant unknown_variant;
@@ -162,7 +169,8 @@ TEST(ProgramRuntimeTest, RunsCpuProgramPullback) {
     ASSERT_TRUE(asset) << asset.unwrap_err();
     auto executable = asset.unwrap()->resolve();
     ASSERT_TRUE(executable) << executable.unwrap_err();
-    ASSERT_TRUE(hasProgramAutodiff(*executable.unwrap()));
+    auto schedule = ProgramVjpSchedule::link(executable.unwrap());
+    ASSERT_TRUE(schedule) << schedule.unwrap_err();
 
     float source = 3.0F;
     float output = 0.0F;
@@ -172,14 +180,10 @@ TEST(ProgramRuntimeTest, RunsCpuProgramPullback) {
     ASSERT_TRUE(bindings.bind("output", ProgramTensorView::host(&output, VERNON_DATA_F32, VERNON_ACCESS_WRITE, {1},
                                                                 {sizeof(float)}, sizeof(float))));
     ProgramInvocation invocation(bindings);
-    ProgramInvocationOptions options;
-    options.checkpoint_memory_budget = 1U << 20;
-    options.checkpoint_policy = "min_memory";
-    options.retain_program_pullback = true;
-    auto invocation_result = invocation.invoke(options);
-    ASSERT_TRUE(invocation_result) << invocation_result.unwrap_err();
-    auto pullback = invocation_result.unwrap().takePullback();
+    auto pullback = invocation.call(*schedule.unwrap());
     ASSERT_TRUE(pullback) << pullback.unwrap_err();
+    auto forward = pullback.unwrap().wait();
+    ASSERT_TRUE(forward) << forward.unwrap_err();
     EXPECT_FLOAT_EQ(output, 9.0F);
 
     float seed = 1.0F;
@@ -193,7 +197,7 @@ TEST(ProgramRuntimeTest, RunsCpuProgramPullback) {
     EXPECT_FLOAT_EQ(gradient, 6.0F);
 }
 
-TEST(ProgramRuntimeTest, ComposesProgramGraphAndRunsNodePullbacks) {
+TEST(ProgramRuntimeTest, ComposesProgramGraphAndRunsItsPullback) {
     asset::AssetServiceConfig config;
     config.addProvider<ProgramProvider>();
     ASSERT_TRUE(asset::AssetService::init(std::move(config)));
@@ -232,7 +236,6 @@ TEST(ProgramRuntimeTest, ComposesProgramGraphAndRunsNodePullbacks) {
 
     auto executable = graph.resolve();
     ASSERT_TRUE(executable) << executable.unwrap_err();
-    EXPECT_FALSE(hasProgramAutodiff(*executable.unwrap()));
 
     float input_value = 3.0F;
     float output_value = 0.0F;
@@ -241,32 +244,31 @@ TEST(ProgramRuntimeTest, ComposesProgramGraphAndRunsNodePullbacks) {
                                                                 {sizeof(float)}, sizeof(float))));
     ASSERT_TRUE(bindings.bind("output", ProgramTensorView::host(&output_value, VERNON_DATA_F32, VERNON_ACCESS_WRITE,
                                                                 {1}, {sizeof(float)}, sizeof(float))));
+    auto schedule = ProgramSchedule::link(executable.unwrap());
+    ASSERT_TRUE(schedule) << schedule.unwrap_err();
     ProgramInvocation invocation(bindings);
-    ProgramInvocationOptions options;
-    options.node_pullbacks = {first, second};
-    auto invoked = invocation.invoke(options);
-    ASSERT_TRUE(invoked) << invoked.unwrap_err();
+    auto called = callOnce(invocation, *schedule.unwrap());
+    ASSERT_TRUE(called) << called.unwrap_err();
+    EXPECT_FLOAT_EQ(output_value, 81.0F);
+
+    // The graph's pullback chains its nodes' backward graphs: d(x^4)/dx = 4 * 27 at x = 3.
+    output_value = 0.0F;
+    auto vjp = ProgramVjpSchedule::link(executable.unwrap());
+    ASSERT_TRUE(vjp) << vjp.unwrap_err();
+    auto pullback = invocation.call(*vjp.unwrap());
+    ASSERT_TRUE(pullback) << pullback.unwrap_err();
+    auto forward = pullback.unwrap().wait();
+    ASSERT_TRUE(forward) << forward.unwrap_err();
     EXPECT_FLOAT_EQ(output_value, 81.0F);
 
     float output_seed = 1.0F;
-    float intermediate_gradient = 0.0F;
-    auto second_pullback = invoked.unwrap().takeNodePullback(second);
-    ASSERT_TRUE(second_pullback) << second_pullback.unwrap_err();
-    ASSERT_TRUE(second_pullback.unwrap().apply(
-        {ProgramTensorView::host(&output_seed, VERNON_DATA_F32, VERNON_ACCESS_READ, {1}, {sizeof(float)},
-                                 sizeof(float))},
-        {ProgramTensorView::host(&intermediate_gradient, VERNON_DATA_F32, VERNON_ACCESS_WRITE, {1}, {sizeof(float)},
-                                 sizeof(float))}));
-    EXPECT_FLOAT_EQ(intermediate_gradient, 18.0F);
-
     float input_gradient = 0.0F;
-    auto first_pullback = invoked.unwrap().takeNodePullback(first);
-    ASSERT_TRUE(first_pullback) << first_pullback.unwrap_err();
-    ASSERT_TRUE(first_pullback.unwrap().apply(
-        {ProgramTensorView::host(&intermediate_gradient, VERNON_DATA_F32, VERNON_ACCESS_READ, {1}, {sizeof(float)},
-                                 sizeof(float))},
-        {ProgramTensorView::host(&input_gradient, VERNON_DATA_F32, VERNON_ACCESS_WRITE, {1}, {sizeof(float)},
-                                 sizeof(float))}));
+    auto applied =
+        pullback.unwrap().apply({ProgramTensorView::host(&output_seed, VERNON_DATA_F32, VERNON_ACCESS_READ, {1},
+                                                         {sizeof(float)}, sizeof(float))},
+                                {ProgramTensorView::host(&input_gradient, VERNON_DATA_F32, VERNON_ACCESS_WRITE, {1},
+                                                         {sizeof(float)}, sizeof(float))});
+    ASSERT_TRUE(applied) << applied.unwrap_err();
     EXPECT_FLOAT_EQ(input_gradient, 108.0F);
 }
 #endif

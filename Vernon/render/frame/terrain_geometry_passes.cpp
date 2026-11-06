@@ -26,7 +26,7 @@ struct TerrainGridBuffers {
         if (!coordinates) {
             return Err(std::move(coordinates).unwrap_err());
         }
-        auto indices = upload(grid.indices, VERNON_RHI_BUFFER_INDEX);
+        auto indices = upload(grid.indices, VERNON_HAL_BUFFER_INDEX);
         if (!indices) {
             return Err(std::move(indices).unwrap_err());
         }

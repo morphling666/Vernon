@@ -1,6 +1,6 @@
 #include "sampler_cache.h"
 
-#include "backends/rhi_error.h"
+#include "backends/hal_error.h"
 
 #include <algorithm>
 
@@ -15,17 +15,15 @@ Result<std::shared_ptr<DeviceSamplerHandle>, std::string> SamplerCache::acquire(
     if (!validSamplerDescriptor(sampler)) {
         return Err("Invalid sampler descriptor");
     }
-    const VernonRhiSamplerDescriptor descriptor = rhiSamplerDescriptor(sampler);
-    DeviceSamplerHandle handle{};
-    if (vernonRhiDeviceCreateSampler(device_, &descriptor, &handle) != VERNON_RHI_STATUS_OK) {
-        return Err(backend::rhiLastError(device_, "VernonRHI failed to create a sampler"));
+    const VernonHalSamplerDescriptor descriptor = halSamplerDescriptor(sampler);
+    DeviceSamplerHandle handle = nullptr;
+    if (vernonHalCreateSampler(device_, &descriptor, &handle) != VERNON_HAL_OK) {
+        return Err(backend::halLastError("VernonHal failed to create a sampler"));
     }
-    const VernonRhiDevice device = device_;
-    std::shared_ptr<DeviceSamplerHandle> owned(new DeviceSamplerHandle(handle),
-                                               [device](DeviceSamplerHandle *released) {
-                                                   vernonRhiDeviceDestroySampler(device, *released);
-                                                   delete released;
-                                               });
+    std::shared_ptr<DeviceSamplerHandle> owned(new DeviceSamplerHandle(handle), [](DeviceSamplerHandle *released) {
+        vernonHalDestroySampler(*released);
+        delete released;
+    });
     entries_.push_back({sampler, owned});
     return Ok(std::move(owned));
 }

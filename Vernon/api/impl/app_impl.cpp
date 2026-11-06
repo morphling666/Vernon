@@ -2,6 +2,7 @@
 #include "api/generated/vernon_engine_api_impl.h"
 #include "api/host_app.h"
 #include "api/host_system.h"
+#include "backends/backend.h"
 #include "utils/format.hpp"
 
 #include <chrono>
@@ -49,7 +50,31 @@ Result<Option<std::string>, std::string> option(std::string_view name) {
 
 } // namespace
 
-vh::Result<std::unique_ptr<Application>> application_create() { return std::make_unique<Application>(); }
+vh::Result<std::unique_ptr<Application>> application_create() {
+    // Read before the window opens, which creates the device.
+    if (const Option<std::string> device = commandLineOption("device")) {
+        backend::DevicePreference preference = backend::devicePreference();
+        if (*device == "opengl") {
+            preference.backend = backend::DeviceBackend::OpenGL;
+        } else if (*device == "opengl33") {
+            preference.backend = backend::DeviceBackend::OpenGL;
+            preference.max_version = backend::ApiVersion{3, 3};
+        } else if (*device == "vulkan") {
+            preference.backend = backend::DeviceBackend::Vulkan;
+        } else if (*device == "directx") {
+            preference.backend = backend::DeviceBackend::DirectX;
+        } else if (*device == "metal") {
+            preference.backend = backend::DeviceBackend::Metal;
+        } else {
+            return vh::fail(
+                utils::format("--device {} names no device; use opengl, opengl33, vulkan, directx or metal", *device));
+        }
+        backend::setDevicePreference(preference);
+    }
+    auto app = std::make_unique<Application>();
+    app->setFrameStats(static_cast<bool>(commandLineOption("frame-stats")));
+    return app;
+}
 
 vh::Status application_destroy(std::unique_ptr<Application> app) {
     app->schedule().clear();

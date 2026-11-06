@@ -10,8 +10,20 @@
 namespace vernon {
 
 std::vector<std::filesystem::path> engineBuiltinAssetRoots() {
-    return {vernon_base_dir + "assets/builtin/", std::string(VERNON_COOKED_ASSET_DIR) + "builtin/",
-            std::string(VERNON_COOKED_ASSET_DIR) + "builtin_models/"};
+    return {
+        vernon_base_dir + "assets/builtin/",
+        std::string(VERNON_COOKED_ASSET_DIR) + "builtin/",
+        std::string(VERNON_COOKED_ASSET_DIR) + "builtin_models/",
+#if defined(VERNON_HAS_VULKAN_RUNTIME)
+        std::string(VERNON_COOKED_ASSET_DIR) + "vulkan/builtin/",
+#endif
+#if defined(VERNON_HAS_DIRECTX12_RUNTIME)
+        std::string(VERNON_COOKED_ASSET_DIR) + "directx/builtin/",
+#endif
+#if defined(VERNON_HAS_METAL_RUNTIME)
+        std::string(VERNON_COOKED_ASSET_DIR) + "metal/builtin/",
+#endif
+    };
 }
 
 Result<asset::AssetServiceConfig, std::string> createEngineAssetConfig() {

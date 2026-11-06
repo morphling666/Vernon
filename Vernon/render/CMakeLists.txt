@@ -4,7 +4,7 @@ project(render)
 
 add_library(VernonRenderResource INTERFACE)
 target_include_directories(VernonRenderResource INTERFACE ${CMAKE_SOURCE_DIR}/Vernon)
-target_link_libraries(VernonRenderResource INTERFACE Vernon::RHI)
+target_link_libraries(VernonRenderResource INTERFACE Vernon::Runtime)
 
 add_library(
     VernonRenderDevice STATIC

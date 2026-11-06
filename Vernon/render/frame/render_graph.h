@@ -40,7 +40,8 @@ struct FrameRelative {
 enum class TextureLifetime : u8 {
     /// Undefined when the frame begins, so a pass must write it before any pass reads it.
     Frame,
-    /// Zero when created and carried from frame to frame. It is never recreated, so its extent is fixed.
+    /// Zero when created and carried from frame to frame. A frame-relative one is created again at zero when the frame
+    /// resizes, so what it carries starts over.
     Persistent,
 };
 
@@ -126,6 +127,10 @@ struct RenderGraphTelemetry {
     Option<FramePassTelemetry> pass(std::string_view label) const;
 };
 
+/// The wall time the render graphs of the process have blocked so far waiting for the frame they invoke into to
+/// retire on the device, in nanoseconds. A frame's host cost is its duration less the waiting it adds.
+u64 frameRetireWaitNanoseconds();
+
 class RenderGraph;
 class RenderGraphBuilder;
 
@@ -139,6 +144,9 @@ public:
     PassBuilder &sampler(std::string parameter, const SamplerDescriptor3D &descriptor);
     /// Zero until `RenderGraph::setValue` sets it.
     PassBuilder &value(std::string parameter);
+    /// A Tensor bound to `initial` until `RenderGraph::setBuffer` replaces it. The Runtime orders the passes after a
+    /// dispatch behind the buffers it writes, but a pass does not otherwise order against another's buffers.
+    PassBuilder &buffer(std::string parameter, program::ProgramBufferBinding initial);
     /// Every parameter under `prefix`, which ends in '.'. Without a binder they must be values, which start at zero.
     PassBuilder &perDraw(std::string prefix, PlaceholderBinder binder = {});
     PassBuilder &color(const GraphColorAttachment &attachment);
@@ -197,11 +205,16 @@ public:
     conform(GraphPass pass, const std::shared_ptr<program::ProgramExecutable> &program) const;
     Result<Unit, std::string> setValue(GraphPass pass, const std::string &parameter, const void *data, usize byte_size);
     Result<Unit, std::string> setValue(GraphPass pass, const std::string &parameter, const std::vector<u8> &bytes);
+    Result<Unit, std::string> setBuffer(GraphPass pass, const std::string &parameter,
+                                        const program::ProgramBufferBinding &buffer);
     /// Replaces the draws of a recorded pass, which every later frame draws until the next `record`; required before
     /// the first frame. Runtime validates a recording once per `record`, so record only when the draws change.
     Result<Unit, std::string> record(GraphPass pass, program::ProgramGraphicsRecording recording);
     /// `ProgramRecording::setDraw` of the pass's recording: draws whose values alone change need no `record`.
     Result<Unit, std::string> setDraw(GraphPass pass, usize command, program::ProgramIndexedDraw draw);
+    /// `ProgramRecording::setInstanceCounts` of the pass's recording.
+    Result<Unit, std::string> setInstanceCounts(GraphPass pass, const VernonRuntimeProviderDrawRecord *records,
+                                                usize count);
     /// Required every frame for every imported texture.
     Result<Unit, std::string> provide(GraphTexture texture, const Texture2D &image);
     Result<Unit, std::string> provide(GraphTexture texture, const TextureCubeMap &image);

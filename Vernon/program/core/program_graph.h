@@ -6,7 +6,6 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 namespace vernon::program {
@@ -18,7 +17,6 @@ struct ProgramGraphState {
     SharedProgramRuntime runtime;
     VernonProgramGraph *handle{};
     std::vector<VernonProgramNodeId> nodes;
-    std::unordered_map<VernonProgramNodeId, std::shared_ptr<ProgramExecutable>> node_programs;
 };
 
 class ProgramNodeBinding {
@@ -43,8 +41,6 @@ public:
 
 private:
     friend class ProgramGraph;
-    friend class ProgramInvocation;
-    friend class ProgramInvocationResult;
     ProgramNode(std::shared_ptr<ProgramGraphState> owner, VernonProgramNodeId id);
 
     std::shared_ptr<ProgramGraphState> owner_;

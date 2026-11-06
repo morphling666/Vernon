@@ -4,7 +4,7 @@ Status: proposed, for review. Replaces per-object binding sets in
 `render/frame/scene_passes.cpp`; builds on VernonDSL
 `specs/program/graphics_storage_reads.md` (accepted),
 `specs/program/indirect_draws.md` (proposed) and
-`specs/runtime/stored_plans.md` (sections 4 and 11).
+`specs/runtime/architecture_v2.md` (sections 7 and 11).
 
 ## 1. Problem
 
@@ -63,6 +63,24 @@ One storage buffer holds an `ObjectConstants` row per render proxy slot
 - `validate()` checks that every live proxy's row is current: row capacity
   covers the largest live slot and no dirty slot remains after an upload.
 
+### 4.1 Static mesh chunks
+
+Static meshes share geometry chunks instead of owning buffers. A chunk has
+fixed-capacity corner columns (position, normal, tangent, uv0, color0) and an
+index column of the same row count, and one sealed geometry set. A mesh
+occupies a corner range and an index range placed first-fit by a
+`RangeAllocator`, which coalesces on release and has `validate()`; it draws
+with `base_vertex` at its first corner and `first_index` offset by its index
+base. Chunks never grow, so their sets stay valid: a mesh that fits nowhere
+opens a new chunk of 64K rows, doubling per chunk up to 1M (or the mesh's
+size), and an emptied chunk other than the last is dropped.
+
+Why: a linked pass table starts a new entry at every set bind (VernonDSL
+`architecture_v2.md` section 16.2), so one set per geometry made one entry
+per draw. With chunks, draws of different meshes in one chunk share an
+entry's host stream; PlanetWalker's scene passes went from about 22K table
+entries to about 1.7K, and the HAL call from 2.4 ms to 0.9 ms.
+
 ## 5. Instance lists
 
 Shaders reach their object through one indirection:
@@ -109,7 +127,7 @@ and one draw per shadow cascade.
 
 ## 7. Runtime: structure once, payload every frame
 
-A pass's recording is persistent (`stored_plans.md` section 4). Its
+A pass's recording is persistent (`architecture_v2.md` section 7). Its
 structure is the sequence of pipelines, sets and draws; a draw's
 `instance_count`, `first_instance` and the bytes of `instances` are payload.
 The visible set changing therefore edits payload only (`SetCommand` and a
@@ -145,6 +163,129 @@ path is needed, because per-draw data lives in tables.
    encoding: passes encode separate native command lists on workers (OpenGL
    stays single-threaded).
 
+Phases 2 and 3 run on the Vulkan high tier (architecture.md section 8.1),
+which VernonDSL `specs/performance.md` section 5 brings up on Windows and
+Linux; the compatibility tier keeps phase 2's direct instanced draws.
+
+## 8.1 Streaming as payload
+
+A walking `PlanetWalker` frame takes 36.8 ms against 15.2 ms standing, and
+80% of it is the Runtime planning, validating and hazard-checking the whole
+recording again (VernonDSL `reports/benchmarks/planet_walker_frame.md`).
+Tile selection and ground cover spawn and destroy world entities as the
+camera moves, so the sequence of state buckets changes every frame.
+Streaming therefore adds payload, not structure:
+
+- **Buckets are persistent.** A bucket (pipeline, material, geometry kind)
+  is created when its first proxy appears and kept, empty, while its pass
+  lives, so a tile leaving and returning does not change the structure.
+- **Streamed geometry shares buffers.** Tile patches, site meshes and kit
+  modules are sub-allocated in shared vertex and index buffers per vertex
+  layout, so a new tile adds GPU scene rows and index ranges, and a draw's
+  geometry binding is the shared buffer.
+- **Ground cover is generated on the GPU.** A compute Node scatters a leaf
+  tile's clumps from its layer weights and spawn fields into the instance
+  list, with the same SplitMix64 stream per finest cell as `PlanetActor`
+  uses on the CPU (design.md "Ground cover"), so the grass stays the same.
+  It needs 64-bit integers in kernels (VernonDSL `specs/performance.md`
+  section 4.6). Cover is then neither entities nor proxies, and walking
+  spawns none.
+
+What still changes structure (a new material, a new pipeline) records only
+its own pass again (VernonDSL `specs/runtime/architecture_v2.md`
+section 11), where a pass's draws are a draw stream of records checked when
+written, not a recording validated every frame.
+
+## 8.2 Phase 3: culling as one kernel
+
+One VernonDSL kernel, `instance_cull` (`frontend/python/engine/render/cull.py`),
+culls instances into the batches of section 6 on every backend. It is cooked
+for the CPU and for the GPU targets; a device with compute shaders and device
+draw streams (VernonDSL `architecture_v2.md` section 16.2) runs it as a
+dispatch in the frame's schedule, and any other device, OpenGL 3.3 among
+them, runs the CPU cook on the host's workers. Both write the same outputs,
+so the renderer has one culling path and the tiers differ only in where the
+outputs live.
+
+**Per frame on the CPU, O(visible proxies):**
+
+1. The proxy tree culls the proxies against the view and each cascade's
+   casters, as before, and fits the cascades' caster reach from the proxies'
+   world bounds. An instanced proxy's reach is its whole bounds, not its
+   visible instances', so the cascades' depth ranges may be a little longer
+   than a per-instance fit; the kernel's results never return to the CPU.
+2. Each visible proxy becomes an **item**: its first instance and count in
+   the instance tables, the mask of volumes that see it, its transform
+   relative to the camera in f32 and, per volume, its range of
+   memberships. A proxy of one instance is an item whose instance is
+   accepted without a test, since the proxy tree tested it. Items carry an
+   exclusive prefix of their instance counts.
+3. The volumes' planes go relative to the camera in f32, each plane's
+   distance loosened by the rounding the f64 to f32 conversion and the
+   transform can introduce, so a culled instance is never one the f64 test
+   keeps.
+4. The instance count of every batch's record is zeroed, and the kernel
+   runs over the items' instances.
+
+**The kernel**, one invocation per instance of the visible items: it finds its
+item by binary search over the prefix, places the instance's local bounds by
+the item's transform, and for each volume of the mask that the bounds
+intersect, for each membership of that volume, takes a slot with
+`atomic_add` on the batch record's instance count and writes the instance's
+row at the batch's offset plus that slot. Rows within a batch are therefore
+in no particular order; opaque, masked and shadow draws do not depend on it.
+
+**Persistent tables**, rebuilt with the batches or when a proxy's instances
+change: instance local bounds and instance rows by proxy, the memberships by
+proxy and volume (global batch indices), and each batch's row offset and
+record. The translucent pass keeps CPU culling, since its draws are sorted
+back to front every frame.
+
+**Outputs by tier:**
+
+| Tier | Records and counts | Rows |
+|---|---|---|
+| GPU (compute and device streams) | device buffers the passes draw as device streams | device buffer the instance sets bind |
+| CPU (no compute, OpenGL 3.3) | host memory the passes draw as host streams | host memory uploaded into the rows buffer |
+
+On the CPU tier only each batch's visible rows, the start of its range, are
+copied from the kernel's output; the rest of the range keeps an earlier
+frame's rows, which no draw reads. The upload is the runs that differ from
+what the buffer holds, in one write, with runs fewer than 256 rows apart
+merged. The rows are not sorted to make the runs shorter, even though slot
+order varies between frames: sorting the visible rows costs about 2 ms a
+frame on the PlanetWalker scene, far more than the upload it saves.
+
+A pass's structure is its batches, so it records only when they are
+rebuilt; a frame changes only record payload.
+
+**Batch keys and row placement.** A rebuild groups draws by a hashed key of
+their state (shadow tile, pipeline, sets, surface data, geometry buffers,
+index range, group), then sorts the groups by that key, which gives the order
+of section 6 without sorting every draw. Each opaque batch owns a range of
+its pass's rows. A rebuild keeps the range of every batch that survives and
+still fits: it stamps the ranges it keeps, frees the unstamped ones, then
+allocates the missing ones, and repacks the pass when its extent exceeds
+twice the rows held plus 1024. On the GPU tier an opaque pass uploads no
+rows; its rows are the cull kernel's shared rows buffer at the pass's base
+offset.
+
+**Telemetry.** On the GPU tier the drawn records and the instances the view
+culls live on the device. `FrameGraph::finish()` reads back the records and
+the item views once the device is idle, so draw counts and culled instances
+are exact after `finish()`, and a steady frame never reads them back.
+
+Rejected alternatives:
+
+- **Host C++ culling on the compatibility tier.** Two culling paths
+  diverge; the CPU cook of the same kernel is one source, and the CPU
+  runtime spreads it over workers already.
+- **Returning per-instance caster reach to the CPU.** It costs a readback
+  or a frame of latency for a slightly tighter cascade depth range.
+- **One invocation per (instance, volume) candidate.** Building the
+  candidate list is O(instances) on the CPU, which is the cost the kernel
+  removes.
+
 ## 9. Targets
 
 Measured with `--profile` on the Editor, `--no-vsync`:
@@ -155,6 +296,8 @@ Measured with `--profile` on the Editor, `--no-vsync`:
 | boxes1000, every box moving | not measured | dirty-row upload only; Execute unchanged |
 | 10000 draws with distinct materials | not measured | encode under 100 ns per draw, plus a benchmark in `VernonWorldBenchmark` |
 | cave + acrobot | baseline | no regression |
+| PlanetWalker standing (`--no-vsync`, 1280×720, `--frame-stats`) | 0.77 ms of CPU, GPU-bound | under 1 ms of CPU |
+| PlanetWalker `--walk` | 1.40 ms of CPU (worst 300-frame window 1.72 ms), GPU-bound | under 2 ms of CPU; no plan rebuild while walking |
 
 The comparison with UE5 is structural: like UE5, a static scene builds no
 draw commands per frame and merges identical draws. Phase 2 must show this

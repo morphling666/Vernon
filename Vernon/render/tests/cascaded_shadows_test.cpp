@@ -74,7 +74,7 @@ TEST(CascadedShadowsTest, EachCascadeContainsItsSliceAndTheBlendBandBeforeIt) {
     const Eigen::Matrix4d inverse = view.viewProjection().cast<f64>().inverse();
     const Eigen::Vector3d forward = fitted.view_forward.cast<f64>();
     const auto at_depth = [&](f64 x, f64 y, f64 depth) {
-        const Eigen::Vector4d near = inverse * Eigen::Vector4d(x, y, -1.0, 1.0);
+        const Eigen::Vector4d near = inverse * Eigen::Vector4d(x, y, 0.0, 1.0);
         const Eigen::Vector4d far = inverse * Eigen::Vector4d(x, y, 1.0, 1.0);
         const Eigen::Vector3d begin = near.head<3>() / near.w();
         const Eigen::Vector3d end = far.head<3>() / far.w();
@@ -92,7 +92,7 @@ TEST(CascadedShadowsTest, EachCascadeContainsItsSliceAndTheBlendBandBeforeIt) {
                     const Eigen::Vector4f clip = transform(cascade.caster, at_depth(x, y, depth));
                     EXPECT_LE(std::abs(clip.x()), 1.0F) << index;
                     EXPECT_LE(std::abs(clip.y()), 1.0F) << index;
-                    EXPECT_GE(clip.z(), -1.0F) << index;
+                    EXPECT_GE(clip.z(), 0.0F) << index;
                     EXPECT_LE(clip.z(), 1.0F) << index;
                 }
             }
@@ -170,7 +170,7 @@ TEST(CascadedShadowsTest, CastersTowardTheLightExtendTheNearPlaneUpToTheCasterDi
     const f64 furthest = original.radius + 20.0 + toward.cwiseAbs().dot(Eigen::Vector3d::Constant(0.5));
     EXPECT_NEAR(fitted.cascades[0].near, furthest, 1e-9);
     const ShadowCascade &extended = fitted.cascades[0];
-    EXPECT_NEAR(transform(extended.caster, original.center + (toward * extended.near)).z(), -1.0F, 1e-5F);
+    EXPECT_NEAR(transform(extended.caster, original.center + (toward * extended.near)).z(), 0.0F, 1e-5F);
     EXPECT_NEAR(transform(extended.caster, original.center - (toward * extended.radius)).z(), 1.0F, 1e-5F);
 
     const geometry::AxisAlignedBound3d far_above = bounds(original.radius + 80.0);

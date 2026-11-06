@@ -440,6 +440,13 @@ class WalkSystem:
     follow: FollowCamera
     flying: FlyingCamera
     is_flying: bool
+    # Walks forward, turning slowly, without input, so a run measures the
+    # frames walking costs.
+    walking: bool
+    # Walks forward turning at the full turn rate without input, so the
+    # camera swings behind the walker and a run measures the frames turning
+    # costs.
+    turning: bool
     selected_eye: Vector[f64, 3]
     selected_at: f64
 
@@ -486,10 +493,15 @@ class WalkSystem:
                     self.follow.look_pitch(),
                 )
                 self.is_flying = True
+        turn = self.axis(access, Key.right_arrow, Key.left_arrow)
+        if self.walking:
+            turn = 0.1
+        if self.turning:
+            turn = 1.0
         self.walker.update(
-            self.axis(access, Key.right_arrow, Key.left_arrow),
+            turn,
             input_key_pressed(access, self.view, Key.space),
-            self.held(access, Key.up_arrow),
+            self.walking or self.turning or self.held(access, Key.up_arrow),
             self.held(access, Key.left_shift)
             or self.held(access, Key.right_shift),
             step,
@@ -627,7 +639,9 @@ def main() -> None:
     repository or with --root naming it, until it closes, or for --frames
     frames, then captures the view's last frame to the image --capture names,
     if any. --lat, --lon and --alt are the anchor, --storage the terrain's
-    tiles, --flat walks the flat landscape, and --no-vsync draws unsynced."""
+    tiles, --flat walks the flat landscape, --no-vsync draws unsynced,
+    --walk walks without input, and --turn walks in a tight circle without
+    input."""
     app = Application.create()
     app.open_window("PlanetWalker", 1280, 720, not option_flag("no-vsync"))
     root = option_str("root", ".")
@@ -673,7 +687,12 @@ def main() -> None:
         "animation_library.glb"
     )
     # The window the world is viewed in keys its viewport input.
-    walk = WalkSystem(view="Visualizer", walker=Walker(model=model))
+    walk = WalkSystem(
+        view="Visualizer",
+        walker=Walker(model=model),
+        walking=option_flag("walk"),
+        turning=option_flag("turn"),
+    )
     walk.start(world, camera, viewport, terrain)
     app.add_system(world, walk)
     scene = SceneView(name="Visualizer", viewport=viewport, camera=camera)

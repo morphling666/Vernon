@@ -1,7 +1,7 @@
 #include "app/ui/ui_renderer.h"
 
 #include "asset/asset_service.h"
-#include "backends/rhi_error.h"
+#include "backends/hal_error.h"
 #include "backends/runtime.h"
 #include "program/core/program_asset.h"
 #include "render/frame/device_buffer.h"
@@ -28,7 +28,7 @@ constexpr const char *imgui_program = "pipelines/editor/imgui";
 constexpr const char *geometry_group = "geometry.";
 constexpr const char *image_parameter = "texture.image";
 constexpr const char *sampler_parameter = "texture.sampler";
-constexpr u32 vertex_usage = VERNON_RHI_BUFFER_STORAGE | VERNON_RHI_BUFFER_VERTEX;
+constexpr u32 vertex_usage = VERNON_HAL_BUFFER_STORAGE | VERNON_HAL_BUFFER_VERTEX;
 
 /// imgui.py's `UiGeometry` attributes, one dense buffer each.
 struct VertexColumn {
@@ -45,7 +45,7 @@ constexpr ImGuiBackendFlags renderer_flags = ImGuiBackendFlags_RendererHasVtxOff
 
 static_assert(sizeof(ImDrawIdx) == sizeof(u32), "imgui_config.h must make ImGui's indices 32-bit");
 
-using backend::rhiLastError;
+using backend::halLastError;
 
 /// The texture's resource address: unique while the texture lives, and every holder of a key also holds the resource.
 ImTextureID textureKey(const render::Texture2D &texture) {
@@ -79,7 +79,7 @@ class WindowSurface;
 } // namespace
 
 struct UiRenderer::State {
-    explicit State(VernonRhiDevice rhi_device) : device(rhi_device), surface_images(rhi_device), samplers(rhi_device) {}
+    explicit State(VernonHalDevice *hal_device) : device(hal_device), samplers(hal_device) {}
     State(const State &) = delete;
     State &operator=(const State &) = delete;
     ~State();
@@ -89,7 +89,7 @@ struct UiRenderer::State {
     Result<Unit, std::string> drawViewports();
     Result<Unit, std::string> drawViewport(const ImGuiViewport &viewport, WindowSurface &surface);
 
-    VernonRhiDevice device{};
+    VernonHalDevice *device{};
     SDL_GLContextState *device_context{};
     std::shared_ptr<program::ProgramExecutable> program;
     render::ImportedTextureStorage surface_images;
@@ -108,11 +108,11 @@ struct UiRenderer::State {
 
 namespace {
 
-/// One window's VernonRHI surface and the RenderGraph that draws ImGui into it.
+/// One window's VernonHal surface and the RenderGraph that draws ImGui into it.
 class WindowSurface {
 public:
     static Result<std::unique_ptr<WindowSurface>, std::string> create(UiRenderer::State &state, SDL_Window *window,
-                                                                      VernonRhiPresentMode present_mode);
+                                                                      VernonHalPresentMode present_mode);
     WindowSurface(const WindowSurface &) = delete;
     WindowSurface &operator=(const WindowSurface &) = delete;
     ~WindowSurface();
@@ -128,15 +128,14 @@ private:
         bool used{};
     };
 
-    WindowSurface(SDL_Window *window, SDL_GLContextState *context, VernonRhiDevice device,
-                  VernonRhiPresentMode present_mode)
-        : window_(window), context_(context), device_(device), present_mode_(present_mode) {}
+    WindowSurface(SDL_Window *window, SDL_GLContextState *context, VernonHalPresentMode present_mode)
+        : window_(window), context_(context), present_mode_(present_mode) {}
 
     Result<std::array<u32, 2>, std::string> windowExtent() const;
     Result<Unit, std::string> configure(std::array<u32, 2> extent);
-    Result<Option<VernonRhiSurfaceImage>, std::string> acquire();
+    Result<Option<VernonHalSurfaceImage>, std::string> acquire();
     Result<Unit, std::string> drawImage(UiRenderer::State &state, const ImDrawData &draw_data,
-                                        const VernonRhiSurfaceImage &acquired, UiRenderer::FrameReader &reader);
+                                        const VernonHalSurfaceImage &acquired, UiRenderer::FrameReader &reader);
     Result<Unit, std::string> drawAdopted(UiRenderer::State &state, const ImDrawData &draw_data,
                                           const render::Texture2D &image, UiRenderer::FrameReader &reader);
     Result<Unit, std::string> setProjection(const ImDrawData &draw_data);
@@ -153,9 +152,10 @@ private:
 
     SDL_Window *window_;
     SDL_GLContextState *context_;
-    VernonRhiDevice device_;
-    VernonRhiPresentMode present_mode_;
-    VernonRhiSurface surface_{static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
+    VernonHalPresentMode present_mode_;
+    VernonHalSurface *surface_{};
+    /// The view whose CAMetalLayer a Metal surface presents to; it outlives `surface_`.
+    SDL_MetalView metal_view_{};
     /// The configured image extent; zero until the first draw configures the surface.
     std::array<u32, 2> extent_{};
     std::unique_ptr<render::RenderGraph> graph_;
@@ -170,8 +170,8 @@ private:
 };
 
 Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRenderer::State &state, SDL_Window *window,
-                                                                          VernonRhiPresentMode present_mode) {
-    std::unique_ptr<WindowSurface> surface(new WindowSurface(window, state.device_context, state.device, present_mode));
+                                                                          VernonHalPresentMode present_mode) {
+    std::unique_ptr<WindowSurface> surface(new WindowSurface(window, state.device_context, present_mode));
     VernonOpenGLSurfaceCallbacks callbacks{};
     callbacks.struct_size = sizeof(callbacks);
     callbacks.user_data = surface.get();
@@ -179,13 +179,28 @@ Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRend
     callbacks.swap_interval = swapInterval;
     callbacks.swap_buffers = swapBuffers;
     callbacks.drawable_size = drawableSize;
-    VernonRhiSurfaceDescriptor descriptor{};
+    VernonHalSurfaceDescriptor descriptor{};
     descriptor.struct_size = sizeof(descriptor);
-    descriptor.backend = VERNON_RHI_BACKEND_OPENGL;
-    descriptor.native.opengl = &callbacks;
-    if (vernonRhiDeviceCreateSurface(state.device, &descriptor, &surface->surface_) != VERNON_RHI_STATUS_OK) {
-        surface->surface_.index = static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX);
-        return Err(rhiLastError(state.device, "Failed to create a window surface"));
+    if (state.device_context != nullptr) {
+        descriptor.native.opengl = &callbacks;
+    } else {
+#if defined(__APPLE__)
+        surface->metal_view_ = SDL_Metal_CreateView(window);
+        if (surface->metal_view_ == nullptr) {
+            return Err(std::string("Failed to create a Metal view: ") + SDL_GetError());
+        }
+        descriptor.native.metal_layer = SDL_Metal_GetLayer(surface->metal_view_);
+#else
+        descriptor.native.win32_window =
+            SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+        if (descriptor.native.win32_window == nullptr) {
+            return Err("A device-owned window surface needs a Win32 window");
+        }
+#endif
+    }
+    if (vernonHalCreateSurface(state.device, &descriptor, &surface->surface_) != VERNON_HAL_OK) {
+        surface->surface_ = nullptr;
+        return Err(halLastError("Failed to create a window surface"));
     }
 
     // Every draw binds its own geometry and texture sets over these.
@@ -245,9 +260,11 @@ WindowSurface::~WindowSurface() {
             VERNON_PANIC("An ImGui frame failed on the device: {}", finished.unwrap_err());
         }
     }
-    if (surface_.index != VERNON_RHI_INVALID_HANDLE_INDEX &&
-        vernonRhiDeviceDestroySurface(device_, surface_) != VERNON_RHI_STATUS_OK) {
-        VERNON_PANIC("Failed to destroy a window surface: {}", rhiLastError(device_, "unknown error"));
+    if (surface_ != nullptr && vernonHalDestroySurface(surface_) != VERNON_HAL_OK) {
+        VERNON_PANIC("Failed to destroy a window surface: {}", halLastError("unknown error"));
+    }
+    if (metal_view_ != nullptr) {
+        SDL_Metal_DestroyView(metal_view_);
     }
 }
 
@@ -261,16 +278,16 @@ Result<std::array<u32, 2>, std::string> WindowSurface::windowExtent() const {
 }
 
 Result<Unit, std::string> WindowSurface::configure(std::array<u32, 2> extent) {
-    VernonRhiSurfaceConfiguration configuration{};
+    VernonHalSurfaceConfiguration configuration{};
     configuration.struct_size = sizeof(configuration);
-    configuration.format = VERNON_RHI_FORMAT_RGBA8_UNORM;
-    configuration.usage = VERNON_RHI_IMAGE_COLOR_ATTACHMENT | VERNON_RHI_IMAGE_TRANSFER_SOURCE;
+    configuration.format = VERNON_TEXTURE_RGBA8_UNORM;
+    configuration.usage = VERNON_IMAGE_COLOR_ATTACHMENT | VERNON_IMAGE_TRANSFER_SOURCE;
     configuration.width = extent[0];
     configuration.height = extent[1];
     configuration.present_mode = present_mode_;
     configuration.image_count = surface_image_count;
-    if (vernonRhiSurfaceConfigure(device_, surface_, &configuration) != VERNON_RHI_STATUS_OK) {
-        return Err(rhiLastError(device_, "Failed to configure a window surface"));
+    if (vernonHalSurfaceConfigure(surface_, &configuration) != VERNON_HAL_OK) {
+        return Err(halLastError("Failed to configure a window surface"));
     }
     auto resized = graph_->resize(extent);
     if (!resized) {
@@ -280,7 +297,7 @@ Result<Unit, std::string> WindowSurface::configure(std::array<u32, 2> extent) {
     return Ok(unit);
 }
 
-Result<Option<VernonRhiSurfaceImage>, std::string> WindowSurface::acquire() {
+Result<Option<VernonHalSurfaceImage>, std::string> WindowSurface::acquire() {
     // A window resized between the size query and the acquire reports out of date; the second attempt reconfigures,
     // at its new size if it has one.
     for (u32 attempt = 0; attempt < 2; ++attempt) {
@@ -289,7 +306,7 @@ Result<Option<VernonRhiSurfaceImage>, std::string> WindowSurface::acquire() {
             return Err(std::move(extent).unwrap_err());
         }
         if (extent.unwrap()[0] == 0 || extent.unwrap()[1] == 0) {
-            return Ok(Option<VernonRhiSurfaceImage>(none));
+            return Ok(Option<VernonHalSurfaceImage>(none));
         }
         if (extent.unwrap() != extent_) {
             auto configured = configure(extent.unwrap());
@@ -297,14 +314,13 @@ Result<Option<VernonRhiSurfaceImage>, std::string> WindowSurface::acquire() {
                 return Err(std::move(configured).unwrap_err());
             }
         }
-        VernonRhiSurfaceImage image{};
-        image.struct_size = sizeof(image);
-        const VernonRhiStatus status = vernonRhiSurfaceAcquireImage(device_, surface_, &image);
-        if (status == VERNON_RHI_STATUS_OK) {
-            return Ok(Option<VernonRhiSurfaceImage>(image));
+        VernonHalSurfaceImage image{};
+        const VernonHalStatus status = vernonHalSurfaceAcquire(surface_, &image);
+        if (status == VERNON_HAL_OK) {
+            return Ok(Option<VernonHalSurfaceImage>(image));
         }
-        if (status != VERNON_RHI_STATUS_SURFACE_OUT_OF_DATE) {
-            return Err(rhiLastError(device_, "Failed to acquire a window surface image"));
+        if (status != VERNON_HAL_SURFACE_OUT_OF_DATE) {
+            return Err(halLastError("Failed to acquire a window surface image"));
         }
         extent_ = {};
     }
@@ -325,18 +341,18 @@ Result<Unit, std::string> WindowSurface::draw(UiRenderer::State &state, const Im
     }
     auto drawn = drawImage(state, draw_data, *acquired.unwrap(), reader);
     // Present releases the image even when drawing failed, so the surface can still be configured and destroyed.
-    const VernonRhiStatus presented = vernonRhiSurfacePresent(device_, surface_);
+    const VernonHalStatus presented = vernonHalSurfacePresent(surface_);
     if (!drawn) {
         return drawn;
     }
-    if (presented != VERNON_RHI_STATUS_OK) {
-        return Err(rhiLastError(device_, "Failed to present a window surface"));
+    if (presented != VERNON_HAL_OK) {
+        return Err(halLastError("Failed to present a window surface"));
     }
     return Ok(unit);
 }
 
 Result<Unit, std::string> WindowSurface::drawImage(UiRenderer::State &state, const ImDrawData &draw_data,
-                                                   const VernonRhiSurfaceImage &acquired,
+                                                   const VernonHalSurfaceImage &acquired,
                                                    UiRenderer::FrameReader &reader) {
     render::TextureDescriptor<2> descriptor;
     descriptor.size = extent_;
@@ -431,7 +447,7 @@ Result<program::ProgramGraphicsRecording, std::string> WindowSurface::record(UiR
             return Err(std::move(bound).unwrap_err());
         }
     }
-    auto streamed = stream(index_buffer_, indices, VERNON_RHI_BUFFER_INDEX);
+    auto streamed = stream(index_buffer_, indices, VERNON_HAL_BUFFER_INDEX);
     if (!streamed) {
         return Err(std::move(streamed).unwrap_err());
     }
@@ -458,7 +474,7 @@ Result<program::ProgramGraphicsRecording, std::string> WindowSurface::record(UiR
                 if (command.UserCallback == ImDrawCallback_ResetRenderState) {
                     continue;
                 }
-                return Err("ImGui draw callbacks are not supported by the VernonRHI UI renderer");
+                return Err("ImGui draw callbacks are not supported by the VernonHal UI renderer");
             }
             const auto clip = [](f32 value, f32 offset, f32 factor, u32 limit) {
                 return static_cast<u32>(std::clamp((value - offset) * factor, 0.0F, static_cast<f32>(limit)));
@@ -541,7 +557,7 @@ void WindowSurface::makeCurrent(void *user_data) {
     SDL_GL_MakeCurrent(surface->window_, surface->context_);
 }
 
-// SDL sets the interval of the current context, which is this surface's: the RHI makes it current first.
+// SDL sets the interval of the current context, which is this surface's: the HAL makes it current first.
 void WindowSurface::swapInterval(void * /*user_data*/, i32 interval) { SDL_GL_SetSwapInterval(interval); }
 
 void WindowSurface::swapBuffers(void *user_data) {
@@ -566,7 +582,7 @@ UiRenderer::State &installedState() {
 void createWindow(ImGuiViewport *viewport) {
     SDL_Window *window =
         SDL_GetWindowFromID(static_cast<SDL_WindowID>(reinterpret_cast<std::intptr_t>(viewport->PlatformHandle)));
-    auto surface = WindowSurface::create(installedState(), window, VERNON_RHI_PRESENT_IMMEDIATE);
+    auto surface = WindowSurface::create(installedState(), window, VERNON_HAL_PRESENT_IMMEDIATE);
     if (!surface) {
         VERNON_PANIC("Failed to create an ImGui viewport's surface: {}", surface.unwrap_err());
     }
@@ -705,7 +721,7 @@ Result<std::unique_ptr<UiRenderer>, std::string> UiRenderer::install(SDL_Window 
     if (io.BackendRendererUserData != nullptr) {
         return Err("The current ImGui context already has a renderer");
     }
-    auto state = std::make_unique<State>(backend::Runtime::rhiDevice());
+    auto state = std::make_unique<State>(backend::Runtime::halDevice());
     state->device_context = device_context;
     auto asset = asset::AssetService::load<program::ProgramAsset>(imgui_program);
     if (!asset) {
@@ -736,14 +752,14 @@ Result<std::unique_ptr<UiRenderer>, std::string> UiRenderer::install(SDL_Window 
         return Err(std::move(created).unwrap_err());
     }
     auto main =
-        WindowSurface::create(*state, main_window, vsync ? VERNON_RHI_PRESENT_FIFO : VERNON_RHI_PRESENT_IMMEDIATE);
+        WindowSurface::create(*state, main_window, vsync ? VERNON_HAL_PRESENT_FIFO : VERNON_HAL_PRESENT_IMMEDIATE);
     if (!main) {
         return Err(std::move(main).unwrap_err());
     }
     state->main = std::move(main).unwrap();
 
     io.BackendRendererUserData = state.get();
-    io.BackendRendererName = "vernon_rhi";
+    io.BackendRendererName = "vernon_hal";
     io.BackendFlags |= renderer_flags;
     ImGuiPlatformIO &platform_io = ImGui::GetPlatformIO();
     platform_io.Renderer_CreateWindow = createWindow;

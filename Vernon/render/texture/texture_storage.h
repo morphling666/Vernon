@@ -6,7 +6,7 @@
 #include "utils/result.hpp"
 #include "utils/types.h"
 
-#include <VernonRHI.h>
+#include <VernonHal.h>
 
 #include <algorithm>
 #include <array>
@@ -18,15 +18,9 @@
 
 namespace vernon::render {
 
-using DeviceTextureHandle = VernonRhiImage;
-using DeviceTextureViewHandle = VernonRhiImageView;
-using DeviceSamplerHandle = VernonRhiSampler;
-
-inline bool operator==(DeviceTextureHandle lhs, DeviceTextureHandle rhs) {
-    return lhs.index == rhs.index && lhs.generation == rhs.generation;
-}
-
-inline bool operator!=(DeviceTextureHandle lhs, DeviceTextureHandle rhs) { return !(lhs == rhs); }
+using DeviceTextureHandle = VernonHalImage *;
+using DeviceTextureViewHandle = VernonHalImageView *;
+using DeviceSamplerHandle = VernonHalSampler *;
 
 enum class TextureDimension : u8 { Texture2D, Texture3D, Cube, Texture2DArray, CubeArray, Count };
 enum class TextureCubeFace : u8 { PositiveX, NegativeX, PositiveY, NegativeY, PositiveZ, NegativeZ, Count };
@@ -112,14 +106,14 @@ constexpr bool isDepthTextureFormat(TextureFormat format) {
     return format == TextureFormat::D32Float || format == TextureFormat::D32FloatS8UInt;
 }
 
-constexpr u32 textureRhiAspect(TextureAspect aspect) {
+constexpr u32 textureHalAspect(TextureAspect aspect) {
     u32 result = 0;
     if ((static_cast<u8>(aspect) & static_cast<u8>(TextureAspect::Color)) != 0)
-        result |= VERNON_RHI_IMAGE_ASPECT_COLOR;
+        result |= VERNON_IMAGE_ASPECT_COLOR;
     if ((static_cast<u8>(aspect) & static_cast<u8>(TextureAspect::Depth)) != 0)
-        result |= VERNON_RHI_IMAGE_ASPECT_DEPTH;
+        result |= VERNON_IMAGE_ASPECT_DEPTH;
     if ((static_cast<u8>(aspect) & static_cast<u8>(TextureAspect::Stencil)) != 0)
-        result |= VERNON_RHI_IMAGE_ASPECT_STENCIL;
+        result |= VERNON_IMAGE_ASPECT_STENCIL;
     return result;
 }
 
@@ -129,153 +123,143 @@ constexpr TextureAspect textureAspects(TextureFormat format) {
                                                      : TextureAspect::Color;
 }
 
-constexpr VernonRhiFormat textureRhiFormat(TextureFormat format) {
+/// None for TextureFormat::Count.
+constexpr Option<VernonTextureFormat> textureHalFormat(TextureFormat format) {
     switch (format) {
     case TextureFormat::R8UNorm:
-        return VERNON_RHI_FORMAT_R8_UNORM;
+        return VERNON_TEXTURE_R8_UNORM;
     case TextureFormat::RG8UNorm:
-        return VERNON_RHI_FORMAT_RG8_UNORM;
+        return VERNON_TEXTURE_RG8_UNORM;
     case TextureFormat::RGBA8UNorm:
-        return VERNON_RHI_FORMAT_RGBA8_UNORM;
+        return VERNON_TEXTURE_RGBA8_UNORM;
     case TextureFormat::RGBA8SRGB:
-        return VERNON_RHI_FORMAT_RGBA8_SRGB;
+        return VERNON_TEXTURE_RGBA8_SRGB;
     case TextureFormat::R16Float:
-        return VERNON_RHI_FORMAT_R16_FLOAT;
+        return VERNON_TEXTURE_R16_FLOAT;
     case TextureFormat::RGBA16Float:
-        return VERNON_RHI_FORMAT_RGBA16_FLOAT;
+        return VERNON_TEXTURE_RGBA16_FLOAT;
     case TextureFormat::R32Float:
-        return VERNON_RHI_FORMAT_R32_FLOAT;
+        return VERNON_TEXTURE_R32_FLOAT;
     case TextureFormat::RGBA32Float:
-        return VERNON_RHI_FORMAT_RGBA32_FLOAT;
+        return VERNON_TEXTURE_RGBA32_FLOAT;
     case TextureFormat::D32Float:
-        return VERNON_RHI_FORMAT_D32_FLOAT;
+        return VERNON_TEXTURE_D32_FLOAT;
     case TextureFormat::RGB8UNorm:
-        return VERNON_RHI_FORMAT_RGB8_UNORM;
+        return VERNON_TEXTURE_RGB8_UNORM;
     case TextureFormat::RG32Float:
-        return VERNON_RHI_FORMAT_RG32_FLOAT;
+        return VERNON_TEXTURE_RG32_FLOAT;
     case TextureFormat::RGB32Float:
-        return VERNON_RHI_FORMAT_RGB32_FLOAT;
+        return VERNON_TEXTURE_RGB32_FLOAT;
     case TextureFormat::R11G11B10Float:
-        return VERNON_RHI_FORMAT_R11G11B10_FLOAT;
+        return VERNON_TEXTURE_R11G11B10_FLOAT;
     case TextureFormat::D32FloatS8UInt:
-        return VERNON_RHI_FORMAT_D32_FLOAT_S8_UINT;
+        return VERNON_TEXTURE_D32_FLOAT_S8_UINT;
     case TextureFormat::R32UInt:
-        return VERNON_RHI_FORMAT_R32_UINT;
+        return VERNON_TEXTURE_R32_UINT;
     case TextureFormat::Count:
-        return VERNON_RHI_FORMAT_UNDEFINED;
+        break;
     }
-    return VERNON_RHI_FORMAT_UNDEFINED;
+    return none;
 }
 
-constexpr VernonRhiImageDimension textureRhiDimension(TextureDimension dimension) {
+/// None for TextureDimension::Count.
+constexpr Option<VernonTextureDimension> textureHalDimension(TextureDimension dimension) {
     switch (dimension) {
     case TextureDimension::Texture2D:
-        return VERNON_RHI_IMAGE_2D;
+        return VERNON_TEXTURE_2D;
     case TextureDimension::Texture3D:
-        return VERNON_RHI_IMAGE_3D;
+        return VERNON_TEXTURE_3D;
     case TextureDimension::Cube:
-        return VERNON_RHI_IMAGE_CUBE;
+        return VERNON_TEXTURE_CUBE;
     case TextureDimension::Texture2DArray:
-        return VERNON_RHI_IMAGE_2D_ARRAY;
+        return VERNON_TEXTURE_2D_ARRAY;
     case TextureDimension::CubeArray:
-        return VERNON_RHI_IMAGE_CUBE_ARRAY;
+        return VERNON_TEXTURE_CUBE_ARRAY;
     case TextureDimension::Count:
         break;
     }
-    return VERNON_RHI_IMAGE_2D;
+    return none;
 }
 
 constexpr bool cubeTextureDimension(TextureDimension dimension) {
     return dimension == TextureDimension::Cube || dimension == TextureDimension::CubeArray;
 }
 
-constexpr VernonRhiImageDataFormat textureRhiDataFormat(TextureDataFormat format) {
+/// None for TextureDataFormat::Count.
+constexpr Option<VernonHalImageDataFormat> textureHalDataFormat(TextureDataFormat format) {
     switch (format) {
     case TextureDataFormat::R:
-        return VERNON_RHI_IMAGE_DATA_RED;
+        return VERNON_HAL_IMAGE_DATA_RED;
     case TextureDataFormat::RG:
-        return VERNON_RHI_IMAGE_DATA_RG;
+        return VERNON_HAL_IMAGE_DATA_RG;
     case TextureDataFormat::RGB:
-        return VERNON_RHI_IMAGE_DATA_RGB;
+        return VERNON_HAL_IMAGE_DATA_RGB;
     case TextureDataFormat::BGR:
-        return VERNON_RHI_IMAGE_DATA_BGR;
+        return VERNON_HAL_IMAGE_DATA_BGR;
     case TextureDataFormat::RGBA:
-        return VERNON_RHI_IMAGE_DATA_RGBA;
+        return VERNON_HAL_IMAGE_DATA_RGBA;
     case TextureDataFormat::BGRA:
-        return VERNON_RHI_IMAGE_DATA_BGRA;
+        return VERNON_HAL_IMAGE_DATA_BGRA;
     case TextureDataFormat::Depth:
-        return VERNON_RHI_IMAGE_DATA_DEPTH;
+        return VERNON_HAL_IMAGE_DATA_DEPTH;
     case TextureDataFormat::DepthStencil:
-        return VERNON_RHI_IMAGE_DATA_DEPTH_STENCIL;
+        return VERNON_HAL_IMAGE_DATA_DEPTH_STENCIL;
     case TextureDataFormat::Stencil:
-        return VERNON_RHI_IMAGE_DATA_STENCIL;
+        return VERNON_HAL_IMAGE_DATA_STENCIL;
     case TextureDataFormat::Count:
-        return VERNON_RHI_IMAGE_DATA_RED;
+        break;
     }
-    return VERNON_RHI_IMAGE_DATA_RED;
+    return none;
 }
 
-constexpr VernonRhiImageDataType textureRhiDataType(TextureDataType type) {
+/// None for TextureDataType::Count.
+constexpr Option<VernonHalImageDataType> textureHalDataType(TextureDataType type) {
     switch (type) {
     case TextureDataType::UInt8:
-        return VERNON_RHI_IMAGE_DATA_UINT8;
+        return VERNON_HAL_IMAGE_DATA_UINT8;
     case TextureDataType::Float16:
-        return VERNON_RHI_IMAGE_DATA_FLOAT16;
+        return VERNON_HAL_IMAGE_DATA_FLOAT16;
     case TextureDataType::Float32:
-        return VERNON_RHI_IMAGE_DATA_FLOAT32;
+        return VERNON_HAL_IMAGE_DATA_FLOAT32;
     case TextureDataType::UInt32:
-        return VERNON_RHI_IMAGE_DATA_UINT32;
+        return VERNON_HAL_IMAGE_DATA_UINT32;
     case TextureDataType::Count:
-        return VERNON_RHI_IMAGE_DATA_UINT8;
+        break;
     }
-    return VERNON_RHI_IMAGE_DATA_UINT8;
+    return none;
 }
 
-constexpr u32 samplerRhiFilter(SamplerFilter filter) {
-    return filter == SamplerFilter::Linear ? VERNON_RHI_FILTER_LINEAR : VERNON_RHI_FILTER_NEAREST;
+constexpr VernonHalFilter samplerHalFilter(SamplerFilter filter) {
+    return filter == SamplerFilter::Linear ? VERNON_HAL_FILTER_LINEAR : VERNON_HAL_FILTER_NEAREST;
 }
 
-constexpr u32 samplerRhiMipmapMode(SamplerMipmapMode mode) {
-    return mode == SamplerMipmapMode::Linear ? VERNON_RHI_FILTER_LINEAR : VERNON_RHI_FILTER_NEAREST;
+constexpr VernonHalFilter samplerHalMipmapMode(SamplerMipmapMode mode) {
+    return mode == SamplerMipmapMode::Linear ? VERNON_HAL_FILTER_LINEAR : VERNON_HAL_FILTER_NEAREST;
 }
 
-constexpr u32 samplerRhiMinFilter(SamplerFilter filter, SamplerMipmapMode mipmap_mode) {
-    if (filter == SamplerFilter::Nearest) {
-        return mipmap_mode == SamplerMipmapMode::Linear ? VERNON_RHI_FILTER_NEAREST_MIPMAP_LINEAR
-                                                        : VERNON_RHI_FILTER_NEAREST_MIPMAP_NEAREST;
-    }
-    return mipmap_mode == SamplerMipmapMode::Linear ? VERNON_RHI_FILTER_LINEAR_MIPMAP_LINEAR
-                                                    : VERNON_RHI_FILTER_LINEAR_MIPMAP_NEAREST;
+/// The HAL rejects SamplerAddressMode::Count's out-of-range value.
+constexpr VernonHalAddressMode samplerHalAddressMode(SamplerAddressMode mode) {
+    return static_cast<VernonHalAddressMode>(mode);
 }
+static_assert(static_cast<int>(SamplerAddressMode::Repeat) == VERNON_HAL_ADDRESS_REPEAT &&
+                  static_cast<int>(SamplerAddressMode::ClampToEdge) == VERNON_HAL_ADDRESS_CLAMP_TO_EDGE &&
+                  static_cast<int>(SamplerAddressMode::MirroredRepeat) == VERNON_HAL_ADDRESS_MIRRORED_REPEAT,
+              "sampler address modes are the HAL's");
 
-constexpr u32 samplerRhiAddressMode(SamplerAddressMode mode) {
-    switch (mode) {
-    case SamplerAddressMode::Repeat:
-        return VERNON_RHI_ADDRESS_REPEAT;
-    case SamplerAddressMode::ClampToEdge:
-        return VERNON_RHI_ADDRESS_CLAMP_TO_EDGE;
-    case SamplerAddressMode::MirroredRepeat:
-        return VERNON_RHI_ADDRESS_MIRRORED_REPEAT;
-    case SamplerAddressMode::Count:
-        return VERNON_RHI_ADDRESS_REPEAT;
-    }
-    return VERNON_RHI_ADDRESS_REPEAT;
-}
-
-constexpr u32 textureRhiUsage(TextureUsage usage) {
+constexpr u32 textureHalUsage(TextureUsage usage) {
     u32 result = 0;
     if (textureUsageContains(usage, TextureUsage::TransferSource))
-        result |= VERNON_RHI_IMAGE_TRANSFER_SOURCE;
+        result |= VERNON_IMAGE_TRANSFER_SOURCE;
     if (textureUsageContains(usage, TextureUsage::TransferDestination))
-        result |= VERNON_RHI_IMAGE_TRANSFER_DESTINATION;
+        result |= VERNON_IMAGE_TRANSFER_DESTINATION;
     if (textureUsageContains(usage, TextureUsage::Sampled))
-        result |= VERNON_RHI_IMAGE_SAMPLED;
+        result |= VERNON_IMAGE_SAMPLED;
     if (textureUsageContains(usage, TextureUsage::Storage))
-        result |= VERNON_RHI_IMAGE_STORAGE;
+        result |= VERNON_IMAGE_STORAGE;
     if (textureUsageContains(usage, TextureUsage::ColorAttachment))
-        result |= VERNON_RHI_IMAGE_COLOR_ATTACHMENT;
+        result |= VERNON_IMAGE_COLOR_ATTACHMENT;
     if (textureUsageContains(usage, TextureUsage::DepthStencilAttachment))
-        result |= VERNON_RHI_IMAGE_DEPTH_STENCIL_ATTACHMENT;
+        result |= VERNON_IMAGE_DEPTH_STENCIL_ATTACHMENT;
     return result;
 }
 
@@ -330,16 +314,16 @@ template <i32 SAMPLER_DIM> constexpr bool validSamplerDescriptor(const SamplerDe
 }
 
 template <i32 SAMPLER_DIM>
-VernonRhiSamplerDescriptor rhiSamplerDescriptor(const SamplerDescriptor<SAMPLER_DIM> &sampler) {
-    VernonRhiSamplerDescriptor descriptor{};
+VernonHalSamplerDescriptor halSamplerDescriptor(const SamplerDescriptor<SAMPLER_DIM> &sampler) {
+    VernonHalSamplerDescriptor descriptor{};
     descriptor.struct_size = sizeof(descriptor);
-    descriptor.min_filter = samplerRhiMinFilter(sampler.min_filter, sampler.mipmap_mode);
-    descriptor.mag_filter = samplerRhiFilter(sampler.mag_filter);
-    descriptor.mip_filter = samplerRhiMipmapMode(sampler.mipmap_mode);
-    descriptor.address_u = samplerRhiAddressMode(sampler.address_modes[0]);
-    descriptor.address_v = samplerRhiAddressMode(sampler.address_modes[1]);
+    descriptor.min_filter = samplerHalFilter(sampler.min_filter);
+    descriptor.mag_filter = samplerHalFilter(sampler.mag_filter);
+    descriptor.mip_filter = samplerHalMipmapMode(sampler.mipmap_mode);
+    descriptor.address_u = samplerHalAddressMode(sampler.address_modes[0]);
+    descriptor.address_v = samplerHalAddressMode(sampler.address_modes[1]);
     descriptor.address_w =
-        samplerRhiAddressMode(SAMPLER_DIM == 3 ? sampler.address_modes[2] : SamplerAddressMode::Repeat);
+        samplerHalAddressMode(SAMPLER_DIM == 3 ? sampler.address_modes[2] : SamplerAddressMode::Repeat);
     descriptor.max_anisotropy = sampler.max_anisotropy;
     return descriptor;
 }
@@ -360,7 +344,7 @@ struct Texture2DArrayDescriptor {
     u32 mip_levels{1};
 };
 
-/// `cubes` cube maps whose square faces are `size` texels wide; RHI layer `cube * 6 + face` holds one face.
+/// `cubes` cube maps whose square faces are `size` texels wide; image layer `cube * 6 + face` holds one face.
 struct TextureCubeArrayDescriptor {
     u32 size{1};
     u32 cubes{1};
@@ -378,7 +362,7 @@ using TextureCubeMapDescriptor = TextureDescriptor<1>;
 inline constexpr usize texture_cube_face_count = 6;
 
 /// Storage-level request shared by every dimension. `extent` is width, height, depth, and only 3D textures have
-/// depth > 1. `array_layers` counts RHI layers: 6 per cube, with cube-array layer `cube * 6 + face`.
+/// depth > 1. `array_layers` counts image layers: 6 per cube, with cube-array layer `cube * 6 + face`.
 struct TextureCreateInfo {
     TextureDimension dimension{TextureDimension::Texture2D};
     std::array<u32, 3> extent{1, 1, 1};
@@ -577,7 +561,7 @@ template <typename Upload> struct TextureUploadBatch {
     usize count{0};
 };
 
-/// One region of one mip level of one RHI layer. `offset` and `size` are x, y, z; only 3D textures use z.
+/// One region of one mip level of one image layer. `offset` and `size` are x, y, z; only 3D textures use z.
 struct TextureUpload {
     u32 mip_level{0};
     u32 array_layer{0};
@@ -675,16 +659,16 @@ struct TextureResource {
 
 class ResidentTextureStorage final : public TextureStorage {
 public:
-    explicit ResidentTextureStorage(VernonRhiDevice device);
+    explicit ResidentTextureStorage(VernonHalDevice *device);
     ResidentTextureStorage(const ResidentTextureStorage &) = delete;
     ResidentTextureStorage &operator=(const ResidentTextureStorage &) = delete;
     ResidentTextureStorage(ResidentTextureStorage &&) = delete;
     ResidentTextureStorage &operator=(ResidentTextureStorage &&) = delete;
     ~ResidentTextureStorage() override;
 
-    /// Releases the textures of every live storage created on `device`. The RHI refuses to destroy a device that
-    /// still owns images, so this runs before Runtime shutdown destroys it; storages stay usable as empty objects.
-    static void releaseDeviceStorages(VernonRhiDevice device);
+    /// Releases the textures of every live storage created on `device`. The HAL refuses to destroy a device that
+    /// still has objects, so this runs before Runtime shutdown destroys it; storages stay usable as empty objects.
+    static void releaseDeviceStorages(VernonHalDevice *device);
 
     Result<StorageTextureHandle, std::string> create(const TextureCreateInfo &info, const SamplerDescriptor3D &sampler,
                                                      TextureUploads uploads, bool generate_mipmaps) override;
@@ -705,7 +689,7 @@ private:
     const Slot *slot(StorageTextureHandle handle) const;
     Slot *slot(StorageTextureHandle handle);
 
-    VernonRhiDevice device_{};
+    VernonHalDevice *device_{};
     std::unique_ptr<State> state_;
     usize active_resource_count_{0};
 };
@@ -730,10 +714,11 @@ public:
 };
 
 /// Images and views another owner creates and destroys, such as acquired surface images. Releasing an allocation only
-/// forgets the handles; an allocation stops being valid once its owner destroys the image.
+/// forgets the handles. HAL handles are objects with no registry to ask whether they still live, so the owner releases
+/// an allocation before it destroys the image, as a surface image is released before its present.
 class ImportedTextureStorage final : public TextureStorage {
 public:
-    explicit ImportedTextureStorage(VernonRhiDevice device) : device_(device) {}
+    ImportedTextureStorage() = default;
 
     /// `view` must view the whole of `image`.
     Result<StorageTextureHandle, std::string> adopt(DeviceTextureHandle image, DeviceTextureViewHandle view);
@@ -761,7 +746,6 @@ private:
 
     const Imported *find(StorageTextureHandle handle) const;
 
-    VernonRhiDevice device_{};
     Table images_;
 };
 

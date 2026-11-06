@@ -1,8 +1,11 @@
 #include "program/core/program_binding.h"
 
+#include "backends/hal_error.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <utility>
 
@@ -75,11 +78,6 @@ ProgramBindingSet::ProgramBindingSet(std::shared_ptr<ProgramExecutable> program)
         initialization_error_ = "Program binding set requires a resolved Program";
         return;
     }
-    instance_ = vernonRuntimeProgramInstanceCreate(program_->native());
-    if (instance_ == nullptr) {
-        initialization_error_ = runtimeError(runtime_, "Failed to create Program instance");
-        return;
-    }
     u32 slot_count = 0;
     for (const ProgramParameter &parameter : program_->parameters()) {
         if (parameter.slot != std::numeric_limits<u32>::max()) {
@@ -95,11 +93,7 @@ ProgramBindingSet::ProgramBindingSet(std::shared_ptr<ProgramExecutable> program)
     }
 }
 
-ProgramBindingSet::~ProgramBindingSet() {
-    if (instance_ != nullptr) {
-        vernonRuntimeProgramInstanceDestroy(instance_);
-    }
-}
+ProgramBindingSet::~ProgramBindingSet() = default;
 
 Result<Unit, std::string> ProgramBindingSet::validateParameter(const ProgramParameter &parameter,
                                                                VernonProgramArgumentKind kind, VernonDataType dtype,
@@ -141,7 +135,6 @@ Result<Unit, std::string> ProgramBindingSet::bindTensor(const ProgramParameter &
     }
     bindings_[parameter.slot].emplace();
     BindingRecord &record = *bindings_[parameter.slot];
-    record.identity = {&record, 1};
     record.shape = tensor.shape_;
     record.strides = tensor.byte_strides_;
     record.external_host_data = tensor.host_data_;
@@ -179,7 +172,6 @@ Result<Unit, std::string> ProgramBindingSet::bindOwnedValue(const std::string &n
         }
         bindings_[parameter->slot].emplace();
         BindingRecord &record = *bindings_[parameter->slot];
-        record.identity = {&record, 1};
         record.shape = std::move(shape);
         record.strides = std::move(byte_strides);
         record.host_value.resize((byte_size + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
@@ -214,10 +206,7 @@ Result<Unit, std::string> ProgramBindingSet::bindOwnedValue(const std::string &n
             return Err("Program parameter update layout does not match: " + name);
         }
     }
-    if (std::memcmp(record.host_value.data(), data, byte_size) != 0) {
-        std::memcpy(record.host_value.data(), data, byte_size);
-        ++record.identity.revision;
-    }
+    std::memcpy(record.host_value.data(), data, byte_size);
     return validateMutation();
 }
 
@@ -242,7 +231,6 @@ Result<Unit, std::string> ProgramBindingSet::bindValue(const std::string &name, 
     }
     bindings_[parameter->slot].emplace();
     BindingRecord &record = *bindings_[parameter->slot];
-    record.identity = {&record, 1};
     record.host_value.resize((byte_size + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
     std::memcpy(record.host_value.data(), data, byte_size);
     record.argument.slot = parameter->slot;
@@ -270,10 +258,7 @@ Result<Unit, std::string> ProgramBindingSet::updateValue(const std::string &name
     if (data == nullptr || !record.reflected_value_layout || record.argument.tensor.byte_size != byte_size) {
         return Err("Program parameter cannot be updated with the supplied Value: " + name);
     }
-    if (std::memcmp(record.host_value.data(), data, byte_size) != 0) {
-        std::memcpy(record.host_value.data(), data, byte_size);
-        ++record.identity.revision;
-    }
+    std::memcpy(record.host_value.data(), data, byte_size);
     return validateMutation();
 }
 
@@ -301,13 +286,26 @@ Result<Unit, std::string> ProgramBindingSet::bind(const std::string &name, const
     return result ? validateMutation() : result;
 }
 
-Option<VernonProgramBindingTelemetry> ProgramBindingSet::telemetry() const {
-    VernonProgramBindingTelemetry telemetry{};
-    telemetry.struct_size = sizeof(telemetry);
-    if (instance_ == nullptr || vernonRuntimeProgramInstanceGetTelemetry(instance_, &telemetry) != VERNON_STATUS_OK) {
-        return none;
+Result<Unit, std::string> ProgramBindingSet::update(const std::string &name, const ProgramTensorView &tensor) {
+    const ProgramParameter *parameter = program_ != nullptr ? program_->findParameter(name) : nullptr;
+    if (parameter == nullptr) {
+        return Err("Unknown Program parameter: " + name);
     }
-    return telemetry;
+    if (parameter->slot >= bindings_.size() || !bindings_[parameter->slot] ||
+        bindings_[parameter->slot]->external_host_data == nullptr) {
+        return Err("Program parameter must be bound to a Tensor view before update: " + name);
+    }
+    // Moving the record keeps its shape and stride storage, which its argument points into.
+    std::optional<BindingRecord> previous = std::move(bindings_[parameter->slot]);
+    bindings_[parameter->slot].reset();
+    --bound_count_;
+    auto result = bindTensor(*parameter, tensor);
+    if (!result) {
+        bindings_[parameter->slot] = std::move(previous);
+        ++bound_count_;
+        return result;
+    }
+    return validateMutation();
 }
 
 Result<Unit, std::string> ProgramBindingSet::validateMutation() const {
@@ -340,14 +338,50 @@ Result<Unit, std::string> ProgramBindingSet::validate() const {
             record.argument.kind != parameters_by_slot_[slot]->kind) {
             return Err("Program binding does not match its reflected slot");
         }
-        if (record.identity.owner != &record || record.identity.revision == 0) {
-            return Err("Program binding identity is inconsistent");
-        }
     }
     if (count != bound_count_) {
         return Err("Program bound argument count is inconsistent");
     }
     return Ok(unit);
 }
+
+namespace binding_detail {
+
+namespace {
+
+Result<VernonRuntimeProviderResourceReference, std::string>
+reference(VernonRuntimeContext *runtime, VernonHalDevice *device, const char *what,
+          const std::function<VernonHalStatus(VernonRuntimeProviderResourceReference *)> &make) {
+    if (device == nullptr || vernonHalDeviceGetRuntime(device) != runtime) {
+        return Err(std::string(what) + " belongs to another device");
+    }
+    VernonRuntimeProviderResourceReference output{};
+    if (make(&output) != VERNON_HAL_OK) {
+        return Err(backend::halLastError(std::string("Failed to reference a ") + what));
+    }
+    return Ok(output);
+}
+
+} // namespace
+
+Result<VernonRuntimeProviderResourceReference, std::string>
+referenceBuffer(VernonRuntimeContext *runtime, const VernonHalBuffer *buffer, u64 offset, u64 size) {
+    return reference(runtime, vernonHalBufferGetDevice(buffer), "Program buffer",
+                     [&](auto *output) { return vernonHalReferenceBuffer(buffer, offset, size, output); });
+}
+
+Result<VernonRuntimeProviderResourceReference, std::string> referenceImageView(VernonRuntimeContext *runtime,
+                                                                               const VernonHalImageView *view) {
+    return reference(runtime, vernonHalImageGetDevice(vernonHalImageViewGetImage(view)), "Program image view",
+                     [&](auto *output) { return vernonHalReferenceImageView(view, output); });
+}
+
+Result<VernonRuntimeProviderResourceReference, std::string> referenceSampler(VernonRuntimeContext *runtime,
+                                                                             const VernonHalSampler *sampler) {
+    return reference(runtime, vernonHalSamplerGetDevice(sampler), "Program sampler",
+                     [&](auto *output) { return vernonHalReferenceSampler(sampler, output); });
+}
+
+} // namespace binding_detail
 
 } // namespace vernon::program

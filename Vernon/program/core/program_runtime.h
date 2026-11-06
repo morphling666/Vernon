@@ -1,28 +1,33 @@
 #ifndef VERNON_PROGRAM_RUNTIME_H
 #define VERNON_PROGRAM_RUNTIME_H
 
+#include <VernonHal.h>
 #include <VernonRuntime.h>
 
 #include <memory>
 
 namespace vernon::program {
 
+/// A HAL device and the runtime context it owns, which Programs load and link on. Destroying the state destroys the
+/// device, so every resource and schedule made on it is released first.
 class ProgramRuntimeState {
 public:
-    ProgramRuntimeState(VernonRuntimeContext *context, VernonRuntimeBackend backend, void *window = nullptr,
+    ProgramRuntimeState(VernonHalDevice *device, VernonRuntimeBackend backend, void *window = nullptr,
                         void *graphics_context = nullptr);
     ProgramRuntimeState(const ProgramRuntimeState &) = delete;
     ProgramRuntimeState &operator=(const ProgramRuntimeState &) = delete;
     ~ProgramRuntimeState();
 
-    VernonRuntimeContext *context() const { return context_; }
+    VernonHalDevice *device() const { return device_; }
+    VernonRuntimeContext *context() const { return vernonHalDeviceGetRuntime(device_); }
     VernonRuntimeBackend backend() const { return backend_; }
     void *window() const { return window_; }
     void *graphicsContext() const { return graphics_context_; }
-    void setContext(VernonRuntimeContext *context) { context_ = context; }
+    /// An OpenGL device is created after its state, which its context callbacks receive.
+    void setDevice(VernonHalDevice *device) { device_ = device; }
 
 private:
-    VernonRuntimeContext *context_{};
+    VernonHalDevice *device_{};
     VernonRuntimeBackend backend_{};
     void *window_{};
     void *graphics_context_{};

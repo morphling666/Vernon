@@ -2,7 +2,6 @@
 
 #include "render/scene/builtin_geometry_kinds.h"
 #include "utils/common.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -166,10 +165,15 @@ public:
         GeometryContent content;
         auto payload = std::make_shared<MeshPayload>();
         std::unordered_map<CornerKey, u32, CornerKeyHash> representative;
+        representative.reserve(mesh.cornerCount());
+        payload->indices.reserve(3 * (mesh.cornerCount() - (2 * mesh.faceCount())));
+        std::vector<std::array<CornerIndex, 3>> triangles;
         for (const auto &[slot, faces] : slot_faces) {
             const u32 first_index = static_cast<u32>(payload->indices.size());
             for (const FaceIndex face : faces) {
-                for (const std::array<CornerIndex, 3> &triangle : mesh.faceTriangles(face)) {
+                triangles.clear();
+                mesh.appendFaceTriangles(face, triangles);
+                for (const std::array<CornerIndex, 3> &triangle : triangles) {
                     for (const CornerIndex corner : triangle) {
                         const u32 point = mesh.cornerPoint(corner).value;
                         const Eigen::Vector3f &n = (*columns.normal)[corner.value];

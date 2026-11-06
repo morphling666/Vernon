@@ -5,7 +5,7 @@
 #include "utils/result.hpp"
 #include "utils/types.h"
 
-#include <VernonRHI.h>
+#include <VernonHal.h>
 
 #include <memory>
 #include <string>
@@ -16,15 +16,18 @@ namespace vernon::render {
 /// A device-local buffer, destroyed with its last owner. Bindings retain it, so it outlives the frames that read it.
 class DeviceBuffer {
 public:
-    /// `usage` holds VernonRhiBufferUsageBits; the upload adds TRANSFER_DESTINATION.
-    static Result<std::shared_ptr<DeviceBuffer>, std::string> upload(const void *data, usize byte_size, usize alignment,
-                                                                     u32 usage = VERNON_RHI_BUFFER_STORAGE);
+    /// `usage` holds VernonHalBufferUsageBits.
+    static Result<std::shared_ptr<DeviceBuffer>, std::string> upload(const void *data, usize byte_size,
+                                                                     u32 usage = VERNON_HAL_BUFFER_STORAGE);
+    /// A buffer whose contents are undefined until written.
+    static Result<std::shared_ptr<DeviceBuffer>, std::string> create(usize byte_size,
+                                                                     u32 usage = VERNON_HAL_BUFFER_STORAGE);
 
     DeviceBuffer(const DeviceBuffer &) = delete;
     DeviceBuffer &operator=(const DeviceBuffer &) = delete;
     ~DeviceBuffer();
 
-    VernonRhiBuffer handle() const { return buffer_; }
+    VernonHalBuffer *handle() const { return buffer_; }
     usize byteSize() const { return byte_size_; }
     /// Overwrites the whole buffer in queue order: work submitted before the write still reads the old contents.
     Result<Unit, std::string> write(const void *data, usize byte_size);
@@ -33,25 +36,29 @@ public:
     }
     /// Overwrites bytes [byte_offset, byte_offset + byte_size) in queue order.
     Result<Unit, std::string> write(usize byte_offset, const void *data, usize byte_size);
+    /// Overwrites each region in queue order, in one submission.
+    Result<Unit, std::string> write(const std::vector<VernonHalBufferWrite> &regions);
+    /// Reads bytes [byte_offset, byte_offset + byte_size) after the work submitted before it.
+    Result<Unit, std::string> read(usize byte_offset, void *data, usize byte_size) const;
 
 private:
-    DeviceBuffer(VernonRhiDevice device, usize byte_size) : device_(device), byte_size_(byte_size) {}
+    explicit DeviceBuffer(usize byte_size) : byte_size_(byte_size) {}
 
-    VernonRhiDevice device_;
-    VernonRhiBuffer buffer_{static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
+    VernonHalBuffer *buffer_{};
     usize byte_size_;
 };
 
 template <typename T>
 Result<std::shared_ptr<DeviceBuffer>, std::string> upload(const std::vector<T> &values,
-                                                          u32 usage = VERNON_RHI_BUFFER_STORAGE) {
-    return DeviceBuffer::upload(values.data(), values.size() * sizeof(T), alignof(T), usage);
+                                                          u32 usage = VERNON_HAL_BUFFER_STORAGE) {
+    return DeviceBuffer::upload(values.data(), values.size() * sizeof(T), usage);
 }
 
 /// Binds `buffer` from `byte_offset` on as a dense row-major tensor of 4-byte `dtype` elements. The tensor must fit
 /// in the buffer.
 program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer, VernonDataType dtype,
-                                    std::vector<u64> shape, usize byte_offset = 0);
+                                    std::vector<u64> shape, usize byte_offset = 0,
+                                    VernonValueAccess access = VERNON_ACCESS_READ);
 
 } // namespace vernon::render
 

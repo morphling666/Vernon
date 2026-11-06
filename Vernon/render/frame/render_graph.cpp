@@ -3,23 +3,29 @@
 #include "asset/asset_service.h"
 #include "backends/runtime.h"
 #include "program/core/program_graph.h"
+#include "program/core/program_schedule.h"
 #include "render/texture/sampler_cache.h"
 #include "render/texture/texture_binding.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <numeric>
 #include <utility>
 
 namespace vernon::render {
 namespace {
 
+std::atomic<u64> retire_wait_nanoseconds{0};
+
 struct ParameterDeclaration {
-    enum class Kind : u8 { Texture, Sampler, Value, PerDraw };
+    enum class Kind : u8 { Texture, Sampler, Value, PerDraw, Buffer };
     Kind kind{};
     /// The parameter, or the prefix of a per-draw group.
     std::string name;
     GraphTexture texture;
     SamplerDescriptor3D sampler;
+    program::ProgramBufferBinding buffer;
     PlaceholderBinder binder;
 };
 
@@ -163,9 +169,6 @@ Result<Unit, std::string> checkTexture(const TextureDeclaration &texture) {
         if (desc.dimension != TextureDimension::Texture2D) {
             return Err("texture " + desc.name + " is frame-relative, which only 2D textures can be");
         }
-        if (desc.lifetime == TextureLifetime::Persistent) {
-            return Err("texture " + desc.name + " is persistent, so its extent must be fixed");
-        }
         return Ok(unit);
     }
     const auto &size = std::get<std::array<u32, 3>>(desc.extent);
@@ -231,6 +234,16 @@ PassBuilder &PassBuilder::value(std::string parameter) {
         ParameterDeclaration declaration;
         declaration.kind = ParameterDeclaration::Kind::Value;
         declaration.name = std::move(parameter);
+        pass.parameters.push_back(std::move(declaration));
+    });
+}
+
+PassBuilder &PassBuilder::buffer(std::string parameter, program::ProgramBufferBinding initial) {
+    return declare([&](PassDeclaration &pass) {
+        ParameterDeclaration declaration;
+        declaration.kind = ParameterDeclaration::Kind::Buffer;
+        declaration.name = std::move(parameter);
+        declaration.buffer = std::move(initial);
         pass.parameters.push_back(std::move(declaration));
     });
 }
@@ -308,9 +321,10 @@ struct RenderGraph::State {
         std::shared_ptr<program::ProgramRecording> recording;
     };
 
+    /// A frame the linked schedule called.
     struct PendingFrame {
         u64 frame{};
-        program::ProgramSubmission submission;
+        program::ProgramScheduleCall call;
     };
 
     std::vector<TextureState> textures;
@@ -319,6 +333,8 @@ struct RenderGraph::State {
     std::vector<usize> order;
     std::array<u32, 2> extent{};
     std::shared_ptr<program::ProgramExecutable> frame;
+    /// The frame linked once (VernonDSL `architecture_v2.md` section 16.2), which every frame calls.
+    std::unique_ptr<program::ProgramSchedule> schedule;
     std::unique_ptr<program::ProgramBindingSet> bindings;
     std::unique_ptr<SamplerCache> samplers;
     RenderGraphTelemetry telemetry;
@@ -370,7 +386,17 @@ struct RenderGraph::State {
         if (!created) {
             return created;
         }
-        return bind();
+        auto bound = bind();
+        if (!bound) {
+            return bound;
+        }
+        auto linked_frame = program::ProgramSchedule::link(frame);
+        if (!linked_frame) {
+            return Err("the frame does not link as a schedule: " + linked_frame.unwrap_err());
+        }
+        schedule = std::move(linked_frame).unwrap();
+        // A device that cannot time its calls reports no timings.
+        return schedule->setTimings(true);
     }
 
     Result<Unit, std::string> checkPasses() const {
@@ -602,6 +628,11 @@ struct RenderGraph::State {
                 return Err(described + " is not a value, so its per-draw group needs a placeholder binder");
             }
             return Ok(Option<TextureAccess>(none));
+        case ParameterDeclaration::Kind::Buffer:
+            if (parameter.kind != VERNON_PROGRAM_TENSOR) {
+                return Err(described + " is declared a buffer but is not a Tensor");
+            }
+            return Ok(Option<TextureAccess>(none));
         }
         return Err(described + " has an unknown declaration");
     }
@@ -721,7 +752,7 @@ struct RenderGraph::State {
     /// Binds every exported parameter: textures, samplers, zero values and the per-draw placeholders (frame_graph.md
     /// section 8, decision 1).
     Result<Unit, std::string> bind() {
-        samplers = std::make_unique<SamplerCache>(backend::Runtime::rhiDevice());
+        samplers = std::make_unique<SamplerCache>(backend::Runtime::halDevice());
         bindings = std::make_unique<program::ProgramBindingSet>(frame);
         for (const usize index : order) {
             const PassState &pass = passes[index];
@@ -744,6 +775,9 @@ struct RenderGraph::State {
                 }
                 case ParameterDeclaration::Kind::Value:
                     bound = bindZeros(pass, *pass.program->findParameter(declaration.name));
+                    break;
+                case ParameterDeclaration::Kind::Buffer:
+                    bound = bindings->bind(name, declaration.buffer);
                     break;
                 case ParameterDeclaration::Kind::PerDraw:
                     if (declaration.binder) {
@@ -794,7 +828,8 @@ struct RenderGraph::State {
             if (texture.imported || !std::holds_alternative<FrameRelative>(texture.desc.extent)) {
                 continue;
             }
-            auto created = createImage(texture.desc, textureSize(texture.desc, size), texture.usage, false);
+            auto created = createImage(texture.desc, textureSize(texture.desc, size), texture.usage,
+                                       texture.desc.lifetime == TextureLifetime::Persistent);
             if (!created) {
                 return Err(std::move(created).unwrap_err());
             }
@@ -853,7 +888,7 @@ struct RenderGraph::State {
     }
 
     Result<Option<FrameTimings>, std::string> passTimings(const PendingFrame &finished) const {
-        auto scopes = finished.submission.scopeTimings();
+        auto scopes = schedule->scopeTimings(finished.call.point());
         if (!scopes) {
             return Err(std::move(scopes).unwrap_err());
         }
@@ -861,11 +896,6 @@ struct RenderGraph::State {
             return Ok(Option<FrameTimings>(none));
         }
         const std::vector<program::ProgramScopeTiming> &timed = *scopes.unwrap();
-        if (std::any_of(timed.begin(), timed.end(), [&](const program::ProgramScopeTiming &run) {
-                return run.device_submission != timed.front().device_submission;
-            })) {
-            return Err("frame passes were timed on unrelated device clocks");
-        }
         FrameTimings timings{finished.frame, {}};
         std::vector<std::string> run;
         Option<VernonProgramNodeId> previous;
@@ -912,7 +942,7 @@ struct RenderGraph::State {
         PendingFrame finished = std::move(*pending);
         pending.reset();
         const std::string name = "frame " + std::to_string(finished.frame);
-        auto waited = finished.submission.wait();
+        auto waited = finished.call.wait();
         if (!waited) {
             return Err(name + " failed on the device: " + waited.unwrap_err());
         }
@@ -984,7 +1014,12 @@ struct RenderGraph::State {
             }
         }
         Option<PendingFrame> &slot = in_flight[submitted_frames % frames_in_flight];
+        const auto retire_begin = std::chrono::steady_clock::now();
         auto retired = retire(slot);
+        retire_wait_nanoseconds.fetch_add(static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                               std::chrono::steady_clock::now() - retire_begin)
+                                                               .count()),
+                                          std::memory_order_relaxed);
         if (!retired) {
             return retired;
         }
@@ -1020,27 +1055,17 @@ struct RenderGraph::State {
                 }
             }
         }
-        program::ProgramInvocationOptions options;
-        options.completion = program::ProgramCompletion::Asynchronous;
-        options.timings = true;
-        auto invoked = invocation.invoke(options);
-        if (!invoked) {
-            return Err(std::move(invoked).unwrap_err());
+        auto called = invocation.call(*schedule);
+        if (!called) {
+            return Err(std::move(called).unwrap_err());
         }
-        auto submission = invoked.unwrap().takeSubmission();
-        if (!submission) {
-            return Err(std::move(submission).unwrap_err());
-        }
-        slot = PendingFrame{submitted_frames++, std::move(submission).unwrap()};
+        slot = PendingFrame{submitted_frames++, std::move(called).unwrap()};
         telemetry.passes.clear();
         for (const usize index : order) {
             const PassState &pass = passes[index];
-            if (!pass.graphics) {
-                continue;
-            }
-            if (const auto measured = invoked.unwrap().graphicsTelemetry(*pass.graphics)) {
-                telemetry.passes.push_back({pass.declaration.desc.label, *measured,
-                                            pass.recording != nullptr ? pass.recording->records() : 0});
+            if (pass.graphics && pass.recording != nullptr) {
+                telemetry.passes.push_back(
+                    {pass.declaration.desc.label, pass.recording->telemetry(), pass.recording->records()});
             }
         }
         return Ok(unit);
@@ -1059,7 +1084,7 @@ struct RenderGraph::State {
     }
 
     Result<Unit, std::string> validate() const {
-        if (frame == nullptr || bindings == nullptr) {
+        if (frame == nullptr || bindings == nullptr || schedule == nullptr) {
             return Err("render graph is not linked");
         }
         auto bound = bindings->validate();
@@ -1182,6 +1207,18 @@ Result<Unit, std::string> RenderGraph::setValue(GraphPass pass, const std::strin
     return setValue(pass, parameter, bytes.data(), bytes.size());
 }
 
+Result<Unit, std::string> RenderGraph::setBuffer(GraphPass pass, const std::string &parameter,
+                                                 const program::ProgramBufferBinding &buffer) {
+    const State::PassState &state = state_->pass(pass);
+    const std::vector<ParameterDeclaration> &declared = state.declaration.parameters;
+    if (std::none_of(declared.begin(), declared.end(), [&](const ParameterDeclaration &declaration) {
+            return declaration.kind == ParameterDeclaration::Kind::Buffer && declaration.name == parameter;
+        })) {
+        return Err("pass " + state.declaration.desc.label + " declares no buffer '" + parameter + "'");
+    }
+    return state_->bindings->update(state.prefix + parameter, buffer);
+}
+
 Result<Unit, std::string> RenderGraph::record(GraphPass pass, program::ProgramGraphicsRecording recording) {
     State::PassState &state = state_->pass(pass);
     if (state.declaration.desc.kind != GraphPassKind::Recorded) {
@@ -1203,6 +1240,15 @@ Result<Unit, std::string> RenderGraph::setDraw(GraphPass pass, usize command, pr
         return Err("pass " + state.declaration.desc.label + " has no recording");
     }
     return state.recording->setDraw(command, std::move(draw));
+}
+
+Result<Unit, std::string> RenderGraph::setInstanceCounts(GraphPass pass, const VernonRuntimeProviderDrawRecord *records,
+                                                         usize count) {
+    State::PassState &state = state_->pass(pass);
+    if (state.recording == nullptr) {
+        return Err("pass " + state.declaration.desc.label + " has no recording");
+    }
+    return state.recording->setInstanceCounts(records, count);
 }
 
 namespace {
@@ -1265,5 +1311,7 @@ Result<Unit, std::string> RenderGraph::finish() { return state_->finish(); }
 Result<Unit, std::string> RenderGraph::validate() const { return state_->validate(); }
 
 const RenderGraphTelemetry &RenderGraph::telemetry() const { return state_->telemetry; }
+
+u64 frameRetireWaitNanoseconds() { return retire_wait_nanoseconds.load(std::memory_order_relaxed); }
 
 } // namespace vernon::render

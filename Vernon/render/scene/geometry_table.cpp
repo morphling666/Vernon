@@ -38,6 +38,19 @@ Result<Unit, std::string> checkWrite(const Geometry &current, const Geometry &ne
     return current.kind->checkWrite(current, next);
 }
 
+namespace {
+
+Result<Geometry, std::string> written(const Geometry &current, Geometry next) {
+    auto writable = checkWrite(current, next);
+    if (!writable) {
+        return Err(std::move(writable).unwrap_err());
+    }
+    next.writes = current.writes + 1;
+    return Ok(std::move(next));
+}
+
+} // namespace
+
 Result<Geometry, std::string> writeGeometry(const Geometry &current, std::shared_ptr<const GeometryInput> input) {
     if (current.usage != GeometryUsage::Dynamic) {
         return Err(std::string("Only a dynamic geometry can be written in place"));
@@ -46,12 +59,7 @@ Result<Geometry, std::string> writeGeometry(const Geometry &current, std::shared
     if (!geometry) {
         return geometry;
     }
-    auto writable = checkWrite(current, geometry.unwrap());
-    if (!writable) {
-        return Err(std::move(writable).unwrap_err());
-    }
-    geometry.unwrap().writes = current.writes + 1;
-    return geometry;
+    return written(current, std::move(geometry).unwrap());
 }
 
 Result<Unit, std::string> validateGeometry(const Geometry &geometry) {
@@ -100,6 +108,31 @@ Result<Unit, std::string> GeometryTable::write(GeometryHandle handle, std::share
         return Err(std::string("Table handle is stale or invalid"));
     }
     auto geometry = writeGeometry(row->get().value, std::move(input));
+    if (!geometry) {
+        return Err(std::move(geometry).unwrap_err());
+    }
+    return rows_.overwrite(handle, std::move(geometry).unwrap());
+}
+
+Result<GeometryHandle, std::string> GeometryTable::add(Geometry made) {
+    made.writes = 0;
+    return rows_.add(std::move(made));
+}
+
+Result<Unit, std::string> GeometryTable::set(GeometryHandle handle, Geometry made) {
+    if (!rows_.contains(handle)) {
+        return Err(std::string("Table handle is stale or invalid"));
+    }
+    made.writes = 0;
+    return rows_.replace(handle, std::move(made));
+}
+
+Result<Unit, std::string> GeometryTable::write(GeometryHandle handle, Geometry made) {
+    const ConstOptionRef<Row> row = rows_.find(handle);
+    if (!row) {
+        return Err(std::string("Table handle is stale or invalid"));
+    }
+    auto geometry = written(row->get().value, std::move(made));
     if (!geometry) {
         return Err(std::move(geometry).unwrap_err());
     }

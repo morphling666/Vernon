@@ -178,6 +178,8 @@ private:
     friend class ProgramGraph;
     friend class ProgramGraphicsPipeline;
     friend class ProgramInvocation;
+    friend class ProgramSchedule;
+    friend class ProgramVjpSchedule;
     ProgramExecutable(SharedProgramRuntime runtime, VernonProgramExecutable *executable,
                       std::vector<ProgramParameter> parameters,
                       std::vector<VernonProgramGraphicsControlsView> graphics_controls,

@@ -28,9 +28,10 @@ public:
     using Source = world::Access<Inputs>;
 
     /// `extent` is the display's size in pixels; `sky` names the cube map asset shown behind the world; `extensions`
-    /// are added to the frame graph's built-in features.
+    /// are added to the frame graph's built-in features. Renders that must repeat exactly leave `antialiasing` None.
     static Result<std::unique_ptr<SceneViewport>, std::string>
     create(world::World &world, std::array<u32, 2> extent, const std::string &sky,
+           render::Antialiasing antialiasing = render::Antialiasing::Temporal,
            std::vector<std::shared_ptr<render::FrameFeature>> extensions = {});
     SceneViewport(const SceneViewport &) = delete;
     SceneViewport &operator=(const SceneViewport &) = delete;

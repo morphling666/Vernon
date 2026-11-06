@@ -24,20 +24,11 @@ struct MeshBuffers {
     std::shared_ptr<DeviceBuffer> color0;
     std::shared_ptr<DeviceBuffer> indices;
     u64 corners{};
-    /// What the buffers hold: the revisions of position, normal, tangent, uv0 and color0 (0 while the mesh has no
-    /// color0), and the indices.
-    std::array<u64, 5> revisions{};
-    std::vector<u32> uploaded_indices;
 
     /// The buffers of a row of a mesh kind.
     static Result<MeshBuffers, std::string> create(const Geometry &geometry);
     /// A single corner for the pass-wide placeholder binding, which every draw's set overrides.
     static Result<MeshBuffers, std::string> placeholder();
-
-    /// Uploads what `geometry`, a write of the buffers' geometry, changed: the gathered positions whole when they
-    /// changed, the written ranges of the corner columns, and the indices when they differ. Device uploads are
-    /// queue-ordered, so frames submitted earlier still read the old rows. Returns the bytes uploaded.
-    Result<u64, std::string> update(const Geometry &geometry);
 
     Result<Unit, std::string> bind(program::ProgramBindingSet &bindings, const std::string &prefix,
                                    const std::string &group) const;

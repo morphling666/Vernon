@@ -21,21 +21,21 @@ createTextureResource(TextureStorage &storage, const TextureCreateInfo &info, co
 
 Result<DeviceTextureHandle, std::string> TextureTrait::deviceHandle() const {
     if (resource_ == nullptr || resource_->owner == nullptr || !TextureStorage::isLive(resource_->owner)) {
-        return Err("Texture is not backed by a live VernonRHI allocation");
+        return Err("Texture is not backed by a live VernonHal allocation");
     }
     return resource_->owner->deviceHandle(resource_->allocation);
 }
 
 Result<DeviceTextureViewHandle, std::string> TextureTrait::deviceViewHandle() const {
     if (resource_ == nullptr || resource_->owner == nullptr || !TextureStorage::isLive(resource_->owner)) {
-        return Err("Texture is not backed by a live VernonRHI allocation");
+        return Err("Texture is not backed by a live VernonHal allocation");
     }
     return resource_->owner->deviceViewHandle(resource_->allocation);
 }
 
 Result<DeviceSamplerHandle, std::string> TextureTrait::deviceSamplerHandle() const {
     if (resource_ == nullptr || resource_->owner == nullptr || !TextureStorage::isLive(resource_->owner)) {
-        return Err("Texture is not backed by a live VernonRHI allocation");
+        return Err("Texture is not backed by a live VernonHal allocation");
     }
     return resource_->owner->deviceSamplerHandle(resource_->allocation);
 }

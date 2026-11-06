@@ -24,6 +24,10 @@ public:
     /// makes a new revision with `set` instead. Proxies of the row keep the local bounds they were given, so a write
     /// that moves the bounds must be followed by `RenderScene::setGeometry`.
     Result<Unit, std::string> write(GeometryHandle handle, std::shared_ptr<const GeometryInput> input);
+    // The same for a geometry `makeGeometry` already made (a mesh record's), which is not made again.
+    Result<GeometryHandle, std::string> add(Geometry made);
+    Result<Unit, std::string> set(GeometryHandle handle, Geometry made);
+    Result<Unit, std::string> write(GeometryHandle handle, Geometry made);
     Result<Unit, std::string> remove(GeometryHandle handle) { return rows_.remove(handle); }
 
     bool contains(GeometryHandle handle) const { return rows_.contains(handle); }

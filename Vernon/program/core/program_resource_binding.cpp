@@ -3,31 +3,25 @@
 #include <utility>
 
 namespace vernon::program {
-namespace {
-
-std::string runtimeError(VernonRuntimeContext *runtime, const std::string &fallback) {
-    const VernonStringView error = vernonRuntimeGetLastError(runtime);
-    return error.data != nullptr && error.size != 0 ? std::string(error.data, error.size) : fallback;
-}
-
-} // namespace
 
 Result<Unit, std::string> ProgramBindingSet::bind(const std::string &name, const ProgramBufferBinding &buffer) {
     const ProgramParameter *parameter = program_ != nullptr ? program_->findParameter(name) : nullptr;
     if (parameter == nullptr) {
         return Err("Unknown Program parameter: " + name);
     }
-    if (buffer.buffer.index == VERNON_RHI_INVALID_HANDLE_INDEX || buffer.byte_size == 0 ||
-        buffer.shape.size() != buffer.byte_strides.size()) {
+    if (buffer.buffer == nullptr || buffer.byte_size == 0 || buffer.shape.size() != buffer.byte_strides.size()) {
         return Err("Program buffer binding has invalid storage or layout");
     }
     auto valid = validateParameter(*parameter, VERNON_PROGRAM_TENSOR, buffer.dtype, buffer.access, buffer.shape);
     if (!valid) {
         return valid;
     }
+    auto reference = binding_detail::referenceBuffer(runtime_, buffer.buffer, buffer.byte_offset, buffer.byte_size);
+    if (!reference) {
+        return Err(std::move(reference).unwrap_err());
+    }
     bindings_[parameter->slot].emplace();
     BindingRecord &record = *bindings_[parameter->slot];
-    record.identity = {&record, 1};
     record.shape = buffer.shape;
     record.strides = buffer.byte_strides;
     if (buffer.retained_resource) {
@@ -36,12 +30,8 @@ Result<Unit, std::string> ProgramBindingSet::bind(const std::string &name, const
     record.argument.slot = parameter->slot;
     record.argument.kind = VERNON_PROGRAM_TENSOR;
     record.argument.tensor.struct_size = sizeof(VernonTensorView);
-    record.argument.tensor.storage = VERNON_TENSOR_RHI_RESOURCE;
-    if (vernonRuntimeReferenceRhiBuffer(runtime_, buffer.buffer, buffer.byte_offset, buffer.byte_size,
-                                        &record.argument.tensor.resource) != VERNON_STATUS_OK) {
-        bindings_[parameter->slot].reset();
-        return Err(runtimeError(runtime_, "Program buffer belongs to another device"));
-    }
+    record.argument.tensor.storage = VERNON_TENSOR_DEVICE_RESOURCE;
+    record.argument.tensor.resource = reference.unwrap();
     record.argument.tensor.element_layout = vernonRuntimeGetScalarValueLayout(buffer.dtype);
     record.argument.tensor.access = buffer.access;
     record.argument.tensor.rank = static_cast<u32>(record.shape.size());
@@ -52,6 +42,25 @@ Result<Unit, std::string> ProgramBindingSet::bind(const std::string &name, const
     return validateMutation();
 }
 
+Result<Unit, std::string> ProgramBindingSet::update(const std::string &name, const ProgramBufferBinding &buffer) {
+    const ProgramParameter *parameter = program_ != nullptr ? program_->findParameter(name) : nullptr;
+    if (parameter == nullptr || parameter->slot >= bindings_.size() || !bindings_[parameter->slot] ||
+        bindings_[parameter->slot]->argument.kind != VERNON_PROGRAM_TENSOR ||
+        bindings_[parameter->slot]->argument.tensor.storage != VERNON_TENSOR_DEVICE_RESOURCE) {
+        return Err("Program buffer must be bound before update: " + name);
+    }
+    // Moving the record keeps its shape and stride storage, which its argument points into.
+    std::optional<BindingRecord> previous = std::move(bindings_[parameter->slot]);
+    bindings_[parameter->slot].reset();
+    --bound_count_;
+    auto result = bind(name, buffer);
+    if (!result && !bindings_[parameter->slot]) {
+        bindings_[parameter->slot] = std::move(previous);
+        ++bound_count_;
+    }
+    return result;
+}
+
 Result<Unit, std::string> ProgramBindingSet::bind(const std::string &name, const ProgramImageBinding &image) {
     const ProgramParameter *parameter = program_ != nullptr ? program_->findParameter(name) : nullptr;
     if (parameter == nullptr) {
@@ -60,7 +69,7 @@ Result<Unit, std::string> ProgramBindingSet::bind(const std::string &name, const
     if (parameter->kind != VERNON_PROGRAM_IMAGE || !parameter->image_constraint) {
         return Err("Program parameter is not an image: " + name);
     }
-    if (image.view.index == VERNON_RHI_INVALID_HANDLE_INDEX) {
+    if (image.view == nullptr) {
         return Err("Program image binding requires a valid image view");
     }
     if (parameter->image_constraint->dimension != image.dimension) {
@@ -70,18 +79,18 @@ Result<Unit, std::string> ProgramBindingSet::bind(const std::string &name, const
     if (!valid) {
         return valid;
     }
+    auto reference = binding_detail::referenceImageView(runtime_, image.view);
+    if (!reference) {
+        return Err(std::move(reference).unwrap_err());
+    }
     bindings_[parameter->slot].emplace();
     BindingRecord &record = *bindings_[parameter->slot];
-    record.identity = {&record, 1};
     if (image.retained_resource) {
         record.retained_resources.push_back(image.retained_resource);
     }
     record.argument.slot = parameter->slot;
     record.argument.kind = VERNON_PROGRAM_IMAGE;
-    if (vernonRuntimeReferenceRhiImageView(runtime_, image.view, &record.argument.image.view) != VERNON_STATUS_OK) {
-        bindings_[parameter->slot].reset();
-        return Err(runtimeError(runtime_, "Program image belongs to another device"));
-    }
+    record.argument.image.view = reference.unwrap();
     ++bound_count_;
     return validateMutation();
 }
@@ -93,20 +102,19 @@ Result<Unit, std::string> ProgramBindingSet::update(const std::string &name, con
         return Err("Program image must be bound before update: " + name);
     }
     if (!parameter->image_constraint || parameter->image_constraint->dimension != image.dimension ||
-        image.view.index == VERNON_RHI_INVALID_HANDLE_INDEX) {
+        image.view == nullptr) {
         return Err("Program image update does not match: " + name);
     }
-    VernonRuntimeProviderResourceReference reference{};
-    if (vernonRuntimeReferenceRhiImageView(runtime_, image.view, &reference) != VERNON_STATUS_OK) {
-        return Err(runtimeError(runtime_, "Updated Program image belongs to another device"));
+    auto reference = binding_detail::referenceImageView(runtime_, image.view);
+    if (!reference) {
+        return Err(std::move(reference).unwrap_err());
     }
     BindingRecord &record = *bindings_[parameter->slot];
     record.retained_resources.clear();
     if (image.retained_resource) {
         record.retained_resources.push_back(image.retained_resource);
     }
-    record.argument.image.view = reference;
-    ++record.identity.revision;
+    record.argument.image.view = reference.unwrap();
     return validateMutation();
 }
 
@@ -115,22 +123,22 @@ Result<Unit, std::string> ProgramBindingSet::bind(const std::string &name, const
     if (parameter == nullptr) {
         return Err("Unknown Program parameter: " + name);
     }
-    if (sampler.sampler.index == VERNON_RHI_INVALID_HANDLE_INDEX) {
+    if (sampler.sampler == nullptr) {
         return Err("Program sampler binding requires a valid sampler");
     }
     auto valid = validateParameter(*parameter, VERNON_PROGRAM_SAMPLER, VERNON_DATA_U8, parameter->access, {});
     if (!valid) {
         return valid;
     }
+    auto reference = binding_detail::referenceSampler(runtime_, sampler.sampler);
+    if (!reference) {
+        return Err(std::move(reference).unwrap_err());
+    }
     bindings_[parameter->slot].emplace();
     BindingRecord &record = *bindings_[parameter->slot];
-    record.identity = {&record, 1};
     record.argument.slot = parameter->slot;
     record.argument.kind = VERNON_PROGRAM_SAMPLER;
-    if (vernonRuntimeReferenceRhiSampler(runtime_, sampler.sampler, &record.argument.resource) != VERNON_STATUS_OK) {
-        bindings_[parameter->slot].reset();
-        return Err(runtimeError(runtime_, "Program sampler belongs to another device"));
-    }
+    record.argument.resource = reference.unwrap();
     if (sampler.retained_resource) {
         record.retained_resources.push_back(sampler.retained_resource);
     }
@@ -144,17 +152,16 @@ Result<Unit, std::string> ProgramBindingSet::update(const std::string &name, con
         bindings_[parameter->slot]->argument.kind != VERNON_PROGRAM_SAMPLER) {
         return Err("Program sampler must be bound before update: " + name);
     }
-    VernonRuntimeProviderResourceReference reference{};
-    if (vernonRuntimeReferenceRhiSampler(runtime_, sampler.sampler, &reference) != VERNON_STATUS_OK) {
-        return Err(runtimeError(runtime_, "Updated Program sampler belongs to another device"));
+    auto reference = binding_detail::referenceSampler(runtime_, sampler.sampler);
+    if (!reference) {
+        return Err(std::move(reference).unwrap_err());
     }
     BindingRecord &record = *bindings_[parameter->slot];
-    record.argument.resource = reference;
+    record.argument.resource = reference.unwrap();
     record.retained_resources.clear();
     if (sampler.retained_resource) {
         record.retained_resources.push_back(sampler.retained_resource);
     }
-    ++record.identity.revision;
     return validateMutation();
 }
 

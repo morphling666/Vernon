@@ -30,6 +30,24 @@ Result<std::vector<u8>, std::string> readBundle(const std::filesystem::path &pat
     return Ok(std::move(bytes));
 }
 
+Result<VernonHalDevice *, std::string> createHalDevice(VernonRuntimeBackend backend) {
+    VernonHalDeviceDescriptor descriptor{};
+    descriptor.struct_size = sizeof(descriptor);
+    descriptor.backend = backend;
+    VernonHalDevice *device = nullptr;
+    if (vernonHalCreateDevice(&descriptor, &device) != VERNON_HAL_OK) {
+        const VernonStringView error = vernonHalGetLastError();
+        return Err(error.data != nullptr && error.size != 0 ? std::string(error.data, error.size)
+                                                            : std::string("unknown error"));
+    }
+    return Ok(device);
+}
+
+bool isGraphicsTarget(VernonRuntimeBackend target) {
+    return target == VERNON_RUNTIME_OPENGL || target == VERNON_RUNTIME_OPENGL_ES || target == VERNON_RUNTIME_VULKAN ||
+           target == VERNON_RUNTIME_DIRECTX12 || target == VERNON_RUNTIME_METAL;
+}
+
 bool isProgramManifest(const std::filesystem::path &path) {
     const std::string filename = path.filename().string();
     constexpr const char suffix[] = ".program.json";
@@ -42,9 +60,9 @@ bool isProgramManifest(const std::filesystem::path &path) {
 Result<Unit, std::string> ProgramProvider::initialize() { return Ok(unit); }
 
 Result<SharedProgramRuntime, std::string> ProgramProvider::runtimeForTarget(VernonRuntimeBackend target) {
-    if (target == VERNON_RUNTIME_OPENGL || target == VERNON_RUNTIME_OPENGL_ES) {
+    if (isGraphicsTarget(target)) {
         if (!program_runtime_resolver_) {
-            return Err("OpenGL Program bundles require an injected graphics runtime resolver");
+            return Err("graphics Program bundles require an injected graphics runtime resolver");
         }
         if (graphics_runtime_ == nullptr) {
             auto resolved = program_runtime_resolver_();
@@ -53,20 +71,24 @@ Result<SharedProgramRuntime, std::string> ProgramProvider::runtimeForTarget(Vern
             }
             graphics_runtime_ = std::move(resolved).unwrap();
             if (graphics_runtime_ == nullptr || graphics_runtime_->context() == nullptr ||
-                graphics_runtime_->backend() != target) {
+                !isGraphicsTarget(graphics_runtime_->backend())) {
                 graphics_runtime_.reset();
                 return Err("Graphics runtime resolver returned an incompatible Program runtime");
             }
+        }
+        // A bundle cooked for another graphics backend is that backend's copy of a Program, under the same id.
+        if (graphics_runtime_->backend() != target) {
+            return Ok(SharedProgramRuntime{});
         }
         return Ok(graphics_runtime_);
     }
     if (target == VERNON_RUNTIME_CPU) {
         if (cpu_runtime_ == nullptr) {
-            VernonRuntimeContext *context = vernonRuntimeCreateWithOptions(VERNON_RUNTIME_CPU, nullptr);
-            if (context == nullptr) {
-                return Err("Failed to create CPU Program runtime");
+            auto device = createHalDevice(VERNON_RUNTIME_CPU);
+            if (!device) {
+                return Err("Failed to create CPU Program runtime: " + std::move(device).unwrap_err());
             }
-            cpu_runtime_ = std::make_shared<ProgramRuntimeState>(context, VERNON_RUNTIME_CPU);
+            cpu_runtime_ = std::make_shared<ProgramRuntimeState>(device.unwrap(), VERNON_RUNTIME_CPU);
         }
         return Ok(cpu_runtime_);
     }
@@ -77,11 +99,11 @@ Result<SharedProgramRuntime, std::string> ProgramProvider::runtimeForTarget(Vern
             if (!capabilities.available) {
                 return Err("CUDA Program runtime is unavailable: " + stringView(capabilities.diagnostic));
             }
-            VernonRuntimeContext *context = vernonRuntimeCreateWithOptions(VERNON_RUNTIME_CUDA, nullptr);
-            if (context == nullptr) {
-                return Err("Failed to create CUDA Program runtime");
+            auto device = createHalDevice(VERNON_RUNTIME_CUDA);
+            if (!device) {
+                return Err("Failed to create CUDA Program runtime: " + std::move(device).unwrap_err());
             }
-            cuda_runtime_ = std::make_shared<ProgramRuntimeState>(context, VERNON_RUNTIME_CUDA);
+            cuda_runtime_ = std::make_shared<ProgramRuntimeState>(device.unwrap(), VERNON_RUNTIME_CUDA);
         }
         return Ok(cuda_runtime_);
     }
@@ -119,6 +141,9 @@ Result<Unit, std::string> ProgramProvider::mount(const std::filesystem::path &as
         auto runtime = runtimeForTarget(target);
         if (!runtime) {
             return Err(std::move(runtime).unwrap_err());
+        }
+        if (runtime.unwrap() == nullptr) {
+            continue;
         }
         const std::string directory = manifest.parent_path().u8string();
         VernonProgramBundleLoadOptions options{};

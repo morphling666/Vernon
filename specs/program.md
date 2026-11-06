@@ -6,19 +6,21 @@ The Engine Program module is the C++ integration layer over VernonRuntime. It
 does not own compiler transforms, automatic differentiation algorithms, command
 scheduling, or backend code. Those remain in VernonDSL/VernonRuntime.
 
-Compute, graphics, and autodiff use one executable lifecycle:
+Compute, graphics, and autodiff use one executable lifecycle, on VernonDSL's
+linked schedules (VernonDSL `specs/runtime/architecture_v2.md`):
 
 ```text
 ProgramAsset
   -> ProgramExecutable
-  -> ProgramInstance
-  -> ProgramInvocation
-  -> execute
-  -> commit or rollback
+  -> ProgramSchedule or ProgramVjpSchedule   (linked once)
+  -> ProgramBindingSet + ProgramInvocation   (per call: bindings, grid, targets, draws)
+  -> ProgramInvocation::call                 (asynchronous; ProgramScheduleCall or ProgramPullback)
 ```
 
 Kernel, graphics pipeline, Module, and VJP are all cooked Programs. Engine does
-not expose backend-shaped invocation facades for them.
+not expose backend-shaped invocation facades for them. A schedule is linked
+once per executable and a call only writes its argument record, so the Engine
+plans nothing per call.
 
 ## Module split
 
@@ -35,7 +37,7 @@ Responsibilities:
 - reflect parameters, boundaries, and derivative groups;
 - own `ProgramTensor` and `ProgramTensorView`;
 - maintain persistent generic scalar, tensor, and provider-resource bindings;
-- implement common invocation begin/bind/execute/commit/rollback logic;
+- link schedules and write their argument records from the bindings;
 - own `ProgramProvider` and backend runtime selection interfaces.
 
 Program Core may depend on the generic Asset module and VernonRuntime. It must
@@ -53,25 +55,28 @@ contains a kernel, graphics pipeline, Module, or VJP. Graph composition exports
 boundaries and connects values or storage versions before resolving one
 executable.
 
-The unified invocation wraps VernonRuntime's derivative ABI:
+`ProgramVjpSchedule` wraps VernonDSL's linked VJP (`vernonScheduleLinkVjp`)
+on the CPU and CUDA:
 
-- query whether an executable contains Program autodiff;
-- reflect primal, cotangent, gradient, and derivative-group boundaries;
-- configure checkpoint policy and memory budget;
-- execute a forward invocation while retaining a pullback;
-- own `VernonPullback` through move-only RAII;
-- bind cotangents and gradient destinations and apply a pullback;
-- report mutation/submission outcomes without silently retrying work.
+- `ProgramVjpSchedule::link` links a Program's forward and backward graphs
+  once; it fails for a Program the linked VJP does not pass yet;
+- `ProgramInvocation::call(ProgramVjpSchedule &)` runs the forward graph and
+  returns a move-only `ProgramPullback`, which owns the call's residual block
+  and retains the bindings the backward graph reads again;
+- `ProgramPullback::apply` takes a cotangent per differentiated output and a
+  gradient per differentiated input, each in boundary slot order, as the
+  backward schedule's slots name them (`vernonScheduleSlotBoundary`,
+  `vernonScheduleVjpSlotRole`), and waits for the backward call;
+- destroying a pullback waits for its last call before releasing the block.
 
-`ProgramPullback` may outlive the forward invocation because the Runtime owns
-its retained state. It retains the shared Program runtime context until native
-pullback destruction. Applying the same pullback repeatedly is allowed only
-when permitted by the Runtime contract and must be covered by tests.
+A composed `ProgramGraph` has one pullback for the whole graph: VernonDSL links
+its nodes' backward graphs in reverse order, each node's input gradient feeding
+the cotangent of the output it reads. Rejected: per-node pullbacks the caller
+chains, which made every intermediate cotangent a caller buffer and a separate
+call.
 
-The Engine must not recreate reverse scheduling, tape layout, checkpointing,
-or gradient accumulation. Standalone VJP Programs return a program pullback.
-A runtime-linked graph has node-local pullbacks and no synthetic whole-graph
-autodiff ABI.
+The Engine must not recreate reverse scheduling, tape layout, residual
+planning, or gradient accumulation.
 
 ## Binding API
 
@@ -84,21 +89,15 @@ persistent Program tensor
 provider resource reference
 ```
 
-RHI-backed bindings use backend-neutral buffer, image-view, sampler, index, and
+HAL-backed bindings use backend-neutral buffer, image-view, sampler, index, and
 color-target descriptors. Program Core never includes Engine Render types.
 
-Persistent binding identity belongs to the binding record. Updating a binding
-increments its revision. Aliased reflected parameters share their source
-binding identity. Control tokens are derived from complete relevant payloads:
-
-- compute dispatch token: explicit grid controls;
-- render-pass token: attachment identity, location, load/store operations, and
-  render extent;
-- draw token: vertex/index ranges, instance count, topology, and index resource;
-- dynamic-state token: complete dynamic-state value.
-
-A token match permits Runtime reuse; it must never cause a changed resource or
-value to reuse an older staged binding.
+A call writes every bound parameter's `VernonProgramArgument` into the
+schedule's record at the offset of its ARGUMENT slot; an output that
+republishes an input's Storage shares the input's name and takes its binding,
+and the `__grid_*` parameters take the invocation's grid. Nothing is cached
+across calls by binding identity: the record is the whole call, so a changed
+value or resource can never reuse a stale one.
 
 ## Public facade shape
 
@@ -111,14 +110,28 @@ class ProgramInvocation;
 class ProgramGraph;
 class ProgramNode;
 
-class ProgramPullback {
+class ProgramSchedule {
 public:
-    ProgramPullback(ProgramPullback &&) noexcept;
-    ProgramPullback &operator=(ProgramPullback &&) noexcept;
-    ~ProgramPullback();
+    static Result<std::unique_ptr<ProgramSchedule>, std::string>
+    link(std::shared_ptr<ProgramExecutable> program);
+};
 
-    Result<Unit, std::string> apply(const ProgramBindingSet &cotangents,
-                                    const PullbackApplyOptions &options = {});
+class ProgramVjpSchedule {
+public:
+    static Result<std::unique_ptr<ProgramVjpSchedule>, std::string>
+    link(std::shared_ptr<ProgramExecutable> program);
+};
+
+class ProgramScheduleCall {   // retains what the call bound until wait()
+public:
+    Result<Unit, std::string> wait();
+};
+
+class ProgramPullback {       // owns the call's residuals
+public:
+    Result<Unit, std::string> wait();
+    Result<Unit, std::string> apply(const std::vector<ProgramTensorView> &cotangents,
+                                    const std::vector<ProgramTensorView> &gradients);
 };
 
 class ProgramInvocation {
@@ -127,8 +140,8 @@ public:
     void setComputeGrid(u32 x, u32 y = 1, u32 z = 1);
     Result<Unit, std::string> target(ProgramColorTargetBinding,
                                      usize graphics_node = 0);
-    Result<ProgramInvocationResult, std::string>
-    invoke(const ProgramInvocationOptions &options = {});
+    Result<ProgramScheduleCall, std::string> call(ProgramSchedule &);
+    Result<ProgramPullback, std::string> call(ProgramVjpSchedule &);
 };
 ```
 
@@ -139,27 +152,23 @@ public:
 - manifest discovery and duplicate IDs;
 - typed variant resolution;
 - parameter and alias reflection;
-- persistent binding update and cache-token behavior;
+- persistent binding update between calls of one schedule;
 - tensor shape, stride, offset, access, and runtime-context validation;
 - runtime lifetime retained by assets, executables, tensors, and pullbacks.
 
-### Invocation and graph
+### Calls and graph
 
-- CPU AOT compute invocation;
-- CUDA invocation when the capability is available;
+- CPU AOT compute calls of a linked schedule;
+- CUDA calls when the capability is available;
 - explicit 1D/2D/3D grid controls;
-- dynamic tensor shape with one reusable executable;
-- repeated invocation after scalar/tensor binding updates;
-- mutable publication and failure rollback.
+- dynamic tensor shape with one linked schedule;
+- repeated calls after scalar/tensor binding updates;
 - composition of kernel, pipeline, Module, and VJP Program nodes;
 - value and storage edges plus exported graph boundaries;
-- executable autodiff capability and boundary reflection;
-- forward invocation returning a move-only pullback;
-- node-local pullbacks from a linked graph;
-- pullback application with explicit cotangent and gradient bindings;
-- repeated apply according to the Runtime contract;
-- checkpoint policy and memory-budget validation;
-- finite-difference comparison for a small CPU fixture;
+- a composed compute graph linked per node on the CPU and CUDA;
+- a forward call returning a move-only pullback, for a bundle Program and for
+  a composed graph;
+- pullback application with explicit cotangent and gradient views;
 - CUDA behavior parity when available;
 - pullback destruction after the originating invocation and provider shutdown.
 

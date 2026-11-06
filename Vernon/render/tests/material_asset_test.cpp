@@ -162,7 +162,7 @@ protected:
 };
 
 TEST_F(MaterialProgramTest, BuiltinMaterialsBindEveryRequiredProgram) {
-    AssetMaterialResourceResolver resources(backend::Runtime::rhiDevice());
+    AssetMaterialResourceResolver resources(backend::Runtime::halDevice());
     // Each material's count of texture maps, each with its own sampler.
     for (const auto &[id, maps] :
          std::array<std::pair<const char *, usize>, 5>{{{"materials/default_lit", 5},

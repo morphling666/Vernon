@@ -947,6 +947,16 @@ if __name__ == "__main__":
   bare `--name`. The launcher passes its arguments; in Python mode
   `engine.api` passes `sys.argv` when imported. They replace setting an app
   class's fields from outside, which only the launcher could do.
+- **`--frame-stats` reports the host's cost per frame.** It sets
+  `Application::setFrameStats`, which the Editor's `--frame-stats` sets
+  too. Every 300 `app.update()` calls print to stderr their mean wall time, the part the
+  render graphs spent blocked retiring the frame they invoke into
+  (`render::frameRetireWaitNanoseconds`), and the difference, which is the
+  main thread's own work. The OpenGL retire wait spins, so thread CPU time
+  cannot separate the two.
+- **`--device opengl|vulkan` picks the graphics device.** `Application.create`
+  sets the device preference from it, before `open_window` creates the
+  device; the Editor takes the same option. OpenGL is the default.
 - **`app.add_system(world, system)` moves a configured instance in.**
   The argument is a Host class instance (a VernonDSL instance move), which
   the `HostSystem` adapter then owns; the caller's copy is zeroed.

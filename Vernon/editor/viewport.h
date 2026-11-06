@@ -15,9 +15,11 @@ namespace vernon {
 /// world must outlive it.
 class EditorViewport {
 public:
-    /// `extent` is the display's size in pixels; `sky` names the cube map asset shown behind the world.
-    static Result<std::unique_ptr<EditorViewport>, std::string> create(world::World &world, std::array<u32, 2> extent,
-                                                                       const std::string &sky);
+    /// `extent` is the display's size in pixels; `sky` names the cube map asset shown behind the world. Renders that
+    /// must repeat exactly leave `antialiasing` None.
+    static Result<std::unique_ptr<EditorViewport>, std::string>
+    create(world::World &world, std::array<u32, 2> extent, const std::string &sky,
+           render::Antialiasing antialiasing = render::Antialiasing::Temporal);
     EditorViewport(const EditorViewport &) = delete;
     EditorViewport &operator=(const EditorViewport &) = delete;
 

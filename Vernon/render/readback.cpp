@@ -1,7 +1,6 @@
 #include "render/readback.h"
 
-#include "backends/rhi_error.h"
-#include "backends/runtime.h"
+#include "backends/hal_error.h"
 #include "utils/format.hpp"
 
 #include <opencv2/imgproc.hpp>
@@ -11,11 +10,26 @@
 namespace vernon::render {
 namespace {
 
-Result<Unit, std::string> downloadImage(DeviceTextureHandle handle, const VernonRhiImageDownloadDescriptor &descriptor,
+/// Mip 0 and layer 0 of `aspect`, `width` x `height` texels from (`column`, `row`).
+VernonHalImageRegion imageRegion(u32 aspect, u32 column, u32 row, u32 width, u32 height,
+                                 VernonHalImageDataFormat format, VernonHalImageDataType type) {
+    VernonHalImageRegion region{};
+    region.aspect = aspect;
+    region.offset_x = column;
+    region.offset_y = row;
+    region.width = width;
+    region.height = height;
+    region.depth = 1;
+    region.data_format = format;
+    region.data_type = type;
+    return region;
+}
+
+Result<Unit, std::string> downloadImage(DeviceTextureHandle handle, const VernonHalImageRegion &region,
                                         void *destination, usize size, const char *what) {
-    if (vernonRhiDeviceDownloadImage(backend::Runtime::rhiDevice(), handle, &descriptor, destination, size) !=
-        VERNON_RHI_STATUS_OK) {
-        const std::string detail = backend::rhiLastError(backend::Runtime::rhiDevice(), {});
+    const VernonHalImageRead read{region, destination, size};
+    if (vernonHalImageRead(handle, &read, 1) != VERNON_HAL_OK) {
+        const std::string detail = backend::halLastError({});
         return Err(detail.empty() ? std::string(what) : utils::format("{}: {}", what, detail));
     }
     return Ok(unit);
@@ -30,55 +44,47 @@ Result<std::vector<u32>, std::string> downloadUIntRegion(const Texture2D &textur
     if (!handle) {
         return Err(std::move(handle).unwrap_err());
     }
-    VernonRhiImageDownloadDescriptor descriptor{};
-    descriptor.struct_size = sizeof(descriptor);
-    descriptor.aspect = VERNON_RHI_IMAGE_ASPECT_COLOR;
-    descriptor.offset_x = column;
-    descriptor.offset_y = row;
-    descriptor.width = width;
-    descriptor.height = height;
-    descriptor.depth = 1;
-    descriptor.destination_format = VERNON_RHI_IMAGE_DATA_RED;
-    descriptor.destination_type = VERNON_RHI_IMAGE_DATA_UINT32;
+    const VernonHalImageRegion region = imageRegion(VERNON_IMAGE_ASPECT_COLOR, column, row, width, height,
+                                                    VERNON_HAL_IMAGE_DATA_RED, VERNON_HAL_IMAGE_DATA_UINT32);
     std::vector<u32> texels(static_cast<usize>(width) * height);
-    auto downloaded = downloadImage(handle.unwrap(), descriptor, texels.data(), texels.size() * sizeof(u32),
-                                    "VernonRHI failed to download an integer texture");
+    auto downloaded = downloadImage(handle.unwrap(), region, texels.data(), texels.size() * sizeof(u32),
+                                    "VernonHal failed to download an integer texture");
     if (!downloaded) {
         return Err(std::move(downloaded).unwrap_err());
     }
     return Ok(std::move(texels));
 }
 
-/// How a color format downloads: the RHI's data format and type, and the OpenCV type of the downloaded texels.
+/// How a color format downloads: the HAL's data format and type, and the OpenCV type of the downloaded texels.
 struct ColorLayout {
-    VernonRhiImageDataFormat data_format;
-    VernonRhiImageDataType data_type;
+    VernonHalImageDataFormat data_format;
+    VernonHalImageDataType data_type;
     int cv_type;
 };
 
 Result<ColorLayout, std::string> colorLayout(TextureFormat format) {
     switch (format) {
     case TextureFormat::R8UNorm:
-        return Ok(ColorLayout{VERNON_RHI_IMAGE_DATA_RED, VERNON_RHI_IMAGE_DATA_UINT8, CV_8UC1});
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RED, VERNON_HAL_IMAGE_DATA_UINT8, CV_8UC1});
     case TextureFormat::RG8UNorm:
-        return Ok(ColorLayout{VERNON_RHI_IMAGE_DATA_RG, VERNON_RHI_IMAGE_DATA_UINT8, CV_8UC2});
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RG, VERNON_HAL_IMAGE_DATA_UINT8, CV_8UC2});
     case TextureFormat::RGB8UNorm:
-        return Ok(ColorLayout{VERNON_RHI_IMAGE_DATA_RGB, VERNON_RHI_IMAGE_DATA_UINT8, CV_8UC3});
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RGB, VERNON_HAL_IMAGE_DATA_UINT8, CV_8UC3});
     case TextureFormat::RGBA8UNorm:
     case TextureFormat::RGBA8SRGB:
-        return Ok(ColorLayout{VERNON_RHI_IMAGE_DATA_RGBA, VERNON_RHI_IMAGE_DATA_UINT8, CV_8UC4});
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RGBA, VERNON_HAL_IMAGE_DATA_UINT8, CV_8UC4});
     case TextureFormat::R16Float:
-        return Ok(ColorLayout{VERNON_RHI_IMAGE_DATA_RED, VERNON_RHI_IMAGE_DATA_FLOAT16, CV_16FC1});
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RED, VERNON_HAL_IMAGE_DATA_FLOAT16, CV_16FC1});
     case TextureFormat::RGBA16Float:
-        return Ok(ColorLayout{VERNON_RHI_IMAGE_DATA_RGBA, VERNON_RHI_IMAGE_DATA_FLOAT16, CV_16FC4});
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RGBA, VERNON_HAL_IMAGE_DATA_FLOAT16, CV_16FC4});
     case TextureFormat::R32Float:
-        return Ok(ColorLayout{VERNON_RHI_IMAGE_DATA_RED, VERNON_RHI_IMAGE_DATA_FLOAT32, CV_32FC1});
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RED, VERNON_HAL_IMAGE_DATA_FLOAT32, CV_32FC1});
     case TextureFormat::RG32Float:
-        return Ok(ColorLayout{VERNON_RHI_IMAGE_DATA_RG, VERNON_RHI_IMAGE_DATA_FLOAT32, CV_32FC2});
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RG, VERNON_HAL_IMAGE_DATA_FLOAT32, CV_32FC2});
     case TextureFormat::RGB32Float:
-        return Ok(ColorLayout{VERNON_RHI_IMAGE_DATA_RGB, VERNON_RHI_IMAGE_DATA_FLOAT32, CV_32FC3});
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RGB, VERNON_HAL_IMAGE_DATA_FLOAT32, CV_32FC3});
     case TextureFormat::RGBA32Float:
-        return Ok(ColorLayout{VERNON_RHI_IMAGE_DATA_RGBA, VERNON_RHI_IMAGE_DATA_FLOAT32, CV_32FC4});
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RGBA, VERNON_HAL_IMAGE_DATA_FLOAT32, CV_32FC4});
     case TextureFormat::R11G11B10Float:
         return Err("captureTexture does not support R11G11B10Float yet");
     case TextureFormat::R32UInt:
@@ -98,18 +104,13 @@ Result<cv::Mat, std::string> downloadColorTexture(DeviceTextureHandle handle, Te
     if (!layout) {
         return Err(std::move(layout).unwrap_err());
     }
-    VernonRhiImageDownloadDescriptor descriptor{};
-    descriptor.struct_size = sizeof(descriptor);
-    descriptor.aspect = VERNON_RHI_IMAGE_ASPECT_COLOR;
-    descriptor.width = static_cast<u32>(width);
-    descriptor.height = static_cast<u32>(height);
-    descriptor.depth = 1;
-    descriptor.destination_format = layout.unwrap().data_format;
-    descriptor.destination_type = layout.unwrap().data_type;
+    const VernonHalImageRegion region =
+        imageRegion(VERNON_IMAGE_ASPECT_COLOR, 0, 0, static_cast<u32>(width), static_cast<u32>(height),
+                    layout.unwrap().data_format, layout.unwrap().data_type);
     const int cv_type = layout.unwrap().cv_type;
     std::vector<u8> pixels(static_cast<usize>(width) * static_cast<usize>(height) * CV_ELEM_SIZE(cv_type));
     auto downloaded =
-        downloadImage(handle, descriptor, pixels.data(), pixels.size(), "VernonRHI failed to download a color texture");
+        downloadImage(handle, region, pixels.data(), pixels.size(), "VernonHal failed to download a color texture");
     if (!downloaded) {
         return Err(std::move(downloaded).unwrap_err());
     }
@@ -174,17 +175,12 @@ Result<cv::Mat, std::string> captureTexture(const Texture2D &texture) {
         }
         return toBgra8(downloaded.unwrap());
     }
-    VernonRhiImageDownloadDescriptor descriptor{};
-    descriptor.struct_size = sizeof(descriptor);
-    descriptor.width = texture_descriptor.size[0];
-    descriptor.height = texture_descriptor.size[1];
-    descriptor.depth = 1;
-    descriptor.aspect = VERNON_RHI_IMAGE_ASPECT_DEPTH;
-    descriptor.destination_format = VERNON_RHI_IMAGE_DATA_DEPTH;
-    descriptor.destination_type = VERNON_RHI_IMAGE_DATA_FLOAT32;
+    const VernonHalImageRegion region =
+        imageRegion(VERNON_IMAGE_ASPECT_DEPTH, 0, 0, texture_descriptor.size[0], texture_descriptor.size[1],
+                    VERNON_HAL_IMAGE_DATA_DEPTH, VERNON_HAL_IMAGE_DATA_FLOAT32);
     std::vector<f32> pixels(static_cast<usize>(width) * static_cast<usize>(height));
-    auto downloaded = downloadImage(handle.unwrap(), descriptor, pixels.data(), pixels.size() * sizeof(f32),
-                                    "VernonRHI failed to download a depth texture");
+    auto downloaded = downloadImage(handle.unwrap(), region, pixels.data(), pixels.size() * sizeof(f32),
+                                    "VernonHal failed to download a depth texture");
     if (!downloaded) {
         return Err(std::move(downloaded).unwrap_err());
     }
@@ -194,7 +190,7 @@ Result<cv::Mat, std::string> captureTexture(const Texture2D &texture) {
 Result<cv::Mat, std::string> captureFloatTexels(const Texture2D &texture) {
     const auto &texture_descriptor = texture.descriptor();
     const auto layout = colorLayout(texture_descriptor.format);
-    if (!layout || layout.unwrap().data_type == VERNON_RHI_IMAGE_DATA_UINT8) {
+    if (!layout || layout.unwrap().data_type == VERNON_HAL_IMAGE_DATA_UINT8) {
         return Err("captureFloatTexels expects a floating-point color texture");
     }
     auto handle = texture.deviceHandle();

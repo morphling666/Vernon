@@ -45,11 +45,13 @@ class ScenePasses final : public FrameFeature {
 public:
     /// The tables must outlive the feature. It consumes `scene`'s deltas, so it must be their only consumer. With
     /// `sky_light` the frames' CubeMap sky lights surfaces (design.md, "Sky light"); without it they cast no sky light
-    /// and project none.
+    /// and project none. The high tier culls instances on the device in the frame, the compatibility tier on the host
+    /// before it.
     ScenePasses(RenderScene &scene, const GeometryTable &geometry, const MaterialInstanceTable &materials,
-                const ShadowSettings &shadows, bool sky_light);
+                const ShadowSettings &shadows, bool sky_light, FrameTier tier);
     ~ScenePasses() override;
 
+    FrameCapabilities requirements() const override;
     Result<Unit, std::string> setup(RenderGraphBuilder &builder, const FrameTargets &targets) override;
     Result<Unit, std::string> linked(RenderGraph &graph) override;
     Result<Unit, std::string> prepare(RenderGraph &graph, const FrameInputs &inputs) override;
@@ -59,6 +61,12 @@ public:
     /// D32Float atlas of `ShadowAtlas::layout(shadows)`, written by the shadow pass.
     GraphTexture shadowMap() const;
     const SceneTelemetry &telemetry() const;
+    /// Once the graph finished its frames: on the high tier, reads back what the newest frame's cull drew, which
+    /// `view_culled_instances` and `countDraws` then count. Frames it does not follow count no culled instances.
+    Result<Unit, std::string> settle();
+    /// Adds the draws `settle` read back to the opaque passes of `graph`, the telemetry of the frame it settled; the
+    /// recordings of those passes draw device streams, whose draws the host does not see.
+    void countDraws(RenderGraphTelemetry &graph) const;
 
 private:
     struct State;

@@ -12,14 +12,14 @@ namespace vernon::geometry {
 template <typename T> struct Frustum3 {
     using Vector = Eigen::Vector3<T>;
 
-    /// \brief The volume a view-projection maps into the OpenGL clip cube -w <= x, y, z <= w: each plane is the sum or
-    /// difference of the w row and one other row (Gribb and Hartmann 2001).
+    /// \brief The volume a view-projection maps into the clip volume -w <= x, y <= w, 0 <= z <= w: each side plane is
+    /// the sum or difference of the w row and one other row, and the near plane the z row (Gribb and Hartmann 2001).
     static Frustum3 fromViewProjection(const Eigen::Matrix4<T> &view_projection) {
         const Eigen::Vector4<T> x = view_projection.row(0);
         const Eigen::Vector4<T> y = view_projection.row(1);
         const Eigen::Vector4<T> z = view_projection.row(2);
         const Eigen::Vector4<T> w = view_projection.row(3);
-        const std::array<Eigen::Vector4<T>, 6> inward{w + x, w - x, w + y, w - y, w + z, w - z};
+        const std::array<Eigen::Vector4<T>, 6> inward{w + x, w - x, w + y, w - y, z, w - z};
         Frustum3 frustum;
         for (usize i = 0; i < inward.size(); ++i) {
             // inside where inward . (p, 1) >= 0

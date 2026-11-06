@@ -22,7 +22,7 @@ using SealedSet = std::shared_ptr<const program::ProgramSealedBindingSet>;
 /// The sets a validation found live, which recorded draws may bind.
 using LiveSets = std::unordered_set<const program::ProgramSealedBindingSet *>;
 
-constexpr u32 vertex_buffer_usage = VERNON_RHI_BUFFER_STORAGE | VERNON_RHI_BUFFER_VERTEX;
+constexpr u32 vertex_buffer_usage = VERNON_HAL_BUFFER_STORAGE | VERNON_HAL_BUFFER_VERTEX;
 
 Result<SealedSet, std::string> sealSet(const program::ProgramBindingSet &set, const ConformedProgram &pipeline);
 

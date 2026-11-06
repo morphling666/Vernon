@@ -258,7 +258,18 @@ does the same for a `Landscape`, its chart 0.
 - **Walkable decks:** deck triangles are kept per tile; `surfaceHeight(east,
   north, below)` returns the highest deck no higher than `below`, else the
   ground. The walker asks with its feet + 0.5 m step, so it walks onto a
-  deck from its ramp and under one along the street below.
+  deck from its ramp and under one along the street below. A tile keeps the
+  bounds of its decks, so the query skips tiles whose decks miss the line.
+- **Selection prunes by distance.** Tiles draw only within 1 km of the
+  camera, and a descendant's bound centers within the parent bound's
+  diameter of its center, so `regionSelection` stops at a node more than
+  1 km plus that diameter away instead of visiting every subtree the frustum
+  keeps. A visited node reads only its metadata, never a copy of the tile.
+- **Buildings grow on workers.** Sampling the ground loads leaves into the
+  terrain's cache, which only the main thread touches, so a tile's build
+  samples every footprint first, grows the models and builds their geometry
+  in parallel, samples the ground reach of the grown parts, then spawns the
+  entities on the main thread.
 - **Prototypes are whole assets.** A site spawns its cached glTF import
   (`spawn(world, ImportedScene, site)`); a failed load is cached as empty so
   it is reported once.

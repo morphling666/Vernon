@@ -32,7 +32,12 @@ GUI::GUI(const std::string &name, int width, int height, const GUIConfig &config
         style.WindowRounding = 0.0f;
         style.Colors[ImGuiCol_WindowBg].w = 1.0f;
     }
-    ImGui_ImplSDL3_InitForOpenGL(main_window_.window(), main_window_.glContext());
+    // Without a context ImGui's platform windows are plain SDL windows, which the UiRenderer gives device surfaces.
+    if (main_window_.glContext() != nullptr) {
+        ImGui_ImplSDL3_InitForOpenGL(main_window_.window(), main_window_.glContext());
+    } else {
+        ImGui_ImplSDL3_InitForOther(main_window_.window());
+    }
     io.Fonts->AddFontFromFileTTF((vernon_base_dir + "Vernon/external/imgui/misc/fonts/DroidSans.ttf").data(), 16.0f);
     auto asset_config = createEngineAssetConfig();
     if (!asset_config) {

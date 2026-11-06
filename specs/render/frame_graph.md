@@ -229,7 +229,7 @@ the Runtime's own bounds limit only its resources.
    The frame has no meaningful initial geometry, instances or material, so
    `FrameGraph` owns placeholders, created and bound on each pass node at
    compile: a degenerate `StaticMesh` (one vertex, one index; the
-   RHI rejects zero-size buffers),
+   HAL rejects zero-size buffers),
    a one-row instance table with its row list, and a default
    `DefaultLitSurface` instance. The recorder binds geometry, instance and
    (forward) material sets before every
@@ -452,9 +452,10 @@ Textures:
 - A texture has a dimension, a format, an extent, fixed or frame-relative
   (ceil(frame extent / divisor) on both axes), and a lifetime. A `Frame`
   texture's contents are undefined when the frame begins, so some pass must
-  write it before any pass reads it. A `Persistent` texture starts at zero,
-  keeps its contents across frames, and has a fixed extent because it is
-  never recreated.
+  write it before any pass reads it. A `Persistent` texture starts at zero
+  and keeps its contents across frames. A frame-relative one is created
+  again at zero when the frame resizes, so what it carries, like the
+  temporal antialiasing history, starts over.
 - Usage flags are derived from the declared accesses. A storage binding whose
   reflection has a sample result class other than NONE is also sampled by the
   Program (image_resources.md section 3), so it gets `Sampled` too. An
@@ -495,7 +496,6 @@ Compile checks:
   an attachment with load operation Preserve). A read-write binding counts as
   a write, because a Module reads only what it wrote itself;
 - a `Frame` texture that no pass reads and the caller does not export;
-- a `Persistent` texture with a frame-relative extent;
 - graphics passes whose attachments differ in extent.
 
 Rejected: culling unused passes. The topology is compiled once from the
@@ -612,8 +612,8 @@ Windows:
 
 - One `WindowSurface` per ImGui viewport: the main window, and one per
   platform window that multi-viewport creates, made in
-  `Renderer_CreateWindow` and destroyed in `Renderer_DestroyWindow`. Each is an
-  RHI surface over its SDL window. Its GL callbacks make the device's context
+  `Renderer_CreateWindow` and destroyed in `Renderer_DestroyWindow`. Each is a
+  HAL surface over its SDL window. Its GL callbacks make the device's context
   current on that window (`SDL_GL_MakeCurrent(window, device_context)`), swap
   with `SDL_GL_SwapWindow` and report `SDL_GetWindowSizeInPixels`.
 - The main window presents `FIFO` and the others `IMMEDIATE`, so only the
@@ -639,10 +639,10 @@ Graph:
   The graph's extent follows the window's size. Rejected: one graph invoked
   once per viewport. An invocation is one frame of the frames-in-flight
   accounting, and recordings and imported textures are supplied per frame.
-- The acquired image enters the graph as a `Texture2D` that adopts an RHI
+- The acquired image enters the graph as a `Texture2D` that adopts a HAL
   image and view the engine does not own (`ImportedTextureStorage`; releasing
-  only forgets them). The texture is dropped at present. Encoders that used
-  the image retain it until their submission completes (VernonDSL
+  only forgets them). The texture is dropped before present. Submissions
+  that used the image finish before the surface frees it (VernonDSL
   `image_resources.md` section 7).
 
 Program and draws:
@@ -699,7 +699,7 @@ Deleted: `imgui_impl_opengl3`, `ImmediateTargets::beginSurface` and
 Gate, on OpenGL: the editor window golden (`editor/tests`
 `module_lib_test`) holds within its tolerance; a secondary viewport presents
 its own image; a resize reconfigures without a failed frame; and nothing
-draws into framebuffer 0 except the RHI's present blit. The last three are
+draws into framebuffer 0 except the HAL's present blit. The last three are
 `app/tests/ui_renderer_test.cpp` and a source check. The editor window
 golden was later deleted together with the reflection-driven `ModuleLib`
 inspector it captured.

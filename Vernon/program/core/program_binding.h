@@ -4,7 +4,7 @@
 #include "program/core/program_asset.h"
 
 #include <Eigen/Eigen>
-#include <VernonRHI.h>
+#include <VernonHal.h>
 
 #include <cstddef>
 #include <memory>
@@ -22,10 +22,19 @@ class ProgramSealedBindingSet;
 
 namespace binding_detail {
 Result<Unit, std::string> validateParameterSlots(const std::vector<ProgramParameter> &parameters);
-}
+
+// A reference names its resource only to the runtime of the resource's own device, so these reject a resource of
+// any other device.
+Result<VernonRuntimeProviderResourceReference, std::string>
+referenceBuffer(VernonRuntimeContext *runtime, const VernonHalBuffer *buffer, u64 offset, u64 size);
+Result<VernonRuntimeProviderResourceReference, std::string> referenceImageView(VernonRuntimeContext *runtime,
+                                                                               const VernonHalImageView *view);
+Result<VernonRuntimeProviderResourceReference, std::string> referenceSampler(VernonRuntimeContext *runtime,
+                                                                             const VernonHalSampler *sampler);
+} // namespace binding_detail
 
 struct ProgramBufferBinding {
-    VernonRhiBuffer buffer{};
+    const VernonHalBuffer *buffer{};
     VernonDataType dtype{VERNON_DATA_F32};
     VernonValueAccess access{VERNON_ACCESS_READ};
     std::vector<u64> shape;
@@ -36,13 +45,13 @@ struct ProgramBufferBinding {
 };
 
 struct ProgramImageBinding {
-    VernonRhiImageView view{};
+    const VernonHalImageView *view{};
     VernonTextureDimension dimension{VERNON_TEXTURE_2D};
     std::shared_ptr<void> retained_resource;
 };
 
 struct ProgramSamplerBinding {
-    VernonRhiSampler sampler{};
+    const VernonHalSampler *sampler{};
     std::shared_ptr<void> retained_resource;
 };
 
@@ -58,6 +67,11 @@ public:
     Result<Unit, std::string> bind(const std::string &name, const ProgramBufferBinding &buffer);
     Result<Unit, std::string> bind(const std::string &name, const ProgramImageBinding &image);
     Result<Unit, std::string> bind(const std::string &name, const ProgramSamplerBinding &sampler);
+    /// Rebinds a parameter bound to a Tensor view to another view, such as host storage that grew; on failure it
+    /// keeps the view it had.
+    Result<Unit, std::string> update(const std::string &name, const ProgramTensorView &tensor);
+    /// Rebinds a parameter bound to a buffer to another buffer or range; on a rejected binding it keeps the one it had.
+    Result<Unit, std::string> update(const std::string &name, const ProgramBufferBinding &buffer);
     Result<Unit, std::string> update(const std::string &name, const ProgramImageBinding &image);
     Result<Unit, std::string> update(const std::string &name, const ProgramSamplerBinding &sampler);
 
@@ -92,8 +106,6 @@ public:
     }
 
     Result<Unit, std::string> validate() const;
-    /// The runtime instance's binding counters; an update that leaves a Value's bytes unchanged is reused.
-    Option<VernonProgramBindingTelemetry> telemetry() const;
 
     /// Snapshots every bound parameter into an immutable set for `pipeline`, whose `program()` must be this set's
     /// Program. Later binds and updates do not change the sealed set.
@@ -136,14 +148,8 @@ private:
                               {row_stride, column_stride}, byte_size, update_value);
     }
 
-    struct BindingIdentity {
-        const void *owner{};
-        u64 revision{};
-    };
-
     struct BindingRecord {
         VernonProgramArgument argument{};
-        BindingIdentity identity{};
         std::vector<u64> shape;
         std::vector<i64> strides;
         std::vector<std::max_align_t> host_value;
@@ -151,11 +157,6 @@ private:
         const void *external_host_data{};
         std::shared_ptr<std::vector<std::max_align_t>> retained_tensor;
         std::vector<std::shared_ptr<void>> retained_resources;
-    };
-
-    struct InvocationArgument {
-        VernonProgramArgument argument{};
-        BindingIdentity identity{};
     };
 
     Result<Unit, std::string> bindOwnedValue(const std::string &name, const void *data, VernonDataType dtype,
@@ -172,7 +173,6 @@ private:
     std::shared_ptr<ProgramExecutable> program_;
     SharedProgramRuntime runtime_state_;
     VernonRuntimeContext *runtime_{};
-    VernonProgramInstance *instance_{};
     std::vector<const ProgramParameter *> parameters_by_slot_;
     std::vector<std::optional<BindingRecord>> bindings_;
     usize bound_count_{};

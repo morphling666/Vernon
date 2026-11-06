@@ -54,16 +54,7 @@ StructFields atmosphereViewFields(const PlanetCamera &camera, const FrameLightin
             {"sun_cos_radius", {std::cos(lighting.sky.sun_angular_radius)}}};
 }
 
-/// Maps (NDC x, NDC y, stored depth, 1) to camera-relative world meters. Stored depth d is NDC z = 2d - 1 because the
-/// frame's projections use OpenGL's depth range.
-Eigen::Matrix4f screenToWorld(const FrameView &view) {
-    Eigen::Matrix4d depth_to_ndc = Eigen::Matrix4d::Identity();
-    depth_to_ndc(2, 2) = 2.0;
-    depth_to_ndc(2, 3) = -1.0;
-    return ((view.projection.cast<f64>() * view.view.cast<f64>()).inverse() * depth_to_ndc).cast<f32>();
-}
-
-StructFields rayFields(const FrameView &view) { return {{"screen_to_world", rowMajor(screenToWorld(view))}}; }
+StructFields rayFields(const FrameView &view) { return {{"screen_to_world", rowMajor(view.screenToWorld())}}; }
 
 // The fog's color is read from the mip about this many texels wide, so it is the sky around a direction, not its
 // clouds.

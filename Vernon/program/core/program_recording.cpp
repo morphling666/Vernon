@@ -1,8 +1,9 @@
 #include "program/core/program_recording.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
-#include <cstring>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -12,6 +13,22 @@ namespace {
 std::string runtimeError(VernonRuntimeContext *runtime, const std::string &fallback) {
     const VernonStringView error = vernonRuntimeGetLastError(runtime);
     return error.data != nullptr && error.size != 0 ? std::string(error.data, error.size) : fallback;
+}
+
+Option<std::string> indexedDrawError(const ProgramIndexedDraw &draw) {
+    if (draw.first_index_byte_offset % sizeof(u32) != 0) {
+        return std::string("Program indexed draw starts inside an index");
+    }
+    if (draw.first_index_byte_offset > draw.index.byte_size ||
+        draw.index.index_count > (draw.index.byte_size - draw.first_index_byte_offset) / sizeof(u32)) {
+        return std::string("Program indexed draw reads past its index range");
+    }
+    return none;
+}
+
+VernonRuntimeProviderDrawRecord drawRecord(const ProgramIndexedDraw &draw) {
+    return {draw.index.index_count, draw.instance_count, static_cast<u32>(draw.first_index_byte_offset / sizeof(u32)),
+            draw.base_vertex, draw.first_instance};
 }
 
 } // namespace
@@ -69,19 +86,9 @@ ProgramBindingSet::seal(std::shared_ptr<const ProgramGraphicsPipeline> pipeline)
         if (!binding) {
             continue;
         }
-        VernonProgramArgument argument = binding->argument;
-        if (argument.kind == VERNON_PROGRAM_TENSOR && argument.tensor.storage == VERNON_TENSOR_HOST) {
-            const usize byte_size = argument.tensor.byte_size;
-            auto &copy = sealed->host_values_.emplace_back((byte_size + sizeof(std::max_align_t) - 1) /
-                                                           sizeof(std::max_align_t));
-            std::memcpy(copy.data(),
-                        static_cast<const std::byte *>(argument.tensor.host_data) + argument.tensor.byte_offset,
-                        byte_size);
-            argument.tensor.host_data = copy.data();
-            argument.tensor.byte_offset = 0;
-        }
-        if (vernonRuntimeBindingSetBind(sealed->set_, &argument, nullptr) != VERNON_STATUS_OK) {
-            const ProgramParameter *parameter = parameters_by_slot_[argument.slot];
+        // The native set copies host bytes, shapes and strides; device resources are retained here.
+        if (vernonRuntimeBindingSetBind(sealed->set_, &binding->argument, nullptr) != VERNON_STATUS_OK) {
+            const ProgramParameter *parameter = parameters_by_slot_[binding->argument.slot];
             return Err(runtimeError(runtime_, "Failed to bind Program binding set parameter: " + parameter->name));
         }
         sealed->retained_resources_.insert(sealed->retained_resources_.end(), binding->retained_resources.begin(),
@@ -163,108 +170,211 @@ void ProgramGraphicsRecording::insertDebugMarker(std::string label) {
 }
 
 ProgramRecording::ProgramRecording(std::shared_ptr<ProgramExecutable> program, VernonRuntimeContext *runtime,
-                                   const VernonProgramInstance *instance, usize graphics_node, VernonProgramNodeId node,
-                                   VernonGraphicsRecording *recording)
-    : program_(std::move(program)), runtime_(runtime), instance_(instance), graphics_node_(graphics_node), node_(node),
-      recording_(recording) {}
-
-ProgramRecording::~ProgramRecording() { vernonRuntimeGraphicsRecordingDestroy(recording_); }
+                                   const ProgramBindingSet *bindings, usize graphics_node, VernonProgramNodeId node)
+    : program_(std::move(program)), runtime_(runtime), bindings_(bindings), graphics_node_(graphics_node), node_(node) {
+}
 
 Result<std::shared_ptr<ProgramRecording>, std::string> ProgramRecording::create(const ProgramBindingSet &bindings,
                                                                                 usize graphics_node) {
-    if (bindings.instance_ == nullptr) {
-        return Err("Program recording requires a valid binding set");
-    }
     const VernonProgramGraphicsControlsView *controls = bindings.program_->graphicsControls(graphics_node);
     if (controls == nullptr) {
         return Err("Program graphics node index is out of range");
     }
-    VernonGraphicsRecording *recording = nullptr;
-    if (vernonRuntimeGraphicsRecordingCreate(bindings.instance_, controls->node, &recording) !=
-        VERNON_RUNTIME_OPERATION_OK) {
-        return Err(runtimeError(bindings.runtime_, "Failed to create Program graphics recording"));
-    }
-    return Ok(std::shared_ptr<ProgramRecording>(new ProgramRecording(
-        bindings.program_, bindings.runtime_, bindings.instance_, graphics_node, controls->node, recording)));
-}
-
-Result<Unit, std::string> ProgramRecording::native(const ProgramGraphicsRecording::Command &source,
-                                                   VernonGraphicsCommand &command, VernonIndexBinding &index) const {
-    command = {};
-    command.kind = source.kind;
-    switch (source.kind) {
-    case VERNON_GRAPHICS_COMMAND_BIND_PIPELINE:
-        if (source.pipeline != nullptr && (source.pipeline->pass() != program_ || source.pipeline->node() != node_)) {
-            return Err("Program graphics recording binds a pipeline prepared for another node");
-        }
-        command.pipeline = source.pipeline != nullptr ? source.pipeline->native() : nullptr;
-        break;
-    case VERNON_GRAPHICS_COMMAND_BIND_SET:
-        if (source.set == nullptr) {
-            return Err("Program graphics recording binds a null binding set");
-        }
-        command.binding_set = source.set->native();
-        break;
-    case VERNON_GRAPHICS_COMMAND_SET_VIEWPORT:
-    case VERNON_GRAPHICS_COMMAND_SET_SCISSOR:
-        std::copy(source.rect.begin(), source.rect.end(), command.rect);
-        break;
-    case VERNON_GRAPHICS_COMMAND_SET_STENCIL_REFERENCE:
-        command.stencil_reference = source.stencil_reference;
-        break;
-    case VERNON_GRAPHICS_COMMAND_DRAW:
-        command.draw.struct_size = sizeof(VernonDrawCommand);
-        if (source.indexed_draw) {
-            const ProgramIndexedDraw &indexed = *source.indexed_draw;
-            index = {};
-            index.type = VERNON_INDEX_U32;
-            index.offset = indexed.first_index_byte_offset;
-            index.index_count = indexed.index.index_count;
-            index.base_vertex = indexed.base_vertex;
-            if (vernonRuntimeReferenceRhiBuffer(runtime_, indexed.index.buffer, indexed.index.byte_offset,
-                                                indexed.index.byte_size, &index.resource) != VERNON_STATUS_OK) {
-                return Err(runtimeError(runtime_, "Failed to reference a Program index buffer"));
-            }
-            command.draw.index_binding = &index;
-            command.draw.instance_count = indexed.instance_count;
-            command.draw.first_instance = indexed.first_instance;
-        } else {
-            command.draw.vertex_count = source.draw.vertex_count;
-            command.draw.instance_count = source.draw.instance_count;
-            command.draw.first_instance = source.draw.first_instance;
-        }
-        break;
-    case VERNON_GRAPHICS_COMMAND_PUSH_DEBUG_GROUP:
-    case VERNON_GRAPHICS_COMMAND_INSERT_DEBUG_MARKER:
-        command.label = {source.label.data(), source.label.size()};
-        break;
-    case VERNON_GRAPHICS_COMMAND_POP_DEBUG_GROUP:
-        break;
-    }
-    return Ok(unit);
+    return Ok(std::shared_ptr<ProgramRecording>(
+        new ProgramRecording(bindings.program_, bindings.runtime_, &bindings, graphics_node, controls->node)));
 }
 
 Result<Unit, std::string> ProgramRecording::record(ProgramGraphicsRecording recording) {
-    const std::vector<ProgramGraphicsRecording::Command> &next = recording.commands_;
-    if (vernonRuntimeGraphicsRecordingReset(recording_) != VERNON_STATUS_OK) {
-        return Err(runtimeError(runtime_, "Failed to reset Program graphics recording"));
-    }
     commands_ = {};
-    std::vector<VernonGraphicsCommand> commands(next.size());
-    // `commands` point into it.
-    std::vector<VernonIndexBinding> indices(next.size());
-    for (usize at = 0; at < next.size(); ++at) {
-        if (auto converted = native(next[at], commands[at], indices[at]); !converted) {
-            return converted;
-        }
-    }
-    if (vernonRuntimeGraphicsRecordingAppend(recording_, commands.data(), commands.size(), nullptr, 0) !=
-        VERNON_STATUS_OK) {
-        return Err(runtimeError(runtime_, "Failed to record Program graphics commands"));
+    pass_table_.reset();
+    telemetry_ = {};
+    auto table = buildPassTable(recording);
+    if (!table) {
+        return Err(std::move(table).unwrap_err());
     }
     commands_ = std::move(recording);
+    pass_table_ = std::move(table).unwrap();
     ++records_;
+    telemetry_ = {1, 0, 0, 0};
+    for (const ProgramGraphicsRecording::Command &command : commands_.commands_) {
+        telemetry_.pipeline_binds += command.kind == VERNON_GRAPHICS_COMMAND_BIND_PIPELINE;
+        telemetry_.set_binds += command.kind == VERNON_GRAPHICS_COMMAND_BIND_SET;
+        if (command.kind == VERNON_GRAPHICS_COMMAND_DRAW) {
+            telemetry_.draws +=
+                (command.indexed_draw ? command.indexed_draw->instance_count : command.draw.instance_count) != 0;
+        }
+    }
     return Ok(unit);
+}
+
+Result<std::shared_ptr<ProgramPassTable>, std::string>
+ProgramRecording::buildPassTable(const ProgramGraphicsRecording &recording) const {
+    auto table = std::make_shared<ProgramPassTable>();
+    const std::vector<ProgramGraphicsRecording::Command> &commands = recording.commands_;
+    // Reserved, so that entries point into `indices` stably.
+    table->indices.reserve(commands.size());
+    table->record_of.assign(commands.size(), SIZE_MAX);
+    std::shared_ptr<const ProgramGraphicsPipeline> pipeline;
+    // Runtime keeps a bound set's entries across entries and pipeline switches, as a recording does.
+    std::vector<const VernonBindingSet *> pending_sets;
+    std::vector<VernonScheduleDebugCommand> pending_debug;
+    usize debug_depth = 0;
+    VernonDynamicState dynamic{};
+    // The entry later indexed draws extend, until a command other than a draw intervenes.
+    Option<usize> open;
+    const ProgramIndexBinding *openRange = nullptr;
+    const auto closeRun = [&] { open = none; };
+    for (const ProgramGraphicsRecording::Command &command : commands) {
+        switch (command.kind) {
+        case VERNON_GRAPHICS_COMMAND_BIND_PIPELINE:
+            if (command.pipeline != nullptr &&
+                (command.pipeline->pass() != program_ || command.pipeline->node() != node_)) {
+                return Err("Program graphics recording binds a pipeline prepared for another node");
+            }
+            pipeline = command.pipeline;
+            table->retained.push_back(command.pipeline);
+            closeRun();
+            continue;
+        case VERNON_GRAPHICS_COMMAND_BIND_SET: {
+            if (command.set == nullptr) {
+                return Err("Program graphics recording binds a null binding set");
+            }
+            pending_sets.push_back(command.set->native());
+            table->retained.push_back(command.set);
+            closeRun();
+            continue;
+        }
+        case VERNON_GRAPHICS_COMMAND_SET_VIEWPORT:
+            dynamic.struct_size = sizeof(dynamic);
+            std::copy(command.rect.begin(), command.rect.end(), dynamic.viewport);
+            closeRun();
+            continue;
+        case VERNON_GRAPHICS_COMMAND_SET_SCISSOR:
+            dynamic.struct_size = sizeof(dynamic);
+            std::copy(command.rect.begin(), command.rect.end(), dynamic.scissor);
+            closeRun();
+            continue;
+        case VERNON_GRAPHICS_COMMAND_SET_STENCIL_REFERENCE:
+            dynamic.struct_size = sizeof(dynamic);
+            dynamic.stencil_reference = command.stencil_reference;
+            closeRun();
+            continue;
+        case VERNON_GRAPHICS_COMMAND_PUSH_DEBUG_GROUP:
+        case VERNON_GRAPHICS_COMMAND_POP_DEBUG_GROUP:
+        case VERNON_GRAPHICS_COMMAND_INSERT_DEBUG_MARKER: {
+            if (command.kind == VERNON_GRAPHICS_COMMAND_PUSH_DEBUG_GROUP) {
+                ++debug_depth;
+            } else if (command.kind == VERNON_GRAPHICS_COMMAND_POP_DEBUG_GROUP && debug_depth-- == 0) {
+                return Err("Program graphics recording pops a debug group it did not push");
+            }
+            const std::string &label = table->labels.emplace_back(command.label);
+            pending_debug.push_back({static_cast<u32>(command.kind), {label.data(), label.size()}});
+            closeRun();
+            continue;
+        }
+        case VERNON_GRAPHICS_COMMAND_DRAW:
+            break;
+        }
+        const ProgramIndexedDraw *indexed = command.indexed_draw ? &*command.indexed_draw : nullptr;
+        if (indexed != nullptr) {
+            if (Option<std::string> invalid = indexedDrawError(*indexed)) {
+                return Err(std::move(*invalid));
+            }
+        }
+        const auto record = [&] {
+            table->record_of[static_cast<usize>(&command - commands.data())] = table->records.size();
+            table->records.push_back(drawRecord(*indexed));
+            ++table->counts[*open];
+        };
+        if (indexed != nullptr && open && sameIndexRange(indexed->index, *openRange)) {
+            record();
+            continue;
+        }
+        VernonSchedulePassEntry entry{};
+        entry.struct_size = sizeof(entry);
+        entry.pipeline = pipeline != nullptr ? pipeline->native() : nullptr;
+        entry.draw.struct_size = sizeof(entry.draw);
+        entry.dynamic = dynamic;
+        table->sets.push_back(std::move(pending_sets));
+        pending_sets.clear();
+        table->debug.push_back(std::move(pending_debug));
+        pending_debug.clear();
+        if (indexed == nullptr) {
+            entry.draw.vertex_count = command.draw.vertex_count;
+            entry.draw.instance_count = command.draw.instance_count;
+            entry.draw.first_instance = command.draw.first_instance;
+            table->entries.push_back(entry);
+            table->counts.push_back(0);
+            closeRun();
+            continue;
+        }
+        VernonIndexBinding &index = table->indices.emplace_back();
+        index.type = VERNON_INDEX_U32;
+        index.index_count = static_cast<u32>(indexed->index.byte_size / sizeof(u32));
+        auto index_reference = binding_detail::referenceBuffer(runtime_, indexed->index.buffer,
+                                                               indexed->index.byte_offset, indexed->index.byte_size);
+        if (!index_reference) {
+            return Err(std::move(index_reference).unwrap_err());
+        }
+        index.resource = index_reference.unwrap();
+        if (indexed->index.retained_resource != nullptr) {
+            table->retained.push_back(indexed->index.retained_resource);
+        }
+        entry.draw.index_binding = &index;
+        entry.stream.struct_size = sizeof(entry.stream);
+        entry.stream.first_record = static_cast<u32>(table->records.size());
+        entry.stream.count_index = static_cast<u32>(table->entries.size());
+        table->entries.push_back(entry);
+        table->counts.push_back(0);
+        open = table->entries.size() - 1;
+        openRange = &indexed->index;
+        record();
+    }
+    if (debug_depth != 0) {
+        return Err("Program graphics recording leaves a debug group open");
+    }
+    VernonRuntimeProviderResourceReference device_records{};
+    if (recording.device_records_) {
+        const ProgramBufferBinding &records = *recording.device_records_;
+        if (records.byte_size < table->records.size() * sizeof(VernonRuntimeProviderDrawRecord)) {
+            return Err("Program graphics recording streams more draws than its device records hold");
+        }
+        auto records_reference =
+            binding_detail::referenceBuffer(runtime_, records.buffer, records.byte_offset, records.byte_size);
+        if (!records_reference) {
+            return Err(std::move(records_reference).unwrap_err());
+        }
+        device_records = records_reference.unwrap();
+        if (records.retained_resource != nullptr) {
+            table->retained.push_back(records.retained_resource);
+        }
+    }
+    for (usize at = 0; at < table->entries.size(); ++at) {
+        VernonSchedulePassEntry &entry = table->entries[at];
+        entry.sets = table->sets[at].data();
+        entry.set_count = table->sets[at].size();
+        entry.debug_commands = table->debug[at].data();
+        entry.debug_command_count = table->debug[at].size();
+        if (entry.stream.struct_size != 0) {
+            entry.stream.max_records = table->counts[at];
+            if (recording.device_records_) {
+                entry.stream.records = device_records;
+            } else {
+                entry.stream.host_records = table->records.data();
+                entry.stream.host_counts = table->counts.data();
+            }
+        }
+    }
+    // `setDraw` changes only stream records under a revision, which no other table of the process has.
+    static std::atomic<u64> revisions{0};
+    table->table.struct_size = sizeof(table->table);
+    table->table.entries = table->entries.data();
+    table->table.entry_count = table->entries.size();
+    table->table.revision = ++revisions;
+    table->trailing_debug = std::move(pending_debug);
+    table->table.debug_commands = table->trailing_debug.data();
+    table->table.debug_command_count = table->trailing_debug.size();
+    return Ok(std::move(table));
 }
 
 Result<Unit, std::string> ProgramRecording::setDraw(usize command, ProgramIndexedDraw draw) {
@@ -276,19 +386,28 @@ Result<Unit, std::string> ProgramRecording::setDraw(usize command, ProgramIndexe
     if (!sameIndexRange(draw.index, commands[command].indexed_draw->index)) {
         return Err("Program graphics draw " + std::to_string(command) + " cannot change its index binding");
     }
-    ProgramGraphicsRecording::Command replacement;
-    replacement.kind = VERNON_GRAPHICS_COMMAND_DRAW;
-    replacement.indexed_draw = std::move(draw);
-    VernonGraphicsCommand native_command;
-    VernonIndexBinding index;
-    auto converted = native(replacement, native_command, index);
-    if (!converted) {
-        return converted;
+    if (Option<std::string> invalid = indexedDrawError(draw)) {
+        return Err(std::move(*invalid));
     }
-    if (vernonRuntimeGraphicsRecordingSetCommand(recording_, command, &native_command) != VERNON_STATUS_OK) {
-        return Err(runtimeError(runtime_, "Failed to update a Program graphics draw"));
+    VernonRuntimeProviderDrawRecord &record = pass_table_->records[pass_table_->record_of[command]];
+    telemetry_.draws += static_cast<u64>(draw.instance_count != 0) - static_cast<u64>(record.instance_count != 0);
+    record = drawRecord(draw);
+    commands[command].indexed_draw = std::move(draw);
+    return Ok(unit);
+}
+
+Result<Unit, std::string> ProgramRecording::setInstanceCounts(const VernonRuntimeProviderDrawRecord *records,
+                                                              usize count) {
+    if (pass_table_ == nullptr || count != pass_table_->records.size()) {
+        return Err("Program graphics recording takes one instance count per indexed draw");
     }
-    commands[command] = std::move(replacement);
+    u64 draws = telemetry_.draws;
+    for (usize at = 0; at < count; ++at) {
+        u32 &instances = pass_table_->records[at].instance_count;
+        draws += static_cast<u64>(records[at].instance_count != 0) - static_cast<u64>(instances != 0);
+        instances = records[at].instance_count;
+    }
+    telemetry_.draws = draws;
     return Ok(unit);
 }
 

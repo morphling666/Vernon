@@ -1,36 +1,38 @@
 #include "render/frame/device_buffer.h"
 
-#include "backends/rhi_error.h"
+#include "backends/hal_error.h"
 #include "backends/runtime.h"
 
 #include <algorithm>
 
 namespace vernon::render {
 
-using backend::rhiLastError;
+using backend::halLastError;
 
-DeviceBuffer::~DeviceBuffer() {
-    if (buffer_.index != VERNON_RHI_INVALID_HANDLE_INDEX) {
-        (void)vernonRhiDeviceDestroyBuffer(device_, buffer_);
-    }
-}
+DeviceBuffer::~DeviceBuffer() { vernonHalDestroyBuffer(buffer_); }
 
-Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::upload(const void *data, usize byte_size,
-                                                                        usize alignment, u32 usage) {
-    std::shared_ptr<DeviceBuffer> result(new DeviceBuffer(backend::Runtime::rhiDevice(), byte_size));
-    VernonRhiBufferDescriptor descriptor{};
-    descriptor.struct_size = sizeof(descriptor);
-    descriptor.size = byte_size;
-    descriptor.alignment = alignment;
-    descriptor.usage = usage | VERNON_RHI_BUFFER_TRANSFER_DESTINATION;
-    descriptor.memory_class = VERNON_RHI_MEMORY_DEVICE;
-    if (vernonRhiDeviceCreateBuffer(result->device_, &descriptor, &result->buffer_) != VERNON_RHI_STATUS_OK) {
-        result->buffer_.index = static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX);
-        return Err(rhiLastError(result->device_, "Failed to create a device buffer"));
+Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::upload(const void *data, usize byte_size, u32 usage) {
+    auto result = create(byte_size, usage);
+    if (!result) {
+        return result;
     }
-    auto written = result->write(data, byte_size);
+    auto written = result.unwrap()->write(data, byte_size);
     if (!written) {
         return Err(std::move(written).unwrap_err());
+    }
+    return result;
+}
+
+Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::create(usize byte_size, u32 usage) {
+    std::shared_ptr<DeviceBuffer> result(new DeviceBuffer(byte_size));
+    VernonHalBufferDescriptor descriptor{};
+    descriptor.struct_size = sizeof(descriptor);
+    descriptor.size = byte_size;
+    descriptor.usage = usage;
+    descriptor.memory = VERNON_HAL_MEMORY_DEVICE;
+    if (vernonHalCreateBuffer(backend::Runtime::halDevice(), &descriptor, &result->buffer_) != VERNON_HAL_OK) {
+        result->buffer_ = nullptr;
+        return Err(halLastError("Failed to create a device buffer"));
     }
     return Ok(std::move(result));
 }
@@ -46,14 +48,38 @@ Result<Unit, std::string> DeviceBuffer::write(usize byte_offset, const void *dat
     if (byte_offset > byte_size_ || byte_size > byte_size_ - byte_offset) {
         return Err("A device buffer write must lie inside the buffer");
     }
-    if (vernonRhiDeviceUploadBuffer(device_, buffer_, byte_offset, data, byte_size) != VERNON_RHI_STATUS_OK) {
-        return Err(rhiLastError(device_, "Failed to write a device buffer"));
+    const VernonHalBufferWrite region{byte_offset, data, byte_size};
+    if (vernonHalBufferWrite(buffer_, &region, 1) != VERNON_HAL_OK) {
+        return Err(halLastError("Failed to write a device buffer"));
+    }
+    return Ok(unit);
+}
+
+Result<Unit, std::string> DeviceBuffer::write(const std::vector<VernonHalBufferWrite> &regions) {
+    for (const VernonHalBufferWrite &region : regions) {
+        if (region.offset > byte_size_ || region.size > byte_size_ - region.offset) {
+            return Err("A device buffer write must lie inside the buffer");
+        }
+    }
+    if (!regions.empty() && vernonHalBufferWrite(buffer_, regions.data(), regions.size()) != VERNON_HAL_OK) {
+        return Err(halLastError("Failed to write a device buffer"));
+    }
+    return Ok(unit);
+}
+
+Result<Unit, std::string> DeviceBuffer::read(usize byte_offset, void *data, usize byte_size) const {
+    if (byte_offset > byte_size_ || byte_size > byte_size_ - byte_offset) {
+        return Err("A device buffer read must lie inside the buffer");
+    }
+    const VernonHalBufferRead region{byte_offset, data, byte_size};
+    if (vernonHalBufferRead(buffer_, &region, 1) != VERNON_HAL_OK) {
+        return Err(halLastError("Failed to read a device buffer"));
     }
     return Ok(unit);
 }
 
 program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer, VernonDataType dtype,
-                                    std::vector<u64> shape, usize byte_offset) {
+                                    std::vector<u64> shape, usize byte_offset, VernonValueAccess access) {
     constexpr i64 element_bytes = 4;
     if (dtype != VERNON_DATA_F32 && dtype != VERNON_DATA_U32 && dtype != VERNON_DATA_I32) {
         utils::raw_panic("a device buffer table holds 4-byte elements");
@@ -70,6 +96,7 @@ program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer,
     program::ProgramBufferBinding binding;
     binding.buffer = buffer->handle();
     binding.dtype = dtype;
+    binding.access = access;
     binding.shape = std::move(shape);
     binding.byte_strides = std::move(byte_strides);
     binding.byte_offset = byte_offset;

@@ -54,7 +54,7 @@ struct ShadowAtlas {
 };
 
 struct ShadowCascade {
-    /// Camera-relative position to the cascade's light clip space, OpenGL depth range.
+    /// Camera-relative position to the cascade's light clip space, depth 0 at the near plane and 1 at the far one.
     Eigen::Matrix4f caster{Eigen::Matrix4f::Identity()};
     /// Camera-relative position to (atlas texel x, atlas texel y, stored depth, 1).
     Eigen::Matrix4f receiver{Eigen::Matrix4f::Identity()};
@@ -98,6 +98,8 @@ struct CascadedShadows {
     /// Moves the near plane of cascade `index` toward the light until it contains `bounds`, by at most
     /// `caster_distance` beyond the box, and recomputes the cascade's matrices.
     void includeCaster(usize index, const geometry::AxisAlignedBound3d &bounds);
+    /// `includeCaster` for casters reaching `furthest` toward the light from the cascade's center.
+    void includeCasterReach(usize index, f64 furthest);
 };
 
 /// Fits the cascades of one frame (see specs/render/design.md, "Cascaded shadow maps"). No cascades when the frame has

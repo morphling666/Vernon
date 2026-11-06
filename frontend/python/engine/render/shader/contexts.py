@@ -51,6 +51,8 @@ class ViewConstants:
     # camera-relative positions into precise wrapped world positions (the
     # stage contexts' world_position).
     camera_wrapped: vd.Vector[vd.f32, 4]
+    # The surface context's texture_bias.
+    texture_bias: vd.f32
 
 
 @vd.struct
@@ -278,7 +280,9 @@ def surface_fragment(
     surface = material.surface(
         SurfaceInputs(view_position, geometric_normal, tangent, uv, color),
         geometry_data,
-        SurfaceContext(xyz(view.camera_wrapped), view.time[0]),
+        SurfaceContext(
+            xyz(view.camera_wrapped), view.time[0], view.texture_bias
+        ),
     )
     visibility = 1.0
     if receive_shadows != vd.u32(0):

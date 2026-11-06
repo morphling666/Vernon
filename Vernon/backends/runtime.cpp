@@ -2,6 +2,7 @@
 
 #include "backends/OpenGL/opengl_bootstrap.h"
 #include "backends/OpenGL/opengl_impl.h"
+#include "backends/hal_error.h"
 #include "utils/format.hpp"
 
 #include <SDL3/SDL.h>
@@ -37,6 +38,19 @@ DevicePreference &preferredDevice() {
     return preference;
 }
 
+u32 deviceFlags(const DevicePreference &preference) {
+    return (preference.validation ? VERNON_HAL_DEVICE_VALIDATION : 0U) |
+           (preference.labels ? VERNON_HAL_DEVICE_LABELS : 0U);
+}
+
+Result<VernonHalDevice *, std::string> createDevice(const VernonHalDeviceDescriptor &descriptor, const char *what) {
+    VernonHalDevice *device = nullptr;
+    if (vernonHalCreateDevice(&descriptor, &device) != VERNON_HAL_OK) {
+        return Err(utils::format("Failed to create {}: {}", what, halLastError("unknown error")));
+    }
+    return Ok(device);
+}
+
 } // namespace
 
 void setDevicePreference(const DevicePreference &preference) { preferredDevice() = preference; }
@@ -69,58 +83,72 @@ void Runtime::addFrameEndHook(Hook hook) {
 }
 
 Result<Unit, std::string> Runtime::initialize(DeviceBackend backend) {
-    Runtime &runtime = instance();
     if (initialized()) {
         return Err("Runtime is already initialized");
     }
-    if (backend != DeviceBackend::OpenGL) {
+    switch (backend) {
+    case DeviceBackend::OpenGL:
+        return initializeOpenGL();
+    case DeviceBackend::Vulkan:
+        return initializeOwned(VERNON_RUNTIME_VULKAN, "a Vulkan device");
+    case DeviceBackend::DirectX:
+        return initializeOwned(VERNON_RUNTIME_DIRECTX12, "a DirectX 12 device");
+    case DeviceBackend::Metal:
+        return initializeOwned(VERNON_RUNTIME_METAL, "a Metal device");
+    default:
         return Err("Unsupported device backend");
     }
+}
+
+Result<Unit, std::string> Runtime::initializeOwned(VernonRuntimeBackend backend, const char *what) {
+    Runtime &runtime = instance();
+    VernonHalDeviceDescriptor descriptor{};
+    descriptor.struct_size = sizeof(descriptor);
+    descriptor.backend = backend;
+    descriptor.flags = deviceFlags(devicePreference());
+    auto device = createDevice(descriptor, what);
+    if (!device) {
+        return Err(std::move(device).unwrap_err());
+    }
     runtime.owner_thread_ = std::this_thread::get_id();
-    runtime.program_window_ = SDL_GL_GetCurrentWindow();
-    runtime.program_gl_context_ = SDL_GL_GetCurrentContext();
-    if (runtime.program_window_ == nullptr || runtime.program_gl_context_ == nullptr) {
-        runtime.owner_thread_ = {};
+    runtime.program_runtime_ = std::make_shared<program::ProgramRuntimeState>(device.unwrap(), backend);
+    return Ok(unit);
+}
+
+Result<Unit, std::string> Runtime::initializeOpenGL() {
+    Runtime &runtime = instance();
+    void *window = SDL_GL_GetCurrentWindow();
+    void *gl_context = SDL_GL_GetCurrentContext();
+    if (window == nullptr || gl_context == nullptr) {
         return Err("Program runtime requires a current SDL OpenGL context");
     }
-    auto program_state = std::make_shared<program::ProgramRuntimeState>(
-        nullptr, VERNON_RUNTIME_OPENGL, runtime.program_window_, runtime.program_gl_context_);
-    opengl::OpenGLDeviceCreateInfo create_info{};
-    create_info.window = runtime.program_window_;
-    create_info.gl_context = runtime.program_gl_context_;
-    create_info.callback_user_data = program_state.get();
-    create_info.make_current = &Runtime::makeProgramContextCurrent;
-    create_info.get_proc_address = &Runtime::programOpenGLProcAddress;
+    auto program_state =
+        std::make_shared<program::ProgramRuntimeState>(nullptr, VERNON_RUNTIME_OPENGL, window, gl_context);
+    opengl::OpenGLContextHooks hooks{};
+    hooks.user_data = program_state.get();
+    hooks.make_current = &Runtime::makeProgramContextCurrent;
+    hooks.get_proc_address = &Runtime::programOpenGLProcAddress;
+    const VernonOpenGLContextCallbacks callbacks = opengl::openGLContextCallbacks(hooks);
     const DevicePreference &preference = devicePreference();
-    create_info.flags = (preference.validation ? VERNON_RHI_DEVICE_VALIDATION : 0U) |
-                        (preference.labels ? VERNON_RHI_DEVICE_LABELS : 0U) |
-                        (preference.owns_debug_output ? VERNON_RHI_DEVICE_OPENGL_OWNS_DEBUG_OUTPUT : 0U);
-    auto created = opengl::createRhiDevice(create_info);
-    if (!created) {
-        runtime.owner_thread_ = {};
-        runtime.program_window_ = nullptr;
-        runtime.program_gl_context_ = nullptr;
-        return Err(std::move(created).unwrap_err());
+    VernonHalDeviceDescriptor descriptor{};
+    descriptor.struct_size = sizeof(descriptor);
+    descriptor.backend = VERNON_RUNTIME_OPENGL;
+    descriptor.opengl = &callbacks;
+    descriptor.flags =
+        deviceFlags(preference) | (preference.owns_debug_output ? VERNON_HAL_DEVICE_OPENGL_OWNS_DEBUG_OUTPUT : 0U);
+    auto device = createDevice(descriptor, "the OpenGL device");
+    if (!device) {
+        return Err(std::move(device).unwrap_err());
     }
-    runtime.rhi_device_ = std::move(created).unwrap();
-    VernonRuntimeContext *program_runtime =
-        vernonRuntimeCreateForRhiDevice(VERNON_RUNTIME_OPENGL, runtime.rhi_device_, nullptr);
-    if (program_runtime == nullptr) {
-        vernonRhiDestroyDevice(runtime.rhi_device_);
-        runtime.rhi_device_ = {static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
-        runtime.owner_thread_ = {};
-        runtime.program_window_ = nullptr;
-        runtime.program_gl_context_ = nullptr;
-        return Err("Failed to initialize external OpenGL Program runtime");
-    }
-    program_state->setContext(program_runtime);
+    program_state->setDevice(device.unwrap());
+    runtime.owner_thread_ = std::this_thread::get_id();
     runtime.program_runtime_ = std::move(program_state);
     return Ok(unit);
 }
 
 void Runtime::assertOwnerThread() const {
 #ifndef NDEBUG
-    assert(rhi_device_.index == VERNON_RHI_INVALID_HANDLE_INDEX || owner_thread_ == std::this_thread::get_id());
+    assert(program_runtime_ == nullptr || owner_thread_ == std::this_thread::get_id());
 #endif
 }
 
@@ -148,25 +176,22 @@ void Runtime::shutdown() {
             hook();
         }
     }
-    runtime.program_runtime_.reset();
-    runtime.program_window_ = nullptr;
-    runtime.program_gl_context_ = nullptr;
-    // A surviving device is leaked and makes the RHI device registry abort at process exit.
-    if (vernonRhiDestroyDevice(runtime.rhi_device_) != VERNON_RHI_STATUS_OK) {
-        utils::println("Runtime::shutdown: RHI device still owns child resources and was not destroyed");
-        assert(false && "release every RHI resource before Runtime::shutdown");
+    // The state destroys the device; a holder that outlives shutdown keeps it, and its resources, alive.
+    if (runtime.program_runtime_.use_count() != 1) {
+        utils::println("Runtime::shutdown: the Program runtime is still held, so its HAL device outlives shutdown");
+        assert(false && "release every Program runtime holder before Runtime::shutdown");
     }
-    runtime.rhi_device_ = {static_cast<u32>(VERNON_RHI_INVALID_HANDLE_INDEX), 0};
+    runtime.program_runtime_.reset();
     runtime.owner_thread_ = {};
 }
 
-bool Runtime::initialized() { return instance().rhi_device_.index != VERNON_RHI_INVALID_HANDLE_INDEX; }
+bool Runtime::initialized() { return instance().program_runtime_ != nullptr; }
 
-VernonRhiDevice Runtime::rhiDevice() {
+VernonHalDevice *Runtime::halDevice() {
     Runtime &runtime = instance();
     assert(initialized());
     runtime.assertOwnerThread();
-    return runtime.rhi_device_;
+    return runtime.program_runtime_->device();
 }
 
 VernonRuntimeContext &Runtime::programRuntime() {

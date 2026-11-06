@@ -175,7 +175,6 @@ struct GlobalPosition {
 };
 
 struct TerrainCameraParam {
-    geometry::Frustum3d frustum;
     // Global precise
     Eigen::Vector3d position_ecef; // f64
     Eigen::Matrix3d rotation_ecef; // f64
@@ -1084,27 +1083,28 @@ private:
     void recursiveVisitNode(const utils::QuadNodeIndex &index, const TerrainCameraParam &camera,
                             std::vector<TerrainTileId> &tiles) const {
         u32 leaf_lod = quad_tree_.lodNum() - 1;
-        TerrainTile tile;
-        if (quad_tree_.hasNode(index)) {
-            tile = quad_tree_.node(index).data;
-        } else {
-            // Use default value, only need meta_data here
-            tile.meta_data = parent_->estimateTileMeta(id_, index);
-        }
+        // Only the metadata: a resident tile's maps are far too large to copy per visited node.
+        const TerrainTileMeta meta =
+            quad_tree_.hasNode(index) ? quad_tree_.node(index).data.meta_data : parent_->estimateTileMeta(id_, index);
         constexpr f32 base_sse = 4.0f;
 
         f32 sse_threshold = base_sse * (camera.screen_height / 1080.0f);
 
-        if (camera.frustum.checkRelation(tile.meta_data.sp_bound) == geometry::ShapeRelation::Disjoint) {
+        // Selection ignores the view direction: a tile behind the camera stays resident, so turning around rebuilds
+        // nothing, and instance culling keeps what is off screen from drawing.
+        constexpr f64 near_distance = 1000.0;
+        f64 distance = (meta.sp_bound.center() - camera.position_ecef).norm();
+        // A descendant's bound centers inside this tile's patch, which lies within the bound's diameter of its center,
+        // so no descendant of a tile this far is near enough to draw.
+        if (distance - (2.0 * meta.sp_bound.radius()) >= near_distance) {
             return;
         }
-        f64 distance = (tile.meta_data.sp_bound.center() - camera.position_ecef).norm();
-        bool distance_near = distance < 1000 && index.lod >= leaf_lod - 1;
+        bool distance_near = distance < near_distance && index.lod >= leaf_lod - 1;
         if (distance < 300) {
             sse_threshold = sse_threshold * 0.1f;
         }
 
-        if ((computeSSE(tile, camera) < sse_threshold || index.lod == leaf_lod) && distance_near) {
+        if ((computeSSE(meta, camera) < sse_threshold || index.lod == leaf_lod) && distance_near) {
             tiles.emplace_back(quad_tree_.indexToFlattenId(index));
             return;
         }
@@ -1112,9 +1112,9 @@ private:
             recursiveVisitNode(child, camera, tiles);
         }
     }
-    f32 computeSSE(const TerrainTile &tile, const TerrainCameraParam &camera) const {
-        f32 distance = (tile.meta_data.sp_bound.center() - camera.position_ecef).norm();
-        f32 sse = (tile.meta_data.geometric_error * camera.screen_height) / (distance * std::tan(camera.fov * 0.5f));
+    f32 computeSSE(const TerrainTileMeta &meta, const TerrainCameraParam &camera) const {
+        f32 distance = (meta.sp_bound.center() - camera.position_ecef).norm();
+        f32 sse = (meta.geometric_error * camera.screen_height) / (distance * std::tan(camera.fov * 0.5f));
         return sse;
     }
 

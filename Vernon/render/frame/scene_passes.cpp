@@ -2,6 +2,9 @@
 
 #include "asset/asset_service.h"
 #include "backends/runtime.h"
+#include "program/core/program_asset.h"
+#include "program/core/program_invocation.h"
+#include "program/core/program_schedule.h"
 #include "render/frame/cull_tree.h"
 #include "render/frame/device_buffer.h"
 #include "render/frame/frame_values.h"
@@ -11,12 +14,16 @@
 #include "render/material/asset/material_binding.h"
 #include "render/scene/mesh_geometry.h"
 #include "render/texture/texture_binding.h"
+#include "utils/common.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <functional>
+#include <limits>
 #include <map>
 #include <tuple>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -117,6 +124,74 @@ void writeInstance(InstanceTable &table, u32 row, const RenderProxy &proxy, u32 
     table.write(row, floats.data(), uints.data());
 }
 
+// The instance cull (render/shader/cull.py): cooked for the CPU, which the host runs before the frame, and for the
+// GPU, which the frame dispatches as the `instance_cull` pass. Its tables' layouts follow.
+constexpr const char *instance_cull_program = "pipelines/instance_cull";
+constexpr const char *device_instance_cull_program = "pipelines/high/instance_cull";
+constexpr const char *instance_cull_label = "instance_cull";
+constexpr u32 cull_workgroup = 64;
+constexpr u32 cull_item_fields = 4;
+constexpr u32 cull_accept = 0x100;
+constexpr u32 cull_transform_fields = 12;
+constexpr u32 cull_bounds_fields = 6;
+constexpr u32 cull_planes_per_volume = 6;
+constexpr u32 record_fields = sizeof(VernonRuntimeProviderDrawRecord) / sizeof(u32);
+
+/// The cull's Tensor parameters. A table of `fields` per row; a list when `fields` is 0.
+enum class CullTensor : u8 {
+    Items,
+    ItemPrefix,
+    Transforms,
+    Planes,
+    Bounds,
+    InstanceRows,
+    MembershipBegin,
+    MembershipBatches,
+    BatchOffsets,
+    Records,
+    Rows,
+    ItemViews,
+};
+constexpr usize cull_tensor_count = 12;
+
+struct CullTensorLayout {
+    const char *name;
+    VernonDataType dtype;
+    VernonValueAccess access;
+    u32 fields;
+    u32 usage;
+};
+
+constexpr std::array<CullTensorLayout, cull_tensor_count> cull_tensors{{
+    {"items", VERNON_DATA_U32, VERNON_ACCESS_READ, cull_item_fields, VERNON_HAL_BUFFER_STORAGE},
+    {"item_prefix", VERNON_DATA_U32, VERNON_ACCESS_READ, 0, VERNON_HAL_BUFFER_STORAGE},
+    {"transforms", VERNON_DATA_F32, VERNON_ACCESS_READ, cull_transform_fields, VERNON_HAL_BUFFER_STORAGE},
+    {"planes", VERNON_DATA_F32, VERNON_ACCESS_READ, 4, VERNON_HAL_BUFFER_STORAGE},
+    {"bounds", VERNON_DATA_F32, VERNON_ACCESS_READ, cull_bounds_fields, VERNON_HAL_BUFFER_STORAGE},
+    {"instance_rows", VERNON_DATA_U32, VERNON_ACCESS_READ, 0, VERNON_HAL_BUFFER_STORAGE},
+    {"membership_begin", VERNON_DATA_U32, VERNON_ACCESS_READ, 0, VERNON_HAL_BUFFER_STORAGE},
+    {"membership_batches", VERNON_DATA_U32, VERNON_ACCESS_READ, 0, VERNON_HAL_BUFFER_STORAGE},
+    {"batch_offsets", VERNON_DATA_U32, VERNON_ACCESS_READ, 0, VERNON_HAL_BUFFER_STORAGE},
+    {"records", VERNON_DATA_U32, VERNON_ACCESS_READ_WRITE, record_fields,
+     VERNON_HAL_BUFFER_STORAGE | VERNON_HAL_BUFFER_INDIRECT},
+    {"rows", VERNON_DATA_U32, VERNON_ACCESS_READ_WRITE, 0, vertex_buffer_usage},
+    {"item_views", VERNON_DATA_U32, VERNON_ACCESS_READ_WRITE, 0, VERNON_HAL_BUFFER_STORAGE},
+}};
+
+constexpr const CullTensorLayout &cullLayout(CullTensor tensor) { return cull_tensors[static_cast<usize>(tensor)]; }
+
+/// The shape `elements` 4-byte elements bind as: whole rows, and at least one, which the cull never reads when empty.
+std::vector<u64> cullShape(CullTensor tensor, usize elements) {
+    const u32 fields = cullLayout(tensor).fields;
+    const u64 rows = std::max<u64>(fields == 0 ? elements : elements / fields, 1);
+    return fields == 0 ? std::vector<u64>{rows} : std::vector<u64>{rows, fields};
+}
+
+/// The groups of `invocations` at one per invocation; a dispatch covers at least one.
+u32 cullGroups(u64 invocations) {
+    return static_cast<u32>(std::max<u64>((invocations + cull_workgroup - 1) / cull_workgroup, 1));
+}
+
 /// `volume` in the space of a proxy at `proxy`, for bounds there whose coordinates are at most `reach` in magnitude.
 /// The planes take a slack covering the f32 rounding of the proxy's linear map, so a cull in that space still misses
 /// nothing a cull of the placed bounds would report.
@@ -135,12 +210,81 @@ CullVolume localVolume(const CullVolume &volume, const ProxyTransform &proxy, f6
     return local;
 }
 
-/// Bounds in a proxy's space placed by the proxy's transform.
-geometry::AxisAlignedBound3d placeBounds(const geometry::AxisAlignedBound3d &local, const ProxyTransform &proxy) {
-    const Eigen::Matrix3d linear = (proxy.rotation.toRotationMatrix() * proxy.scale.asDiagonal()).cast<f64>();
-    return geometry::AxisAlignedBound3d::fromCenter(proxy.translation + (linear * local.center()),
-                                                    linear.cwiseAbs() * local.halfExtent());
+/// Places bounds in a proxy's space by the proxy's transform, whose matrix it forms once for all of them.
+class BoundsPlacement {
+public:
+    explicit BoundsPlacement(const ProxyTransform &proxy)
+        : translation_(proxy.translation),
+          linear_((proxy.rotation.toRotationMatrix() * proxy.scale.asDiagonal()).cast<f64>()),
+          magnitude_(linear_.cwiseAbs()) {}
+
+    geometry::AxisAlignedBound3d place(const geometry::AxisAlignedBound3d &local) const {
+        return geometry::AxisAlignedBound3d::fromCenter(translation_ + (linear_ * local.center()),
+                                                        magnitude_ * local.halfExtent());
+    }
+
+private:
+    Eigen::Vector3d translation_;
+    Eigen::Matrix3d linear_;
+    Eigen::Matrix3d magnitude_;
+};
+
+/// A range of `capacity` elements from `[0, end)` and the ranges of it no one holds, by offset, none adjacent to
+/// another; the first that fits, else one at the end.
+u32 allocateRange(std::map<u32, u32> &free_ranges, u32 &end, u32 capacity) {
+    for (auto free = free_ranges.begin(); free != free_ranges.end(); ++free) {
+        if (free->second < capacity) {
+            continue;
+        }
+        const u32 offset = free->first;
+        const u32 left = free->second - capacity;
+        free_ranges.erase(free);
+        if (left != 0) {
+            free_ranges.emplace(offset + capacity, left);
+        }
+        return offset;
+    }
+    const u32 offset = end;
+    end += capacity;
+    return offset;
 }
+
+void freeRange(std::map<u32, u32> &free_ranges, u32 &end, u32 offset, u32 size) {
+    if (size == 0) {
+        return;
+    }
+    auto after = free_ranges.lower_bound(offset);
+    if (after != free_ranges.end() && after->first == offset + size) {
+        size += after->second;
+        after = free_ranges.erase(after);
+    }
+    if (after != free_ranges.begin()) {
+        const auto before = std::prev(after);
+        if (before->first + before->second == offset) {
+            offset = before->first;
+            size += before->second;
+            free_ranges.erase(before);
+        }
+    }
+    if (offset + size == end) {
+        end = offset;
+        return;
+    }
+    free_ranges.emplace(offset, size);
+}
+
+/// `bounds` as the instance cull's f32 center and half extent, grown so they contain the f64 bounds.
+void writeCullBounds(const geometry::AxisAlignedBound3d &bounds, f32 *out) {
+    const Eigen::Vector3d center = bounds.center();
+    const Eigen::Vector3d half = bounds.halfExtent();
+    for (Eigen::Index axis = 0; axis < 3; ++axis) {
+        const auto rounded = static_cast<f32>(center[axis]);
+        const f64 reach = half[axis] + std::abs(center[axis] - static_cast<f64>(rounded));
+        out[axis] = rounded;
+        out[3 + axis] = std::nextafter(static_cast<f32>(reach), std::numeric_limits<f32>::infinity());
+    }
+}
+
 /// Binds the `instances.*` group: `table`'s textures and `rows`'s row lists from element `offset` to their end.
 Result<Unit, std::string> bindInstances(program::ProgramBindingSet &bindings, const std::string &prefix,
                                         const InstanceTable &table, const std::shared_ptr<DeviceBuffer> &rows,
@@ -454,38 +598,79 @@ struct ScenePasses::State final : GeometryPassContext {
 
     /// Orders batches as they record: by tile first, since each tile switch sets the viewport and scissor, then so
     /// that consecutive draws rebind few sets.
+    using SectionKey =
+        std::tuple<const ShadowTile *, const PreparedPipeline *, const program::ProgramSealedBindingSet *,
+                   const program::ProgramSealedBindingSet *, const program::ProgramSealedBindingSet *,
+                   const std::string *, const VernonHalBuffer *, usize, usize, const void *, u32, usize, i32>;
     struct SectionOrder {
-        static auto key(const Draw &draw) {
+        static SectionKey key(const Draw &draw) {
             const auto &index = draw.indexed.index;
-            return std::make_tuple(draw.tile, draw.pipeline, draw.material, draw.geometry, draw.geometry_data,
-                                   draw.group, index.buffer.index, index.buffer.generation, index.byte_offset,
-                                   index.byte_size, index.retained_resource.get(), index.index_count,
-                                   draw.indexed.first_index_byte_offset, draw.indexed.base_vertex);
+            return SectionKey{draw.tile,
+                              draw.pipeline,
+                              draw.material,
+                              draw.geometry,
+                              draw.geometry_data,
+                              draw.group,
+                              index.buffer,
+                              index.byte_offset,
+                              index.byte_size,
+                              index.retained_resource.get(),
+                              index.index_count,
+                              draw.indexed.first_index_byte_offset,
+                              draw.indexed.base_vertex};
         }
         bool operator()(const Draw &left, const Draw &right) const { return key(left) < key(right); }
     };
+    struct SectionHash {
+        template <typename T> static u64 bits(const T &field) {
+            if constexpr (std::is_pointer_v<T>) {
+                return static_cast<u64>(reinterpret_cast<uintptr_t>(field));
+            } else {
+                return static_cast<u64>(field);
+            }
+        }
+        usize operator()(const SectionKey &key) const {
+            u64 seed = 0;
+            std::apply(
+                [&seed](const auto &...field) {
+                    ((seed = (seed ^ bits(field)) * 0x9E3779B97F4A7C15ULL, seed ^= seed >> 29), ...);
+                },
+                key);
+            return static_cast<usize>(seed);
+        }
+    };
+    using KeyedSections = std::unordered_map<SectionKey, usize, SectionHash>;
+    /// A pass's batches by section key, in recording order.
+    using OrderedSections = std::vector<const KeyedSections::value_type *>;
 
     struct RowRange {
         u32 offset{};
         u32 capacity{};
+        /// The batch build that last placed a batch in it.
+        u64 placed{};
     };
 
-    /// A pass's instance row lists on the device and the sets binding ranges of them. A set binds its range up to the
-    /// buffer's end, so it depends only on the sealing pipeline and the range's offset.
+    /// A pass's instance row lists on the device and the sets binding them whole, one per sealing pipeline.
     struct PassRows {
         std::vector<Batch> batches;
         std::vector<u32> rows;
         /// What the buffer holds.
         std::vector<u32> uploaded;
         std::shared_ptr<DeviceBuffer> buffer;
-        std::map<std::pair<const PreparedPipeline *, u32>, CachedSet> sets;
+        /// The row of `buffer` the lists start at: zero, but for an opaque pass with `device_cull`, whose lists are its
+        /// range of the cull's rows, which the host never holds, so `rows` only sizes them.
+        u32 base{};
+        /// By the depth pipeline each set is sealed against.
+        std::map<const PreparedPipeline *, CachedSet> sets;
         // The range of the row lists each batch of the opaque passes holds, by its draw. A batch keeps its range while
-        // its members fit, so its instance set, and the draws recorded with it, outlive batches joining or leaving
+        // its members fit, so its first instance, and the draws recorded with it, outlive batches joining or leaving
         // around it: proxies streaming in and out then change only the draws of the batches they join or leave.
-        std::map<Draw, RowRange, SectionOrder> ranges;
+        std::unordered_map<SectionKey, RowRange, SectionHash> ranges;
         // Ranges no batch holds, by offset, none adjacent to another; and the end of the ranges handed out.
         std::map<u32, u32> free_ranges;
         u32 end{};
+        /// How many times the batches were placed, which stamps the ranges each placement keeps.
+        u64 placements{};
     };
 
     /// Farthest first, so each blended surface composites over everything behind it.
@@ -584,13 +769,61 @@ struct ScenePasses::State final : GeometryPassContext {
     std::vector<f64> vertex_reach;
     // Set when a material mirror is rebuilt with another `maxVertexOffset`, so proxies drawing it re-place.
     bool vertex_reach_stale{false};
-    // Scratch of collectDraws: the volumes, and for proxies with a local tree, the volumes that see the proxy.
+    // Scratch of collectDraws: the volumes, by proxy slot the volumes that see the proxy, and the proxies some volume
+    // sees in the order first seen.
     std::vector<CullVolume> cull_volumes;
     CullLists visible_lists;
-    std::vector<u8> instanced_volumes;
-    std::vector<u32> instanced_visible;
-    std::vector<CullVolume> local_volumes;
-    CullLists local_lists;
+    std::vector<u8> slot_volumes;
+    std::vector<u32> visible_slots;
+
+    // The instance cull (render/shader/cull.py), which writes the opaque passes' rows and instance counts. With
+    // `device_cull` it is the frame's `cull_pass` over the device copies of its tables in `cull_buffers`: the opaque
+    // passes then draw its records as device streams and its rows through their instance sets, and nothing returns
+    // to the host. Otherwise the host runs `cull_schedule` before the frame over the tables themselves.
+    bool device_cull{false};
+    GraphPass cull_pass;
+    std::array<std::shared_ptr<DeviceBuffer>, cull_tensor_count> cull_buffers;
+    // The device tables that no longer match their host tables: the instance tables when a range changes, the
+    // batch tables when the batches are built. The frame's tables upload every frame.
+    bool instance_tables_stale{true};
+    bool batch_tables_stale{true};
+    std::shared_ptr<program::ProgramExecutable> cull_program;
+    std::unique_ptr<program::ProgramBindingSet> cull_bindings;
+    std::unique_ptr<program::ProgramSchedule> cull_schedule;
+    bool cull_bound{false};
+    // By slot of a proxy with a local tree, its range of `cull_bounds` (in the proxy's space) and `cull_rows`, which
+    // hold its instances' bounds and rows from the range's offset; ranges of `[0, cull_end)` no proxy holds, as
+    // `PassRows::free_ranges`; and the elements the ranges hold.
+    std::vector<RowRange> cull_ranges;
+    std::map<u32, u32> cull_free;
+    u32 cull_end{};
+    u32 cull_held{};
+    std::vector<f32> cull_bounds;
+    std::vector<u32> cull_rows;
+    // As last batched, the batches of the shadow, depth and forward passes as one list, each pass's from its
+    // `batch_base`: the memberships of `membership_begin`'s keys in those passes as `cull_begin` and `cull_batches`;
+    // each batch's first row in the passes' row lists as one, each pass's from its `row_base`; and each batch's
+    // record, whose instance count the cull zeroes and counts every frame.
+    std::array<u32, scene_pass_count> batch_base{};
+    std::array<u32, scene_pass_count> row_base{};
+    std::vector<u32> cull_begin;
+    std::vector<u32> cull_batches;
+    std::vector<u32> batch_rows;
+    std::vector<VernonRuntimeProviderDrawRecord> batch_records;
+    // Scratch of each frame: the cull's items, their prefix sums of instances, transforms and visible instances in
+    // the view; the volumes' planes; and the passes' row lists it writes on the host.
+    std::vector<u32> cull_items;
+    std::vector<u32> item_prefix;
+    std::vector<f32> item_transforms;
+    std::vector<u32> item_views;
+    std::vector<f32> cull_planes;
+    std::vector<u32> culled_rows;
+    std::vector<VernonHalBufferWrite> row_writes;
+    // As each opaque pass last recorded with `device_cull`: the records buffer its streams read, from its batch base.
+    std::array<std::pair<const DeviceBuffer *, u32>, scene_pass_count> streamed{};
+    // Per opaque pass, whether its recording draws the batches with the instance sets they have now, so a frame
+    // only gives it the cull's instance counts.
+    std::array<bool, scene_pass_count> structure_current{};
     // One per cascade of the settings; draws point into it, so it is never resized after link.
     std::vector<ShadowTile> shadow_tiles;
     CascadedShadows cascades;
@@ -617,6 +850,10 @@ struct ScenePasses::State final : GeometryPassContext {
     InstanceTable placeholder_instances{instance_float_texels, instance_uint_texels};
     std::shared_ptr<DeviceBuffer> placeholder_rows;
     SceneTelemetry telemetry;
+    /// Whether the newest frame was culled on the device and not yet read back by `settle`.
+    bool cull_unsettled{};
+    /// The draws of each opaque pass that `settle` read back for the newest frame; none until then.
+    std::array<Option<u64>, scene_pass_count> device_draws;
 
     std::vector<Draw> &passDraws(ScenePass pass) { return collected[index(pass)]; }
 
@@ -855,6 +1092,26 @@ struct ScenePasses::State final : GeometryPassContext {
             }
             passes[pass_index] = declared.pass();
         }
+        return device_cull ? declareCull(builder) : Ok(unit);
+    }
+
+    /// The device cull runs before the shadow pass, the first that draws its records.
+    Result<Unit, std::string> declareCull(RenderGraphBuilder &builder) {
+        PassBuilder cull = builder.addPass({instance_cull_label, FrameStage::Precompute, device_instance_cull_program});
+        for (usize tensor = 0; tensor < cull_tensor_count; ++tensor) {
+            const CullTensorLayout &layout = cull_tensors[tensor];
+            const auto id = static_cast<CullTensor>(tensor);
+            auto created = DeviceBuffer::create(std::max<usize>(layout.fields, 1) * sizeof(u32), layout.usage);
+            if (!created) {
+                return Err(std::string("instance cull ") + layout.name + ": " + created.unwrap_err());
+            }
+            cull_buffers[tensor] = std::move(created).unwrap();
+            cull.buffer(layout.name, table(cull_buffers[tensor], layout.dtype, cullShape(id, 0), 0, layout.access));
+        }
+        for (const char *value : {"item_count", "total", "volumes", "batches", "reset_groups", "groups"}) {
+            cull.value(value);
+        }
+        cull_pass = cull.pass();
         return Ok(unit);
     }
 
@@ -886,6 +1143,26 @@ struct ScenePasses::State final : GeometryPassContext {
         return Ok(unit);
     }
 
+    Result<Unit, std::string> loadCull() {
+        auto asset = asset::AssetService::load<program::ProgramAsset>(instance_cull_program);
+        if (!asset) {
+            return Err(std::string("frame needs Program ") + instance_cull_program + ": " + asset.unwrap_err());
+        }
+        auto executable = asset.unwrap()->resolve();
+        if (!executable) {
+            return Err(std::move(executable).unwrap_err());
+        }
+        auto schedule = program::ProgramSchedule::link(executable.unwrap());
+        if (!schedule) {
+            return Err(std::move(schedule).unwrap_err());
+        }
+        cull_program = executable.unwrap();
+        cull_bindings = std::make_unique<program::ProgramBindingSet>(cull_program);
+        cull_bound = false;
+        cull_schedule = std::move(schedule).unwrap();
+        return Ok(unit);
+    }
+
     Result<Unit, std::string> linked(RenderGraph &linked_graph) {
         graph = &linked_graph;
         // The passes' own variants: placeholders are sealed and shaped against them.
@@ -906,6 +1183,12 @@ struct ScenePasses::State final : GeometryPassContext {
         auto tiles = createShadowTiles(*shadow.unwrap());
         if (!tiles) {
             return tiles;
+        }
+        if (!device_cull) {
+            auto cull = loadCull();
+            if (!cull) {
+                return cull;
+            }
         }
         // Every proxy gets its row and bounds now, so the pending delta carries nothing they lack.
         std::vector<CullTree::Entry> entries;
@@ -997,6 +1280,7 @@ struct ScenePasses::State final : GeometryPassContext {
         }
         if (proxy.instances.size() < 2) {
             local_trees[slot].reset();
+            releaseCullRange(slot);
             return;
         }
         constexpr f64 min_scale = 1e-6;
@@ -1016,6 +1300,65 @@ struct ScenePasses::State final : GeometryPassContext {
         }
         local_trees[slot]->build(entries);
         local_reach[slot] = reach;
+        writeCullRange(slot, entries);
+    }
+
+    void releaseCullRange(u32 slot) {
+        if (slot >= cull_ranges.size() || cull_ranges[slot].capacity == 0) {
+            return;
+        }
+        cull_held -= cull_ranges[slot].capacity;
+        freeRange(cull_free, cull_end, cull_ranges[slot].offset, cull_ranges[slot].capacity);
+        cull_ranges[slot] = {};
+    }
+
+    /// Writes the instances' bounds and rows into the slot's range of the cull tables, which moves only when they
+    /// outgrow it. Runs after `writeRows`, whose rows it copies.
+    void writeCullRange(u32 slot, const std::vector<CullTree::Entry> &entries) {
+        if (cull_ranges.size() <= slot) {
+            cull_ranges.resize(slot + 1);
+        }
+        const auto count = static_cast<u32>(entries.size());
+        if (cull_ranges[slot].capacity < count) {
+            releaseCullRange(slot);
+            cull_ranges[slot] = {allocateRange(cull_free, cull_end, count), count};
+            cull_held += count;
+            cull_bounds.resize(static_cast<usize>(cull_end) * cull_bounds_fields);
+            cull_rows.resize(cull_end);
+            if (cull_end > (2 * cull_held) + 1024) {
+                compactCullRanges();
+            }
+        }
+        const u32 offset = cull_ranges[slot].offset;
+        const std::vector<u32> &rows = proxy_rows[slot];
+        for (u32 instance = 0; instance < count; ++instance) {
+            writeCullBounds(entries[instance].bounds,
+                            cull_bounds.data() + (static_cast<usize>(offset + instance) * cull_bounds_fields));
+            cull_rows[offset + instance] = rows[instance];
+        }
+        instance_tables_stale = true;
+    }
+
+    /// Packs the held ranges from 0 in slot order, once the free ones outweigh them.
+    void compactCullRanges() {
+        std::vector<f32> bounds(static_cast<usize>(cull_held) * cull_bounds_fields);
+        std::vector<u32> rows(cull_held);
+        u32 at = 0;
+        for (RowRange &range : cull_ranges) {
+            if (range.capacity == 0) {
+                continue;
+            }
+            std::copy_n(cull_bounds.begin() + (static_cast<std::ptrdiff_t>(range.offset) * cull_bounds_fields),
+                        static_cast<usize>(range.capacity) * cull_bounds_fields,
+                        bounds.begin() + (static_cast<std::ptrdiff_t>(at) * cull_bounds_fields));
+            std::copy_n(cull_rows.begin() + range.offset, range.capacity, rows.begin() + at);
+            range.offset = at;
+            at += range.capacity;
+        }
+        cull_bounds.swap(bounds);
+        cull_rows.swap(rows);
+        cull_free.clear();
+        cull_end = at;
     }
 
     /// The view and the casters of each cascade of the settings.
@@ -1043,6 +1386,7 @@ struct ScenePasses::State final : GeometryPassContext {
             if (slot < local_trees.size()) {
                 local_trees[slot].reset();
             }
+            releaseCullRange(slot);
             if (cull_tree.contains(slot)) {
                 cull_tree.remove(slot);
             }
@@ -1266,11 +1610,12 @@ struct ScenePasses::State final : GeometryPassContext {
                                   {graphPass(ScenePass::Shadow), graphPass(ScenePass::Depth),
                                    graphPass(ScenePass::Forward), graphPass(ScenePass::Translucent)},
                                   "view",
-                                  {{"view_projection", rowMajor(view.viewProjection())},
+                                  {{"view_projection", rowMajor(view.jitteredViewProjection())},
                                    {"camera_high", high},
                                    {"camera_low", low},
                                    {"time", {wrapPeriod(view.seconds, time_period), 0.0, 0.0, 0.0}},
-                                   {"camera_wrapped", std::move(camera_wrapped)}});
+                                   {"camera_wrapped", std::move(camera_wrapped)},
+                                   {"texture_bias", {static_cast<f64>(view.texture_bias)}}});
         if (!view_set) {
             return view_set;
         }
@@ -1302,12 +1647,15 @@ struct ScenePasses::State final : GeometryPassContext {
     }
 
     /// Makes the pass's row lists hold `count` rows, replacing the buffer with one at least twice as large when they do
-    /// not; the sets of the old buffer go with it.
-    Result<Unit, std::string> sizeRows(PassRows &rows, usize count) {
-        if (count == 0 || (rows.buffer != nullptr && rows.rows.size() >= count)) {
+    /// not; the sets of the old buffer go with it. Lists the cull writes on the device are only sized.
+    Result<Unit, std::string> sizeRows(PassRows &rows, usize count, bool on_device = false) {
+        if (count == 0 || ((rows.buffer != nullptr || on_device) && rows.rows.size() >= count)) {
             return Ok(unit);
         }
         rows.rows.assign(std::max(count, rows.rows.size() * 2), 0);
+        if (on_device) {
+            return Ok(unit);
+        }
         auto buffer = upload(rows.rows, vertex_buffer_usage);
         if (!buffer) {
             return Err("instance row lists: " + buffer.unwrap_err());
@@ -1319,87 +1667,57 @@ struct ScenePasses::State final : GeometryPassContext {
     }
 
     static u32 allocateRows(PassRows &rows, u32 capacity) {
-        for (auto free = rows.free_ranges.begin(); free != rows.free_ranges.end(); ++free) {
-            if (free->second < capacity) {
-                continue;
-            }
-            const u32 offset = free->first;
-            const u32 left = free->second - capacity;
-            rows.free_ranges.erase(free);
-            if (left != 0) {
-                rows.free_ranges.emplace(offset + capacity, left);
-            }
-            return offset;
-        }
-        const u32 offset = rows.end;
-        rows.end += capacity;
-        return offset;
+        return allocateRange(rows.free_ranges, rows.end, capacity);
     }
 
     static void freeRows(PassRows &rows, RowRange range) {
-        if (range.capacity == 0) {
-            return;
-        }
-        u32 offset = range.offset;
-        u32 size = range.capacity;
-        auto after = rows.free_ranges.lower_bound(offset);
-        if (after != rows.free_ranges.end() && after->first == offset + size) {
-            size += after->second;
-            after = rows.free_ranges.erase(after);
-        }
-        if (after != rows.free_ranges.begin()) {
-            const auto before = std::prev(after);
-            if (before->first + before->second == offset) {
-                offset = before->first;
-                size += before->second;
-                rows.free_ranges.erase(before);
-            }
-        }
-        if (offset + size == rows.end) {
-            rows.end = offset;
-            return;
-        }
-        rows.free_ranges.emplace(offset, size);
+        freeRange(rows.free_ranges, rows.end, range.offset, range.capacity);
     }
 
     /// Gives each batch of `keyed` the offset of a range of the pass's row lists that holds its room: the range it held
     /// when that still does, else a new one with room to grow, so members joining and leaving rarely move it. Ranges of
     /// batches that are gone are freed; once the ranges span over twice the rows they hold, every batch is placed anew.
-    void placeBatches(PassRows &rows, const std::map<Draw, usize, SectionOrder> &keyed) {
+    void placeBatches(PassRows &rows, const OrderedSections &keyed) {
         const auto capacityFor = [](u32 room) { return std::max(room + (room / 2), 4U); };
-        std::map<Draw, RowRange, SectionOrder> kept;
+        const u64 build = ++rows.placements;
+        // Ranges that still hold their batch are stamped first, so the sweep frees every other range before new ones
+        // are allocated from the space it returns.
+        std::vector<RowRange *> placed(keyed.size(), nullptr);
+        for (usize at = 0; at < keyed.size(); ++at) {
+            auto found = rows.ranges.find(keyed[at]->first);
+            if (found != rows.ranges.end() && found->second.capacity >= rows.batches[keyed[at]->second].room) {
+                found->second.placed = build;
+                placed[at] = &found->second;
+            }
+        }
+        for (auto range = rows.ranges.begin(); range != rows.ranges.end();) {
+            if (range->second.placed == build) {
+                ++range;
+                continue;
+            }
+            freeRows(rows, range->second);
+            range = rows.ranges.erase(range);
+        }
         u64 held = 0;
-        for (const auto &[draw, at] : keyed) {
-            const u32 room = rows.batches[at].room;
-            auto found = rows.ranges.find(draw);
-            if (found != rows.ranges.end() && found->second.capacity >= room) {
-                kept.emplace(draw, found->second);
-                rows.ranges.erase(found);
-            }
-        }
-        for (const auto &[draw, range] : rows.ranges) {
-            freeRows(rows, range);
-        }
-        rows.ranges.swap(kept);
-        for (const auto &[draw, at] : keyed) {
-            Batch &batch = rows.batches[at];
-            auto found = rows.ranges.find(draw);
-            if (found == rows.ranges.end()) {
+        for (usize at = 0; at < keyed.size(); ++at) {
+            Batch &batch = rows.batches[keyed[at]->second];
+            if (placed[at] == nullptr) {
                 const u32 capacity = capacityFor(batch.room);
-                found = rows.ranges.emplace(draw, RowRange{allocateRows(rows, capacity), capacity}).first;
+                placed[at] =
+                    &rows.ranges.emplace(keyed[at]->first, RowRange{allocateRows(rows, capacity), capacity, build})
+                         .first->second;
             }
-            batch.offset = found->second.offset;
-            held += found->second.capacity;
+            batch.offset = placed[at]->offset;
+            held += placed[at]->capacity;
         }
         if (rows.end > (2 * held) + 1024) {
-            rows.ranges.clear();
             rows.free_ranges.clear();
             rows.end = 0;
-            for (const auto &[draw, at] : keyed) {
-                Batch &batch = rows.batches[at];
-                const u32 capacity = capacityFor(batch.room);
-                rows.ranges.emplace(draw, RowRange{allocateRows(rows, capacity), capacity});
-                batch.offset = rows.ranges.at(draw).offset;
+            for (usize at = 0; at < keyed.size(); ++at) {
+                Batch &batch = rows.batches[keyed[at]->second];
+                placed[at]->capacity = capacityFor(batch.room);
+                placed[at]->offset = allocateRows(rows, placed[at]->capacity);
+                batch.offset = placed[at]->offset;
             }
         }
     }
@@ -1408,7 +1726,10 @@ struct ScenePasses::State final : GeometryPassContext {
     /// in, or the translucent members. The shadow, depth and forward batches draw whatever the view, with an instance
     /// count of 0 when none of their members is visible, so their draws keep their structure until membership changes.
     Result<Unit, std::string> buildBatches() {
-        std::array<std::map<Draw, usize, SectionOrder>, scene_pass_count> keyed;
+        std::array<KeyedSections, scene_pass_count> keyed;
+        for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
+            keyed[index(pass)].reserve(pass_rows[index(pass)].ranges.size());
+        }
         for (PassRows &rows : pass_rows) {
             rows.batches.clear();
         }
@@ -1422,7 +1743,7 @@ struct ScenePasses::State final : GeometryPassContext {
                              u32 cascade) {
             const u32 proxy = member.handle.index;
             std::vector<Batch> &batches = pass_rows[index(pass)].batches;
-            const auto inserted = keyed[index(pass)].emplace(draw, batches.size());
+            const auto inserted = keyed[index(pass)].try_emplace(SectionOrder::key(draw), batches.size());
             if (inserted.second) {
                 batches.push_back({draw, seal, 0, 0, 0, 0, cascade});
             }
@@ -1537,14 +1858,21 @@ struct ScenePasses::State final : GeometryPassContext {
             std::vector<Batch> ordered;
             ordered.reserve(rows.batches.size());
             order_of[index(pass)].resize(rows.batches.size());
-            placeBatches(rows, keyed[index(pass)]);
+            OrderedSections sections;
+            sections.reserve(keyed[index(pass)].size());
             for (const auto &entry : keyed[index(pass)]) {
-                Batch &batch = rows.batches[entry.second];
-                order_of[index(pass)][entry.second] = static_cast<u32>(ordered.size());
+                sections.push_back(&entry);
+            }
+            std::sort(sections.begin(), sections.end(),
+                      [](const auto *left, const auto *right) { return left->first < right->first; });
+            placeBatches(rows, sections);
+            for (const auto *entry : sections) {
+                Batch &batch = rows.batches[entry->second];
+                order_of[index(pass)][entry->second] = static_cast<u32>(ordered.size());
                 ordered.push_back(std::move(batch));
             }
             rows.batches.swap(ordered);
-            auto sized = sizeRows(rows, rows.end);
+            auto sized = sizeRows(rows, rows.end, device_cull);
             if (!sized) {
                 return sized;
             }
@@ -1568,34 +1896,60 @@ struct ScenePasses::State final : GeometryPassContext {
         if (!sized) {
             return sized;
         }
+        buildCullTables();
         batches_stale = false;
         ++telemetry.batch_builds;
-        if (std::getenv("VERNON_BATCH_LOG") != nullptr) { // TEMP
-            for (usize pass = 0; pass < scene_pass_count; ++pass) {
-                std::unordered_set<const void *> geometry_sets;
-                usize members = 0;
-                for (const Batch &batch : pass_rows[pass].batches) {
-                    geometry_sets.insert(batch.draw.geometry);
-                    members += batch.members;
-                }
-                std::fprintf(stderr, "BATCH %s batches=%zu members=%zu geometry_sets=%zu translucent=%zu\n",
-                             pass_labels[pass], pass_rows[pass].batches.size(), members, geometry_sets.size(),
-                             translucent.size());
-            }
-        }
         return Ok(unit);
     }
 
-    /// The set of the instances `seal`'s kind draws from `offset` on in the pass's row lists.
-    Result<const program::ProgramSealedBindingSet *, std::string>
-    instanceSet(PassRows &rows, const PreparedPipeline &seal, u32 offset) {
-        CachedSet &cached = rows.sets[{&seal, offset}];
+    void buildCullTables() {
+        u32 batches = 0;
+        u32 rows = 0;
+        batch_rows.clear();
+        batch_records.clear();
+        for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
+            const PassRows &pass_list = pass_rows[index(pass)];
+            batch_base[index(pass)] = batches;
+            row_base[index(pass)] = rows;
+            for (const Batch &batch : pass_list.batches) {
+                const program::ProgramIndexedDraw &indexed = batch.draw.indexed;
+                batch_rows.push_back(rows + batch.offset);
+                batch_records.push_back({indexed.index.index_count, 0,
+                                         static_cast<u32>(indexed.first_index_byte_offset / sizeof(u32)),
+                                         indexed.base_vertex, batch.offset});
+            }
+            batches += static_cast<u32>(pass_list.batches.size());
+            rows += static_cast<u32>(pass_list.rows.size());
+        }
+        culled_rows.assign(rows, 0);
+        cull_begin.assign(membership_begin.size(), 0);
+        cull_batches.clear();
+        for (usize key = 0; key + 1 < membership_begin.size(); ++key) {
+            cull_begin[key] = static_cast<u32>(cull_batches.size());
+            for (u32 member = membership_begin[key]; member < membership_begin[key + 1]; ++member) {
+                const Membership &membership = memberships[member];
+                if (membership.pass != index(ScenePass::Translucent)) {
+                    cull_batches.push_back(batch_base[membership.pass] + membership.index);
+                }
+            }
+        }
+        cull_begin.back() = static_cast<u32>(cull_batches.size());
+        structure_current = {};
+        batch_tables_stale = true;
+    }
+
+    /// The set of the instances `seal`'s kind draws from the pass's row lists. A draw selects its range of them with
+    /// `first_instance`, which offsets the instance-rate `row` attribute, so draws of one kind bind one set and the
+    /// pass table merges adjacent draws of one geometry into one draw stream.
+    Result<const program::ProgramSealedBindingSet *, std::string> instanceSet(PassRows &rows,
+                                                                              const PreparedPipeline &seal) {
+        CachedSet &cached = rows.sets[&seal];
         cached.used = true;
         if (cached.set != nullptr) {
             return Ok(cached.set.get());
         }
         program::ProgramBindingSet set(seal.program);
-        auto bound = bindInstances(set, "", instances, rows.buffer, offset);
+        auto bound = bindInstances(set, "", instances, rows.buffer, rows.base);
         if (!bound) {
             return Err(std::move(bound).unwrap_err());
         }
@@ -1608,27 +1962,257 @@ struct ScenePasses::State final : GeometryPassContext {
         return Ok(cached.set.get());
     }
 
-    /// Uploads the span of the row lists that differs from what the buffer holds.
+    /// Uploads the runs of the row lists that differ from what the buffer holds, in one write. Runs closer than
+    /// `row_upload_gap` rows merge, so the regions stay few where the batches' visible rows lie close together.
     Result<Unit, std::string> uploadRows(PassRows &rows) {
-        const auto first = std::mismatch(rows.rows.begin(), rows.rows.end(), rows.uploaded.begin()).first;
-        if (first == rows.rows.end()) {
+        constexpr usize row_upload_gap = 256;
+        const usize count = rows.rows.size();
+        row_writes.clear();
+        usize at = 0;
+        while (true) {
+            const auto changed = std::mismatch(rows.rows.begin() + static_cast<std::ptrdiff_t>(at), rows.rows.end(),
+                                               rows.uploaded.begin() + static_cast<std::ptrdiff_t>(at))
+                                     .first;
+            const auto begin = static_cast<usize>(changed - rows.rows.begin());
+            if (begin == count) {
+                break;
+            }
+            usize end = begin + 1;
+            for (usize row = end; row < count && row - end < row_upload_gap; ++row) {
+                if (rows.rows[row] != rows.uploaded[row]) {
+                    end = row + 1;
+                }
+            }
+            std::copy(rows.rows.begin() + static_cast<std::ptrdiff_t>(begin),
+                      rows.rows.begin() + static_cast<std::ptrdiff_t>(end),
+                      rows.uploaded.begin() + static_cast<std::ptrdiff_t>(begin));
+            row_writes.push_back({begin * sizeof(u32), rows.rows.data() + begin, (end - begin) * sizeof(u32)});
+            at = end;
+        }
+        return rows.buffer->write(row_writes);
+    }
+
+    /// The translucent members of the proxy at `slot` that the view sees, at each visible instance's distance; a proxy
+    /// of many instances culls them in its tree against the view. `count_culled` counts the instances that culls in
+    /// `view_culled_instances`, for proxies the instance cull does not test.
+    Result<Unit, std::string> collectTranslucent(u32 slot, const CullTree *local, const FrameView &view,
+                                                 bool count_culled) {
+        const usize key = static_cast<usize>(slot) * cullVolumes();
+        const auto first =
+            std::find_if(memberships.begin() + membership_begin[key], memberships.begin() + membership_begin[key + 1],
+                         [](const Membership &member) { return member.pass == index(ScenePass::Translucent); });
+        if (first == memberships.begin() + membership_begin[key + 1]) {
             return Ok(unit);
         }
-        const auto last = std::mismatch(rows.rows.rbegin(), rows.rows.rend(), rows.uploaded.rbegin()).first.base();
-        const auto begin = static_cast<usize>(first - rows.rows.begin());
-        const auto end = static_cast<usize>(last - rows.rows.begin());
-        auto written = rows.buffer->write(begin * sizeof(u32), rows.rows.data() + begin, (end - begin) * sizeof(u32));
-        if (!written) {
-            return written;
+        const std::vector<u32> &rows = proxy_rows[slot];
+        if (local == nullptr) {
+            const f64 distance = (cull_tree.bounds(slot).center() - view.position).squaredNorm();
+            for (auto member = first; member != memberships.begin() + membership_begin[key + 1]; ++member) {
+                if (member->pass == index(ScenePass::Translucent)) {
+                    visible_translucent.push_back({&translucent[member->index], distance, rows[0]});
+                }
+            }
+            return Ok(unit);
         }
-        std::copy(first, last, rows.uploaded.begin() + static_cast<std::ptrdiff_t>(begin));
+        const ProxyTransform &transform = proxy_transforms[slot];
+        const std::vector<CullVolume> volume{localVolume(cull_volumes[0], transform, local_reach[slot])};
+        CullLists visible;
+        auto culled = local->cull(volume, visible);
+        if (!culled) {
+            return Err(std::move(culled).unwrap_err());
+        }
+        if (count_culled) {
+            telemetry.view_culled_instances += local->size() - visible[0].size();
+        }
+        const BoundsPlacement placement(transform);
+        for (auto member = first; member != memberships.begin() + membership_begin[key + 1]; ++member) {
+            if (member->pass != index(ScenePass::Translucent)) {
+                continue;
+            }
+            for (const u32 instance : visible[0]) {
+                visible_translucent.push_back(
+                    {&translucent[member->index],
+                     (placement.place(local->bounds(instance)).center() - view.position).squaredNorm(),
+                     rows[instance]});
+            }
+        }
         return Ok(unit);
     }
 
-    /// Culls the proxies against the view and the casters of each cascade in one walk of the cull tree, writes each
-    /// batch's visible members' rows at the start of its range and collects its draw with that instance count, so the
-    /// frame costs in what is visible rather than in what is batched. Translucent members visible in the view draw
-    /// back to front, one draw per run of equal sections, so that pass's structure follows the view.
+    /// The host table of `tensor`, as 4-byte elements.
+    std::pair<const void *, usize> cullTable(CullTensor tensor) const {
+        switch (tensor) {
+        case CullTensor::Items:
+            return {cull_items.data(), cull_items.size()};
+        case CullTensor::ItemPrefix:
+            return {item_prefix.data(), item_prefix.size()};
+        case CullTensor::Transforms:
+            return {item_transforms.data(), item_transforms.size()};
+        case CullTensor::Planes:
+            return {cull_planes.data(), cull_planes.size()};
+        case CullTensor::Bounds:
+            return {cull_bounds.data(), cull_bounds.size()};
+        case CullTensor::InstanceRows:
+            return {cull_rows.data(), cull_rows.size()};
+        case CullTensor::MembershipBegin:
+            return {cull_begin.data(), cull_begin.size()};
+        case CullTensor::MembershipBatches:
+            return {cull_batches.data(), cull_batches.size()};
+        case CullTensor::BatchOffsets:
+            return {batch_rows.data(), batch_rows.size()};
+        case CullTensor::Records:
+            return {batch_records.data(), batch_records.size() * record_fields};
+        case CullTensor::Rows:
+            return {culled_rows.data(), culled_rows.size()};
+        case CullTensor::ItemViews:
+            return {item_views.data(), item_views.size()};
+        }
+        return {nullptr, 0};
+    }
+
+    /// The cull's values for a frame of `total` instances.
+    std::array<std::pair<const char *, u32>, 6> cullValues(u32 total) const {
+        const auto items = static_cast<u32>(item_prefix.size());
+        const auto batches = static_cast<u32>(batch_records.size());
+        return {{{"item_count", items},
+                 {"total", total},
+                 {"volumes", cullVolumes()},
+                 {"batches", batches},
+                 {"reset_groups", cullGroups(std::max(batches, items))},
+                 {"groups", cullGroups(total)}}};
+    }
+
+    /// Binds the frame's cull tables and runs the instance cull on the host over the items' `total` instances.
+    Result<Unit, std::string> runCull(u32 total) {
+        // The cull runs with an item, so a batch and its row, and only the instance tables can be empty.
+        cull_rows.resize(std::max<usize>(cull_rows.size(), 1));
+        cull_bounds.resize(std::max<usize>(cull_bounds.size(), cull_bounds_fields));
+        program::ProgramBindingSet &bindings = *cull_bindings;
+        // The first frame binds every parameter; later frames update them, as their storage may move.
+        const bool first = !cull_bound;
+        const auto put = [&](const char *name, const auto &value) {
+            return first ? bindings.bind(name, value) : bindings.update(name, value);
+        };
+        const auto failed = [&](std::string error) -> Result<Unit, std::string> {
+            // A frame that fails leaves the set partly bound, so the next binds anew.
+            cull_bindings = std::make_unique<program::ProgramBindingSet>(cull_program);
+            cull_bound = false;
+            return Err("instance cull: " + std::move(error));
+        };
+        for (usize tensor = 0; tensor < cull_tensor_count; ++tensor) {
+            const CullTensorLayout &layout = cull_tensors[tensor];
+            const auto [data, elements] = cullTable(static_cast<CullTensor>(tensor));
+            std::vector<u64> shape = cullShape(static_cast<CullTensor>(tensor), elements);
+            const auto row_bytes = static_cast<i64>(std::max<u32>(layout.fields, 1) * sizeof(u32));
+            std::vector<i64> strides =
+                layout.fields == 0 ? std::vector<i64>{row_bytes} : std::vector<i64>{row_bytes, sizeof(u32)};
+            const usize bytes = shape[0] * static_cast<usize>(row_bytes);
+            auto bound =
+                put(layout.name, program::ProgramTensorView::host(data, layout.dtype, layout.access, std::move(shape),
+                                                                  std::move(strides), bytes));
+            if (!bound) {
+                return failed(std::move(bound).unwrap_err());
+            }
+        }
+        for (const auto &[name, value] : cullValues(total)) {
+            auto bound = put(name, value);
+            if (!bound) {
+                return failed(std::move(bound).unwrap_err());
+            }
+        }
+        cull_bound = true;
+        program::ProgramInvocation invocation(bindings);
+        auto called = invocation.call(*cull_schedule);
+        if (!called) {
+            return Err("instance cull: " + called.unwrap_err());
+        }
+        return called.unwrap().wait();
+    }
+
+    /// Makes the device table of `tensor` hold `elements`, writing them from `data` unless it is null. A table that
+    /// outgrows its buffer moves to one at least twice as large, which the cull pass then binds.
+    Result<Unit, std::string> stageTable(CullTensor tensor, const void *data, usize elements) {
+        const CullTensorLayout &layout = cullLayout(tensor);
+        std::shared_ptr<DeviceBuffer> &buffer = cull_buffers[static_cast<usize>(tensor)];
+        const usize bytes = std::max<usize>(elements, std::max<u32>(layout.fields, 1)) * sizeof(u32);
+        if (buffer->byteSize() < bytes) {
+            auto created = DeviceBuffer::create(std::max(bytes, buffer->byteSize() * 2), layout.usage);
+            if (!created) {
+                return Err(std::string("instance cull ") + layout.name + ": " + created.unwrap_err());
+            }
+            buffer = std::move(created).unwrap();
+            auto bound = graph->setBuffer(
+                cull_pass, layout.name,
+                table(buffer, layout.dtype, cullShape(tensor, buffer->byteSize() / sizeof(u32)), 0, layout.access));
+            if (!bound) {
+                return bound;
+            }
+        }
+        if (data == nullptr || elements == 0) {
+            return Ok(unit);
+        }
+        return buffer->write(0, data, elements * sizeof(u32));
+    }
+
+    /// Brings the device tables up to date for the frame's cull pass over the items' `total` instances, and points
+    /// the opaque passes' row lists at their ranges of its rows.
+    Result<Unit, std::string> stageCull(u32 total) {
+        for (usize index = 0; index < cull_tensor_count; ++index) {
+            const auto tensor = static_cast<CullTensor>(index);
+            bool upload = false;
+            switch (tensor) {
+            case CullTensor::Items:
+            case CullTensor::ItemPrefix:
+            case CullTensor::Transforms:
+            case CullTensor::Planes:
+                upload = true;
+                break;
+            case CullTensor::Bounds:
+            case CullTensor::InstanceRows:
+                upload = instance_tables_stale;
+                break;
+            case CullTensor::MembershipBegin:
+            case CullTensor::MembershipBatches:
+            case CullTensor::BatchOffsets:
+            case CullTensor::Records:
+                upload = batch_tables_stale;
+                break;
+            case CullTensor::Rows:
+            case CullTensor::ItemViews:
+                break;
+            }
+            const auto [data, elements] = cullTable(tensor);
+            auto staged = stageTable(tensor, upload ? data : nullptr, elements);
+            if (!staged) {
+                return staged;
+            }
+        }
+        instance_tables_stale = false;
+        batch_tables_stale = false;
+        for (const auto &[name, value] : cullValues(total)) {
+            auto set = graph->setValue(cull_pass, name, &value, sizeof(value));
+            if (!set) {
+                return set;
+            }
+        }
+        const std::shared_ptr<DeviceBuffer> &rows = cull_buffers[static_cast<usize>(CullTensor::Rows)];
+        for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
+            PassRows &lists = pass_rows[index(pass)];
+            if (lists.buffer != rows || lists.base != row_base[index(pass)]) {
+                lists.buffer = rows;
+                lists.base = row_base[index(pass)];
+                lists.sets.clear();
+                structure_current[index(pass)] = false;
+            }
+        }
+        return Ok(unit);
+    }
+
+    /// Culls the proxies against the view and the casters of each cascade in one walk of the cull tree; the instance
+    /// cull then tests the instances of proxies with many against the volumes that see the proxy, and writes the
+    /// visible rows of each batch of the opaque passes at the start of its range and their count, so the frame costs
+    /// in what is visible rather than in what is batched. Translucent members visible in the view draw back to front,
+    /// one draw per run of equal sections, so that pass's structure follows the view.
     Result<Unit, std::string> collectDraws(const FrameView &view) {
         for (std::vector<Draw> &pass_draws : collected) {
             pass_draws.clear();
@@ -1648,87 +2232,98 @@ struct ScenePasses::State final : GeometryPassContext {
         if (!culled) {
             return Err(std::move(culled).unwrap_err());
         }
-        for (PassRows &rows : pass_rows) {
-            for (Batch &batch : rows.batches) {
-                batch.visible = 0;
-            }
-        }
         const u32 volumes = cullVolumes();
         visible_translucent.clear();
-        // Fills the batches and translucent members `volume` sees an instance of a proxy in, `bounds` being the
-        // instance's world bounds.
-        const auto fill = [&](u32 slot, usize volume, u32 instance, const geometry::AxisAlignedBound3d &bounds) {
-            if (volume > 0) {
-                cascades.includeCaster(volume - 1, bounds);
-            }
-            const u32 row = proxy_rows[slot][instance];
-            const usize key = (static_cast<usize>(slot) * volumes) + volume;
-            for (u32 member = membership_begin[key]; member < membership_begin[key + 1]; ++member) {
-                const Membership &membership = memberships[member];
-                if (membership.pass == index(ScenePass::Translucent)) {
-                    visible_translucent.push_back(
-                        {&translucent[membership.index], (bounds.center() - view.position).squaredNorm(), row});
-                    continue;
-                }
-                PassRows &rows = pass_rows[membership.pass];
-                Batch &batch = rows.batches[membership.index];
-                rows.rows[batch.offset + batch.visible++] = row;
-            }
-        };
-        instanced_volumes.resize(cull_tree.capacity());
-        instanced_visible.clear();
+        slot_volumes.resize(cull_tree.capacity());
+        visible_slots.clear();
         for (usize volume = 0; volume < cull_volumes.size(); ++volume) {
             for (const u32 slot : visible_lists[volume]) {
-                if (slot < local_trees.size() && local_trees[slot] != nullptr) {
-                    if (instanced_volumes[slot] == 0) {
-                        instanced_visible.push_back(slot);
-                    }
-                    instanced_volumes[slot] |= static_cast<u8>(1U << volume);
-                    continue;
+                if (slot_volumes[slot] == 0) {
+                    visible_slots.push_back(slot);
                 }
-                fill(slot, volume, 0, cull_tree.bounds(slot));
+                slot_volumes[slot] |= static_cast<u8>(1U << volume);
+                // The proxy's bounds rather than its visible instances', which only the cull sees: the near plane
+                // may move further toward the light than they need, never short of them.
+                if (volume > 0) {
+                    cascades.includeCaster(volume - 1, cull_tree.bounds(slot));
+                }
             }
         }
-        // A proxy of many instances culls them in its own tree, against the volumes that see the proxy.
-        for (const u32 slot : instanced_visible) {
+        // An item per visible proxy that joins a batch of the opaque passes in a volume that sees it: a proxy of one
+        // instance is accepted in those volumes, and one of many is tested instance by instance.
+        cull_items.clear();
+        item_prefix.clear();
+        item_transforms.clear();
+        u32 total = 0;
+        for (const u32 slot : visible_slots) {
+            const u32 seen = slot_volumes[slot];
+            slot_volumes[slot] = 0;
+            u32 mask = 0;
+            for (u32 volume = 0; volume < cull_volumes.size(); ++volume) {
+                const usize key = (static_cast<usize>(slot) * volumes) + volume;
+                if ((seen & (1U << volume)) != 0 && cull_begin[key] != cull_begin[key + 1]) {
+                    mask |= 1U << volume;
+                }
+            }
+            const CullTree *local = slot < local_trees.size() ? local_trees[slot].get() : nullptr;
+            if ((seen & 1U) != 0) {
+                auto blended = collectTranslucent(slot, local, view, (mask & 1U) == 0);
+                if (!blended) {
+                    return blended;
+                }
+            }
+            if (mask == 0) {
+                continue;
+            }
+            item_prefix.push_back(total);
+            if (local == nullptr) {
+                cull_items.insert(cull_items.end(), {proxy_rows[slot][0], 1, mask | cull_accept, slot});
+                item_transforms.resize(item_transforms.size() + cull_transform_fields);
+                ++total;
+                continue;
+            }
+            cull_items.insert(cull_items.end(), {cull_ranges[slot].offset, local->size(), mask, slot});
             const ProxyTransform &transform = proxy_transforms[slot];
-            std::array<usize, max_cull_volumes> volume_of{};
-            local_volumes.clear();
-            for (usize volume = 0; volume < cull_volumes.size(); ++volume) {
-                if ((instanced_volumes[slot] & (1U << volume)) != 0) {
-                    volume_of[local_volumes.size()] = volume;
-                    local_volumes.push_back(localVolume(cull_volumes[volume], transform, local_reach[slot]));
-                }
+            const Eigen::Matrix3f linear = transform.rotation.toRotationMatrix() * transform.scale.asDiagonal();
+            const Eigen::Vector3d offset = transform.translation - view.position;
+            for (Eigen::Index row = 0; row < 3; ++row) {
+                item_transforms.insert(item_transforms.end(), {linear(row, 0), linear(row, 1), linear(row, 2)});
             }
-            instanced_volumes[slot] = 0;
-            for (std::vector<u32> &list : local_lists) {
-                list.clear();
+            item_transforms.insert(item_transforms.end(), {static_cast<f32>(offset.x()), static_cast<f32>(offset.y()),
+                                                           static_cast<f32>(offset.z())});
+            total += local->size();
+        }
+        // Planes relative to the camera, as the items' translations are, and of unit normals.
+        cull_planes.clear();
+        for (const CullVolume &volume : cull_volumes) {
+            for (const geometry::PlaneSurface3d &plane : volume.frustum.planes) {
+                const f64 length = plane.normal.norm();
+                const f64 scale = length > 0.0 ? 1.0 / length : 1.0;
+                const Eigen::Vector3d normal = plane.normal * scale;
+                const f64 distance = (plane.distance - plane.normal.dot(view.position)) * scale;
+                cull_planes.insert(cull_planes.end(), {static_cast<f32>(normal.x()), static_cast<f32>(normal.y()),
+                                                       static_cast<f32>(normal.z()), static_cast<f32>(distance)});
             }
-            const CullTree &tree = *local_trees[slot];
-            auto local_culled = tree.cull(local_volumes, local_lists);
-            if (!local_culled) {
-                return Err(std::move(local_culled).unwrap_err());
+        }
+        item_views.resize(item_prefix.size());
+        if (device_cull) {
+            auto staged = stageCull(total);
+            if (!staged) {
+                return staged;
             }
-            for (usize local = 0; local < local_volumes.size(); ++local) {
-                for (const u32 instance : local_lists[local]) {
-                    fill(slot, volume_of[local], instance, placeBounds(tree.bounds(instance), transform));
-                }
-                if (volume_of[local] == 0) {
-                    telemetry.view_culled_instances += tree.size() - local_lists[local].size();
-                }
+            cull_unsettled = true;
+            device_draws.fill(none);
+        } else {
+            auto culled_instances = cullOnHost(total);
+            if (!culled_instances) {
+                return culled_instances;
             }
         }
         telemetry.view_culled_proxies += drawn_proxies - visible_lists[0].size();
         for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
-            PassRows &rows = pass_rows[index(pass)];
-            for (const Batch &batch : rows.batches) {
-                auto set = instanceSet(rows, *batch.seal, batch.offset);
-                if (!set) {
-                    return Err(std::move(set).unwrap_err());
-                }
-                Draw &draw = passDraws(pass).emplace_back(batch.draw);
-                draw.instances = set.unwrap();
-                draw.indexed.instance_count = batch.visible;
+            auto drawn = drawBatches(pass);
+            if (!drawn) {
+                return drawn;
             }
         }
         std::sort(visible_translucent.begin(), visible_translucent.end(),
@@ -1744,38 +2339,164 @@ struct ScenePasses::State final : GeometryPassContext {
             if (!runs.empty() && sameSection(runs.back(), member->draw)) {
                 ++runs.back().indexed.instance_count;
             } else {
-                auto set = instanceSet(blended, *member->seal, written);
+                auto set = instanceSet(blended, *member->seal);
                 if (!set) {
                     return Err(std::move(set).unwrap_err());
                 }
                 Draw &draw = runs.emplace_back(member->draw);
                 draw.instances = set.unwrap();
                 draw.indexed.instance_count = 1;
+                draw.indexed.first_instance = written;
                 draw.distance = visible.distance;
             }
             blended.rows[written++] = visible.row;
         }
-        for (PassRows &rows : pass_rows) {
-            auto uploaded = uploadRows(rows);
+        sweepSets(blended);
+        for (usize pass = 0; pass < scene_pass_count; ++pass) {
+            if (device_cull && pass != index(ScenePass::Translucent)) {
+                continue;
+            }
+            auto uploaded = uploadRows(pass_rows[pass]);
             if (!uploaded) {
                 return uploaded;
-            }
-            for (auto entry = rows.sets.begin(); entry != rows.sets.end();) {
-                if (entry->second.used) {
-                    entry->second.used = false;
-                    ++entry;
-                } else {
-                    entry = rows.sets.erase(entry);
-                }
             }
         }
         return Ok(unit);
     }
 
+    /// Runs the cull over the items' `total` instances on the host, and gives the opaque passes its rows and counts.
+    Result<Unit, std::string> cullOnHost(u32 total) {
+        if (total != 0) {
+            auto ran = runCull(total);
+            if (!ran) {
+                return ran;
+            }
+        } else {
+            for (VernonRuntimeProviderDrawRecord &record : batch_records) {
+                record.instance_count = 0;
+            }
+        }
+        for (usize item = 0; item < item_prefix.size(); ++item) {
+            const u32 *fields = cull_items.data() + (item * cull_item_fields);
+            if ((fields[2] & (cull_accept | 1U)) == 1U) {
+                telemetry.view_culled_instances += fields[1] - item_views[item];
+            }
+        }
+        for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
+            PassRows &rows = pass_rows[index(pass)];
+            const VernonRuntimeProviderDrawRecord *counts = batch_records.data() + batch_base[index(pass)];
+            // A batch draws only the visible rows at the start of its range, so the rest of the range keeps what an
+            // earlier frame left and is neither copied nor uploaded again.
+            for (usize at = 0; at < rows.batches.size(); ++at) {
+                Batch &batch = rows.batches[at];
+                batch.visible = counts[at].instance_count;
+                const auto first = culled_rows.begin() + row_base[index(pass)] + batch.offset;
+                std::copy_n(first, batch.visible, rows.rows.begin() + batch.offset);
+            }
+        }
+        return Ok(unit);
+    }
+
+    /// Reads back the cull of the newest frame culled on the device, once it finished: the opaque passes' draws and the
+    /// view-culled instances, which the host tier counts before its frames.
+    Result<Unit, std::string> settle() {
+        if (!device_cull || !cull_unsettled) {
+            return Ok(unit);
+        }
+        cull_unsettled = false;
+        std::vector<VernonRuntimeProviderDrawRecord> records(batch_records.size());
+        if (!records.empty()) {
+            auto read = cull_buffers[static_cast<usize>(CullTensor::Records)]->read(
+                0, records.data(), records.size() * sizeof(VernonRuntimeProviderDrawRecord));
+            if (!read) {
+                return Err("instance cull records: " + read.unwrap_err());
+            }
+        }
+        for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
+            const auto first = records.begin() + batch_base[index(pass)];
+            device_draws[index(pass)] = static_cast<u64>(
+                std::count_if(first, first + static_cast<std::ptrdiff_t>(pass_rows[index(pass)].batches.size()),
+                              [](const auto &record) { return record.instance_count != 0; }));
+        }
+        if (!item_views.empty()) {
+            auto read = cull_buffers[static_cast<usize>(CullTensor::ItemViews)]->read(0, item_views.data(),
+                                                                                      item_views.size() * sizeof(u32));
+            if (!read) {
+                return Err("instance cull views: " + read.unwrap_err());
+            }
+        }
+        for (usize item = 0; item < item_prefix.size(); ++item) {
+            const u32 *fields = cull_items.data() + (item * cull_item_fields);
+            if ((fields[2] & (cull_accept | 1U)) == 1U) {
+                telemetry.view_culled_instances += fields[1] - item_views[item];
+            }
+        }
+        return Ok(unit);
+    }
+
+    /// Drops the pass's instance sets its draws collected this frame do not name.
+    static void sweepSets(PassRows &rows) {
+        for (auto entry = rows.sets.begin(); entry != rows.sets.end();) {
+            if (entry->second.used) {
+                entry->second.used = false;
+                ++entry;
+            } else {
+                entry = rows.sets.erase(entry);
+            }
+        }
+    }
+
+    /// Records the opaque pass when its batches or their instance sets changed since it recorded, and otherwise gives
+    /// its recording the instance counts the cull wrote on the host; those the device cull writes it draws as they are.
+    Result<Unit, std::string> drawBatches(ScenePass pass) {
+        PassRows &rows = pass_rows[index(pass)];
+        Option<RecordedPass> &current = recorded[index(pass)];
+        if (device_cull) {
+            const std::pair<const DeviceBuffer *, u32> stream{
+                cull_buffers[static_cast<usize>(CullTensor::Records)].get(), batch_base[index(pass)]};
+            if (streamed[index(pass)] != stream) {
+                current.reset();
+                streamed[index(pass)] = stream;
+            }
+        }
+        if (current && structure_current[index(pass)]) {
+            if (device_cull) {
+                return Ok(unit);
+            }
+            for (usize at = 0; at < rows.batches.size(); ++at) {
+                current->draws[at].indexed.instance_count = rows.batches[at].visible;
+            }
+            return graph->setInstanceCounts(passes[index(pass)], batch_records.data() + batch_base[index(pass)],
+                                            rows.batches.size());
+        }
+        std::vector<Draw> &next = passDraws(pass);
+        for (const Batch &batch : rows.batches) {
+            auto set = instanceSet(rows, *batch.seal);
+            if (!set) {
+                return Err(std::move(set).unwrap_err());
+            }
+            Draw &draw = next.emplace_back(batch.draw);
+            draw.instances = set.unwrap();
+            draw.indexed.instance_count = device_cull ? 0 : batch.visible;
+            draw.indexed.first_instance = batch.offset;
+        }
+        sweepSets(rows);
+        auto recorded_pass = recordPass(index(pass));
+        if (!recorded_pass) {
+            return recorded_pass;
+        }
+        structure_current[index(pass)] = true;
+        return Ok(unit);
+    }
+
     /// A pipeline switch rebinds every set, so no draw depends on which sets the Runtime keeps across the switch.
-    /// `commands` receives the command of each draw.
-    static program::ProgramGraphicsRecording record(const std::vector<Draw> &pass_draws, std::vector<usize> &commands) {
+    /// `commands` receives the command of each draw; `stream`, when set, holds the draws' records.
+    static program::ProgramGraphicsRecording record(const std::vector<Draw> &pass_draws, std::vector<usize> &commands,
+                                                    Option<program::ProgramBufferBinding> stream) {
         program::ProgramGraphicsRecording recording;
+        if (stream) {
+            recording.streamRecords(std::move(*stream));
+        }
         const PreparedPipeline *pipeline = nullptr;
         const std::string *group = nullptr;
         const ShadowTile *tile = nullptr;
@@ -1821,6 +2542,22 @@ struct ScenePasses::State final : GeometryPassContext {
         return recording;
     }
 
+    /// The device cull's records of the opaque pass's `draws` batches, which its draws stream; none on the host tier,
+    /// for the translucent pass, and for a pass without batches.
+    Option<program::ProgramBufferBinding> deviceStream(usize pass, usize draws) const {
+        if (!device_cull || pass == index(ScenePass::Translucent) || draws == 0) {
+            return none;
+        }
+        const std::shared_ptr<DeviceBuffer> &records = cull_buffers[static_cast<usize>(CullTensor::Records)];
+        program::ProgramBufferBinding binding;
+        binding.buffer = records->handle();
+        binding.dtype = VERNON_DATA_U32;
+        binding.byte_offset = static_cast<usize>(batch_base[pass]) * sizeof(VernonRuntimeProviderDrawRecord);
+        binding.byte_size = draws * sizeof(VernonRuntimeProviderDrawRecord);
+        binding.retained_resource = records;
+        return binding;
+    }
+
     /// Replaces only the values of the draws that changed while the collected draws keep the structure of those the
     /// pass recorded, and records them otherwise.
     Result<Unit, std::string> recordPass(usize pass) {
@@ -1840,32 +2577,8 @@ struct ScenePasses::State final : GeometryPassContext {
             current->draws.swap(next);
             return Ok(unit);
         }
-        if (std::getenv("VERNON_BATCH_LOG") != nullptr && current) { // TEMP
-            usize same = 0;
-            const usize common = std::min(current->draws.size(), next.size());
-            std::map<std::tuple<const void *, const void *, const void *, const void *>, usize> previous;
-            for (const Draw &draw : current->draws) {
-                ++previous[{draw.pipeline, draw.material, draw.geometry, draw.geometry_data}];
-            }
-            usize new_keys = 0;
-            for (usize at = 0; at < next.size(); ++at) {
-                if (at < common && sameStructure(current->draws[at], next[at])) {
-                    ++same;
-                }
-                auto found =
-                    previous.find({next[at].pipeline, next[at].material, next[at].geometry, next[at].geometry_data});
-                if (found == previous.end() || found->second == 0) {
-                    ++new_keys;
-                } else {
-                    --found->second;
-                }
-            }
-            std::fprintf(stderr, "RERECORD %s draws %zu->%zu same_position=%zu new_draw_keys=%zu\n",
-                         pass_labels[std::min<usize>(pass, scene_pass_count - 1)], current->draws.size(), next.size(),
-                         same, new_keys);
-        }
         RecordedPass made;
-        auto recording = record(next, made.commands);
+        auto recording = record(next, made.commands, deviceStream(pass, next.size()));
         // A failed record leaves the recording no commands.
         current.reset();
         auto recorded_pass = graph->record(passes[pass], std::move(recording));
@@ -1940,6 +2653,7 @@ struct ScenePasses::State final : GeometryPassContext {
             for (PassRows &rows : pass_rows) {
                 rows.sets.clear();
             }
+            structure_current = {};
         }
         auto reposed_sets = checkReposed();
         if (!reposed_sets) {
@@ -1963,13 +2677,8 @@ struct ScenePasses::State final : GeometryPassContext {
         if (!shadow_values) {
             return shadow_values;
         }
-        for (usize pass = 0; pass < scene_pass_count; ++pass) {
-            auto recorded_pass = recordPass(pass);
-            if (!recorded_pass) {
-                return recorded_pass;
-            }
-        }
-        return Ok(unit);
+        // collectDraws gave the opaque passes their draws.
+        return recordPass(index(ScenePass::Translucent));
     }
 
     /// Every batch has one membership per member and every translucent member one, each in the range of a proxy with
@@ -2017,6 +2726,55 @@ struct ScenePasses::State final : GeometryPassContext {
                                " pass's batches must have one membership per member");
                 }
             }
+        }
+        return Ok(unit);
+    }
+
+    /// Exactly the proxies with a local tree hold a range of the cull tables, which holds their instances' rows; as
+    /// last batched, the cull's memberships are keyed as `membership_begin` and name batches of the opaque passes,
+    /// each with a row offset and a record.
+    Result<Unit, std::string> validateCull() const {
+        u32 held = 0;
+        for (usize slot = 0; slot < cull_ranges.size(); ++slot) {
+            const RowRange &range = cull_ranges[slot];
+            const CullTree *local = slot < local_trees.size() ? local_trees[slot].get() : nullptr;
+            if ((local != nullptr) != (range.capacity != 0) || (local != nullptr && range.capacity < local->size()) ||
+                range.offset + range.capacity > cull_end) {
+                return Err("exactly the proxies of many instances must hold a range of the cull tables");
+            }
+            for (u32 instance = 0; local != nullptr && instance < local->size(); ++instance) {
+                if (cull_rows[range.offset + instance] != proxy_rows[slot][instance]) {
+                    return Err("a proxy's range of the cull tables must hold its instances' rows");
+                }
+            }
+            held += range.capacity;
+        }
+        for (usize slot = cull_ranges.size(); slot < local_trees.size(); ++slot) {
+            if (local_trees[slot] != nullptr) {
+                return Err("exactly the proxies of many instances must hold a range of the cull tables");
+            }
+        }
+        if (held != cull_held || cull_rows.size() < cull_end ||
+            cull_bounds.size() < static_cast<usize>(cull_end) * cull_bounds_fields) {
+            return Err("the cull tables must hold every range");
+        }
+        if (batches_stale) {
+            return Ok(unit);
+        }
+        u32 batches = 0;
+        usize rows = 0;
+        for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
+            if (batch_base[index(pass)] != batches || row_base[index(pass)] != rows) {
+                return Err("the cull must list the opaque passes' batches and rows in pass order");
+            }
+            batches += static_cast<u32>(pass_rows[index(pass)].batches.size());
+            rows += pass_rows[index(pass)].rows.size();
+        }
+        if (cull_begin.size() != membership_begin.size() || cull_begin.back() != cull_batches.size() ||
+            !std::is_sorted(cull_begin.begin(), cull_begin.end()) || batch_rows.size() != batches ||
+            batch_records.size() != batches || culled_rows.size() < rows ||
+            std::any_of(cull_batches.begin(), cull_batches.end(), [&](u32 batch) { return batch >= batches; })) {
+            return Err("the cull's memberships must name batches of the opaque passes");
         }
         return Ok(unit);
     }
@@ -2143,19 +2901,25 @@ struct ScenePasses::State final : GeometryPassContext {
         std::array<usize, scene_pass_count> members{};
         for (usize pass = 0; pass < scene_pass_count; ++pass) {
             const PassRows &rows = pass_rows[pass];
-            if (rows.rows.size() != rows.uploaded.size() ||
-                (rows.buffer != nullptr ? rows.buffer->byteSize() != rows.rows.size() * sizeof(u32)
-                                        : !rows.rows.empty())) {
+            const bool on_device = device_cull && pass != index(ScenePass::Translucent);
+            const bool held =
+                on_device
+                    ? rows.uploaded.empty() && (rows.buffer == nullptr ||
+                                                rows.buffer->byteSize() >= (rows.base + rows.rows.size()) * sizeof(u32))
+                    : rows.rows.size() == rows.uploaded.size() &&
+                          (rows.buffer != nullptr ? rows.buffer->byteSize() == rows.rows.size() * sizeof(u32)
+                                                  : rows.rows.empty());
+            if (!held) {
                 return Err(std::string("the ") + pass_labels[pass] + " pass's row lists must match their buffer");
             }
             for (const auto &[key, cached] : rows.sets) {
-                if (cached.set == nullptr || pass_pipelines[index(ScenePass::Depth)].count(key.first) == 0) {
+                if (cached.set == nullptr || pass_pipelines[index(ScenePass::Depth)].count(key) == 0) {
                     return Err("an instance set must be sealed for a depth pipeline");
                 }
                 live_instances.insert(cached.set.get());
             }
             for (const Batch &batch : rows.batches) {
-                const auto range = rows.ranges.find(batch.draw);
+                const auto range = rows.ranges.find(SectionOrder::key(batch.draw));
                 if (range == rows.ranges.end() || range->second.offset != batch.offset ||
                     range->second.capacity < batch.room || batch.members == 0 || batch.room < batch.members ||
                     batch.visible > batch.room || pass_pipelines[index(ScenePass::Depth)].count(batch.seal) == 0) {
@@ -2224,6 +2988,10 @@ struct ScenePasses::State final : GeometryPassContext {
         auto memberships_valid = validateMemberships();
         if (!memberships_valid) {
             return memberships_valid;
+        }
+        auto cull_valid = validateCull();
+        if (!cull_valid) {
+            return cull_valid;
         }
         // The depth and shadow pipelines that read a material's raster set: all but the passes' own.
         std::unordered_set<const PreparedPipeline *> raster_pipelines;
@@ -2301,17 +3069,22 @@ struct ScenePasses::State final : GeometryPassContext {
 };
 
 ScenePasses::ScenePasses(RenderScene &scene, const GeometryTable &geometry, const MaterialInstanceTable &materials,
-                         const ShadowSettings &shadows, bool sky_light)
+                         const ShadowSettings &shadows, bool sky_light, FrameTier tier)
     : state_(std::make_unique<State>()) {
     state_->sky_light = sky_light;
+    state_->device_cull = tier == FrameTier::High;
     state_->scene = &scene;
     state_->geometry = &geometry;
     state_->materials = &materials;
     state_->shadow_settings = shadows;
-    state_->resources = std::make_unique<material::AssetMaterialResourceResolver>(backend::Runtime::rhiDevice());
+    state_->resources = std::make_unique<material::AssetMaterialResourceResolver>(backend::Runtime::halDevice());
 }
 
 ScenePasses::~ScenePasses() = default;
+
+FrameCapabilities ScenePasses::requirements() const {
+    return FrameCapabilities::of(state_->device_cull ? FrameTier::High : FrameTier::Compatibility);
+}
 
 Result<Unit, std::string> ScenePasses::setup(RenderGraphBuilder &builder, const FrameTargets &targets) {
     return state_->setup(builder, targets);
@@ -2336,5 +3109,18 @@ Result<Unit, std::string> ScenePasses::validate(const RenderGraph &graph) const 
 GraphTexture ScenePasses::shadowMap() const { return state_->shadow_map; }
 
 const SceneTelemetry &ScenePasses::telemetry() const { return state_->telemetry; }
+
+Result<Unit, std::string> ScenePasses::settle() { return state_->settle(); }
+
+void ScenePasses::countDraws(RenderGraphTelemetry &graph) const {
+    for (FramePassTelemetry &pass : graph.passes) {
+        for (const ScenePass scene_pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
+            const Option<u64> &draws = state_->device_draws[index(scene_pass)];
+            if (draws && pass.pass == pass_labels[index(scene_pass)]) {
+                pass.counts.draws += *draws;
+            }
+        }
+    }
+}
 
 } // namespace vernon::render

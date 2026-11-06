@@ -91,11 +91,11 @@ ProgramGraph -> ProgramExecutable -> Instance + per-frame Invocation
   |
 VernonRuntime scheduler   frame graph + physics + LLM + bake graphs, QoS
   |
-VernonRHI                 Vulkan, D3D12, Metal, WebGPU; OpenGL and WebGL 2 for the
+VernonHal                 Vulkan, D3D12, Metal, WebGPU; OpenGL and WebGL 2 for the
                           compatibility tier
 ```
 
-Dependencies point down only. Program and RHI never include Engine types.
+Dependencies point down only. Program and HAL never include Engine types.
 
 ## 4. Scene representation
 

@@ -1,5 +1,8 @@
 #include "program/core/program_invocation.h"
 
+#include "program/core/program_recording.h"
+#include "program/core/program_schedule.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -7,11 +10,6 @@
 
 namespace vernon::program {
 namespace {
-
-std::string runtimeError(VernonRuntimeContext *runtime, const std::string &fallback) {
-    const VernonStringView error = vernonRuntimeGetLastError(runtime);
-    return error.data != nullptr && error.size != 0 ? std::string(error.data, error.size) : fallback;
-}
 
 bool isGridParameter(const ProgramParameter &parameter) {
     return parameter.name == "__grid_x" || parameter.name == "__grid_y" || parameter.name == "__grid_z";
@@ -34,211 +32,7 @@ VernonRuntimeProviderStoreOperation nativeStoreOperation(ProgramAttachmentStoreO
                                                                  : VERNON_RUNTIME_PROVIDER_STORE_PRESERVE;
 }
 
-u32 floatBits(f32 value) {
-    u32 result{};
-    static_assert(sizeof(result) == sizeof(value));
-    std::memcpy(&result, &value, sizeof(result));
-    return result;
-}
-
 } // namespace
-
-ProgramPullback::ProgramPullback(SharedProgramRuntime runtime, std::shared_ptr<ProgramExecutable> program,
-                                 VernonPullback *pullback)
-    : runtime_(std::move(runtime)), program_(std::move(program)), pullback_(pullback) {}
-
-ProgramPullback::ProgramPullback(ProgramPullback &&other) noexcept
-    : runtime_(std::move(other.runtime_)), program_(std::move(other.program_)),
-      pullback_(std::exchange(other.pullback_, nullptr)) {}
-
-ProgramPullback &ProgramPullback::operator=(ProgramPullback &&other) noexcept {
-    if (this == &other) {
-        return *this;
-    }
-    if (pullback_ != nullptr) {
-        vernonProgramPullbackDestroy(pullback_);
-    }
-    runtime_ = std::move(other.runtime_);
-    program_ = std::move(other.program_);
-    pullback_ = std::exchange(other.pullback_, nullptr);
-    return *this;
-}
-
-ProgramPullback::~ProgramPullback() {
-    if (pullback_ != nullptr) {
-        vernonProgramPullbackDestroy(pullback_);
-    }
-}
-
-Result<Unit, std::string> ProgramPullback::apply(const std::vector<ProgramTensorView> &cotangents,
-                                                 const std::vector<ProgramTensorView> &gradients,
-                                                 const PullbackApplyOptions &options) {
-    if (pullback_ == nullptr || program_ == nullptr) {
-        return Err("Program pullback is not valid");
-    }
-    const auto appendBoundary = [&](VernonProgramBoundaryRole role, const std::vector<ProgramTensorView> &views,
-                                    std::vector<VernonProgramArgument> &arguments) -> Result<Unit, std::string> {
-        const usize count = vernonRuntimeProgramExecutableGetBoundaryCount(program_->native(), role);
-        if (views.size() != count) {
-            return Err("Program pullback boundary count does not match");
-        }
-        for (usize index = 0; index < count; ++index) {
-            VernonProgramParameterView parameter{};
-            if (vernonRuntimeProgramExecutableGetBoundaryByIndex(program_->native(), role, index, &parameter) !=
-                VERNON_STATUS_OK) {
-                return Err(runtimeError(runtime_->context(), "Failed to inspect Program pullback boundary"));
-            }
-            const ProgramTensorView &view = views[index];
-            if (parameter.kind != VERNON_PROGRAM_TENSOR || view.host_data_ == nullptr ||
-                view.shape_.size() != view.byte_strides_.size() || view.byte_size_ == 0 ||
-                parameter.access != view.access_ || parameter.rank != view.shape_.size()) {
-                return Err("Program pullback boundary layout does not match");
-            }
-            for (usize dimension = 0; dimension < view.shape_.size(); ++dimension) {
-                if (parameter.static_shape[dimension] != 0 &&
-                    parameter.static_shape[dimension] != view.shape_[dimension]) {
-                    return Err("Program pullback boundary shape does not match");
-                }
-            }
-            VernonProgramArgument argument{};
-            argument.slot = parameter.slot;
-            argument.kind = VERNON_PROGRAM_TENSOR;
-            argument.tensor.struct_size = sizeof(VernonTensorView);
-            argument.tensor.storage = VERNON_TENSOR_HOST;
-            argument.tensor.host_data = view.host_data_;
-            argument.tensor.element_layout = vernonRuntimeGetScalarValueLayout(view.dtype_);
-            argument.tensor.access = view.access_;
-            argument.tensor.rank = static_cast<u32>(view.shape_.size());
-            argument.tensor.shape = view.shape_.empty() ? nullptr : view.shape_.data();
-            argument.tensor.byte_strides = view.byte_strides_.empty() ? nullptr : view.byte_strides_.data();
-            argument.tensor.byte_offset = view.byte_offset_;
-            argument.tensor.byte_size = view.byte_size_;
-            arguments.push_back(argument);
-        }
-        return Ok(unit);
-    };
-
-    std::vector<VernonProgramArgument> arguments;
-    arguments.reserve(cotangents.size() + gradients.size());
-    auto appended = appendBoundary(VERNON_PROGRAM_BOUNDARY_COTANGENT, cotangents, arguments);
-    if (!appended) {
-        return appended;
-    }
-    appended = appendBoundary(VERNON_PROGRAM_BOUNDARY_GRADIENT, gradients, arguments);
-    if (!appended) {
-        return appended;
-    }
-    VernonPullbackApplyOptions native_options{};
-    native_options.struct_size = sizeof(native_options);
-    native_options.abi_version = VERNON_PULLBACK_APPLY_OPTIONS_VERSION;
-    native_options.maximum_temporary_bytes = options.maximum_temporary_bytes;
-    if (vernonProgramPullbackApplyWithOptions(pullback_, arguments.data(), arguments.size(), &native_options,
-                                              nullptr) != VERNON_STATUS_OK) {
-        return Err(runtimeError(runtime_->context(), "Program pullback application failed"));
-    }
-    return Ok(unit);
-}
-
-Result<ProgramPullback, std::string> ProgramInvocationResult::takePullback() {
-    if (!pullback_) {
-        return Err("Program invocation has no program-level pullback");
-    }
-    ProgramPullback result = std::move(*pullback_);
-    pullback_.reset();
-    return Ok(std::move(result));
-}
-
-Result<ProgramPullback, std::string> ProgramInvocationResult::takeNodePullback(const ProgramNode &node) {
-    if (graph_state_ == nullptr || node.owner_ != graph_state_) {
-        return Err("Requested pullback node belongs to another Program graph");
-    }
-    const auto found = std::find_if(node_pullbacks_.begin(), node_pullbacks_.end(),
-                                    [&](const auto &item) { return item.first == node.id(); });
-    if (found == node_pullbacks_.end()) {
-        return Err("Program invocation has no pullback for the requested node");
-    }
-    ProgramPullback result = std::move(found->second);
-    node_pullbacks_.erase(found);
-    return Ok(std::move(result));
-}
-
-Result<ProgramSubmission, std::string> ProgramInvocationResult::takeSubmission() {
-    if (!submission_) {
-        return Err("Program invocation has no submission to take; only asynchronous invocations hand one out");
-    }
-    ProgramSubmission submission = std::move(*submission_);
-    submission_.reset();
-    return Ok(std::move(submission));
-}
-
-ProgramSubmission::ProgramSubmission(SharedProgramRuntime runtime, VernonSubmission *submission)
-    : runtime_(std::move(runtime)), submission_(submission) {}
-
-ProgramSubmission::ProgramSubmission(ProgramSubmission &&other) noexcept
-    : runtime_(std::move(other.runtime_)), submission_(std::exchange(other.submission_, nullptr)) {}
-
-ProgramSubmission &ProgramSubmission::operator=(ProgramSubmission &&other) noexcept {
-    if (this == &other) {
-        return *this;
-    }
-    if (submission_ != nullptr) {
-        vernonSubmissionDestroy(submission_);
-    }
-    runtime_ = std::move(other.runtime_);
-    submission_ = std::exchange(other.submission_, nullptr);
-    return *this;
-}
-
-ProgramSubmission::~ProgramSubmission() {
-    if (submission_ != nullptr) {
-        vernonSubmissionDestroy(submission_);
-    }
-}
-
-bool ProgramSubmission::pending() const {
-    VernonSubmissionState state = VERNON_SUBMISSION_FAILED;
-    return submission_ != nullptr && vernonSubmissionGetState(submission_, &state) == VERNON_STATUS_OK &&
-           state == VERNON_SUBMISSION_PENDING;
-}
-
-Result<Unit, std::string> ProgramSubmission::wait() {
-    if (submission_ == nullptr) {
-        return Err("Program submission is not valid");
-    }
-    if (vernonSubmissionWait(submission_) != VERNON_STATUS_OK) {
-        return Err(runtimeError(runtime_->context(), "Program submission failed on the device"));
-    }
-    return Ok(unit);
-}
-
-Result<Option<std::vector<ProgramScopeTiming>>, std::string> ProgramSubmission::scopeTimings() const {
-    if (submission_ == nullptr) {
-        return Err("Program submission is not valid");
-    }
-    usize count = 0;
-    VernonStatus status = vernonSubmissionGetScopeTimings(submission_, nullptr, 0, &count);
-    std::vector<VernonScopeTiming> native(count);
-    if (status == VERNON_STATUS_OK && count != 0) {
-        status = vernonSubmissionGetScopeTimings(submission_, native.data(), native.size(), &count);
-    }
-    if (status == VERNON_STATUS_UNSUPPORTED_TARGET) {
-        return Ok(Option<std::vector<ProgramScopeTiming>>(none));
-    }
-    if (status != VERNON_STATUS_OK) {
-        return Err(runtimeError(runtime_->context(), "Program submission has no readable scope timings"));
-    }
-    std::vector<ProgramScopeTiming> timings;
-    timings.reserve(native.size());
-    for (const VernonScopeTiming &scope : native) {
-        timings.push_back({scope.first_node, scope.node_count, scope.device_submission, scope.begin_nanoseconds,
-                           scope.end_nanoseconds});
-    }
-    return Ok(Option<std::vector<ProgramScopeTiming>>(std::move(timings)));
-}
-
-Option<ProgramGraphicsTelemetry> ProgramInvocationResult::graphicsTelemetry(usize graphics_node) const {
-    return graphics_node < graphics_telemetry_.size() ? graphics_telemetry_[graphics_node] : none;
-}
 
 ProgramInvocation::ProgramInvocation(const ProgramBindingSet &bindings)
     : bindings_(bindings), graphics_(bindings.program_->graphicsNodeCount()) {}
@@ -257,17 +51,17 @@ Result<Unit, std::string> ProgramInvocation::target(ProgramColorTargetBinding ta
     if (!state_result) {
         return Err(std::move(state_result).unwrap_err());
     }
-    if (target.view.index == VERNON_RHI_INVALID_HANDLE_INDEX || target.extent[0] == 0 || target.extent[1] == 0) {
+    if (target.view == nullptr || target.extent[0] == 0 || target.extent[1] == 0) {
         return Err("Program target is invalid");
     }
-    VernonRuntimeProviderResourceReference reference{};
-    if (vernonRuntimeReferenceRhiImageView(bindings_.runtime_, target.view, &reference) != VERNON_STATUS_OK) {
-        return Err(runtimeError(bindings_.runtime_, "Program target belongs to another device"));
+    auto reference = binding_detail::referenceImageView(bindings_.runtime_, target.view);
+    if (!reference) {
+        return Err(std::move(reference).unwrap_err());
     }
     TargetRecord record;
     record.retained_resource = std::move(target.retained_resource);
     record.attachment.location = target.location;
-    record.attachment.view = reference;
+    record.attachment.view = reference.unwrap();
     record.attachment.load_operation = nativeLoadOperation(target.load_operation);
     record.attachment.store_operation = nativeStoreOperation(target.store_operation);
     record.attachment.clear_color = target.clear_color;
@@ -297,13 +91,13 @@ Result<Unit, std::string> ProgramInvocation::depthTarget(ProgramDepthTargetBindi
     if (!state_result) {
         return Err(std::move(state_result).unwrap_err());
     }
-    if (target.view.index == VERNON_RHI_INVALID_HANDLE_INDEX || target.extent[0] == 0 || target.extent[1] == 0 ||
+    if (target.view == nullptr || target.extent[0] == 0 || target.extent[1] == 0 ||
         !(target.clear_depth >= 0.0F && target.clear_depth <= 1.0F)) {
         return Err("Program depth target is invalid");
     }
-    VernonRuntimeProviderResourceReference reference{};
-    if (vernonRuntimeReferenceRhiImageView(bindings_.runtime_, target.view, &reference) != VERNON_STATUS_OK) {
-        return Err(runtimeError(bindings_.runtime_, "Program depth target belongs to another device"));
+    auto reference = binding_detail::referenceImageView(bindings_.runtime_, target.view);
+    if (!reference) {
+        return Err(std::move(reference).unwrap_err());
     }
     GraphicsState *state = state_result.unwrap();
     const auto mismatched = std::find_if(state->targets.begin(), state->targets.end(),
@@ -313,7 +107,7 @@ Result<Unit, std::string> ProgramInvocation::depthTarget(ProgramDepthTargetBindi
     }
     DepthTargetRecord record;
     record.retained_resource = std::move(target.retained_resource);
-    record.attachment.view = reference;
+    record.attachment.view = reference.unwrap();
     record.attachment.load_operation = nativeLoadOperation(target.depth_load_operation);
     record.attachment.store_operation = nativeStoreOperation(target.depth_store_operation);
     record.attachment.clear_depth = target.clear_depth;
@@ -330,17 +124,19 @@ Result<Unit, std::string> ProgramInvocation::setIndexBuffer(ProgramIndexBinding 
     if (!state_result) {
         return Err(std::move(state_result).unwrap_err());
     }
-    if (index.buffer.index == VERNON_RHI_INVALID_HANDLE_INDEX || index.index_count == 0 || index.byte_size == 0) {
+    if (index.buffer == nullptr || index.index_count == 0 || index.byte_size == 0) {
         return Err("Program index buffer is invalid");
+    }
+    auto reference =
+        binding_detail::referenceBuffer(bindings_.runtime_, index.buffer, index.byte_offset, index.byte_size);
+    if (!reference) {
+        return Err(std::move(reference).unwrap_err());
     }
     GraphicsState *state = state_result.unwrap();
     state->index = {};
     state->index.type = VERNON_INDEX_U32;
     state->index.index_count = index.index_count;
-    if (vernonRuntimeReferenceRhiBuffer(bindings_.runtime_, index.buffer, index.byte_offset, index.byte_size,
-                                        &state->index.resource) != VERNON_STATUS_OK) {
-        return Err(runtimeError(bindings_.runtime_, "Program index buffer belongs to another device"));
-    }
+    state->index.resource = reference.unwrap();
     state->index_byte_size = index.byte_size;
     state->retained_index = std::move(index.retained_resource);
     return Ok(unit);
@@ -381,7 +177,7 @@ Result<Unit, std::string> ProgramInvocation::setInstanceCount(u32 count, usize g
 }
 
 Result<Unit, std::string> ProgramInvocation::bindRecording(std::shared_ptr<ProgramRecording> recording) {
-    if (recording == nullptr || recording->instance_ != bindings_.instance_) {
+    if (recording == nullptr || recording->bindings_ != &bindings_) {
         return Err("Program recording belongs to another binding set");
     }
     auto state = graphicsState(recording->graphicsNode());
@@ -392,24 +188,63 @@ Result<Unit, std::string> ProgramInvocation::bindRecording(std::shared_ptr<Progr
     return Ok(unit);
 }
 
-Result<std::vector<ProgramBindingSet::InvocationArgument>, std::string> ProgramInvocation::invocationArguments() {
-    std::vector<ProgramBindingSet::InvocationArgument> arguments;
-    arguments.reserve(bindings_.program_->parameters().size());
-    for (const auto &binding : bindings_.bindings_) {
-        if (binding) {
-            arguments.push_back({binding->argument, binding->identity});
+ProgramScheduleCall::ProgramScheduleCall(const ProgramSchedule *schedule, u64 point,
+                                         std::vector<std::shared_ptr<const void>> retained)
+    : schedule_(schedule), point_(point), retained_(std::move(retained)) {}
+
+ProgramScheduleCall::ProgramScheduleCall(ProgramScheduleCall &&other) noexcept
+    : schedule_(std::exchange(other.schedule_, nullptr)), point_(other.point_), retained_(std::move(other.retained_)) {}
+
+ProgramScheduleCall &ProgramScheduleCall::operator=(ProgramScheduleCall &&other) noexcept {
+    if (this != &other) {
+        if (schedule_ != nullptr) {
+            (void)wait();
         }
+        schedule_ = std::exchange(other.schedule_, nullptr);
+        point_ = other.point_;
+        retained_ = std::move(other.retained_);
     }
-    for (const ProgramParameter &parameter : bindings_.program_->parameters()) {
-        const bool already_bound = std::any_of(arguments.begin(), arguments.end(), [&](const auto &argument) {
-            return argument.argument.slot == parameter.slot;
-        });
-        if (already_bound) {
-            continue;
+    return *this;
+}
+
+ProgramScheduleCall::~ProgramScheduleCall() {
+    if (schedule_ != nullptr) {
+        (void)wait();
+    }
+}
+
+Result<Unit, std::string> ProgramScheduleCall::wait() {
+    if (schedule_ == nullptr) {
+        return Ok(unit);
+    }
+    auto waited = schedule_->wait(point_);
+    schedule_ = nullptr;
+    retained_.clear();
+    return waited;
+}
+
+Result<std::vector<u8>, std::string>
+ProgramInvocation::computeRecord(const std::vector<u8> &record_template, const std::vector<u64> &offsets,
+                                 std::vector<std::shared_ptr<const void>> &retained) {
+    auto valid = bindings_.validate();
+    if (!valid) {
+        return Err(std::move(valid).unwrap_err());
+    }
+    const std::vector<ProgramParameter> &parameters = bindings_.program_->parameters();
+    const auto bound = [&](u32 slot) -> const VernonProgramArgument * {
+        return slot < bindings_.bindings_.size() && bindings_.bindings_[slot] ? &bindings_.bindings_[slot]->argument
+                                                                              : nullptr;
+    };
+    std::vector<u8> record = record_template;
+    for (const ProgramParameter &parameter : parameters) {
+        if (parameter.slot >= offsets.size() || offsets[parameter.slot] == UINT64_MAX) {
+            return Err("Program schedule has no slot for parameter '" + parameter.name + "'");
         }
-        if (isGridParameter(parameter)) {
+        VernonProgramArgument argument{};
+        if (const VernonProgramArgument *binding = bound(parameter.slot)) {
+            argument = *binding;
+        } else if (isGridParameter(parameter)) {
             const usize axis = parameter.name.back() == 'x' ? 0 : parameter.name.back() == 'y' ? 1 : 2;
-            VernonProgramArgument argument{};
             argument.slot = parameter.slot;
             argument.kind = VERNON_PROGRAM_TENSOR;
             argument.tensor.struct_size = sizeof(VernonTensorView);
@@ -418,118 +253,62 @@ Result<std::vector<ProgramBindingSet::InvocationArgument>, std::string> ProgramI
             argument.tensor.element_layout = vernonRuntimeGetScalarValueLayout(VERNON_DATA_U32);
             argument.tensor.access = VERNON_ACCESS_READ;
             argument.tensor.byte_size = sizeof(u32);
-            const u64 grid_identity = (static_cast<u64>(axis) << 32) | grid_[axis];
-            arguments.push_back({argument, {this, grid_identity}});
-            continue;
-        }
-        const ProgramParameter *source_parameter = nullptr;
-        const ProgramBindingSet::InvocationArgument *source_argument = nullptr;
-        for (const auto &argument : arguments) {
-            const auto found = std::find_if(
-                bindings_.program_->parameters().begin(), bindings_.program_->parameters().end(),
-                [&](const ProgramParameter &candidate) { return candidate.slot == argument.argument.slot; });
-            if (found != bindings_.program_->parameters().end() && found->name == parameter.name) {
-                source_parameter = &*found;
-                source_argument = &argument;
-                break;
+        } else {
+            // An output that republishes an input's Storage shares the input's name and takes its binding.
+            const auto source = std::find_if(parameters.begin(), parameters.end(), [&](const ProgramParameter &other) {
+                return other.name == parameter.name && other.kind == parameter.kind && bound(other.slot) != nullptr;
+            });
+            if (source == parameters.end()) {
+                return Err("Program invocation has an unbound parameter: " + parameter.name);
+            }
+            argument = *bound(source->slot);
+            argument.slot = parameter.slot;
+            if (argument.kind == VERNON_PROGRAM_TENSOR) {
+                argument.tensor.access = parameter.access;
             }
         }
-        if (source_parameter != nullptr && source_argument != nullptr && source_parameter->kind == parameter.kind) {
-            VernonProgramArgument alias = source_argument->argument;
-            alias.slot = parameter.slot;
-            if (alias.kind == VERNON_PROGRAM_TENSOR) {
-                alias.tensor.access = parameter.access;
-            }
-            arguments.push_back({alias, source_argument->identity});
-            continue;
-        }
-        return Err("Program invocation has an unbound parameter: " + parameter.name);
+        std::memcpy(record.data() + offsets[parameter.slot], &argument, sizeof(argument));
     }
-    return Ok(std::move(arguments));
+    for (const auto &binding : bindings_.bindings_) {
+        if (binding) {
+            retained.insert(retained.end(), binding->retained_resources.begin(), binding->retained_resources.end());
+        }
+    }
+    return Ok(std::move(record));
 }
 
-Result<ProgramInvocationResult, std::string> ProgramInvocation::invoke(const ProgramInvocationOptions &options) {
-    auto valid = bindings_.validate();
-    if (!valid) {
-        return Err(std::move(valid).unwrap_err());
+Result<ProgramScheduleCall, std::string> ProgramInvocation::call(ProgramSchedule &schedule) {
+    if (schedule.program() != bindings_.program_) {
+        return Err("Program schedule was linked from another Program");
     }
-    const bool asynchronous = options.completion == ProgramCompletion::Asynchronous;
-    if (options.timings && !asynchronous) {
-        return Err("Program invocation timings are read from its submission, so they require asynchronous completion");
+    std::vector<std::shared_ptr<const void>> retained;
+    auto record_result = computeRecord(schedule.recordTemplate(), schedule.argumentOffsets(), retained);
+    if (!record_result) {
+        return Err(std::move(record_result).unwrap_err());
     }
-    for (const ProgramNode &node : options.node_pullbacks) {
-        if (bindings_.program_->graph_state_ == nullptr || node.owner_ != bindings_.program_->graph_state_) {
-            return Err("Requested pullback node does not belong to the invoked Program graph");
+    std::vector<u8> record = std::move(record_result).unwrap();
+
+    struct Payload {
+        std::vector<VernonColorAttachment> attachments;
+        VernonDepthAttachment depth_attachment{};
+        VernonRenderPass render_pass{};
+    };
+    // Reserved, so that the render passes the record points to stay put until the call returns.
+    std::vector<Payload> payloads;
+    payloads.reserve(graphics_.size());
+    for (usize index = 0; index < graphics_.size(); ++index) {
+        GraphicsState &state = graphics_[index];
+        if (state.targets.empty() && !state.depth_target) {
+            return Err("Program graphics node " + std::to_string(index) + " has no target");
         }
-    }
-    auto arguments_result = invocationArguments();
-    if (!arguments_result) {
-        return Err(std::move(arguments_result).unwrap_err());
-    }
-    std::vector<ProgramBindingSet::InvocationArgument> arguments = std::move(arguments_result).unwrap();
-    for (const GraphicsState &state : graphics_) {
         if (state.recording &&
             (state.vertex_count != 0 || state.instance_count != 1 || state.index.resource.identity != 0)) {
             return Err("Program graphics node has both a recording and a draw command");
         }
-    }
-    VernonProgramInvocation *invocation = vernonRuntimeProgramInstanceBeginInvocation(bindings_.instance_);
-    if (invocation == nullptr) {
-        return Err(runtimeError(bindings_.runtime_, "Failed to begin Program invocation"));
-    }
-
-    VernonStatus status = VERNON_STATUS_OK;
-    if (options.checkpoint_memory_budget || !options.checkpoint_policy.empty()) {
-        VernonProgramAutodiffInvocationOptions native_options{};
-        native_options.struct_size = sizeof(native_options);
-        native_options.abi_version = VERNON_PROGRAM_AUTODIFF_INVOCATION_OPTIONS_VERSION;
-        native_options.has_checkpoint_memory_budget = options.checkpoint_memory_budget.has_value();
-        native_options.checkpoint_memory_budget = options.checkpoint_memory_budget.value_or(0);
-        native_options.checkpoint_policy = {options.checkpoint_policy.data(), options.checkpoint_policy.size()};
-        status = vernonRuntimeProgramInvocationSetAutodiffOptions(invocation, &native_options);
-    }
-    if (status == VERNON_STATUS_OK && asynchronous) {
-        VernonProgramInvocationOptions invocation_options{};
-        invocation_options.struct_size = sizeof(invocation_options);
-        invocation_options.abi_version = VERNON_PROGRAM_INVOCATION_OPTIONS_VERSION;
-        invocation_options.completion_mode = VERNON_COMPLETION_ASYNCHRONOUS;
-        invocation_options.timings = options.timings ? 1U : 0U;
-        status = vernonRuntimeProgramInvocationSetOptions(invocation, &invocation_options);
-    }
-    for (const ProgramBindingSet::InvocationArgument &invocation_argument : arguments) {
-        if (status != VERNON_STATUS_OK) {
-            break;
-        }
-        const VernonProgramArgument &argument = invocation_argument.argument;
-        const std::array<u64, 3> identity{
-            argument.slot, static_cast<u64>(reinterpret_cast<std::uintptr_t>(invocation_argument.identity.owner)),
-            invocation_argument.identity.revision};
-        const VernonProgramBindingToken token{sizeof(VernonProgramBindingToken), identity.data(), sizeof(identity)};
-        status = vernonRuntimeProgramInvocationBind(invocation, &token, &argument, nullptr, 0, 0);
-    }
-
-    struct NativeGraphicsPayload {
-        std::vector<VernonColorAttachment> attachments;
-        VernonDepthAttachment depth_attachment{};
-        VernonRenderPass render_pass{};
-        VernonDrawCommand draw{};
-        VernonDynamicState dynamic{};
-        std::vector<u64> render_identity;
-        std::array<u64, 7> draw_identity{};
-    };
-    std::vector<NativeGraphicsPayload> native_graphics;
-    native_graphics.reserve(graphics_.size());
-    for (usize index = 0; status == VERNON_STATUS_OK && index < graphics_.size(); ++index) {
-        GraphicsState &state = graphics_[index];
-        if (state.targets.empty() && !state.depth_target) {
-            status = VERNON_STATUS_INVALID_ARGUMENT;
-            break;
-        }
-        native_graphics.emplace_back();
-        NativeGraphicsPayload &payload = native_graphics.back();
-        payload.attachments.reserve(state.targets.size());
+        Payload &payload = payloads.emplace_back();
         for (const TargetRecord &target : state.targets) {
             payload.attachments.push_back(target.attachment);
+            retained.push_back(target.retained_resource);
         }
         payload.render_pass.struct_size = sizeof(VernonRenderPass);
         payload.render_pass.color_attachments = payload.attachments.data();
@@ -537,131 +316,154 @@ Result<ProgramInvocationResult, std::string> ProgramInvocation::invoke(const Pro
         if (state.depth_target) {
             payload.depth_attachment = state.depth_target->attachment;
             payload.render_pass.depth_attachment = &payload.depth_attachment;
+            retained.push_back(state.depth_target->retained_resource);
         }
         const std::array<u32, 2> extent =
             state.targets.empty() ? state.depth_target->extent : state.targets.front().extent;
         payload.render_pass.render_area[2] = extent[0];
         payload.render_pass.render_area[3] = extent[1];
-        payload.draw.struct_size = sizeof(VernonDrawCommand);
-        payload.draw.index_binding = state.index.resource.identity != 0 ? &state.index : nullptr;
-        payload.draw.vertex_count = state.vertex_count;
-        payload.draw.instance_count = state.instance_count;
-        payload.dynamic.struct_size = sizeof(VernonDynamicState);
-        payload.dynamic.viewport[2] = extent[0];
-        payload.dynamic.viewport[3] = extent[1];
-        payload.dynamic.scissor[2] = extent[0];
-        payload.dynamic.scissor[3] = extent[1];
-        payload.render_identity = {static_cast<u64>(state.targets.size()), extent[0], extent[1]};
-        for (const TargetRecord &target : state.targets) {
-            payload.render_identity.push_back(target.attachment.location);
-            payload.render_identity.push_back(target.attachment.view.identity);
-            payload.render_identity.push_back(target.attachment.view.resource.value);
-            payload.render_identity.push_back(target.attachment.load_operation);
-            payload.render_identity.push_back(target.attachment.store_operation);
-            for (u32 bits : target.attachment.clear_color.u32) {
-                payload.render_identity.push_back(bits);
+        const ProgramSchedule::PassSlots &slots = schedule.pass(index);
+        const VernonRenderPass *render_pass = &payload.render_pass;
+        std::memcpy(record.data() + slots.render_pass, &render_pass, sizeof(render_pass));
+        if (state.recording) {
+            std::shared_ptr<const ProgramPassTable> table = state.recording->passTable();
+            if (table == nullptr) {
+                return Err("Program recording has not been recorded");
+            }
+            const VernonSchedulePassTable *native = &table->table;
+            std::memcpy(record.data() + slots.table, &native, sizeof(native));
+            retained.push_back(std::move(table));
+        } else {
+            VernonDrawCommand draw{};
+            draw.struct_size = sizeof(draw);
+            draw.index_binding = state.index.resource.identity != 0 ? &state.index : nullptr;
+            draw.vertex_count = state.vertex_count;
+            draw.instance_count = state.instance_count;
+            std::memcpy(record.data() + slots.draw, &draw, sizeof(draw));
+            if (state.retained_index != nullptr) {
+                retained.push_back(state.retained_index);
             }
         }
-        payload.render_identity.push_back(state.depth_target.has_value());
-        if (state.depth_target) {
-            const VernonDepthAttachment &depth = payload.depth_attachment;
-            payload.render_identity.push_back(depth.view.identity);
-            payload.render_identity.push_back(depth.view.resource.value);
-            payload.render_identity.push_back(depth.load_operation);
-            payload.render_identity.push_back(depth.store_operation);
-            payload.render_identity.push_back(floatBits(depth.clear_depth));
-            payload.render_identity.push_back(depth.stencil_load_operation);
-            payload.render_identity.push_back(depth.stencil_store_operation);
-            payload.render_identity.push_back(depth.clear_stencil);
-        }
-        payload.draw_identity = {
-            payload.draw.vertex_count,           payload.draw.instance_count, state.index.resource.identity,
-            state.index.resource.resource.value, state.index.offset,          state.index.index_count,
-            static_cast<u64>(state.index.type)};
-        const VernonProgramGraphicsControlsView *controls = bindings_.program_->graphicsControls(index);
-        const VernonProgramBindingToken render_token{sizeof(VernonProgramBindingToken), payload.render_identity.data(),
-                                                     payload.render_identity.size() * sizeof(u64)};
-        const VernonProgramBindingToken draw_token{sizeof(VernonProgramBindingToken), payload.draw_identity.data(),
-                                                   sizeof(payload.draw_identity)};
-        const VernonProgramBindingToken dynamic_token{sizeof(VernonProgramBindingToken), &payload.dynamic,
-                                                      sizeof(payload.dynamic)};
-        status = vernonRuntimeProgramInvocationBindRenderPass(invocation, controls->render_pass_control, &render_token,
-                                                              &payload.render_pass, nullptr, 0);
-        if (status == VERNON_STATUS_OK && !state.recording) {
-            status = vernonRuntimeProgramInvocationBindDrawCommand(invocation, controls->draw_command_control,
-                                                                   &draw_token, &payload.draw, nullptr);
-        }
-        if (status == VERNON_STATUS_OK) {
-            status = vernonRuntimeProgramInvocationBindDynamicState(invocation, controls->dynamic_state_control,
-                                                                    &dynamic_token, &payload.dynamic);
-        }
-        if (status == VERNON_STATUS_OK && state.recording) {
-            status = vernonRuntimeProgramInvocationBindRecording(invocation, state.recording->recording_);
-        }
     }
-
-    const bool retain_pullbacks = options.retain_program_pullback || !options.node_pullbacks.empty();
-    if (status == VERNON_STATUS_OK) {
-        status = vernonRuntimeProgramInvocationExecute(invocation, retain_pullbacks, nullptr);
+    auto point = schedule.call(record);
+    if (!point) {
+        return Err(std::move(point).unwrap_err());
     }
-    VernonPullback *program_pullback = nullptr;
-    if (status == VERNON_STATUS_OK) {
-        status = vernonRuntimeProgramInvocationCommit(invocation, &program_pullback);
-    } else {
-        vernonRuntimeProgramInvocationRollback(invocation);
-    }
-
-    ProgramInvocationResult result;
-    result.graph_state_ = bindings_.program_->graph_state_;
-    result.graphics_telemetry_.resize(graphics_.size());
-    for (usize index = 0; status == VERNON_STATUS_OK && index < graphics_.size(); ++index) {
-        if (!graphics_[index].recording) {
-            continue;
-        }
-        VernonProgramGraphicsNodeTelemetry telemetry{};
-        telemetry.struct_size = sizeof(telemetry);
-        if (vernonRuntimeProgramInvocationGetGraphicsTelemetry(
-                invocation, bindings_.program_->graphicsControls(index)->node, &telemetry) == VERNON_STATUS_OK) {
-            result.graphics_telemetry_[index] = ProgramGraphicsTelemetry{
-                telemetry.render_scopes, telemetry.pipeline_binds, telemetry.set_binds, telemetry.draws};
-        }
-    }
-    if (status == VERNON_STATUS_OK && program_pullback != nullptr) {
-        result.pullback_ = ProgramPullback(bindings_.runtime_state_, bindings_.program_, program_pullback);
-    }
-    for (const ProgramNode &node : options.node_pullbacks) {
-        if (status != VERNON_STATUS_OK) {
-            break;
-        }
-        VernonPullback *node_pullback = nullptr;
-        status = vernonRuntimeProgramInvocationGetNodePullback(invocation, node.id_, &node_pullback);
-        if (status == VERNON_STATUS_OK && node_pullback != nullptr) {
-            const auto node_program = bindings_.program_->graph_state_->node_programs.find(node.id_);
-            if (node_program == bindings_.program_->graph_state_->node_programs.end()) {
-                vernonProgramPullbackDestroy(node_pullback);
-                status = VERNON_STATUS_INVALID_ARGUMENT;
-                break;
-            }
-            result.node_pullbacks_.push_back(
-                {node.id_, ProgramPullback(bindings_.runtime_state_, node_program->second, node_pullback)});
-        }
-    }
-    if (status == VERNON_STATUS_OK && asynchronous) {
-        VernonSubmission *submission = nullptr;
-        status = vernonRuntimeProgramInvocationTakeSubmission(invocation, &submission);
-        if (status == VERNON_STATUS_OK) {
-            result.submission_ = ProgramSubmission(bindings_.runtime_state_, submission);
-        }
-    }
-    vernonRuntimeProgramInvocationDestroy(invocation);
-    if (status != VERNON_STATUS_OK) {
-        return Err(runtimeError(bindings_.runtime_, "Program invocation failed"));
-    }
-    return Ok(std::move(result));
+    return Ok(ProgramScheduleCall(&schedule, point.unwrap(), std::move(retained)));
 }
 
-bool hasProgramAutodiff(const ProgramExecutable &program) {
-    return vernonRuntimeProgramExecutableHasProgramAutodiff(program.native()) != 0;
+Result<ProgramPullback, std::string> ProgramInvocation::call(ProgramVjpSchedule &schedule) {
+    if (schedule.program() != bindings_.program_) {
+        return Err("Program VJP schedule was linked from another Program");
+    }
+    if (!graphics_.empty()) {
+        return Err("a Program VJP schedule runs compute Programs only");
+    }
+    std::vector<std::shared_ptr<const void>> retained;
+    auto record = computeRecord(schedule.forward_template_, schedule.forward_offsets_, retained);
+    if (!record) {
+        return Err(std::move(record).unwrap_err());
+    }
+    VernonScheduleResiduals *residuals = nullptr;
+    auto point = schedule.forward(record.unwrap(), &residuals);
+    if (!point) {
+        return Err(std::move(point).unwrap_err());
+    }
+    return Ok(ProgramPullback(&schedule, residuals, point.unwrap(), std::move(retained)));
+}
+
+ProgramPullback::ProgramPullback(ProgramVjpSchedule *schedule, VernonScheduleResiduals *residuals, u64 point,
+                                 std::vector<std::shared_ptr<const void>> retained)
+    : schedule_(schedule), residuals_(residuals), point_(point), retained_(std::move(retained)) {}
+
+ProgramPullback::ProgramPullback(ProgramPullback &&other) noexcept
+    : schedule_(std::exchange(other.schedule_, nullptr)), residuals_(std::exchange(other.residuals_, nullptr)),
+      point_(other.point_), retained_(std::move(other.retained_)) {}
+
+ProgramPullback &ProgramPullback::operator=(ProgramPullback &&other) noexcept {
+    if (this != &other) {
+        release();
+        schedule_ = std::exchange(other.schedule_, nullptr);
+        residuals_ = std::exchange(other.residuals_, nullptr);
+        point_ = other.point_;
+        retained_ = std::move(other.retained_);
+    }
+    return *this;
+}
+
+ProgramPullback::~ProgramPullback() { release(); }
+
+void ProgramPullback::release() {
+    if (schedule_ == nullptr) {
+        return;
+    }
+    // The device may still read the residual block and the retained bindings until the last call completes.
+    (void)schedule_->wait(point_);
+    vernonScheduleResidualsDestroy(residuals_);
+    schedule_ = nullptr;
+    residuals_ = nullptr;
+    retained_.clear();
+}
+
+Result<Unit, std::string> ProgramPullback::wait() {
+    if (schedule_ == nullptr) {
+        return Err("Program pullback is not valid");
+    }
+    return schedule_->wait(point_);
+}
+
+Result<Unit, std::string> ProgramPullback::apply(const std::vector<ProgramTensorView> &cotangents,
+                                                 const std::vector<ProgramTensorView> &gradients) {
+    if (schedule_ == nullptr) {
+        return Err("Program pullback is not valid");
+    }
+    std::vector<u8> record = schedule_->backward_template_;
+    usize cotangent = 0;
+    usize gradient = 0;
+    for (const ProgramVjpSchedule::BackwardArgument &slot : schedule_->backward_arguments_) {
+        const std::vector<ProgramTensorView> &views = slot.cotangent ? cotangents : gradients;
+        usize &index = slot.cotangent ? cotangent : gradient;
+        if (index == views.size()) {
+            return Err(std::string("Program pullback takes more ") + (slot.cotangent ? "cotangents" : "gradients"));
+        }
+        const ProgramTensorView &view = views[index++];
+        const ProgramParameter &primal = *slot.primal;
+        const VernonValueAccess access = slot.cotangent ? VERNON_ACCESS_READ : VERNON_ACCESS_WRITE;
+        if (primal.kind != VERNON_PROGRAM_TENSOR || view.host_data_ == nullptr || view.dtype_ != primal.dtype ||
+            view.shape_.size() != view.byte_strides_.size() || view.byte_size_ == 0 || view.access_ != access ||
+            view.shape_.size() != primal.static_shape.size()) {
+            return Err("Program pullback view of '" + primal.name + "' does not match its parameter");
+        }
+        for (usize dimension = 0; dimension < view.shape_.size(); ++dimension) {
+            if (primal.static_shape[dimension] != 0 && primal.static_shape[dimension] != view.shape_[dimension]) {
+                return Err("Program pullback view of '" + primal.name + "' does not match its parameter's shape");
+            }
+        }
+        VernonProgramArgument argument{};
+        argument.slot = primal.slot;
+        argument.kind = VERNON_PROGRAM_TENSOR;
+        argument.tensor.struct_size = sizeof(VernonTensorView);
+        argument.tensor.storage = VERNON_TENSOR_HOST;
+        argument.tensor.host_data = view.host_data_;
+        argument.tensor.element_layout = vernonRuntimeGetScalarValueLayout(view.dtype_);
+        argument.tensor.access = view.access_;
+        argument.tensor.rank = static_cast<u32>(view.shape_.size());
+        argument.tensor.shape = view.shape_.empty() ? nullptr : view.shape_.data();
+        argument.tensor.byte_strides = view.byte_strides_.empty() ? nullptr : view.byte_strides_.data();
+        argument.tensor.byte_offset = view.byte_offset_;
+        argument.tensor.byte_size = view.byte_size_;
+        std::memcpy(record.data() + slot.offset, &argument, sizeof(argument));
+    }
+    if (cotangent != cotangents.size() || gradient != gradients.size()) {
+        return Err("Program pullback takes a cotangent per differentiated output and a gradient per differentiated "
+                   "input");
+    }
+    auto point = schedule_->backward(record, residuals_);
+    if (!point) {
+        return Err(std::move(point).unwrap_err());
+    }
+    point_ = point.unwrap();
+    return schedule_->wait(point_);
 }
 
 } // namespace vernon::program

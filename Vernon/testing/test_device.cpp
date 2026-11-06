@@ -15,10 +15,13 @@ struct DeviceRow {
 };
 
 /// The rows of VERNON_TEST_DEVICES in cmake/VernonTestDevices.cmake.
-const std::array<DeviceRow, 2> &deviceRows() {
-    static const std::array<DeviceRow, 2> rows{{
+const std::array<DeviceRow, 5> &deviceRows() {
+    static const std::array<DeviceRow, 5> rows{{
         {"opengl", {backend::DeviceBackend::OpenGL, none}},
         {"opengl33", {backend::DeviceBackend::OpenGL, backend::ApiVersion{3, 3}}},
+        {"vulkan", {backend::DeviceBackend::Vulkan, none}},
+        {"directx", {backend::DeviceBackend::DirectX, none}},
+        {"metal", {backend::DeviceBackend::Metal, none}},
     }};
     return rows;
 }

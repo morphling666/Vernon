@@ -142,6 +142,10 @@ class SurfaceContext:
     # The camera position wrapped to SPACE_PERIOD.
     camera_wrapped: vd.Vector[vd.f32, 3]
     seconds: vd.f32
+    # Mip levels added to the level a material texture samples, through
+    # vd.texture_sample_bias; below zero under temporal antialiasing, whose
+    # resolve blurs what it samples.
+    texture_bias: vd.f32
 
     @vd.func
     def scene_seconds(self) -> vd.f32:

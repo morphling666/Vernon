@@ -33,7 +33,8 @@ protected:
             Camera::lookAt(Eigen::Vector3d(0.0, 10.0, 0.0), Eigen::Vector3d::Zero(), -Eigen::Vector3d::UnitZ())
                 .unwrap());
         ASSERT_TRUE(world_.set(camera_, CameraLens{}));
-        auto created = Viewport::create(world_, {size, size}, "cubemaps/skybox");
+        // Exact comparisons between frames need them unjittered.
+        auto created = Viewport::create(world_, {size, size}, "cubemaps/skybox", render::Antialiasing::None);
         ASSERT_TRUE(created) << created.unwrap_err();
         viewport_ = std::move(created).unwrap();
         left_ = addPlane({-2.0, 0.0, 0.0});

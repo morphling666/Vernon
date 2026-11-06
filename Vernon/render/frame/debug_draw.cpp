@@ -15,7 +15,7 @@ namespace {
 
 constexpr const char *debug_lines_program = "pipelines/editor/debug_lines";
 constexpr const char *lines_group = "lines.";
-constexpr u32 vertex_usage = VERNON_RHI_BUFFER_STORAGE | VERNON_RHI_BUFFER_VERTEX;
+constexpr u32 vertex_usage = VERNON_HAL_BUFFER_STORAGE | VERNON_HAL_BUFFER_VERTEX;
 
 /// debug.py's `DebugLines` attributes, one dense buffer each.
 struct VertexColumn {

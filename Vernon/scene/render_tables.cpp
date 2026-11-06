@@ -83,7 +83,7 @@ Result<Unit, std::string> RenderTables::mirrorMeshes(Source world, const world::
             const render::Geometry &geometry = record->get().geometry;
             const auto row = mesh_rows_.find(entity);
             if (row == mesh_rows_.end()) {
-                auto added = geometry_.add(render::describe(geometry));
+                auto added = geometry_.add(geometry);
                 if (!added) {
                     return Err(world::describe(entity) + ": " + added.unwrap_err());
                 }
@@ -92,9 +92,8 @@ Result<Unit, std::string> RenderTables::mirrorMeshes(Source world, const world::
             }
             const render::Geometry &current = geometry_.find(row->second).unwrap().get().value;
             // A row its record can be written into keeps its device buffers.
-            auto mirrored = render::checkWrite(current, geometry)
-                                ? geometry_.write(row->second, geometry.input)
-                                : geometry_.set(row->second, render::describe(geometry));
+            auto mirrored = render::checkWrite(current, geometry) ? geometry_.write(row->second, geometry)
+                                                                  : geometry_.set(row->second, geometry);
             if (!mirrored) {
                 return Err(world::describe(entity) + ": " + mirrored.unwrap_err());
             }

@@ -9,15 +9,15 @@
 
 namespace vernon::render {
 
-/// Shares one RHI sampler per distinct descriptor. An acquired sampler stays alive while any holder keeps it, even
-/// after `clear()`; the RHI device must outlive every holder.
+/// Shares one HAL sampler per distinct descriptor. An acquired sampler stays alive while any holder keeps it, even
+/// after `clear()`; the HAL device must outlive every holder.
 class SamplerCache {
 public:
-    explicit SamplerCache(VernonRhiDevice device) : device_(device) {}
+    explicit SamplerCache(VernonHalDevice *device) : device_(device) {}
     SamplerCache(const SamplerCache &) = delete;
     SamplerCache &operator=(const SamplerCache &) = delete;
 
-    /// A 2D sampler is its `samplerDescriptor3D`, so it shares the RHI sampler of the 3D one that wraps in w.
+    /// A 2D sampler is its `samplerDescriptor3D`, so it shares the HAL sampler of the 3D one that wraps in w.
     Result<std::shared_ptr<DeviceSamplerHandle>, std::string> acquire(const SamplerDescriptor3D &sampler);
     Result<std::shared_ptr<DeviceSamplerHandle>, std::string> acquire(const SamplerDescriptor2D &sampler) {
         return acquire(samplerDescriptor3D(sampler));
@@ -31,7 +31,7 @@ private:
         std::shared_ptr<DeviceSamplerHandle> sampler;
     };
 
-    VernonRhiDevice device_;
+    VernonHalDevice *device_;
     std::vector<Entry> entries_;
 };
 

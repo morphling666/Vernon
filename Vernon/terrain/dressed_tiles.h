@@ -1,6 +1,7 @@
 #ifndef VERNON_SCENE_DRESSED_TILES_H
 #define VERNON_SCENE_DRESSED_TILES_H
 
+#include "geometry/common/bound.hpp"
 #include "pcg/mesh/building_mesh.h"
 #include "pcg/mesh/road_mesh.h"
 #include "pcg/terrain/terrain_surface.h"
@@ -102,6 +103,8 @@ private:
         Eigen::Vector3d origin = Eigen::Vector3d::Zero();
         /// The tops of the bridge decks its roads draw, which walkers stand on.
         std::vector<pcg::RoadDeckTriangle> decks;
+        /// Bounds `decks`, in the surface's coordinates; invalid without decks.
+        geometry::SphereBound3d deck_bound;
         u32 version{};
     };
     /// A site prefab, its records shared by every site drawing it, and the scale bringing it to its label's standard
@@ -141,15 +144,23 @@ private:
     const SiteMesh *tintedSiteMesh(const std::string &path, const SiteMesh *base, const std::string &node,
                                    const Eigen::Vector3f &tint);
     Result<SiteMesh, std::string> loadSiteMesh(const std::string &path, const PropMesh &prop);
-    /// The building a site's payload codes, grown on first use and kept for the site's place and payload; null when
-    /// the payload is malformed, which is logged once. The site stands at surface point `site`, `site_height` above
-    /// the datum, along `axes` (its left, up and heading), so the ground under the footprint is sampled there.
-    const BuildingRecord *building(const std::string &payload, const Eigen::Vector3d &site, const Eigen::Matrix3d &axes,
-                                   f32 site_height, const std::string &key);
-    /// Spawns the building `meta` codes on its tile, at finest-grid `cell`, `height` above the datum at `foot`, and
-    /// adds the kit modules it places to `modules`.
-    void spawnBuilding(TileEntry &entry, const std::pair<u32, u32> &cell, const MeshMetaData &meta,
-                       const Eigen::Vector3d &foot, f32 height, ModuleInstances &modules);
+    /// A building site of a tile: the building `meta` codes at finest-grid `cell`, standing at surface point `site`,
+    /// `height` above the datum, along `axes` (its left, up and heading); `key` keeps its building in `buildings_`.
+    struct BuildingSite {
+        const MeshMetaData *meta{};
+        f32 height{};
+        Eigen::Matrix3d axes;
+        Eigen::Vector3d site;
+        std::string key;
+    };
+    BuildingSite buildingSite(const std::pair<u32, u32> &cell, const MeshMetaData &meta, const Eigen::Vector3d &foot,
+                              f32 height) const;
+    /// Grows the buildings of `sites` not in `buildings_` yet, sampling the ground under each footprint; a payload
+    /// that is malformed or does not grow is logged once and kept as none.
+    void growBuildings(const std::vector<BuildingSite> &sites);
+    /// Spawns the building of `site`, grown by `growBuildings`, on its tile and adds the kit modules it places to
+    /// `modules`.
+    void spawnBuilding(TileEntry &entry, const BuildingSite &site, ModuleInstances &modules);
     /// Spawns one instanced prefab per module and tint of `modules` on the tile, among its sites.
     void spawnModules(TileEntry &entry, const ModuleInstances &modules);
     /// The materials buildings draw their slots with (building_mesh.h), made on first use.

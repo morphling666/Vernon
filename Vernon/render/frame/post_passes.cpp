@@ -45,13 +45,33 @@ Result<Unit, std::string> validatePost(const FramePost &post) {
     if (!inUnitRange(post.bloom_intensity)) {
         return Err("bloom intensity must lie in [0, 1]");
     }
+    if (!inUnitRange(post.sharpness)) {
+        return Err("sharpness must lie in [0, 1]");
+    }
     if (!(post.contrast > 0.0F && post.saturation >= 0.0F && finite({post.contrast, post.saturation}))) {
         return Err("the look's contrast must be positive and its saturation non-negative, both finite");
     }
     return Ok(unit);
 }
 
+/// Element `index` of the van der Corput sequence in `base`, in [0, 1).
+f32 radicalInverse(u64 index, u64 base) {
+    f64 value = 0.0;
+    f64 digit = 1.0 / static_cast<f64>(base);
+    for (; index > 0; index /= base, digit /= static_cast<f64>(base)) {
+        value += static_cast<f64>(index % base) * digit;
+    }
+    return static_cast<f32>(value);
+}
+
 } // namespace
+
+Eigen::Vector2f PostPasses::jitter(u64 frame, std::array<u32, 2> extent) {
+    // Index 0 is the pixel's corner in both bases, so the sequence starts at 1.
+    const u64 index = frame % jitter_period + 1;
+    return {(2.0F * radicalInverse(index, 2) - 1.0F) / static_cast<f32>(extent[0]),
+            (2.0F * radicalInverse(index, 3) - 1.0F) / static_cast<f32>(extent[1])};
+}
 
 FrameCapabilities PostPasses::requirements() const {
     // The high tier's histogram accumulates in a storage buffer from a compute pass.
@@ -71,6 +91,29 @@ Result<Unit, std::string> PostPasses::setup(RenderGraphBuilder &builder, const F
         builder.createTexture({"exposure", TextureDimension::Texture2D, TextureFormat::RGBA32Float,
                                std::array<u32, 3>{1, 1, 1}, TextureLifetime::Persistent});
     const SamplerDescriptor3D linear = clampedLinearSampler();
+    GraphTexture scene_color = targets.hdr_color;
+    if (antialiasing_ == Antialiasing::Temporal) {
+        // The resolve cannot write the history it reads, so a copy carries each resolved frame into it.
+        const GraphTexture history =
+            builder.createTexture({"temporal_history", TextureDimension::Texture2D, TextureFormat::RGBA16Float,
+                                   FrameRelative{}, TextureLifetime::Persistent});
+        const GraphTexture resolved = builder.createTexture(
+            {"temporal_resolved", TextureDimension::Texture2D, TextureFormat::RGBA16Float, FrameRelative{}});
+        // It weights by the exposure the previous frame adapted: this frame's is metered from the resolved color.
+        temporal_ = builder.addPass(fullscreenPass("temporal", FrameStage::PostProcess, "pipelines/post/temporal"))
+                        .value("temporal")
+                        .texture("scene_color", targets.hdr_color)
+                        .texture("scene_depth", targets.scene_depth)
+                        .texture("history", history)
+                        .sampler("linear", linear)
+                        .texture("exposure", exposure)
+                        .color({0, resolved, program::ProgramAttachmentLoadOperation::Discard})
+                        .pass();
+        builder.addPass(fullscreenPass("temporal_store", FrameStage::PostProcess, "pipelines/post/copy"))
+            .texture("source", resolved)
+            .color({0, history, program::ProgramAttachmentLoadOperation::Discard});
+        scene_color = resolved;
+    }
     for (usize level = 0; level < bloom_levels; ++level) {
         program::ProgramVariant variant;
         auto karis = variant.set("karis", level == 0);
@@ -80,7 +123,7 @@ Result<Unit, std::string> PostPasses::setup(RenderGraphBuilder &builder, const F
         builder
             .addPass(fullscreenPass("bloom_down" + std::to_string(level), FrameStage::PostProcess,
                                     "pipelines/post/bloom_downsample", std::move(variant)))
-            .texture("source", level == 0 ? targets.hdr_color : bloom_[level - 1])
+            .texture("source", level == 0 ? scene_color : bloom_[level - 1])
             .sampler("linear", linear)
             .color({0, bloom_[level], program::ProgramAttachmentLoadOperation::Discard});
     }
@@ -112,7 +155,7 @@ Result<Unit, std::string> PostPasses::setup(RenderGraphBuilder &builder, const F
     }
     display_ = builder.addPass(fullscreenPass("display", FrameStage::Display, "pipelines/post/display"))
                    .value("post")
-                   .texture("scene_color", targets.hdr_color)
+                   .texture("scene_color", scene_color)
                    .texture("bloom", bloom_.front())
                    .sampler("linear", linear)
                    .texture("exposure", exposure)
@@ -126,6 +169,22 @@ Result<Unit, std::string> PostPasses::prepare(RenderGraph &graph, const FrameInp
     auto valid = validatePost(post);
     if (!valid) {
         return valid;
+    }
+    if (antialiasing_ == Antialiasing::Temporal) {
+        const FrameView &view = inputs.view;
+        const PreviousView current{view.viewProjection(), view.position};
+        const PreviousView &previous = previous_ ? *previous_ : current;
+        // In f64 before rounding, since planet-scale positions differ by meters.
+        const Eigen::Vector3f motion = (view.position - previous.position).cast<f32>();
+        auto temporal = setStruct(graph, {temporal_}, "temporal",
+                                  {{"screen_to_world", rowMajor(view.screenToWorld())},
+                                   {"view_projection", rowMajor(current.view_projection)},
+                                   {"previous_view_projection", rowMajor(previous.view_projection)},
+                                   {"camera_motion", xyz0(motion)}});
+        if (!temporal) {
+            return temporal;
+        }
+        previous_ = current;
     }
     const FrameExposure &exposure = post.exposure;
     auto values = setStruct(graph, {exposure_, display_}, "post",
@@ -141,7 +200,8 @@ Result<Unit, std::string> PostPasses::prepare(RenderGraph &graph, const FrameInp
                              {"high_fraction", {exposure.high_fraction}},
                              {"speed_up", {exposure.speed_up}},
                              {"speed_down", {exposure.speed_down}},
-                             {"delta_seconds", {post.delta_seconds}}});
+                             {"delta_seconds", {post.delta_seconds}},
+                             {"sharpness", {antialiasing_ == Antialiasing::Temporal ? post.sharpness : 0.0F}}});
     if (!values || tier_ != FrameTier::High) {
         return values;
     }

@@ -110,6 +110,10 @@ void showHierarchy(const EditorView::Context &world, ui::Ui &ui, world::Entity e
     options.clicked = ui::Message(SelectEntity{entity});
     const ui::Ui::Scope node =
         ui.tree(world::describe(entity), name ? name->get().value : world::describe(entity), options);
+    // A collapsed node shows none of its parts, and a planet's tiles own thousands.
+    if (!node) {
+        return;
+    }
     for (const world::Entity part : parts) {
         showHierarchy(world, ui, part);
     }

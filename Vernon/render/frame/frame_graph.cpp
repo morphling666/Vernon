@@ -3,7 +3,6 @@
 #include "backends/runtime.h"
 #include "render/frame/post_passes.h"
 #include "render/frame/sky_passes.h"
-
 #include <string>
 #include <utility>
 
@@ -21,6 +20,9 @@ FrameCapabilities deviceCapabilities() {
 struct FrameGraph::State {
     SkyKind sky{SkyKind::None};
     FrameTier tier{FrameTier::High};
+    Antialiasing antialiasing{Antialiasing::None};
+    /// Frames rendered so far, which pick the jitter.
+    u64 rendered{};
     FrameTargets targets;
     std::shared_ptr<ScenePasses> scene;
     // The built-in features, then the extensions, in setup order.
@@ -87,7 +89,12 @@ struct FrameGraph::State {
         if (!radiance) {
             return Err(std::move(radiance).unwrap_err());
         }
-        const FrameInputs inputs{view, lighting, post, radiance.unwrap()};
+        FrameView jittered = view;
+        if (antialiasing == Antialiasing::Temporal) {
+            jittered.jitter = PostPasses::jitter(rendered++, graph->extent());
+            jittered.texture_bias = PostPasses::texture_bias;
+        }
+        const FrameInputs inputs{jittered, lighting, post, radiance.unwrap()};
         for (const std::shared_ptr<FrameFeature> &feature : features) {
             auto prepared = feature->prepare(*graph, inputs);
             if (!prepared) {
@@ -134,13 +141,14 @@ Result<std::unique_ptr<FrameGraph>, std::string> FrameGraph::compile(const Frame
     auto state = std::make_unique<State>();
     state->sky = settings.sky;
     state->tier = tier;
-    state->scene =
-        std::make_shared<ScenePasses>(scene, geometry, materials, settings.shadows, settings.sky == SkyKind::CubeMap);
+    state->antialiasing = settings.antialiasing;
+    state->scene = std::make_shared<ScenePasses>(scene, geometry, materials, settings.shadows,
+                                                 settings.sky == SkyKind::CubeMap, tier);
     std::vector<std::shared_ptr<FrameFeature>> features{state->scene};
     if (settings.sky != SkyKind::None) {
         features.push_back(std::make_shared<SkyPasses>(settings.sky, tier));
     }
-    features.push_back(std::make_shared<PostPasses>(tier));
+    features.push_back(std::make_shared<PostPasses>(tier, settings.antialiasing));
     features.insert(features.end(), settings.extensions.begin(), settings.extensions.end());
     for (usize index = 0; index < features.size(); ++index) {
         if (features[index] != nullptr) {
@@ -185,6 +193,10 @@ Result<Unit, std::string> FrameGraph::finish() {
     if (!finished) {
         return Err("FrameGraph finish: " + finished.unwrap_err());
     }
+    auto settled = state_->scene->settle();
+    if (!settled) {
+        return Err("FrameGraph finish: " + settled.unwrap_err());
+    }
     return Ok(unit);
 }
 
@@ -200,6 +212,10 @@ const Texture2D &FrameGraph::shadowMap() const { return state_->graph->texture2D
 
 FrameTier FrameGraph::tier() const { return state_->tier; }
 
-FrameTelemetry FrameGraph::telemetry() const { return {state_->graph->telemetry(), state_->scene->telemetry()}; }
+FrameTelemetry FrameGraph::telemetry() const {
+    FrameTelemetry telemetry{state_->graph->telemetry(), state_->scene->telemetry()};
+    state_->scene->countDraws(telemetry.graph);
+    return telemetry;
+}
 
 } // namespace vernon::render

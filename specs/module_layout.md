@@ -83,10 +83,10 @@ than belonging to one.
 Arrows point from a consumer to a dependency.
 
 ```text
-VernonProgramCore --------> VernonAsset, Vernon::Runtime, Vernon::RHI
-VernonBackendOpenGL ------> Vernon::RHI
+VernonProgramCore --------> VernonAsset, Vernon::Runtime
+VernonBackendOpenGL ------> Vernon::Runtime
 VernonBackendRuntime -----> VernonBackendOpenGL, VernonProgramCore
-VernonRenderResource -----> Vernon::RHI                (interface)
+VernonRenderResource -----> Vernon::Runtime            (interface)
 VernonRenderDevice -------> VernonRenderResource, VernonBackendRuntime
 VernonTextureAssetFormat -> VernonRenderResource
 VernonRenderScene
@@ -99,10 +99,10 @@ Rules:
 
 1. `VernonAsset` depends only on utility and platform code.
 2. `VernonProgramCore` does not depend on render, scene, editor, or a native
-   graphics backend. It exposes backend-neutral VernonRHI resource handles.
+   graphics backend. It exposes backend-neutral HAL objects (`VernonHal.h`).
 3. `VernonRenderResource` contains no Program, scene, or GL loader includes.
 4. Only `backends/` includes the GL loader. Render, scene, editor and
-   applications use VernonRHI handles and Programs; tests that assert native
+   applications use HAL objects and Programs; tests that assert native
    state are the only exception.
 5. Source lists are explicit. Recursive or cross-module globs hide accidental
    dependencies. Every target sets its own include directories.

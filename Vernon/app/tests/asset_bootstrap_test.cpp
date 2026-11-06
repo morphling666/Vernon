@@ -8,14 +8,25 @@
 namespace vernon {
 namespace {
 
-TEST(AssetBootstrapTest, ExactlyOneBuiltinRootHoldsTheCookedCubeMapProgram) {
+// Graphics Programs are cooked once per graphics target the build has, each copy under its own root.
+TEST(AssetBootstrapTest, ExactlyOneBuiltinRootPerGraphicsTargetHoldsTheCookedCubeMapProgram) {
     int roots_with_cube_map = 0;
     for (const auto &root : engineBuiltinAssetRoots()) {
         if (std::filesystem::exists(root / "shaders/cube_map/cube_map.program.json")) {
             ++roots_with_cube_map;
         }
     }
-    EXPECT_EQ(roots_with_cube_map, 1);
+    int graphics_targets = 1;
+#if defined(VERNON_HAS_VULKAN_RUNTIME)
+    ++graphics_targets;
+#endif
+#if defined(VERNON_HAS_DIRECTX12_RUNTIME)
+    ++graphics_targets;
+#endif
+#if defined(VERNON_HAS_METAL_RUNTIME)
+    ++graphics_targets;
+#endif
+    EXPECT_EQ(roots_with_cube_map, graphics_targets);
 }
 
 TEST(AssetBootstrapTest, ExactlyOneBuiltinRootHoldsEachCookedTexture) {

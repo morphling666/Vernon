@@ -5,6 +5,8 @@
 #include "program/core/program_graph.h"
 #include "program/core/program_recording.h"
 
+#include <VernonSchedule.h>
+
 #include <array>
 #include <limits>
 #include <optional>
@@ -19,7 +21,7 @@ enum class ProgramAttachmentStoreOperation : u8 { Preserve, Discard };
 
 struct ProgramColorTargetBinding {
     u32 location{};
-    VernonRhiImageView view{};
+    const VernonHalImageView *view{};
     std::array<u32, 2> extent{};
     ProgramAttachmentLoadOperation load_operation{ProgramAttachmentLoadOperation::Preserve};
     ProgramAttachmentStoreOperation store_operation{ProgramAttachmentStoreOperation::Preserve};
@@ -29,7 +31,7 @@ struct ProgramColorTargetBinding {
 };
 
 struct ProgramDepthTargetBinding {
-    VernonRhiImageView view{};
+    const VernonHalImageView *view{};
     std::array<u32, 2> extent{};
     ProgramAttachmentLoadOperation depth_load_operation{ProgramAttachmentLoadOperation::Preserve};
     ProgramAttachmentStoreOperation depth_store_operation{ProgramAttachmentStoreOperation::Preserve};
@@ -40,58 +42,19 @@ struct ProgramDepthTargetBinding {
     std::shared_ptr<void> retained_resource;
 };
 
-/// Asynchronous invocations return once their work is submitted; retained pullbacks require Wait.
-enum class ProgramCompletion : u8 { Wait, Asynchronous };
-
-struct ProgramInvocationOptions {
-    std::optional<u64> checkpoint_memory_budget;
-    std::string checkpoint_policy;
-    bool retain_program_pullback{};
-    std::vector<ProgramNode> node_pullbacks;
-    ProgramCompletion completion{ProgramCompletion::Wait};
-    /// Times each scope on the device, read through `ProgramSubmission::scopeTimings`, so it requires Asynchronous.
-    bool timings{};
-};
-
-/// One run of consecutive Nodes timed on the device. Clocks of different device submissions are unrelated.
+/// One run of consecutive Nodes timed on the device, in nanoseconds from the begin of the call's first run.
 struct ProgramScopeTiming {
     VernonProgramNodeId first_node{};
     u32 node_count{};
-    u32 device_submission{};
     u64 begin_nanoseconds{};
     u64 end_nanoseconds{};
 };
 
-/// The device work of one asynchronous invocation. Resources the invocation bound stay alive until it completes, so
-/// their owners may release them earlier. Destroying a pending submission waits for it.
-class ProgramSubmission {
-public:
-    ProgramSubmission(const ProgramSubmission &) = delete;
-    ProgramSubmission &operator=(const ProgramSubmission &) = delete;
-    ProgramSubmission(ProgramSubmission &&other) noexcept;
-    ProgramSubmission &operator=(ProgramSubmission &&other) noexcept;
-    ~ProgramSubmission();
+class ProgramSchedule;
+class ProgramVjpSchedule;
 
-    /// Polls without blocking; a failed submission is not pending.
-    bool pending() const;
-    /// Blocks until the work completes and reports a device failure as an error.
-    Result<Unit, std::string> wait();
-    /// The timed scopes in execution order once the work completed; empty when the invocation did not request
-    /// `timings`, None when the device cannot time scopes.
-    Result<Option<std::vector<ProgramScopeTiming>>, std::string> scopeTimings() const;
-
-private:
-    friend class ProgramInvocation;
-    ProgramSubmission(SharedProgramRuntime runtime, VernonSubmission *submission);
-
-    SharedProgramRuntime runtime_;
-    VernonSubmission *submission_{};
-};
-
-struct PullbackApplyOptions {
-    u64 maximum_temporary_bytes{std::numeric_limits<u64>::max()};
-};
-
+/// The backward half of one call of a linked VJP. It keeps the call's residuals and what the call bound, which the
+/// backward graph may read again, until it is destroyed; the forward call's outputs are ready once `wait` returns.
 class ProgramPullback {
 public:
     ProgramPullback(const ProgramPullback &) = delete;
@@ -100,43 +63,47 @@ public:
     ProgramPullback &operator=(ProgramPullback &&other) noexcept;
     ~ProgramPullback();
 
-    bool valid() const { return pullback_ != nullptr; }
+    /// Blocks until the forward call completes and reports a device failure as an error.
+    Result<Unit, std::string> wait();
+    /// Runs the backward graph with a cotangent per differentiated output and a gradient per differentiated input,
+    /// each in the order of the Program's boundary slots, and waits for it.
     Result<Unit, std::string> apply(const std::vector<ProgramTensorView> &cotangents,
-                                    const std::vector<ProgramTensorView> &gradients,
-                                    const PullbackApplyOptions &options = {});
+                                    const std::vector<ProgramTensorView> &gradients);
 
 private:
     friend class ProgramInvocation;
-    ProgramPullback(SharedProgramRuntime runtime, std::shared_ptr<ProgramExecutable> program, VernonPullback *pullback);
+    ProgramPullback(ProgramVjpSchedule *schedule, VernonScheduleResiduals *residuals, u64 point,
+                    std::vector<std::shared_ptr<const void>> retained);
+    void release();
 
-    SharedProgramRuntime runtime_;
-    std::shared_ptr<ProgramExecutable> program_;
-    VernonPullback *pullback_{};
+    ProgramVjpSchedule *schedule_{};
+    VernonScheduleResiduals *residuals_{};
+    u64 point_{};
+    std::vector<std::shared_ptr<const void>> retained_;
 };
 
-class ProgramInvocationResult {
+/// One call of a linked schedule. It retains what the call bound until `wait` returns or it is destroyed, so its
+/// owner keeps it while the device work may be pending.
+class ProgramScheduleCall {
 public:
-    ProgramInvocationResult() = default;
-    ProgramInvocationResult(const ProgramInvocationResult &) = delete;
-    ProgramInvocationResult &operator=(const ProgramInvocationResult &) = delete;
-    ProgramInvocationResult(ProgramInvocationResult &&) noexcept = default;
-    ProgramInvocationResult &operator=(ProgramInvocationResult &&) noexcept = default;
+    ProgramScheduleCall(const ProgramScheduleCall &) = delete;
+    ProgramScheduleCall &operator=(const ProgramScheduleCall &) = delete;
+    ProgramScheduleCall(ProgramScheduleCall &&other) noexcept;
+    ProgramScheduleCall &operator=(ProgramScheduleCall &&other) noexcept;
+    ~ProgramScheduleCall();
 
-    bool hasPullback() const { return pullback_.has_value(); }
-    Result<ProgramPullback, std::string> takePullback();
-    Result<ProgramPullback, std::string> takeNodePullback(const ProgramNode &node);
-    /// The submission of an asynchronous invocation, taken once.
-    Result<ProgramSubmission, std::string> takeSubmission();
-    /// Counts of a graphics node the invocation recorded; None for a node that drew its bound draw command.
-    Option<ProgramGraphicsTelemetry> graphicsTelemetry(usize graphics_node = 0) const;
+    /// Blocks until the call's device work completes and reports a device failure as an error.
+    Result<Unit, std::string> wait();
+    /// The call's point on the device timeline, which `ProgramSchedule::scopeTimings` reads once it was waited for.
+    u64 point() const { return point_; }
 
 private:
     friend class ProgramInvocation;
-    std::optional<ProgramPullback> pullback_;
-    std::vector<std::pair<VernonProgramNodeId, ProgramPullback>> node_pullbacks_;
-    std::vector<Option<ProgramGraphicsTelemetry>> graphics_telemetry_;
-    std::shared_ptr<ProgramGraphState> graph_state_;
-    Option<ProgramSubmission> submission_;
+    ProgramScheduleCall(const ProgramSchedule *schedule, u64 point, std::vector<std::shared_ptr<const void>> retained);
+
+    const ProgramSchedule *schedule_{};
+    u64 point_{};
+    std::vector<std::shared_ptr<const void>> retained_;
 };
 
 class ProgramInvocation {
@@ -156,7 +123,12 @@ public:
     /// Replaces the recording's node's draw command with its draws, so that node's draw state must stay unset. The
     /// recording must belong to this invocation's binding set.
     Result<Unit, std::string> bindRecording(std::shared_ptr<ProgramRecording> recording);
-    Result<ProgramInvocationResult, std::string> invoke(const ProgramInvocationOptions &options = {});
+    /// Calls `schedule`, linked from this invocation's Program, with its arguments, targets, draws and recordings; a
+    /// recording draws its pass table. The call completes asynchronously.
+    Result<ProgramScheduleCall, std::string> call(ProgramSchedule &schedule);
+    /// Calls the forward graph of `schedule`, linked from this invocation's compute Program, and returns its pullback.
+    /// The call completes asynchronously; the bindings it read must stay unchanged until the pullback is destroyed.
+    Result<ProgramPullback, std::string> call(ProgramVjpSchedule &schedule);
 
 private:
     struct TargetRecord {
@@ -182,15 +154,16 @@ private:
         std::shared_ptr<ProgramRecording> recording;
     };
 
-    Result<std::vector<ProgramBindingSet::InvocationArgument>, std::string> invocationArguments();
+    /// The compute record of a schedule whose ARGUMENT slots sit at `offsets`, by boundary slot, and what it binds.
+    Result<std::vector<u8>, std::string> computeRecord(const std::vector<u8> &record_template,
+                                                       const std::vector<u64> &offsets,
+                                                       std::vector<std::shared_ptr<const void>> &retained);
     Result<GraphicsState *, std::string> graphicsState(usize graphics_node);
 
     const ProgramBindingSet &bindings_;
     std::array<u32, 3> grid_{1, 1, 1};
     std::vector<GraphicsState> graphics_;
 };
-
-bool hasProgramAutodiff(const ProgramExecutable &program);
 
 } // namespace vernon::program
 

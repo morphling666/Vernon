@@ -2,26 +2,19 @@
 #define VERNON_BACKENDS_OPENGL_BOOTSTRAP_H
 
 #include "backends/OpenGL/opengl_impl.h"
-#include "utils/result.hpp"
-#include "utils/types.h"
 
-#include <VernonRHI.h>
-
-#include <string>
+#include <VernonOpenGLContext.h>
 
 namespace vernon::backend::opengl {
 
-struct OpenGLDeviceCreateInfo {
-    void *window{};
-    void *gl_context{};
+struct OpenGLContextHooks {
     void (*make_current)(void *user_data){};
     void *(*get_proc_address)(void *user_data, const char *name){};
-    void *callback_user_data{};
-    /// VernonRhiDeviceFlagBits.
-    u32 flags{};
+    void *user_data{};
 };
 
-Result<VernonRhiDevice, std::string> createRhiDevice(const OpenGLDeviceCreateInfo &info);
+/// The callbacks a HAL OpenGL device drives the current context through, with that context's version.
+VernonOpenGLContextCallbacks openGLContextCallbacks(const OpenGLContextHooks &hooks);
 
 } // namespace vernon::backend::opengl
 

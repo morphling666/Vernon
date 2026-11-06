@@ -59,11 +59,12 @@ def tile_slope(
     normals: vd.Texture["2d", vd.f32],  # noqa: F722
     sampler: vd.Sampler,
     uv: vd.Vector[vd.f32, 2],
+    bias: vd.f32,
 ) -> vd.Vector[vd.f32, 2]:
     """The normal map's surface slope at `uv`, as -gradient of its height:
     slopes sum where normals would not."""
-    n = xyz(vd.texture_sample(normals, sampler, uv)) * 2.0 - vd.Vector(
-        [1.0, 1.0, 1.0]
+    n = xyz(vd.texture_sample_bias(normals, sampler, uv, bias)) * 2.0 - (
+        vd.Vector([1.0, 1.0, 1.0])
     )
     return vd.Vector([n[0], n[1]]) / vd.max(n[2], 0.2)
 
@@ -84,14 +85,19 @@ def water_slope(
     second = fraction(t / FLOW_PERIOD_S + 0.5)
     # Each phase weighs nothing when it jumps back.
     weight = 1.0 - vd.abs(1.0 - 2.0 * first)
+    bias = context.texture_bias
     a = tile_slope(
-        normals, sampler, (point - flow_offset(drift, first)) / RIPPLE_TILE_M
+        normals,
+        sampler,
+        (point - flow_offset(drift, first)) / RIPPLE_TILE_M,
+        bias,
     )
     b = tile_slope(
         normals,
         sampler,
         (point - flow_offset(drift, second)) / RIPPLE_TILE_M
         + vd.Vector([0.5, 0.5]),
+        bias,
     )
     # The fine layer is sampled a quarter turn around, (u, v) = (y, -x), so
     # its slope turns back by (-s_v, s_u).
@@ -100,6 +106,7 @@ def water_slope(
         normals,
         sampler,
         vd.Vector([panned[1], -panned[0]]) / FINE_TILE_M,
+        bias,
     )
     return (a * weight + b * (1.0 - weight)) * RIPPLE_STRENGTH + vd.Vector(
         [-fine[1], fine[0]]
@@ -140,10 +147,15 @@ def water_color(
     uv_b = (point - flow_offset(drift, second)) / tile_size + vd.Vector(
         [0.5, 0.5]
     )
+    bias = context.texture_bias
     shallow = xyz(
-        vd.texture_sample(layers, sampler, vd.Vector([uv_a[0], uv_a[1], 4.0]))
+        vd.texture_sample_bias(
+            layers, sampler, vd.Vector([uv_a[0], uv_a[1], 4.0]), bias
+        )
     ) * weight + xyz(
-        vd.texture_sample(layers, sampler, vd.Vector([uv_b[0], uv_b[1], 4.0]))
+        vd.texture_sample_bias(
+            layers, sampler, vd.Vector([uv_b[0], uv_b[1], 4.0]), bias
+        )
     ) * (1.0 - weight)
     deep = vd.clamp(depth / DEEP_AT_M, 0.0, 1.0)
     deep = deep * deep * (3.0 - 2.0 * deep)

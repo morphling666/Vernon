@@ -84,6 +84,10 @@ struct FramePost {
     f32 saturation{1.0F};
     /// Seconds since the previous frame, which the Auto exposure adapts over; 0 holds the adapted exposure.
     f32 delta_seconds{0.0F};
+    /// In [0, 1]: how much the display sharpens a temporally antialiased scene, which the resolve softens (design.md,
+    /// "Temporal antialiasing"). Without temporal antialiasing it sharpens nothing, since it would sharpen the
+    /// aliasing.
+    f32 sharpness{0.5F};
 };
 
 } // namespace vernon::render

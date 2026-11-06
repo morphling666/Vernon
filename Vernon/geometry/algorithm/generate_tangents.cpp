@@ -1,10 +1,11 @@
 #include "generate_tangents.h"
 
+#include "utils/common.hpp"
 #include <Eigen/Geometry>
 #include <array>
+#include <cstring>
 #include <limits>
-#include <map>
-#include <tuple>
+#include <unordered_map>
 
 namespace vernon::geometry {
 namespace {
@@ -57,6 +58,27 @@ private:
     std::vector<Eigen::Vector3f> along_v_;
 };
 
+/// The point and the bit patterns of the corner's normal and uv0.
+using SlotKey = std::array<u32, 6>;
+
+struct SlotKeyHash {
+    usize operator()(const SlotKey &key) const {
+        usize seed = 0;
+        for (const u32 value : key) {
+            hashCombine(seed, value);
+        }
+        return seed;
+    }
+};
+
+/// Equal floats have equal bits, but for the sign of zero.
+u32 bits(f32 value) {
+    const f32 positive_zero = value + 0.0F;
+    u32 result = 0;
+    std::memcpy(&result, &positive_zero, sizeof(result));
+    return result;
+}
+
 } // namespace
 
 std::vector<AttributeKey> GenerateTangents::reads() const {
@@ -78,19 +100,23 @@ Result<Unit, std::string> GenerateTangents::run(SurfaceMesh &mesh) const {
     const std::vector<Eigen::Vector2f> &uv = uvs.unwrap().get();
     const auto &positions = mesh.positions();
 
-    using SlotKey = std::tuple<u32, f32, f32, f32, f32, f32>;
-    std::map<SlotKey, usize> slot_of;
+    std::unordered_map<SlotKey, usize, SlotKeyHash> slot_of;
+    slot_of.reserve(mesh.cornerCount());
     std::vector<usize> slots(mesh.cornerCount());
     for (const CornerIndex corner : mesh.corners()) {
         const Eigen::Vector3f &n = normal[corner.value];
         const Eigen::Vector2f &t = uv[corner.value];
-        const SlotKey key{mesh.cornerPoint(corner).value, n.x(), n.y(), n.z(), t.x(), t.y()};
+        const SlotKey key{
+            mesh.cornerPoint(corner).value, bits(n.x()), bits(n.y()), bits(n.z()), bits(t.x()), bits(t.y())};
         slots[corner.value] = slot_of.emplace(key, slot_of.size()).first->second;
     }
 
     TangentAccumulator accumulator(slot_of.size());
+    std::vector<std::array<CornerIndex, 3>> triangles;
     for (const FaceIndex face : mesh.faces()) {
-        for (const std::array<CornerIndex, 3> &corners : mesh.faceTriangles(face)) {
+        triangles.clear();
+        mesh.appendFaceTriangles(face, triangles);
+        for (const std::array<CornerIndex, 3> &corners : triangles) {
             std::array<usize, 3> triangle_slots{};
             std::array<Eigen::Vector3f, 3> triangle_positions;
             std::array<Eigen::Vector2f, 3> triangle_uvs;

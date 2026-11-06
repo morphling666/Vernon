@@ -285,7 +285,17 @@ std::vector<world::Entity> DressedTiles::siteEntities(const Key &key) const {
 f64 DressedTiles::surfaceHeight(f64 ground, f64 east, f64 north, f64 below) const {
     f64 best = ground;
     const Eigen::Matrix3d local_from_surface = basis_.transpose();
+    // The query is the vertical line through (east, north), in the surface's coordinates.
+    const Eigen::Vector3d foot = origin_ + (basis_ * Eigen::Vector3d(east, north, 0.0));
+    const Eigen::Vector3d up = basis_.col(2);
     for (const auto &[key, entry] : tiles_) {
+        if (!entry.deck_bound.valid()) {
+            continue;
+        }
+        const Eigen::Vector3d offset = entry.deck_bound.center() - foot;
+        if ((offset - (up * up.dot(offset))).norm() > entry.deck_bound.radius()) {
+            continue;
+        }
         for (const pcg::RoadDeckTriangle &triangle : entry.decks) {
             std::array<Eigen::Vector3d, 3> at;
             for (usize k = 0; k < 3; ++k) {
@@ -363,6 +373,7 @@ Result<Unit, std::string> DressedTiles::buildTile(TileEntry &entry, u32 chart, c
         }
         entry.sites.clear();
         entry.decks.clear();
+        entry.deck_bound = {};
         // The new heights and weights grow other grass; the next ground cover update respawns it.
         destroyCover(entry);
     }
@@ -380,7 +391,7 @@ void DressedTiles::spawnSites(TileEntry &entry, u32 chart, const utils::QuadNode
     const f64 span = static_cast<f64>(1ULL << (finest_lod - index.lod));
     const f64 start_u = index.u_idx * span;
     const f64 start_v = index.v_idx * span;
-    ModuleInstances modules;
+    std::vector<BuildingSite> buildings;
     std::vector<const std::string *> roads;
     for (const auto &[cell, metas] : tile.meshes) {
         const f32 height = sampleTileHeight(tile.height_map, (cell.first + 0.5 - start_u) / span,
@@ -391,7 +402,7 @@ void DressedTiles::spawnSites(TileEntry &entry, u32 chart, const utils::QuadNode
         for (usize i = 0; i < metas.size(); ++i) {
             const MeshMetaData &meta = metas[i];
             if (meta.payload.archetype == pcg::building_archetype) {
-                spawnBuilding(entry, cell, meta, foot, height, modules);
+                buildings.push_back(buildingSite(cell, meta, foot, height));
                 continue;
             }
             if (meta.payload.archetype == pcg::road_archetype) {
@@ -418,6 +429,11 @@ void DressedTiles::spawnSites(TileEntry &entry, u32 chart, const utils::QuadNode
             vernon::spawn(*world_, *site->prefab, site->resources, entity).expect("a loaded site asset spawns");
             entry.sites.push_back(entity);
         }
+    }
+    growBuildings(buildings);
+    ModuleInstances modules;
+    for (const BuildingSite &site : buildings) {
+        spawnBuilding(entry, site, modules);
     }
     spawnModules(entry, modules);
     spawnRoads(entry, chart, index, tile, roads);
@@ -454,6 +470,11 @@ void DressedTiles::spawnRoads(TileEntry &entry, u32 chart, const utils::QuadNode
         }
     }
     entry.decks = builder.decks();
+    for (const pcg::RoadDeckTriangle &triangle : entry.decks) {
+        for (const Eigen::Vector3d &corner : triangle) {
+            entry.deck_bound.Union(corner);
+        }
+    }
     spawnRailings(entry, builder.railings());
     auto mesh = std::move(builder).finish();
     if (!mesh) {
@@ -577,22 +598,28 @@ void DressedTiles::spawnModules(TileEntry &entry, const ModuleInstances &modules
     }
 }
 
-void DressedTiles::spawnBuilding(TileEntry &entry, const std::pair<u32, u32> &cell, const MeshMetaData &meta,
-                                 const Eigen::Vector3d &foot, f32 height, ModuleInstances &modules) {
+DressedTiles::BuildingSite DressedTiles::buildingSite(const std::pair<u32, u32> &cell, const MeshMetaData &meta,
+                                                      const Eigen::Vector3d &foot, f32 height) const {
     const Eigen::Vector3d up = surface_->up(foot);
     const Eigen::Matrix3d enu = surface_->axes(foot);
     const f64 yaw = meta.yaw;
     const Eigen::Vector3d heading = (std::cos(yaw) * enu.col(0)) + (std::sin(yaw) * enu.col(1));
-    Eigen::Matrix3d axes;
-    axes << up.cross(heading), up, heading;
-    const Eigen::Vector3d site = surface_->lift(foot, height);
-    const std::string key = utils::format("{} {} ", cell.first, cell.second) + meta.payload.data;
-    const BuildingRecord *record = building(meta.payload.data, site, axes, height, key);
-    if (record == nullptr) {
+    BuildingSite site{&meta, height, Eigen::Matrix3d(), surface_->lift(foot, height),
+                      utils::format("{} {} ", cell.first, cell.second) + meta.payload.data};
+    site.axes << up.cross(heading), up, heading;
+    return site;
+}
+
+void DressedTiles::spawnBuilding(TileEntry &entry, const BuildingSite &site, ModuleInstances &modules) {
+    const auto found = buildings_.find(site.key);
+    if (found == buildings_.end() || !found->second) {
         return;
     }
+    const BuildingRecord *record = &*found->second;
+    const MeshMetaData &meta = *site.meta;
     const auto tile_from_site =
-        Rigid::from(utils::Rotation<f64, 3>::from(axes).expect("a site's axes are orthonormal"), site - entry.origin)
+        Rigid::from(utils::Rotation<f64, 3>::from(site.axes).expect("a site's axes are orthonormal"),
+                    site.site - entry.origin)
             .expect("a site's pose is finite");
     for (const pcg::BuildingPart &part : record->parts) {
         const auto site_from_module =
@@ -615,65 +642,97 @@ void DressedTiles::spawnBuilding(TileEntry &entry, const std::pair<u32, u32> &ce
     entry.sites.push_back(entity);
 }
 
-const DressedTiles::BuildingRecord *DressedTiles::building(const std::string &payload, const Eigen::Vector3d &site,
-                                                           const Eigen::Matrix3d &axes, f32 site_height,
-                                                           const std::string &key) {
-    const auto [found, inserted] = buildings_.try_emplace(key);
-    if (!inserted) {
-        return found->second ? &*found->second : nullptr;
-    }
-    auto decoded = pcg::decodeBuilding(payload);
-    if (!decoded) {
-        VLogging.getLogger("Terrain").VError("cannot decode a building: {}", decoded.unwrap_err());
-        return nullptr;
-    }
-    pcg::BuildingShape shape = std::move(decoded).unwrap();
-    // The ground under the corners, the edges' midpoints and the middle, against the height the site stands at.
-    // Ring x runs along the heading and y to its left: the axes' third and first columns.
-    f64 low = std::numeric_limits<f64>::infinity();
-    f64 high = -low;
-    const auto sample = [&](const Eigen::Vector2d &p) {
-        const Eigen::Vector3d at = site + (axes.col(2) * p.x()) + (axes.col(0) * p.y());
-        const f64 ground = source_->groundHeight(at) - site_height;
-        low = std::min(low, ground);
-        high = std::max(high, ground);
+void DressedTiles::growBuildings(const std::vector<BuildingSite> &sites) {
+    // Sampling the ground loads leaves into the terrain's cache, which only this thread may touch, so the workers grow
+    // the models and build their geometry between the samples this thread takes.
+    struct Growth {
+        const BuildingSite *site{};
+        pcg::BuildingShape shape;
+        Option<pcg::BuildingModel> model;
+        Option<render::Geometry> geometry;
+        std::string error;
     };
-    sample(Eigen::Vector2d::Zero());
-    for (usize i = 0; i < shape.ring.size(); ++i) {
-        sample(shape.ring[i]);
-        sample(0.5 * (shape.ring[i] + shape.ring[(i + 1) % shape.ring.size()]));
-    }
-    shape.ground_min = low;
-    shape.ground_max = high;
-    auto model = pcg::buildingModel(shape);
-    if (!model) {
-        VLogging.getLogger("Terrain").VError("cannot grow a building: {}", model.unwrap_err());
-        return nullptr;
-    }
-    pcg::BuildingModel grown = std::move(model).unwrap();
-    // Site-frame x is the axes' first column and z their third; a part's height is the second.
-    for (pcg::BuildingPart &part : grown.parts) {
-        if (!part.ground_reach) {
+    std::vector<Growth> growths;
+    for (const BuildingSite &site : sites) {
+        if (!buildings_.try_emplace(site.key).second) {
             continue;
         }
-        f64 ground = std::numeric_limits<f64>::infinity();
-        for (const f64 side : {-1.0, 0.0, 1.0}) {
-            const Eigen::Vector3d p = part.position + (part.axes.col(0) * (side * *part.ground_reach));
-            const Eigen::Vector3d at = site + (axes.col(0) * p.x()) + (axes.col(2) * p.z());
-            ground = std::min(ground, source_->groundHeight(at) - site_height);
+        auto decoded = pcg::decodeBuilding(site.meta->payload.data);
+        if (!decoded) {
+            VLogging.getLogger("Terrain").VError("cannot decode a building: {}", decoded.unwrap_err());
+            continue;
         }
-        part.position.y() += ground;
+        Growth &growth = growths.emplace_back();
+        growth.site = &site;
+        growth.shape = std::move(decoded).unwrap();
+        // The ground under the corners, the edges' midpoints and the middle, against the height the site stands at.
+        // Ring x runs along the heading and y to its left: the axes' third and first columns.
+        f64 low = std::numeric_limits<f64>::infinity();
+        f64 high = -low;
+        const auto sample = [&](const Eigen::Vector2d &p) {
+            const Eigen::Vector3d at = site.site + (site.axes.col(2) * p.x()) + (site.axes.col(0) * p.y());
+            const f64 ground = source_->groundHeight(at) - site.height;
+            low = std::min(low, ground);
+            high = std::max(high, ground);
+        };
+        const std::vector<Eigen::Vector2d> &ring = growth.shape.ring;
+        sample(Eigen::Vector2d::Zero());
+        for (usize i = 0; i < ring.size(); ++i) {
+            sample(ring[i]);
+            sample(0.5 * (ring[i] + ring[(i + 1) % ring.size()]));
+        }
+        growth.shape.ground_min = low;
+        growth.shape.ground_max = high;
     }
-    auto geometry = buildGeometry(std::move(grown.mesh));
-    if (!geometry) {
-        VLogging.getLogger("Terrain").VError("cannot build a building's geometry: {}", geometry.unwrap_err());
-        return nullptr;
+    utils::parallelFor(growths.begin(), growths.end(), [](Growth &growth) {
+        auto model = pcg::buildingModel(growth.shape);
+        if (!model) {
+            growth.error = "cannot grow a building: " + model.unwrap_err();
+            return;
+        }
+        growth.model = std::move(model).unwrap();
+    });
+    for (Growth &growth : growths) {
+        if (!growth.model) {
+            continue;
+        }
+        const BuildingSite &site = *growth.site;
+        // Site-frame x is the axes' first column and z their third; a part's height is the second.
+        for (pcg::BuildingPart &part : growth.model->parts) {
+            if (!part.ground_reach) {
+                continue;
+            }
+            f64 ground = std::numeric_limits<f64>::infinity();
+            for (const f64 side : {-1.0, 0.0, 1.0}) {
+                const Eigen::Vector3d p = part.position + (part.axes.col(0) * (side * *part.ground_reach));
+                const Eigen::Vector3d at = site.site + (site.axes.col(0) * p.x()) + (site.axes.col(2) * p.z());
+                ground = std::min(ground, source_->groundHeight(at) - site.height);
+            }
+            part.position.y() += ground;
+        }
     }
-    found->second = BuildingRecord{Mesh::spawn(*world_, "building", root_, std::move(geometry).unwrap())
-                                       .expect("the terrain root is alive")
-                                       .entity(),
-                                   std::move(grown.parts)};
-    return &*found->second;
+    utils::parallelFor(growths.begin(), growths.end(), [](Growth &growth) {
+        if (!growth.model) {
+            return;
+        }
+        auto geometry = buildGeometry(std::move(growth.model->mesh));
+        if (!geometry) {
+            growth.error = "cannot build a building's geometry: " + geometry.unwrap_err();
+            return;
+        }
+        growth.geometry = std::move(geometry).unwrap();
+    });
+    for (Growth &growth : growths) {
+        if (!growth.geometry) {
+            VLogging.getLogger("Terrain").VError("{}", growth.error);
+            continue;
+        }
+        buildings_.at(growth.site->key) =
+            BuildingRecord{Mesh::spawn(*world_, "building", root_, std::move(*growth.geometry))
+                               .expect("the terrain root is alive")
+                               .entity(),
+                           std::move(growth.model->parts)};
+    }
 }
 
 const std::array<world::Entity, pcg::building_slot_count> &DressedTiles::buildingMaterials() {
