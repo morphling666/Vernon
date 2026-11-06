@@ -23,6 +23,8 @@ struct FrameGraph::State {
     Antialiasing antialiasing{Antialiasing::None};
     /// Frames rendered so far, which pick the jitter.
     u64 rendered{};
+    /// The camera of the last frame rendered.
+    Option<PreviousFrameView> previous;
     FrameTargets targets;
     std::shared_ptr<ScenePasses> scene;
     // The built-in features, then the extensions, in setup order.
@@ -62,6 +64,7 @@ struct FrameGraph::State {
         targets.hdr_color = frameTexture("hdr_color", TextureFormat::RGBA16Float);
         targets.scene_depth = frameTexture("scene_depth", TextureFormat::D32Float);
         targets.object_ids = frameTexture("object_ids", TextureFormat::R32UInt);
+        targets.object_motion = frameTexture("object_motion", TextureFormat::RG16Float);
         targets.display = builder.importTexture("display", TextureDimension::Texture2D, TextureFormat::RGBA8UNorm);
         for (const std::shared_ptr<FrameFeature> &feature : features) {
             auto declared = feature->setup(builder, targets);
@@ -94,13 +97,15 @@ struct FrameGraph::State {
             jittered.jitter = PostPasses::jitter(rendered++, graph->extent());
             jittered.texture_bias = PostPasses::texture_bias;
         }
-        const FrameInputs inputs{jittered, lighting, post, radiance.unwrap()};
+        const PreviousFrameView current{view.viewProjection(), view.position};
+        const FrameInputs inputs{jittered, previous ? *previous : current, lighting, post, radiance.unwrap()};
         for (const std::shared_ptr<FrameFeature> &feature : features) {
             auto prepared = feature->prepare(*graph, inputs);
             if (!prepared) {
                 return prepared;
             }
         }
+        previous = current;
         auto provided = graph->provide(targets.display, display);
         if (!provided) {
             return provided;
@@ -205,6 +210,8 @@ Result<Unit, std::string> FrameGraph::validate() const { return state_->validate
 const Texture2D &FrameGraph::hdrColor() const { return state_->graph->texture2D(state_->targets.hdr_color); }
 
 const Texture2D &FrameGraph::objectIds() const { return state_->graph->texture2D(state_->targets.object_ids); }
+
+const Texture2D &FrameGraph::objectMotion() const { return state_->graph->texture2D(state_->targets.object_motion); }
 
 const Texture2D &FrameGraph::sceneDepth() const { return state_->graph->texture2D(state_->targets.scene_depth); }
 

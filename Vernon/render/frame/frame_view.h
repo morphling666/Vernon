@@ -47,6 +47,12 @@ struct FrameView {
     }
 };
 
+/// The unjittered camera of the frame before, which the frame measures motion from.
+struct PreviousFrameView {
+    Eigen::Matrix4f view_projection{Eigen::Matrix4f::Identity()};
+    Eigen::Vector3d position{Eigen::Vector3d::Zero()};
+};
+
 /// The projection of a camera looking down its -z with `vertical_fov` radians between `z_near` and `z_far`, for an
 /// image `aspect` times as wide as it is high. View depth maps to normalized device depth 0 at the near plane and 1 at
 /// the far one, the depth range VernonDSL clips to on every backend.

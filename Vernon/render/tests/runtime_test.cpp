@@ -56,6 +56,7 @@ TEST(TextureHalMappingTest, CoversEveryHalImageTypeFormatAndUsage) {
         TextureFormat::R32Float,       TextureFormat::RGBA32Float,    TextureFormat::D32Float,
         TextureFormat::RGB8UNorm,      TextureFormat::RG32Float,      TextureFormat::RGB32Float,
         TextureFormat::R11G11B10Float, TextureFormat::D32FloatS8UInt, TextureFormat::R32UInt,
+        TextureFormat::RG16Float,
     };
     for (TextureFormat format : formats) {
         EXPECT_TRUE(textureHalFormat(format));

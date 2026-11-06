@@ -1312,10 +1312,28 @@ graphs, and viewports whose tests compare images exactly, leave it off.
   Measured from the center, a still camera's history would move by each
   frame's jitter and be resampled at a new offset every frame. That blurred
   a still edge to about twice the width of the jittered average.
-  Nothing writes per-object motion vectors yet. A moving or animated surface
-  (the walker, wind) is therefore reprojected as if static, and only the
-  clipping below keeps its history from ghosting. A velocity target in the
-  opaque passes is the next step if that ghosting shows.
+- **Object motion:** the forward pass writes `FrameTargets::object_motion`
+  (RG16Float, location 2). It holds only the motion that depth reprojection by
+  the camera leaves out: the previous frame's projection of the surface where
+  it was, minus its projection where it is now, both through the previous
+  view-projection. The resolve adds it at the same nearest texel. Static
+  surfaces write 0, so only moved draws pay for it. The clear is 0, and the
+  translucent and additive passes leave it.
+  Unreal and HDRP default to this split: a camera-only motion from depth and
+  a velocity for what moved.
+  - Rigid movers: instance rows hold the placement of the previous frame
+    (texels 5 to 9) and a moved bit. The bit is set while
+    `RenderProxy::previous_transform` differs from the transform. The vertex
+    shader projects both placements only for moved instances and for kinds
+    that deform; the rest pass zero clips.
+  - Skinned meshes skin the previous position with `previous_bones`, written
+    from `RenderProxy::previous_kind_data`. `RenderScene` settles the previous
+    pose a frame after the last change, as it settles the transform, so a
+    proxy that stops shows no motion.
+  - Changing a proxy's instances, and the wind displacement, move nothing:
+    the displacement is applied to both positions. Wind and other sub-frame
+    animation are left to the history clipping below, as both engines do by
+    default.
 - **History** is sampled with Catmull-Rom in five bilinear taps (Jimenez
   2016, "Filmic SMAA"), because bilinear history blurs a little more every
   frame. It is clipped toward the mean of the current 3x3 neighborhood in

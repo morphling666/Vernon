@@ -395,6 +395,7 @@ def screen_coordinate(clip: vd.Vector[vd.f32, 4]) -> vd.Vector[vd.f32, 2]:
 def reprojection(
     temporal: TemporalConstants,
     scene_depth: vd.Texture["2d", vd.f32],  # noqa: F722
+    object_motion: vd.Texture["2d", vd.f32],  # noqa: F722
     texel: vd.Vector[vd.i32, 2],
     size: vd.Vector[vd.u32, 2],
     extent: vd.Vector[vd.f32, 2],
@@ -427,9 +428,11 @@ def reprojection(
         vd.Vector([position + xyz(temporal.camera_motion), 1.0]),
     )
     in_front = 1.0 if clip[3] > 0.0 else 0.0
-    return vd.Vector(
-        [screen_coordinate(clip) - screen_coordinate(current), in_front]
-    )
+    # The forward pass writes what moved surfaces add to the camera's motion
+    # (contexts.py's SurfaceTargets.object_motion).
+    moved = vd.texture_load(object_motion, nearest)
+    camera = screen_coordinate(clip) - screen_coordinate(current)
+    return vd.Vector([camera + vd.Vector([moved[0], moved[1]]), in_front])
 
 
 @vd.func
@@ -502,6 +505,7 @@ def temporal_fragment(
     temporal: Annotated[TemporalConstants, vd.uniform()],
     scene_color: vd.Texture["2d", vd.f32],  # noqa: F722
     scene_depth: vd.Texture["2d", vd.f32],  # noqa: F722
+    object_motion: vd.Texture["2d", vd.f32],  # noqa: F722
     history: vd.Texture["2d", vd.f32],  # noqa: F722
     linear: vd.Sampler,
     exposure: vd.Texture["2d", vd.f32],  # noqa: F722
@@ -525,7 +529,9 @@ def temporal_fragment(
         vd.sqrt(vd.max(second / 9.0 - mean * mean, 0.0))
         * TEMPORAL_VARIANCE_GAMMA
     )
-    motion = reprojection(temporal, scene_depth, texel, size, extent)
+    motion = reprojection(
+        temporal, scene_depth, object_motion, texel, size, extent
+    )
     previous = texel_coordinate(texel, extent) + motion.xy
     sampled = catmull_rom(history, linear, previous, extent)
     # The history is zero, which no resolve writes, until the first resolve

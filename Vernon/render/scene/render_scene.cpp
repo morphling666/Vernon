@@ -141,6 +141,7 @@ Result<RenderProxyHandle, std::string> RenderScene::add(const RenderProxyDesc &d
     proxy.geometry = desc.geometry;
     proxy.sections = sections.unwrap();
     proxy.kind_data = desc.kind_data;
+    proxy.previous_kind_data = desc.kind_data;
     proxy.local_bounds = desc.local_bounds;
     proxy.transform = desc.transform;
     proxy.previous_transform = desc.transform;
@@ -297,6 +298,12 @@ Result<Unit, std::string> RenderScene::setKindData(RenderProxyHandle handle,
         return Err(std::move(found).unwrap_err());
     }
     RenderProxy &proxy = found.unwrap().get();
+    const ProxyDirty dirty = slots_[handle.index].dirty;
+    if (hasDirty(dirty, ProxyDirty::Added)) {
+        proxy.previous_kind_data = kind_data;
+    } else if (!hasDirty(dirty, ProxyDirty::KindData)) {
+        proxy.previous_kind_data = proxy.kind_data;
+    }
     proxy.kind_data = std::move(kind_data);
     proxy.local_bounds = local_bounds;
     proxy.world_bounds = computeWorldBounds(local_bounds, proxy.transform, proxy.instances);
@@ -384,12 +391,19 @@ Option<MaterialInstanceHandle> RenderScene::sectionMaterial(RenderProxyHandle ha
 RenderSceneDelta RenderScene::consumeDelta() {
     // Settling must run before the dirty list is drained: it adds Transform updates for proxies that stopped moving.
     for (RenderProxyHandle handle : settling_) {
-        if (!contains(handle) || hasDirty(slots_[handle.index].dirty, ProxyDirty::Transform)) {
+        if (!contains(handle)) {
             continue;
         }
         RenderProxy &proxy = proxies_[slots_[handle.index].dense];
-        proxy.previous_transform = proxy.transform;
-        markDirty(handle.index, ProxyDirty::Transform);
+        const ProxyDirty dirty = slots_[handle.index].dirty;
+        if (!hasDirty(dirty, ProxyDirty::Transform) && proxy.previous_transform != proxy.transform) {
+            proxy.previous_transform = proxy.transform;
+            markDirty(handle.index, ProxyDirty::Transform);
+        }
+        if (!hasDirty(dirty, ProxyDirty::KindData) && proxy.previous_kind_data != proxy.kind_data) {
+            proxy.previous_kind_data = proxy.kind_data;
+            markDirty(handle.index, ProxyDirty::KindData);
+        }
     }
     settling_.clear();
 
@@ -401,7 +415,8 @@ RenderSceneDelta RenderScene::consumeDelta() {
         Slot &slot = slots_[slot_index];
         const RenderProxy &proxy = proxies_[slot.dense];
         delta.updated.push_back({proxy.handle, slot.dirty});
-        if (hasDirty(slot.dirty, ProxyDirty::Transform) && proxy.previous_transform != proxy.transform) {
+        if ((hasDirty(slot.dirty, ProxyDirty::Transform) && proxy.previous_transform != proxy.transform) ||
+            (hasDirty(slot.dirty, ProxyDirty::KindData) && proxy.previous_kind_data != proxy.kind_data)) {
             settling_.push_back(proxy.handle);
         }
         slot.dirty = ProxyDirty::None;
@@ -511,9 +526,10 @@ Result<Unit, std::string> RenderScene::validate() const {
             slots_[proxy.handle.index].generation != proxy.handle.generation) {
             return Err("Render proxy handle does not round-trip through its slot");
         }
-        for (auto valid : {validateKindData(proxy.kind_data), validateBounds(proxy.local_bounds),
-                           validateTransform(proxy.transform), validateTransform(proxy.previous_transform),
-                           validateInstances(proxy.instances), validateFlags(proxy.flags)}) {
+        for (auto valid : {validateKindData(proxy.kind_data), validateKindData(proxy.previous_kind_data),
+                           validateBounds(proxy.local_bounds), validateTransform(proxy.transform),
+                           validateTransform(proxy.previous_transform), validateInstances(proxy.instances),
+                           validateFlags(proxy.flags)}) {
             if (!valid) {
                 return valid;
             }
@@ -543,8 +559,9 @@ Result<Unit, std::string> RenderScene::validate() const {
         }
         held_picks += proxy.pick_ids.size();
         const ProxyDirty dirty = slots_[proxy.handle.index].dirty;
-        if (hasDirty(dirty, ProxyDirty::Added) && proxy.previous_transform != proxy.transform) {
-            return Err("Unpublished render proxy has a previous transform");
+        if (hasDirty(dirty, ProxyDirty::Added) &&
+            (proxy.previous_transform != proxy.transform || proxy.previous_kind_data != proxy.kind_data)) {
+            return Err("Unpublished render proxy has a previous transform or kind data");
         }
         spans.push_back(proxy.sections);
     }

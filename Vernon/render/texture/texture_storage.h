@@ -40,6 +40,7 @@ enum class TextureFormat : u8 {
     R11G11B10Float,
     D32FloatS8UInt,
     R32UInt,
+    RG16Float,
     Count,
 };
 enum class TextureDataFormat : u8 { R, RG, RGB, BGR, RGBA, BGRA, Depth, DepthStencil, Stencil, Count };
@@ -156,6 +157,8 @@ constexpr Option<VernonTextureFormat> textureHalFormat(TextureFormat format) {
         return VERNON_TEXTURE_D32_FLOAT_S8_UINT;
     case TextureFormat::R32UInt:
         return VERNON_TEXTURE_R32_UINT;
+    case TextureFormat::RG16Float:
+        return VERNON_TEXTURE_RG16_FLOAT;
     case TextureFormat::Count:
         break;
     }

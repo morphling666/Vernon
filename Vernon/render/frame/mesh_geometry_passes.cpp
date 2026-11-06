@@ -490,14 +490,24 @@ Result<Unit, std::string> writeBones(Texture2D &bones, const SkinPose &pose) {
     return Ok(unit);
 }
 
-/// The bones and geometry set of one skinned proxy, current while its pose and its row's buffers are the ones held
-/// here. Holding both keeps their addresses from being reused while they are compared.
+/// The bones and geometry set of one skinned proxy, current while its pose, its previous frame's pose and its row's
+/// buffers are the ones held here. Holding them keeps their addresses from being reused while they are compared.
 struct PoseMirror {
     std::shared_ptr<const GeometryKindData> kind_data;
+    std::shared_ptr<const GeometryKindData> previous_kind_data;
     std::shared_ptr<const SkinnedBuffers> buffers;
     Texture2D bones;
+    /// geometry.py's `SkinnedMesh.previous_bones`, which the motion of the skinned surface is measured from.
+    Texture2D previous_bones;
     SealedSet set;
 };
+
+/// The pose the proxy had at the previous frame; its current one when the previous pose had other joints, which then
+/// shows no skinned motion.
+const SkinPose *previousPose(const RenderProxy &proxy, const SkinPose &pose) {
+    const auto *previous = dynamic_cast<const SkinPose *>(proxy.previous_kind_data.get());
+    return previous != nullptr && previous->jointCount() == pose.jointCount() ? previous : &pose;
+}
 
 class SkinnedMeshState final : public GeometryKindState {
 public:
@@ -515,9 +525,9 @@ public:
             if (!entry) {
                 continue;
             }
-            if (entry->kind_data == nullptr || entry->buffers == nullptr || !entry->bones.valid() ||
-                entry->set == nullptr) {
-                return Err(std::string("pose mirror row has no pose, buffers, bones or geometry set"));
+            if (entry->kind_data == nullptr || entry->previous_kind_data == nullptr || entry->buffers == nullptr ||
+                !entry->bones.valid() || !entry->previous_bones.valid() || entry->set == nullptr) {
+                return Err(std::string("pose mirror row has no pose, previous pose, buffers, bones or geometry set"));
             }
             geometry_sets.insert(entry->set.get());
         }
@@ -532,20 +542,28 @@ public:
             poses_.resize(proxy.handle.index + 1);
         }
         Option<PoseMirror> &entry = poses_[proxy.handle.index];
-        if (entry && entry->buffers == buffers && entry->kind_data != proxy.kind_data) {
+        const auto *pose = dynamic_cast<const SkinPose *>(proxy.kind_data.get());
+        if (entry && pose != nullptr && entry->buffers == buffers &&
+            (entry->kind_data != proxy.kind_data || entry->previous_kind_data != proxy.previous_kind_data) &&
+            pose->jointCount() == entry->bones.descriptor().size[1]) {
             // A pose of as many joints writes into the bones the set binds, so the set, and the batches and recordings
             // naming it, survive an animation. The upload is in queue order: frames in flight still read the old pose.
-            const auto *pose = dynamic_cast<const SkinPose *>(proxy.kind_data.get());
-            if (pose != nullptr && pose->jointCount() == entry->bones.descriptor().size[1]) {
+            if (entry->kind_data != proxy.kind_data) {
                 auto written = writeBones(entry->bones, *pose);
                 if (!written) {
                     return Err(std::move(written).unwrap_err());
                 }
-                entry->kind_data = proxy.kind_data;
                 context.countKindDataUpload();
             }
+            auto written = writeBones(entry->previous_bones, *previousPose(proxy, *pose));
+            if (!written) {
+                return Err(std::move(written).unwrap_err());
+            }
+            entry->kind_data = proxy.kind_data;
+            entry->previous_kind_data = proxy.previous_kind_data;
         }
-        if (!entry || entry->kind_data != proxy.kind_data || entry->buffers != buffers) {
+        if (!entry || entry->kind_data != proxy.kind_data || entry->previous_kind_data != proxy.previous_kind_data ||
+            entry->buffers != buffers) {
             auto mirrored = mirrorPose(proxy, buffers, context);
             if (!mirrored) {
                 return Err(std::move(mirrored).unwrap_err());
@@ -574,10 +592,19 @@ private:
         if (!bones) {
             return Err(std::move(bones).unwrap_err());
         }
-        PoseMirror mirror{proxy.kind_data, buffers, std::move(bones).unwrap(), nullptr};
+        auto previous_bones = boneTexture(*previousPose(proxy, *pose));
+        if (!previous_bones) {
+            return Err(std::move(previous_bones).unwrap_err());
+        }
+        PoseMirror mirror{proxy.kind_data,           proxy.previous_kind_data,           buffers,
+                          std::move(bones).unwrap(), std::move(previous_bones).unwrap(), nullptr};
         auto image = programImageBinding(mirror.bones);
         if (!image) {
             return Err(std::move(image).unwrap_err());
+        }
+        auto previous_image = programImageBinding(mirror.previous_bones);
+        if (!previous_image) {
+            return Err(std::move(previous_image).unwrap_err());
         }
         const u64 corners = buffers->mesh.corners;
         program::ProgramBindingSet set(pipeline.unwrap()->program);
@@ -587,7 +614,8 @@ private:
         }
         for (auto skin_bound : {set.bind("geometry.joints", table(buffers->joints, VERNON_DATA_I32, {corners, 4})),
                                 set.bind("geometry.weights", table(buffers->weights, VERNON_DATA_F32, {corners, 4})),
-                                set.bind("geometry.bones", image.unwrap())}) {
+                                set.bind("geometry.bones", image.unwrap()),
+                                set.bind("geometry.previous_bones", previous_image.unwrap())}) {
             if (!skin_bound) {
                 return Err(std::move(skin_bound).unwrap_err());
             }

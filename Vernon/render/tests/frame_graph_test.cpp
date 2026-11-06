@@ -248,6 +248,8 @@ protected:
         createTexture(hdr_color_, TextureFormat::RGBA16Float, TextureUsage::ColorAttachment | TextureUsage::Sampled);
         createTexture(object_ids_, TextureFormat::R32UInt,
                       TextureUsage::ColorAttachment | TextureUsage::TransferSource);
+        createTexture(object_motion_, TextureFormat::RG16Float,
+                      TextureUsage::ColorAttachment | TextureUsage::TransferSource);
         createTexture(scene_depth_, TextureFormat::D32Float, TextureUsage::DepthStencilAttachment);
         createTexture(shadow_map_, TextureFormat::D32Float,
                       TextureUsage::DepthStencilAttachment | TextureUsage::Sampled);
@@ -318,11 +320,14 @@ protected:
     /// Binds one instance: a row of the fixture's instance table, scaled in x and y and pushed back to the depth.
     void bindObject(program::ProgramBindingSet &bindings, const std::string &prefix, const Object &object) {
         const u32 row = instances_.allocate();
-        std::array<f32, 20> floats{};
-        floats[2] = object.depth;
-        floats[8] = object.scale;
-        floats[13] = object.scale;
-        floats[18] = 1.0F;
+        // The same placement now and at the previous frame.
+        std::array<f32, 40> floats{};
+        for (usize previous : {0, 20}) {
+            floats[previous + 2] = object.depth;
+            floats[previous + 8] = object.scale;
+            floats[previous + 13] = object.scale;
+            floats[previous + 18] = 1.0F;
+        }
         const std::array<u32, 2> uints{object.id, 0};
         instances_.write(row, floats.data(), uints.data());
         ASSERT_TRUE(instances_.flush());
@@ -369,13 +374,15 @@ protected:
 
     static void bindView(program::ProgramBindingSet &bindings, const program::ProgramExecutable &program,
                          const std::string &prefix) {
-        const auto view =
-            packStruct(*program.findParameter("view"), {{"view_projection", {identity.begin(), identity.end()}},
-                                                        {"camera_high", {0.0F, 0.0F, 0.0F, 0.0F}},
-                                                        {"camera_low", {0.0F, 0.0F, 0.0F, 0.0F}},
-                                                        {"time", {0.0F, 0.0F, 0.0F, 0.0F}},
-                                                        {"camera_wrapped", {0.0F, 0.0F, 0.0F, 0.0F}},
-                                                        {"texture_bias", {0.0F}}});
+        const auto view = packStruct(*program.findParameter("view"),
+                                     {{"view_projection", {identity.begin(), identity.end()}},
+                                      {"camera_high", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                      {"camera_low", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                      {"time", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                      {"camera_wrapped", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                      {"previous_view_projection", {identity.begin(), identity.end()}},
+                                      {"camera_motion", {0.0F, 0.0F, 0.0F, 0.0F}},
+                                      {"texture_bias", {0.0F}}});
         EXPECT_TRUE(bindings.bindValue(prefix + "view", view.data(), view.size()));
     }
 
@@ -427,7 +434,7 @@ protected:
     std::shared_ptr<program::ProgramExecutable> forward_program_;
     std::shared_ptr<program::ProgramExecutable> display_program_;
     material::AssetMaterialResourceResolver resources_{backend::Runtime::halDevice()};
-    InstanceTable instances_{5, 2};
+    InstanceTable instances_{10, 2};
     std::shared_ptr<DeviceBuffer> positions_;
     std::shared_ptr<DeviceBuffer> normals_;
     std::shared_ptr<DeviceBuffer> tangents_;
@@ -436,6 +443,7 @@ protected:
     std::shared_ptr<DeviceBuffer> indices_;
     Texture2D hdr_color_;
     Texture2D object_ids_;
+    Texture2D object_motion_;
     Texture2D scene_depth_;
     Texture2D shadow_map_;
     Texture2D display_;
@@ -564,6 +572,14 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
     id_target.clear_color.u32[0] = 0;
     id_target.retained_resource = std::make_shared<Texture2D>(object_ids_);
     ASSERT_TRUE(invocation.target(std::move(id_target), forward_node));
+    program::ProgramColorTargetBinding motion_target;
+    motion_target.location = 2;
+    motion_target.view = view(object_motion_);
+    motion_target.extent = {extent, extent};
+    motion_target.load_operation = program::ProgramAttachmentLoadOperation::Clear;
+    motion_target.clear_color = VernonClearColor{{0.0F, 0.0F, 0.0F, 0.0F}};
+    motion_target.retained_resource = std::make_shared<Texture2D>(object_motion_);
+    ASSERT_TRUE(invocation.target(std::move(motion_target), forward_node));
     program::ProgramColorTargetBinding display_target;
     display_target.view = view(display_);
     display_target.extent = {extent, extent};
@@ -806,6 +822,13 @@ protected:
         FrameLighting lighting;
         lighting.ambient = Eigen::Vector3f::Ones();
         return lighting;
+    }
+
+    /// The object motion of the last rendered frame, RG32F with row 0 at the top.
+    cv::Mat objectMotion() const {
+        auto captured = captureFloatTexels(frame_->objectMotion());
+        EXPECT_TRUE(captured) << captured.unwrap_err();
+        return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_32FC2, cv::Scalar::all(0.0));
     }
 
     /// The object IDs of the last rendered frame, indexed like the captured display.
@@ -1894,6 +1917,36 @@ TEST_F(FrameGraphTest, ObjectIdsNameTheNearestSelectableProxy) {
     (void)render();
     ids = objectIds();
     EXPECT_TRUE(std::all_of(ids.begin(), ids.end(), [](u32 id) { return id == 0; }));
+}
+
+TEST_F(FrameGraphTest, ObjectMotionIsWhatMovingProxiesAddToTheCamerasMotion) {
+    addFloor({0.0, 0.0, -20.0}, lit_);
+    const Eigen::Vector3d at{0.0, 0.0, -5.0};
+    const RenderProxyHandle sphere = addSphere(at, unlit_);
+    compile();
+    (void)render();
+    const auto still = [&] { return cv::countNonZero(objectMotion().reshape(1)) == 0; };
+    EXPECT_TRUE(still());
+
+    // The camera's own motion is the temporal resolve's to reproject, so it moves no object.
+    (void)render({0.25, 0.0, 0.0});
+    EXPECT_TRUE(still());
+
+    // 0.5 m right, 4 m from the camera with a 60 degree view, the sphere's front moves 0.108 of the width: its texels
+    // reach back left to where it was, and the floor stays still.
+    ProxyTransform moved = scene_.find(sphere).unwrap().get().transform;
+    moved.translation.x() += 0.5;
+    ASSERT_TRUE(scene_.setTransform(sphere, moved));
+    (void)render({0.25, 0.0, 0.0});
+    const cv::Mat motion = objectMotion();
+    const cv::Vec2f front = motion.at<cv::Vec2f>(size / 2, size / 2 + 4);
+    EXPECT_NEAR(front[0], -0.108F, 0.01F);
+    EXPECT_NEAR(front[1], 0.0F, 1e-3F);
+    EXPECT_EQ(motion.at<cv::Vec2f>(2, 2), cv::Vec2f(0.0F, 0.0F));
+
+    // The frame after it stops, nothing moves.
+    (void)render({0.25, 0.0, 0.0});
+    EXPECT_TRUE(still());
 }
 
 TEST_F(FrameGraphTest, ProxiesOfOneGeometryAndMaterialDrawAsOneBatch) {

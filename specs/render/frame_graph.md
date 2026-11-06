@@ -46,9 +46,9 @@ shadow   recorded pass   depth: clear 1.0, store        pipelines: {shadow, mask
 depth    recorded pass   depth: clear 1.0, store        pipelines: {depth, masked_depth} x surface x geometry kind
         |  scene_depth image
 forward  recorded pass   depth: load, EQUAL, no write   pipelines: forward x surface x geometry kind
-        |  hdr_color, object_ids images (color: clear, store)
+        |  hdr_color, object_ids, object_motion images (color: clear, store)
 translucent recorded pass  depth: load, LESS_EQUAL, no write   pipelines: {translucent, additive} x surface x geometry kind
-        |  hdr_color (color: load, blend, store), object_ids (load, write mask 0)
+        |  hdr_color (color: load, blend, store), object_ids, object_motion (load, write mask 0)
 display  graphics        samples hdr_color -> display target
 ``
 
@@ -434,7 +434,7 @@ the editor and applications add passes without editing the frame.
   then `FrameSettings::extensions`, and keeps the public API of the earlier
   slices. A feature instance belongs to one frame.
 - Features share only `FrameTargets`: `hdr_color`, `scene_depth`,
-  `object_ids` and the imported display target. The textures a feature
+  `object_ids`, `object_motion` and the imported display target. The textures a feature
   declares itself are its own.
 - Tiers (architecture.md section 8.3): `FrameSettings::tier` forces one; none
   runs the high tier when the device reports compute and storage buffers,

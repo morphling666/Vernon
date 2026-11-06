@@ -114,6 +114,8 @@ struct RenderProxy {
     GeometryHandle geometry;
     SectionSpan sections;
     std::shared_ptr<const GeometryKindData> kind_data;
+    // The kind data at the last consumeDelta() boundary.
+    std::shared_ptr<const GeometryKindData> previous_kind_data;
     geometry::AxisAlignedBound3f local_bounds;
     ProxyTransform transform;
     // The transform at the last consumeDelta() boundary.
@@ -213,7 +215,7 @@ private:
     u32 free_head_{npos};
     std::vector<u32> dirty_slots_;
     std::vector<u32> removed_slots_;
-    // Proxies whose last published transform differs from their previous transform.
+    // Proxies whose last published transform or kind data differs from their previous one.
     std::vector<RenderProxyHandle> settling_;
     std::vector<MaterialInstanceHandle> section_materials_;
     usize dead_sections_{};

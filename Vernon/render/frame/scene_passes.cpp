@@ -94,9 +94,10 @@ std::string rasterBundle(const material::Material &material, ScenePass pass) {
     return material::materialProgramId(context, material.surface()).string();
 }
 
-// contexts.py's `Instances`: origin high, origin low and the rows of rotation-scale; the object ID and whether the
-// instance receives shadows.
-constexpr u32 instance_float_texels = 5;
+// contexts.py's `Instances`: origin high, origin low and the rows of rotation-scale, now and at the previous frame;
+// the object ID, and whether the instance receives shadows and moved since the previous frame.
+constexpr u32 instance_placement_texels = 5;
+constexpr u32 instance_float_texels = 2 * instance_placement_texels;
 constexpr u32 instance_uint_texels = 2;
 // What decides a proxy's batches rather than only its row.
 constexpr ProxyFlags batch_flags = ProxyFlags::Visible | ProxyFlags::CastShadow;
@@ -104,23 +105,30 @@ constexpr ProxyFlags batch_flags = ProxyFlags::Visible | ProxyFlags::CastShadow;
 constexpr u8 cull_drawn = 1;
 constexpr u8 cull_casts = 2;
 
-void writeInstance(InstanceTable &table, u32 row, const RenderProxy &proxy, u32 instance) {
-    const InstancePlacement placement = placeInstance(proxy.transform, proxy.instanceTransform(instance));
+void packPlacement(const InstancePlacement &placement, f32 *texels) {
     const Eigen::Matrix3f &linear = placement.linear;
     const auto [high, low] = splitHighLow(placement.translation);
-    std::array<f32, instance_float_texels * 4> floats{};
     for (usize axis = 0; axis < 3; ++axis) {
-        floats[axis] = static_cast<f32>(high[axis]);
-        floats[4 + axis] = static_cast<f32>(low[axis]);
+        texels[axis] = static_cast<f32>(high[axis]);
+        texels[4 + axis] = static_cast<f32>(low[axis]);
         for (usize column = 0; column < 3; ++column) {
-            floats[8 + (axis * 4) + column] =
+            texels[8 + (axis * 4) + column] =
                 linear(static_cast<Eigen::Index>(axis), static_cast<Eigen::Index>(column));
         }
     }
+}
+
+void writeInstance(InstanceTable &table, u32 row, const RenderProxy &proxy, u32 instance) {
+    const ProxyTransform instance_transform = proxy.instanceTransform(instance);
+    std::array<f32, instance_float_texels * 4> floats{};
+    packPlacement(placeInstance(proxy.transform, instance_transform), floats.data());
+    packPlacement(placeInstance(proxy.previous_transform, instance_transform),
+                  floats.data() + (instance_placement_texels * 4));
+    const bool moved = proxy.previous_transform != proxy.transform;
     const std::array<u32, instance_uint_texels> uints{
         (hasFlags(proxy.flags, ProxyFlags::Selectable) ? proxy.pick_ids[instance] + 1 : 0) |
             (hasFlags(proxy.flags, ProxyFlags::Selected) ? selected_object_bit : 0),
-        hasFlags(proxy.flags, ProxyFlags::ReceiveShadow) ? 1U : 0U};
+        (hasFlags(proxy.flags, ProxyFlags::ReceiveShadow) ? 1U : 0U) | (moved ? 2U : 0U)};
     table.write(row, floats.data(), uints.data());
 }
 
@@ -1074,8 +1082,8 @@ struct ScenePasses::State final : GeometryPassContext {
                 break;
             case ScenePass::Forward:
             case ScenePass::Translucent: {
-                // Forward clears the color and ID targets and tests against the prepass's depth; the translucent
-                // pass composites over what forward and the sky wrote.
+                // Forward clears the color, ID and motion targets and tests against the prepass's depth; the
+                // translucent pass composites over what forward and the sky wrote.
                 const Load load = pass == ScenePass::Forward ? Load::Clear : Load::Preserve;
                 declared.perDraw(material_group, material_placeholder(pass))
                     .value("lighting")
@@ -1086,7 +1094,8 @@ struct ScenePasses::State final : GeometryPassContext {
                     .sampler("environment_sampler", environmentSampler())
                     .depth({targets.scene_depth, Load::Preserve})
                     .color({0, targets.hdr_color, load})
-                    .color({1, targets.object_ids, load});
+                    .color({1, targets.object_ids, load})
+                    .color({2, targets.object_motion, load});
                 break;
             }
             }
@@ -1615,6 +1624,9 @@ struct ScenePasses::State final : GeometryPassContext {
                                    {"camera_low", low},
                                    {"time", {wrapPeriod(view.seconds, time_period), 0.0, 0.0, 0.0}},
                                    {"camera_wrapped", std::move(camera_wrapped)},
+                                   {"previous_view_projection", rowMajor(inputs.previous.view_projection)},
+                                   // In f64 before rounding, since planet-scale positions differ by meters.
+                                   {"camera_motion", xyz0((view.position - inputs.previous.position).cast<f32>())},
                                    {"texture_bias", {static_cast<f64>(view.texture_bias)}}});
         if (!view_set) {
             return view_set;

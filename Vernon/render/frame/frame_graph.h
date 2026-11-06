@@ -77,6 +77,8 @@ public:
     /// the nearest opaque or masked surface; translucent and additive draws leave it. Read it once the frame that
     /// wrote it has finished.
     const Texture2D &objectIds() const;
+    /// `FrameTargets::object_motion`, written by the forward pass; read it once the frame that wrote it has finished.
+    const Texture2D &objectMotion() const;
     const Texture2D &sceneDepth() const;
     /// D32Float atlas of `ShadowAtlas::layout(settings.shadows)`, written by the shadow pass.
     const Texture2D &shadowMap() const;

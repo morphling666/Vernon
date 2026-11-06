@@ -34,6 +34,14 @@ class StaticMesh:
             self.position, self.normal, self.tangent, self.uv0, self.color0
         )
 
+    @vd.func
+    def fetch_previous_position(self) -> vd.Vector[vd.f32, 3]:
+        return self.position
+
+    @vd.func
+    def deforms(self) -> bool:
+        return False
+
 
 @vd.func
 def bone_row(
@@ -76,29 +84,33 @@ class SkinnedMesh:
         vd.Texture["2d", vd.f32],  # noqa: F722
         vd.resource(set=2),
     ]
+    # `bones` of the pose the previous frame drew.
+    previous_bones: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=2),
+    ]
 
     @vd.func
     def skin(
-        self, value: vd.Vector[vd.f32, 3], w: vd.f32
+        self,
+        bones: vd.Texture["2d", vd.f32],  # noqa: F722
+        value: vd.Vector[vd.f32, 3],
+        w: vd.f32,
     ) -> vd.Vector[vd.f32, 3]:
         result = (
-            bone_transform(self.bones, self.joints[0], value, w)
-            * (self.weights[0])
+            bone_transform(bones, self.joints[0], value, w) * self.weights[0]
         )
         result = (
             result
-            + bone_transform(self.bones, self.joints[1], value, w)
-            * (self.weights[1])
+            + bone_transform(bones, self.joints[1], value, w) * self.weights[1]
         )
         result = (
             result
-            + bone_transform(self.bones, self.joints[2], value, w)
-            * (self.weights[2])
+            + bone_transform(bones, self.joints[2], value, w) * self.weights[2]
         )
         result = (
             result
-            + bone_transform(self.bones, self.joints[3], value, w)
-            * (self.weights[3])
+            + bone_transform(bones, self.joints[3], value, w) * self.weights[3]
         )
         return result
 
@@ -106,12 +118,25 @@ class SkinnedMesh:
     def fetch(self) -> VertexInputs:
         rest = self.mesh.fetch()
         return VertexInputs(
-            self.skin(rest.position, 1.0),
-            self.skin(rest.normal, 0.0),
-            vd.Vector([self.skin(xyz(rest.tangent), 0.0), rest.tangent[3]]),
+            self.skin(self.bones, rest.position, 1.0),
+            self.skin(self.bones, rest.normal, 0.0),
+            vd.Vector(
+                [
+                    self.skin(self.bones, xyz(rest.tangent), 0.0),
+                    rest.tangent[3],
+                ]
+            ),
             rest.uv,
             rest.color,
         )
+
+    @vd.func
+    def fetch_previous_position(self) -> vd.Vector[vd.f32, 3]:
+        return self.skin(self.previous_bones, self.mesh.position, 1.0)
+
+    @vd.func
+    def deforms(self) -> bool:
+        return True
 
 
 @vd.params
@@ -252,6 +277,14 @@ class Terrain:
             vd.Vector([self.grid[0] / cells, self.grid[1] / cells]),
             vd.Vector([1.0, 1.0, 1.0, 1.0]),
         )
+
+    @vd.func
+    def fetch_previous_position(self) -> vd.Vector[vd.f32, 3]:
+        return self.fetch().position
+
+    @vd.func
+    def deforms(self) -> bool:
+        return False
 
 
 @vd.struct(shared=True)

@@ -75,6 +75,8 @@ Result<ColorLayout, std::string> colorLayout(TextureFormat format) {
         return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RGBA, VERNON_HAL_IMAGE_DATA_UINT8, CV_8UC4});
     case TextureFormat::R16Float:
         return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RED, VERNON_HAL_IMAGE_DATA_FLOAT16, CV_16FC1});
+    case TextureFormat::RG16Float:
+        return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RG, VERNON_HAL_IMAGE_DATA_FLOAT16, CV_16FC2});
     case TextureFormat::RGBA16Float:
         return Ok(ColorLayout{VERNON_HAL_IMAGE_DATA_RGBA, VERNON_HAL_IMAGE_DATA_FLOAT16, CV_16FC4});
     case TextureFormat::R32Float:

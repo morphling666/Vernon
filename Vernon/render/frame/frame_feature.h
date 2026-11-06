@@ -59,12 +59,17 @@ struct FrameTargets {
     /// R32UInt, of the nearest opaque or masked surface: its proxy's slot index + 1 if the proxy is Selectable, else
     /// 0, plus `selected_object_bit` if it is Selected. 0 where no surface is.
     GraphTexture object_ids;
+    /// RG16Float, of the nearest opaque or masked surface: its motion since the previous frame in texture coordinates,
+    /// less the motion its depth reprojected by the camera's motion gives. 0 where nothing moved or no surface is.
+    GraphTexture object_motion;
     /// Imported RGBA8UNorm, of any extent.
     GraphTexture display;
 };
 
 struct FrameInputs {
     const FrameView &view;
+    /// The camera of the frame rendered before; `view`'s own, unjittered, for the first frame.
+    const PreviousFrameView &previous;
     const FrameLighting &lighting;
     const FramePost &post;
     /// `lighting.radiance` as it reaches surfaces: attenuated by the atmosphere under an Atmosphere sky.

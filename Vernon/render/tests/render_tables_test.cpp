@@ -95,6 +95,13 @@ protected:
         return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_32FC4, cv::Scalar::all(0.0));
     }
 
+    /// The object motion of the last rendered frame, RG32F with row 0 at the top.
+    cv::Mat objectMotion() const {
+        auto captured = render::captureFloatTexels(frame_->objectMotion());
+        EXPECT_TRUE(captured) << captured.unwrap_err();
+        return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_32FC2, cv::Scalar::all(0.0));
+    }
+
     /// The object ids the frame wrote at `pixels`, rows and columns.
     template <usize N> std::array<u32, N> objectIds(const std::array<std::array<int, 2>, N> &pixels) {
         render();
@@ -564,6 +571,11 @@ TEST_F(RenderTablesTest, SkinnedRenderersDrawWhereTheirJointsPlaceThem) {
     expectColor(hdr, center, center + offset, Eigen::Vector3f::Zero());
     expectColor(hdr, center + offset, center, red.head<3>());
     EXPECT_GT(frame_->telemetry().scene.kind_data_uploads, uploads);
+    EXPECT_EQ(frame_->telemetry().scene.batch_builds, batch_builds);
+    // The skinned surface moved with its joint, and the frame after the pose stands still.
+    EXPECT_GT(cv::norm(objectMotion().at<cv::Vec2f>(center + offset, center)), 0.01);
+    hdr = render();
+    EXPECT_EQ(cv::countNonZero(objectMotion().reshape(1)), 0);
     EXPECT_EQ(frame_->telemetry().scene.batch_builds, batch_builds);
 
     // The inverse bind takes the joint's placement out, so the quad draws at the world origin.

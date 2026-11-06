@@ -239,6 +239,7 @@ private:
         GeometryHandle geometry;
         std::vector<MaterialInstanceHandle> sections;
         std::shared_ptr<const GeometryKindData> kind_data;
+        std::shared_ptr<const GeometryKindData> previous_kind_data;
         geometry::AxisAlignedBound3f local_bounds;
         ProxyTransform transform;
         ProxyTransform previous;
@@ -249,6 +250,8 @@ private:
         ProxyDirty dirty{ProxyDirty::None};
         bool moved{};
         bool needs_settle{};
+        bool reposed{};
+        bool needs_pose_settle{};
         u32 section_first{};
     };
 
@@ -454,6 +457,12 @@ private:
             if (!scene_.setKindData(proxy.handle, next, next_bounds)) {
                 return fail("setKindData rejected valid kind data");
             }
+            if (hasDirty(proxy.dirty, ProxyDirty::Added)) {
+                proxy.previous_kind_data = next;
+            } else if (!proxy.reposed) {
+                proxy.previous_kind_data = proxy.kind_data;
+            }
+            proxy.reposed = !hasDirty(proxy.dirty, ProxyDirty::Added) || proxy.reposed;
             proxy.kind_data = std::move(next);
             proxy.local_bounds = next_bounds;
             mark(proxy, ProxyDirty::KindData);
@@ -511,6 +520,7 @@ private:
         proxy.geometry = desc.geometry;
         proxy.sections = desc.section_materials;
         proxy.kind_data = desc.kind_data;
+        proxy.previous_kind_data = desc.kind_data;
         proxy.local_bounds = desc.local_bounds;
         proxy.transform = desc.transform;
         proxy.previous = desc.transform;
@@ -915,7 +925,7 @@ private:
                 proxy.local_bounds != expected.local_bounds || proxy.transform != expected.transform ||
                 proxy.previous_transform != expected.previous || proxy.flags != expected.flags ||
                 proxy.layer_mask != expected.layer_mask || proxy.sections.count != expected.sections.size() ||
-                proxy.kind_data != expected.kind_data) {
+                proxy.kind_data != expected.kind_data || proxy.previous_kind_data != expected.previous_kind_data) {
                 return fail("proxy state differs from the model");
             }
             for (u32 section = 0; section < expected.sections.size(); ++section) {
@@ -961,6 +971,10 @@ private:
                 proxy.previous = proxy.transform;
                 mark(proxy, ProxyDirty::Transform);
             }
+            if (!proxy.reposed && proxy.needs_pose_settle) {
+                proxy.previous_kind_data = proxy.kind_data;
+                mark(proxy, ProxyDirty::KindData);
+            }
         }
         RenderSceneDelta delta = scene_.consumeDelta();
 
@@ -990,8 +1004,11 @@ private:
                 return fail("delta dirty bits differ from the model");
             }
             proxy.needs_settle = hasDirty(proxy.dirty, ProxyDirty::Transform) && proxy.previous != proxy.transform;
+            proxy.needs_pose_settle =
+                hasDirty(proxy.dirty, ProxyDirty::KindData) && proxy.previous_kind_data != proxy.kind_data;
             proxy.dirty = ProxyDirty::None;
             proxy.moved = false;
+            proxy.reposed = false;
         }
         if (expected_updates != updates.size()) {
             return fail("delta reports updates the model does not expect");

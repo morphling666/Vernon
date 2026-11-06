@@ -51,6 +51,11 @@ class ViewConstants:
     # camera-relative positions into precise wrapped world positions (the
     # stage contexts' world_position).
     camera_wrapped: vd.Vector[vd.f32, 4]
+    # The previous frame's unjittered view_projection, of a camera at
+    # -camera_motion from this one.
+    previous_view_projection: vd.Matrix[vd.f32, 4, 4]
+    # xyz: this frame's camera position minus the previous frame's.
+    camera_motion: vd.Vector[vd.f32, 4]
     # The surface context's texture_bias.
     texture_bias: vd.f32
 
@@ -70,6 +75,8 @@ class InstanceData:
     object_id: vd.u32
     # 1 when the directional light's shadows darken this instance, else 0.
     receive_shadows: vd.u32
+    # 1 when the instance's placement at the previous frame differs, else 0.
+    moved: vd.u32
 
 
 @vd.params
@@ -79,13 +86,14 @@ class Instances:
     # covers only the visible instances without copying their data.
     row: Annotated[vd.u32, vd.attribute(divisor=1)]
     # RGBA32F with 256 rows per texture line: texels 0 to 4 of a row hold
-    # origin_high, origin_low and the rows of rotation-scale (xyz).
+    # origin_high, origin_low and the rows of rotation-scale (xyz), and
+    # texels 5 to 9 the same at the previous frame.
     transforms: Annotated[
         vd.Texture["2d", vd.f32],  # noqa: F722
         vd.resource(set=1),
     ]
-    # R32UI with 256 rows per texture line: texels 0 and 1 of a row hold
-    # object_id and receive_shadows.
+    # R32UI with 256 rows per texture line: texel 0 of a row holds
+    # object_id; texel 1 holds receive_shadows in bit 0 and moved in bit 1.
     ids: Annotated[
         vd.Texture["2d", vd.u32],  # noqa: F722
         vd.resource(set=1),
@@ -93,10 +101,21 @@ class Instances:
 
     @vd.func
     def fetch(self) -> InstanceData:
+        return self.placement(vd.i32(0))
+
+    @vd.func
+    def fetch_previous(self) -> InstanceData:
+        return self.placement(vd.i32(5))
+
+    @vd.func
+    def placement(self, texel: vd.i32) -> InstanceData:
         line = vd.i32(self.row // vd.u32(256))
         first = vd.i32(self.row % vd.u32(256))
-        floats = first * vd.i32(5)
+        floats = first * vd.i32(10) + texel
         uints = first * vd.i32(2)
+        flags = vd.texture_load(self.ids, vd.Vector([uints + vd.i32(1), line]))[
+            0
+        ]
         return InstanceData(
             xyz(vd.texture_load(self.transforms, vd.Vector([floats, line]))),
             xyz(
@@ -120,7 +139,8 @@ class Instances:
                 )
             ),
             vd.texture_load(self.ids, vd.Vector([uints, line]))[0],
-            vd.texture_load(self.ids, vd.Vector([uints + vd.i32(1), line]))[0],
+            flags & vd.u32(1),
+            (flags >> vd.u32(1)) & vd.u32(1),
         )
 
 
@@ -206,17 +226,42 @@ class SurfaceVaryings:
     color: vd.Vector[vd.f32, 4]
     object_id: vd.u32
     receive_shadows: vd.u32
+    # Clip positions in the previous frame of where the vertex was and of
+    # where it would have been had it not moved; equal for a vertex that
+    # did not move.
+    previous_moved: vd.Vector[vd.f32, 4]
+    previous_static: vd.Vector[vd.f32, 4]
 
 
 @vd.struct
 class SurfaceTargets:
     color: vd.Vector[vd.f32, 4]
     object_id: vd.u32
+    # The texel's motion in texture coordinates beyond what reprojecting
+    # its depth by the camera's motion gives, which post.py's temporal
+    # resolve adds; 0 where nothing moved.
+    object_motion: vd.Vector[vd.f32, 2]
+
+
+@vd.func
+def previous_clip(
+    instance: InstanceData,
+    view: ViewConstants,
+    position: vd.Vector[vd.f32, 3],
+) -> vd.Vector[vd.f32, 4]:
+    relative = camera_relative(instance, view, position) + xyz(
+        view.camera_motion
+    )
+    return vd.matmul(view.previous_view_projection, vd.Vector([relative, 1.0]))
 
 
 @vd.func
 def surface_varyings(
-    vertex: VertexInputs, instance: InstanceData, view: ViewConstants
+    vertex: VertexInputs,
+    instance: InstanceData,
+    view: ViewConstants,
+    previous_moved: vd.Vector[vd.f32, 4],
+    previous_static: vd.Vector[vd.f32, 4],
 ) -> SurfaceVaryings:
     position = camera_relative(instance, view, vertex.position)
     # Tangents lie in the surface, so they transform like positions, not
@@ -231,6 +276,8 @@ def surface_varyings(
         vertex.color,
         instance.object_id,
         instance.receive_shadows,
+        previous_moved,
+        previous_static,
     )
 
 
@@ -242,8 +289,46 @@ def surface_vertex(
     material: MATERIAL,
 ) -> SurfaceVaryings:
     instance = instances.fetch()
-    vertex = material_vertex(material, geometry.fetch(), instance, view)
-    return surface_varyings(vertex, instance, view)
+    fetched = geometry.fetch()
+    vertex = material_vertex(material, fetched, instance, view)
+    previous_moved = vd.Vector([0.0, 0.0, 0.0, 1.0])
+    previous_static = previous_moved
+    if instance.moved != vd.u32(0) or geometry.deforms():
+        # The material's displacement (wind) moves the previous point as
+        # far as this one, so the motion leaves it out.
+        displaced = geometry.fetch_previous_position() + (
+            vertex.position - fetched.position
+        )
+        previous_moved = previous_clip(
+            instances.fetch_previous(), view, displaced
+        )
+        previous_static = previous_clip(instance, view, vertex.position)
+    return surface_varyings(
+        vertex, instance, view, previous_moved, previous_static
+    )
+
+
+@vd.func
+def object_motion(
+    previous_moved: vd.Vector[vd.f32, 4],
+    previous_static: vd.Vector[vd.f32, 4],
+) -> vd.Vector[vd.f32, 2]:
+    motion = vd.Vector([0.0, 0.0])
+    # Behind the previous camera, the temporal resolve drops the history.
+    if previous_moved[3] > 0.0 and previous_static[3] > 0.0:
+        moved = (
+            vd.Vector([previous_moved[0], previous_moved[1]])
+            / (previous_moved[3])
+        )
+        still = (
+            vd.Vector([previous_static[0], previous_static[1]])
+            / (previous_static[3])
+        )
+        # Normalized device y = +1 is row 0 on every backend.
+        motion = vd.Vector(
+            [(moved[0] - still[0]) * 0.5, (still[1] - moved[1]) * 0.5]
+        )
+    return motion
 
 
 @vd.fragment
@@ -255,6 +340,8 @@ def surface_fragment(
     color: Annotated[vd.Vector[vd.f32, 4], vd.varying()],
     object_id: Annotated[vd.u32, vd.varying()],
     receive_shadows: Annotated[vd.u32, vd.varying()],
+    previous_moved: Annotated[vd.Vector[vd.f32, 4], vd.varying()],
+    previous_static: Annotated[vd.Vector[vd.f32, 4], vd.varying()],
     material: MATERIAL,
     geometry_data: GEOMETRY_DATA,
     view: Annotated[ViewConstants, vd.uniform()],
@@ -309,6 +396,7 @@ def surface_fragment(
             environment_sampler,
         ),
         object_id,
+        object_motion(previous_moved, previous_static),
     )
 
 
@@ -465,7 +553,8 @@ def masked_shadow_vertex(
 
 
 COLOR_TARGETS = vd.target_formats(
-    colors={0: vd.rgba16_float, 1: vd.r32_uint}, depth=vd.d32_float
+    colors={0: vd.rgba16_float, 1: vd.r32_uint, 2: vd.rg16_float},
+    depth=vd.d32_float,
 )
 DEPTH_TARGETS = vd.target_formats(depth=vd.d32_float)
 CULL_BACK = vd.RasterizationState(cull_mode=vd.CullMode.BACK)
@@ -479,8 +568,9 @@ TEST_ONLY = vd.DepthStencilState(
 def _blended(
     source: vd.BlendFactor, destination: vd.BlendFactor
 ) -> dict[int, vd.ColorBlendState]:
-    # The object ID target keeps the opaque pass's IDs: an integer target
-    # cannot blend, and IDs name the nearest opaque or masked surface.
+    # The object ID and motion targets keep the opaque pass's: an integer
+    # target cannot blend, and both describe the nearest opaque or masked
+    # surface, which the temporal resolve reprojects.
     return {
         0: vd.ColorBlendState(
             enabled=True,
@@ -490,6 +580,7 @@ def _blended(
             destination_alpha=vd.BlendFactor.ONE_MINUS_SOURCE_ALPHA,
         ),
         1: vd.ColorBlendState(write_mask=vd.ColorWrite(0)),
+        2: vd.ColorBlendState(write_mask=vd.ColorWrite(0)),
     }
 
 

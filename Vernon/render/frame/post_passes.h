@@ -40,19 +40,12 @@ public:
     Result<Unit, std::string> prepare(RenderGraph &graph, const FrameInputs &inputs) override;
 
 private:
-    struct PreviousView {
-        Eigen::Matrix4f view_projection;
-        Eigen::Vector3d position;
-    };
-
     FrameTier tier_;
     Antialiasing antialiasing_;
     std::array<GraphTexture, bloom_levels> bloom_;
     GraphPass temporal_;
     GraphPass exposure_;
     GraphPass display_;
-    /// The unjittered camera of the frame last prepared, which the temporal resolve reprojects into.
-    Option<PreviousView> previous_;
 };
 
 } // namespace vernon::render

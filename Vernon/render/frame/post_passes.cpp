@@ -104,6 +104,7 @@ Result<Unit, std::string> PostPasses::setup(RenderGraphBuilder &builder, const F
                         .value("temporal")
                         .texture("scene_color", targets.hdr_color)
                         .texture("scene_depth", targets.scene_depth)
+                        .texture("object_motion", targets.object_motion)
                         .texture("history", history)
                         .sampler("linear", linear)
                         .texture("exposure", exposure)
@@ -172,19 +173,16 @@ Result<Unit, std::string> PostPasses::prepare(RenderGraph &graph, const FrameInp
     }
     if (antialiasing_ == Antialiasing::Temporal) {
         const FrameView &view = inputs.view;
-        const PreviousView current{view.viewProjection(), view.position};
-        const PreviousView &previous = previous_ ? *previous_ : current;
         // In f64 before rounding, since planet-scale positions differ by meters.
-        const Eigen::Vector3f motion = (view.position - previous.position).cast<f32>();
+        const Eigen::Vector3f motion = (view.position - inputs.previous.position).cast<f32>();
         auto temporal = setStruct(graph, {temporal_}, "temporal",
                                   {{"screen_to_world", rowMajor(view.screenToWorld())},
-                                   {"view_projection", rowMajor(current.view_projection)},
-                                   {"previous_view_projection", rowMajor(previous.view_projection)},
+                                   {"view_projection", rowMajor(view.viewProjection())},
+                                   {"previous_view_projection", rowMajor(inputs.previous.view_projection)},
                                    {"camera_motion", xyz0(motion)}});
         if (!temporal) {
             return temporal;
         }
-        previous_ = current;
     }
     const FrameExposure &exposure = post.exposure;
     auto values = setStruct(graph, {exposure_, display_}, "post",
