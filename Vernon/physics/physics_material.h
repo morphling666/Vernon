@@ -22,6 +22,14 @@ struct ContactMaterial {
     double contact_stiffness{0.0};
     double contact_damping{0.0};
 
+    /// A hydroelastic shape's pressure rises by `hydroelastic_modulus` over `hydroelastic_thickness` of depth (Pa, m).
+    /// Two such shapes of which one is an SDF and neither a triangle mesh touch over a pressure patch, as Drake's
+    /// compliant hydroelastic contact; a modulus of 0 touches by points. `hydroelastic_dissipation` is the patch's
+    /// Kelvin-Voigt time (s).
+    double hydroelastic_modulus{0.0};
+    double hydroelastic_thickness{0.01};
+    double hydroelastic_dissipation{0.0};
+
     enum CombineMode { Average, Min, Max, Multiply };
     /// Combines each of the frictions.
     CombineMode friction_combine{Average};

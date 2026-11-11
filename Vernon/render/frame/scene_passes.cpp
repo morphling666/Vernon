@@ -1,12 +1,12 @@
 #include "render/frame/scene_passes.h"
 
 #include "asset/asset_service.h"
+#include "backends/device_buffer.h"
 #include "backends/runtime.h"
 #include "program/core/program_asset.h"
 #include "program/core/program_invocation.h"
 #include "program/core/program_schedule.h"
 #include "render/frame/cull_tree.h"
-#include "render/frame/device_buffer.h"
 #include "render/frame/frame_values.h"
 #include "render/frame/geometry_kind_passes.h"
 #include "render/frame/instance_table.h"
@@ -295,7 +295,7 @@ void writeCullBounds(const geometry::AxisAlignedBound3d &bounds, f32 *out) {
 
 /// Binds the `instances.*` group: `table`'s textures and `rows`'s row lists from element `offset` to their end.
 Result<Unit, std::string> bindInstances(program::ProgramBindingSet &bindings, const std::string &prefix,
-                                        const InstanceTable &table, const std::shared_ptr<DeviceBuffer> &rows,
+                                        const InstanceTable &table, const std::shared_ptr<backend::DeviceBuffer> &rows,
                                         u32 offset) {
     auto floats = programImageBinding(table.floats());
     if (!floats) {
@@ -307,7 +307,7 @@ Result<Unit, std::string> bindInstances(program::ProgramBindingSet &bindings, co
     }
     const u64 count = (rows->byteSize() / sizeof(u32)) - offset;
     for (auto bound :
-         {bindings.bind(prefix + "instances.row", render::table(rows, VERNON_DATA_U32, {count}, offset * sizeof(u32))),
+         {bindings.bind(prefix + "instances.row", backend::table(rows, VERNON_DATA_U32, {count}, offset * sizeof(u32))),
           bindings.bind(prefix + "instances.transforms", floats.unwrap()),
           bindings.bind(prefix + "instances.ids", uints.unwrap())}) {
         if (!bound) {
@@ -664,7 +664,7 @@ struct ScenePasses::State final : GeometryPassContext {
         std::vector<u32> rows;
         /// What the buffer holds.
         std::vector<u32> uploaded;
-        std::shared_ptr<DeviceBuffer> buffer;
+        std::shared_ptr<backend::DeviceBuffer> buffer;
         /// The row of `buffer` the lists start at: zero, but for an opaque pass with `device_cull`, whose lists are its
         /// range of the cull's rows, which the host never holds, so `rows` only sizes them.
         u32 base{};
@@ -790,7 +790,7 @@ struct ScenePasses::State final : GeometryPassContext {
     // to the host. Otherwise the host runs `cull_schedule` before the frame over the tables themselves.
     bool device_cull{false};
     GraphPass cull_pass;
-    std::array<std::shared_ptr<DeviceBuffer>, cull_tensor_count> cull_buffers;
+    std::array<std::shared_ptr<backend::DeviceBuffer>, cull_tensor_count> cull_buffers;
     // The device tables that no longer match their host tables: the instance tables when a range changes, the
     // batch tables when the batches are built. The frame's tables upload every frame.
     bool instance_tables_stale{true};
@@ -828,7 +828,7 @@ struct ScenePasses::State final : GeometryPassContext {
     std::vector<u32> culled_rows;
     std::vector<VernonHalBufferWrite> row_writes;
     // As each opaque pass last recorded with `device_cull`: the records buffer its streams read, from its batch base.
-    std::array<std::pair<const DeviceBuffer *, u32>, scene_pass_count> streamed{};
+    std::array<std::pair<const backend::DeviceBuffer *, u32>, scene_pass_count> streamed{};
     // Per opaque pass, whether its recording draws the batches with the instance sets they have now, so a frame
     // only gives it the cull's instance counts.
     std::array<bool, scene_pass_count> structure_current{};
@@ -856,7 +856,7 @@ struct ScenePasses::State final : GeometryPassContext {
     MeshBuffers placeholder_mesh;
     // The `instances.*` placeholders: one zero row and a row list naming it.
     InstanceTable placeholder_instances{instance_float_texels, instance_uint_texels};
-    std::shared_ptr<DeviceBuffer> placeholder_rows;
+    std::shared_ptr<backend::DeviceBuffer> placeholder_rows;
     SceneTelemetry telemetry;
     /// Whether the newest frame was culled on the device and not yet read back by `settle`.
     bool cull_unsettled{};
@@ -1012,7 +1012,7 @@ struct ScenePasses::State final : GeometryPassContext {
         if (!placeholder_table) {
             return Err(std::move(placeholder_table).unwrap_err());
         }
-        auto rows = upload(std::vector<u32>{placeholder_row}, vertex_buffer_usage);
+        auto rows = backend::upload(std::vector<u32>{placeholder_row}, vertex_buffer_usage);
         if (!rows) {
             return Err(std::move(rows).unwrap_err());
         }
@@ -1110,12 +1110,13 @@ struct ScenePasses::State final : GeometryPassContext {
         for (usize tensor = 0; tensor < cull_tensor_count; ++tensor) {
             const CullTensorLayout &layout = cull_tensors[tensor];
             const auto id = static_cast<CullTensor>(tensor);
-            auto created = DeviceBuffer::create(std::max<usize>(layout.fields, 1) * sizeof(u32), layout.usage);
+            auto created = backend::DeviceBuffer::create(std::max<usize>(layout.fields, 1) * sizeof(u32), layout.usage);
             if (!created) {
                 return Err(std::string("instance cull ") + layout.name + ": " + created.unwrap_err());
             }
             cull_buffers[tensor] = std::move(created).unwrap();
-            cull.buffer(layout.name, table(cull_buffers[tensor], layout.dtype, cullShape(id, 0), 0, layout.access));
+            cull.buffer(layout.name,
+                        backend::table(cull_buffers[tensor], layout.dtype, cullShape(id, 0), 0, layout.access));
         }
         for (const char *value : {"item_count", "total", "volumes", "batches", "reset_groups", "groups"}) {
             cull.value(value);
@@ -1668,7 +1669,7 @@ struct ScenePasses::State final : GeometryPassContext {
         if (on_device) {
             return Ok(unit);
         }
-        auto buffer = upload(rows.rows, vertex_buffer_usage);
+        auto buffer = backend::upload(rows.rows, vertex_buffer_usage);
         if (!buffer) {
             return Err("instance row lists: " + buffer.unwrap_err());
         }
@@ -2145,17 +2146,18 @@ struct ScenePasses::State final : GeometryPassContext {
     /// outgrows its buffer moves to one at least twice as large, which the cull pass then binds.
     Result<Unit, std::string> stageTable(CullTensor tensor, const void *data, usize elements) {
         const CullTensorLayout &layout = cullLayout(tensor);
-        std::shared_ptr<DeviceBuffer> &buffer = cull_buffers[static_cast<usize>(tensor)];
+        std::shared_ptr<backend::DeviceBuffer> &buffer = cull_buffers[static_cast<usize>(tensor)];
         const usize bytes = std::max<usize>(elements, std::max<u32>(layout.fields, 1)) * sizeof(u32);
         if (buffer->byteSize() < bytes) {
-            auto created = DeviceBuffer::create(std::max(bytes, buffer->byteSize() * 2), layout.usage);
+            auto created = backend::DeviceBuffer::create(std::max(bytes, buffer->byteSize() * 2), layout.usage);
             if (!created) {
                 return Err(std::string("instance cull ") + layout.name + ": " + created.unwrap_err());
             }
             buffer = std::move(created).unwrap();
-            auto bound = graph->setBuffer(
-                cull_pass, layout.name,
-                table(buffer, layout.dtype, cullShape(tensor, buffer->byteSize() / sizeof(u32)), 0, layout.access));
+            auto bound =
+                graph->setBuffer(cull_pass, layout.name,
+                                 backend::table(buffer, layout.dtype,
+                                                cullShape(tensor, buffer->byteSize() / sizeof(u32)), 0, layout.access));
             if (!bound) {
                 return bound;
             }
@@ -2207,7 +2209,7 @@ struct ScenePasses::State final : GeometryPassContext {
                 return set;
             }
         }
-        const std::shared_ptr<DeviceBuffer> &rows = cull_buffers[static_cast<usize>(CullTensor::Rows)];
+        const std::shared_ptr<backend::DeviceBuffer> &rows = cull_buffers[static_cast<usize>(CullTensor::Rows)];
         for (const ScenePass pass : {ScenePass::Shadow, ScenePass::Depth, ScenePass::Forward}) {
             PassRows &lists = pass_rows[index(pass)];
             if (lists.buffer != rows || lists.base != row_base[index(pass)]) {
@@ -2464,7 +2466,7 @@ struct ScenePasses::State final : GeometryPassContext {
         PassRows &rows = pass_rows[index(pass)];
         Option<RecordedPass> &current = recorded[index(pass)];
         if (device_cull) {
-            const std::pair<const DeviceBuffer *, u32> stream{
+            const std::pair<const backend::DeviceBuffer *, u32> stream{
                 cull_buffers[static_cast<usize>(CullTensor::Records)].get(), batch_base[index(pass)]};
             if (streamed[index(pass)] != stream) {
                 current.reset();
@@ -2560,7 +2562,7 @@ struct ScenePasses::State final : GeometryPassContext {
         if (!device_cull || pass == index(ScenePass::Translucent) || draws == 0) {
             return none;
         }
-        const std::shared_ptr<DeviceBuffer> &records = cull_buffers[static_cast<usize>(CullTensor::Records)];
+        const std::shared_ptr<backend::DeviceBuffer> &records = cull_buffers[static_cast<usize>(CullTensor::Records)];
         program::ProgramBufferBinding binding;
         binding.buffer = records->handle();
         binding.dtype = VERNON_DATA_U32;

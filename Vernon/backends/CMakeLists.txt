@@ -13,7 +13,7 @@ target_include_directories(VernonBackendOpenGL PUBLIC ${CMAKE_SOURCE_DIR}/Vernon
 
 target_link_libraries(VernonBackendOpenGL PUBLIC Vernon::Runtime)
 
-add_library(VernonBackendRuntime STATIC runtime.cpp)
+add_library(VernonBackendRuntime STATIC device_buffer.cpp runtime.cpp)
 
 target_include_directories(VernonBackendRuntime PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 

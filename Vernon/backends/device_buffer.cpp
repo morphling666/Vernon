@@ -1,13 +1,11 @@
-#include "render/frame/device_buffer.h"
+#include "backends/device_buffer.h"
 
 #include "backends/hal_error.h"
 #include "backends/runtime.h"
 
 #include <algorithm>
 
-namespace vernon::render {
-
-using backend::halLastError;
+namespace vernon::backend {
 
 DeviceBuffer::~DeviceBuffer() { vernonHalDestroyBuffer(buffer_); }
 
@@ -30,7 +28,7 @@ Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::create(usize by
     descriptor.size = byte_size;
     descriptor.usage = usage;
     descriptor.memory = VERNON_HAL_MEMORY_DEVICE;
-    if (vernonHalCreateBuffer(backend::Runtime::halDevice(), &descriptor, &result->buffer_) != VERNON_HAL_OK) {
+    if (vernonHalCreateBuffer(Runtime::halDevice(), &descriptor, &result->buffer_) != VERNON_HAL_OK) {
         result->buffer_ = nullptr;
         return Err(halLastError("Failed to create a device buffer"));
     }
@@ -105,4 +103,4 @@ program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer,
     return binding;
 }
 
-} // namespace vernon::render
+} // namespace vernon::backend

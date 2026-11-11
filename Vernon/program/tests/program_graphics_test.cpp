@@ -1,10 +1,10 @@
 #include "asset/asset_service.h"
+#include "backends/device_buffer.h"
 #include "backends/runtime.h"
 #include "program/core/program_binding.h"
 #include "program/core/program_invocation.h"
 #include "program/core/program_provider.h"
 #include "program/core/program_schedule.h"
-#include "render/frame/device_buffer.h"
 #include "render/texture/texture.h"
 #include "render/texture/texture_storage.h"
 #include "testing/common.h"
@@ -39,7 +39,7 @@ protected:
         ProgramGraphicsTest::SetUp();
         pass_ = resolveTestProgram("opengl_recorded_opaque", "tests/recorded_opaque");
         blended_ = resolveTestProgram("opengl_recorded_blended", "tests/recorded_blended");
-        auto vertices = render::DeviceBuffer::upload(full_triangle.data(), sizeof(full_triangle));
+        auto vertices = backend::DeviceBuffer::upload(full_triangle.data(), sizeof(full_triangle));
         ASSERT_TRUE(vertices) << vertices.unwrap_err();
         vertices_ = std::move(vertices).unwrap();
         render::Texture2DDescriptor descriptor;
@@ -48,7 +48,7 @@ protected:
         descriptor.usage = render::TextureUsage::ColorAttachment | render::TextureUsage::TransferSource;
         ASSERT_TRUE(target_.createTexture(render::defaultResidentStorage(), descriptor, {}));
     }
-    program::ProgramBufferBinding position() const { return render::table(vertices_, VERNON_DATA_F32, {3, 2}); }
+    program::ProgramBufferBinding position() const { return backend::table(vertices_, VERNON_DATA_F32, {3, 2}); }
 
     std::shared_ptr<const program::ProgramSealedBindingSet>
     tintSet(const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline, std::array<f32, 4> tint) const {
@@ -116,7 +116,7 @@ protected:
     std::shared_ptr<program::ProgramExecutable> pass_;
     std::unique_ptr<program::ProgramSchedule> schedule_;
     std::shared_ptr<program::ProgramExecutable> blended_;
-    std::shared_ptr<render::DeviceBuffer> vertices_;
+    std::shared_ptr<backend::DeviceBuffer> vertices_;
     render::Texture2D target_;
 };
 
@@ -222,11 +222,11 @@ TEST_F(RecordedPassTest, SetDrawReplacesTheValuesOfOneDrawWithoutRecording) {
     auto geometry = geometry_bindings.seal(pipeline);
     ASSERT_TRUE(geometry) << geometry.unwrap_err();
     const std::vector<u32> triangle_indices{0, 1, 2};
-    auto indices = render::upload(triangle_indices, VERNON_HAL_BUFFER_INDEX);
+    auto indices = backend::upload(triangle_indices, VERNON_HAL_BUFFER_INDEX);
     ASSERT_TRUE(indices) << indices.unwrap_err();
-    auto other_indices = render::upload(triangle_indices, VERNON_HAL_BUFFER_INDEX);
+    auto other_indices = backend::upload(triangle_indices, VERNON_HAL_BUFFER_INDEX);
     ASSERT_TRUE(other_indices) << other_indices.unwrap_err();
-    const auto indexed = [](const std::shared_ptr<render::DeviceBuffer> &buffer, u32 instances) {
+    const auto indexed = [](const std::shared_ptr<backend::DeviceBuffer> &buffer, u32 instances) {
         program::ProgramIndexedDraw draw{{buffer->handle(), 0, buffer->byteSize(), 3, buffer}};
         draw.instance_count = instances;
         return draw;
@@ -349,7 +349,7 @@ TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
     ASSERT_TRUE(executable) << executable.unwrap_err();
 
     const std::array<float, 6> positions{-0.75F, -0.75F, 0.75F, -0.75F, 0.0F, 0.75F};
-    auto vertices = render::DeviceBuffer::upload(positions.data(), sizeof(positions));
+    auto vertices = backend::DeviceBuffer::upload(positions.data(), sizeof(positions));
     ASSERT_TRUE(vertices) << vertices.unwrap_err();
 
     render::Texture2DDescriptor descriptor;
@@ -360,7 +360,7 @@ TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
     ASSERT_TRUE(target.createTexture(render::defaultResidentStorage(), descriptor, {}));
 
     program::ProgramBindingSet bindings(executable.unwrap());
-    program::ProgramBufferBinding position = render::table(vertices.unwrap(), VERNON_DATA_F32, {3, 2});
+    program::ProgramBufferBinding position = backend::table(vertices.unwrap(), VERNON_DATA_F32, {3, 2});
     position.access = VERNON_ACCESS_READ;
     ASSERT_TRUE(bindings.bind("position", position));
     ASSERT_TRUE(bindings.validate());

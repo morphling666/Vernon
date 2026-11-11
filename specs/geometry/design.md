@@ -566,8 +566,13 @@ built on the mesh itself and distances index its points directly.
 - **EPA** (van den Bergen 2001) keeps a convex polytope by removing every
   facet the new support point sees and joining the rim of the hole to it. It
   stops when the support gains less than 1e-9 of the size along the nearest
-  facet's normal, or when rounding would leave the origin outside a new facet
-  (then it keeps the previous facet). Only EPA's normal and depth are used. In
+  facet's normal, or when rounding would leave the origin outside a new facet.
+  It returns the explored normal whose support point is least deep along it,
+  not the nearest facet: that support is the exact depth along its normal and
+  bounds the penetration from above, while a facet's distance only bounds it
+  from below. Late in an expansion against a curved shape, rounding can leave
+  a stale facet nearer than the true polytope, and returning it gave a depth
+  shallower than the true one. Only EPA's normal and depth are used. In
   a flat face of A - B, the nearest facet is one triangle of that face, which
   need not hold the origin's projection, so weights on it give wrong
   witnesses. Instead, A is moved along the normal by the depth plus 1e-3 of
@@ -585,7 +590,13 @@ built on the mesh itself and distances index its points directly.
   supporting face along it (a polygon, segment or point) is found in A's
   frame, the face more aligned with the normal is the reference, and
   Sutherland-Hodgman clipping of the other against its side planes gives
-  the candidates, projected onto the reference plane. Points within
+  the candidates, projected onto the reference plane. A side plane is an
+  edge crossed with the contact normal (Jolt), not with the face's own
+  normal: a point then projects along the contact normal without leaving the
+  face, so no candidate is deeper along the normal than the pair's gap. Two
+  segments clip only when they are near parallel across the normal
+  (|a x b| <= 0.1 |a||b|); crossing segments touch at one point, the
+  deepest contact. Points within
   `max_distance` are kept, each with its geometric feature on both sides.
   The deepest contact joins them when none reaches as deep. A one-point
   manifold cannot hold a box flat, and the solver uses every point.
@@ -617,3 +628,7 @@ walk), building took the same time and box queries were 3 to 10 times
 faster for 200 to 20000 boxes, sparse or dense, so the broadphase uses the
 static tree. `CullTree` keeps culling, where entries persist across frames
 and volumes are frusta.
+
+`nearest` walks the tree depth first, nearer child first, and skips a node
+whose bound lies no nearer than the best distance found. The SDF cooker uses it
+for each sample's closest triangle.

@@ -424,6 +424,10 @@ Penetration<DIM> epa(const A &a, const B &b, const GjkSimplex<DIM> &simplex, dou
     }
     const double tolerance = k_overlap_tolerance * std::max(scale, 1e-30);
     usize best = 0;
+    // The support along a facet's normal is the exact depth along it, so the least one explored bounds the
+    // penetration from above as the facets' distances bound it from below. Rounding can leave a stale facet nearer
+    // than the true polytope late in the expansion; the least explored depth never trusts one.
+    Penetration<DIM> shallowest{Vec<DIM>::UnitX(), std::numeric_limits<double>::infinity()};
     for (int iteration = 0; iteration < k_epa_iterations; ++iteration) {
         usize nearest_index = facets.size();
         for (usize i = 0; i < facets.size(); ++i) {
@@ -438,7 +442,11 @@ Penetration<DIM> epa(const A &a, const B &b, const GjkSimplex<DIM> &simplex, dou
         best = nearest_index;
         const Facet<DIM> nearest = facets[best];
         const MinkowskiPoint<DIM> point = support<DIM>(a, b, nearest.normal);
-        if (point.w.dot(nearest.normal) - nearest.distance <= tolerance) {
+        const double reach = point.w.dot(nearest.normal);
+        if (reach < shallowest.depth) {
+            shallowest = {-nearest.normal, reach};
+        }
+        if (reach - nearest.distance <= tolerance) {
             break;
         }
         const int added = static_cast<int>(points.size());
@@ -475,12 +483,15 @@ Penetration<DIM> epa(const A &a, const B &b, const GjkSimplex<DIM> &simplex, dou
             facets.push_back(makeFacet<DIM>(points, entry.second));
             convex &= facets.back().distance >= -tolerance;
         }
-        // rounding left the origin outside a new facet: the nearest facet before this step is the trusted answer
+        // rounding left the origin outside a new facet: the polytope is no longer trusted
         if (!convex) {
             break;
         }
     }
-    return {-facets[best].normal, facets[best].distance};
+    if (!std::isfinite(shallowest.depth)) {
+        return {-facets[best].normal, facets[best].distance};
+    }
+    return shallowest;
 }
 
 /// \brief a shape moved by `offset`

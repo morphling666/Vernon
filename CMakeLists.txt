@@ -616,6 +616,7 @@ if(VERNON_ENABLE_METAL_RUNTIME)
         "${VERNON_COOKED_ASSET_DIR}/metal/builtin")
     target_link_libraries(VCore PRIVATE VernonBuiltinMetalMaterialPrograms)
 endif()
+include(cmake/VernonPhysicsPrograms.cmake)
 include(cmake/VernonTextureAssets.cmake)
 vernon_add_texture_assets(
     VernonBuiltinTextures

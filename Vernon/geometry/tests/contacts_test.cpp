@@ -162,6 +162,45 @@ TEST(ContactsTest, CapsuleLyingOnABoxTouchesAtBothEnds) {
     }
 }
 
+TEST(ContactsTest, CrossingCapsulesTouchAtOnePointAndParallelOnesAlongTheirOverlap) {
+    const Placed<Capsule3f> lower = capsuleBetween(Eigen::Vector3f(-0.4f, 0, 0), Eigen::Vector3f(0.4f, 0, 0), 0.1f);
+    const std::vector<ContactManifoldf> crossing =
+        contacts(lower, capsuleBetween(Eigen::Vector3f(0, -0.4f, 0.18f), Eigen::Vector3f(0, 0.4f, 0.18f), 0.1f));
+    ASSERT_EQ(crossing.size(), 1U);
+    expectFlat(crossing[0], -0.02f, Eigen::Vector3f(0, 0, -1));
+    expectPoints(witnessesB(crossing[0]), {{0, 0, 0.08f}});
+
+    const std::vector<ContactManifoldf> parallel =
+        contacts(lower, capsuleBetween(Eigen::Vector3f(0.2f, 0, 0.18f), Eigen::Vector3f(1, 0, 0.18f), 0.1f));
+    ASSERT_EQ(parallel.size(), 1U);
+    expectFlat(parallel[0], -0.02f, Eigen::Vector3f(0, 0, -1));
+    expectPoints(witnessesB(parallel[0]), {{0.2f, 0, 0.08f}, {0.4f, 0, 0.08f}});
+}
+
+TEST(ContactsTest, DeepPenetrationIsTheLeastDepthOverAllDirections) {
+    // EPA's expansion of this pair leaves a stale facet along the cylinder's axis, nearer than the true polytope.
+    Eigen::Matrix3d ra;
+    ra << 0.1406528248794739, -0.43623939167329906, -0.8887699229867841, -0.9731549490010589, 0.1042594467747592,
+        -0.20518141483323624, 0.1821708760701651, 0.8937701946869406, -0.4098641372468411;
+    Eigen::Matrix3d rb;
+    rb << -0.8180657882008217, -0.5721585408331968, 0.05833498373185153, 0.5631024058619286, -0.776203694242402,
+        0.28359038339999393, -0.11697883008423367, 0.26484416020761115, 0.9571695378124239;
+    const Eigen::Vector3d ca(-0.00657203057766757, 0.02188705962785933, -0.0486461143017833);
+    const Eigen::Vector3d cb(-0.07735868077985367, 0.12138848719348061, 0.08473982852901024);
+    const Placed<Cylinderd, double> a{Cylinderd(2 * 0.14804204171752078, 0.2795157856065851),
+                                      poseAt<double, 3>(ca, ra)};
+    const Placed<Capsule3d, double> b{Capsule3d(2 * 0.05623345301235542, 0.07187730170738223),
+                                      poseAt<double, 3>(cb, rb)};
+    const CollisionResult<double, 3> found = geometry::collide(a.shape, a.pose, b.shape, b.pose);
+    // the signed distance, the largest gap between the shapes over all directions, found by direct search
+    EXPECT_NEAR(found.distance, -0.215236, 1e-6);
+    // the witness on the cylinder lies on its surface
+    const Eigen::Vector3d local = ra.transpose() * (found.witness_a - ca);
+    EXPECT_NEAR(std::max(local.head<2>().norm() - 0.2795157856065851, std::abs(local.z()) - 0.14804204171752078), 0,
+                1e-6);
+    EXPECT_NEAR((found.witness_b - (found.witness_a - (found.distance * found.normal))).norm(), 0, 1e-6);
+}
+
 TEST(ContactsTest, SphereTouchesAtOnePointAndApartPairsWithinReachToo) {
     const std::vector<ContactManifoldf> found = contacts(floorBox(), sphereAt(0.5f, Eigen::Vector3f(0.3f, 0, 0.45f)));
     ASSERT_EQ(found.size(), 1U);

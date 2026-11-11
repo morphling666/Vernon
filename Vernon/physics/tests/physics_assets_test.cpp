@@ -1,4 +1,5 @@
 #include "geometry/algorithm/quick_hull.h"
+#include "geometry/surface_mesh/shapes.h"
 #include "model/model_asset_providers.h"
 #include "model/prefab_physics.h"
 #include "physics/articulation.h"
@@ -183,9 +184,22 @@ TEST(PhysicsDocumentTest, PhysicsMaterialsParseTheirContactResponse) {
     EXPECT_EQ(material.restitution, 0.6);
     EXPECT_EQ(material.friction_combine, ContactMaterial::Max);
     EXPECT_EQ(material.restitution_combine, ContactMaterial::Min);
+    EXPECT_EQ(material.hydroelastic_modulus, ContactMaterial{}.hydroelastic_modulus);
+
+    nlohmann::json hydro = rubberJson();
+    hydro["hydroelastic_modulus"] = 1e6;
+    hydro["hydroelastic_thickness"] = 0.02;
+    hydro["hydroelastic_dissipation"] = 0.1;
+    auto soft = parsePhysicsMaterial(hydro);
+    ASSERT_TRUE(soft) << soft.unwrap_err();
+    EXPECT_EQ(soft.unwrap().second.material.hydroelastic_modulus, 1e6);
+    EXPECT_EQ(soft.unwrap().second.material.hydroelastic_thickness, 0.02);
+    EXPECT_EQ(soft.unwrap().second.material.hydroelastic_dissipation, 0.1);
 
     expectRejected(rubberJson(), parsePhysicsMaterial,
                    {{[](nlohmann::json &json) { json["restitution"] = 1.5; }, "restitution must lie in [0, 1]"},
+                    {[](nlohmann::json &json) { json["hydroelastic_thickness"] = 0.0; }, "thickness positive"},
+                    {[](nlohmann::json &json) { json["hydroelastic_modulus"] = -1.0; }, "hydroelastic modulus"},
                     {[](nlohmann::json &json) { json["static_friction"] = -0.1; }, "frictions"},
                     {[](nlohmann::json &json) { json["torsional_friction"] = -0.1; }, "frictions"},
                     {[](nlohmann::json &json) { json["contact_damping"] = -1.0; }, "contact stiffness and damping"},
@@ -377,7 +391,8 @@ TEST(PhysicsAssetValidateTest, EveryShapeKindRoundTripsThroughItsArtifact) {
          {boxHull({0.3, 0.2, 0.1}), Rigid{}, none},
          {geometry::PlaneSurface3f(Eigen::Vector3f(0, 0, 2), Eigen::Vector3f::UnitY()), Rigid{}, none},
          {geometry::TriangleMeshf(geometry::SurfaceMesh::fromPolygons(square, {4}, corners).unwrap()), Rigid{}, none},
-         {geometry::Heightmapf(heights, Eigen::Vector2f(0.5F, 2.0F)), Rigid{}, none}}};
+         {geometry::Heightmapf(heights, Eigen::Vector2f(0.5F, 2.0F)), Rigid{}, none},
+         {geometry::SdfShape::cook(geometry::boxMesh(Eigen::Vector3f(0.3F, 0.2F, 0.1F)), 16).unwrap(), Rigid{}, none}}};
     BinarySerializer out;
     ASSERT_TRUE(encode(out, collider));
     ArtifactDecoder in{BinaryDeserializer(out.str()), {}};
@@ -401,6 +416,23 @@ TEST(PhysicsAssetValidateTest, EveryShapeKindRoundTripsThroughItsArtifact) {
     const auto &heightmap = std::get<geometry::Heightmapf>(decoded.shapes[4].shape);
     EXPECT_EQ(heightmap.heights(), heights);
     EXPECT_EQ(heightmap.cellSize(), Eigen::Vector2f(0.5F, 2.0F));
+    const auto &field = std::get<geometry::SdfShape>(decoded.shapes[5].shape);
+    const auto &cooked = std::get<geometry::SdfShape>(collider.shapes[5].shape);
+    EXPECT_EQ(field.field().samples(), cooked.field().samples());
+    EXPECT_EQ(field.field().index(), cooked.field().index());
+    EXPECT_EQ(field.points(), cooked.points());
+    EXPECT_EQ(field.spacing(), cooked.spacing());
+}
+
+TEST(FillInertiaTest, AnSdfShapeWeighsAsItsMesh) {
+    const Rigid placed = pose(0.4, Eigen::Vector3d(1.0, 2.0, 3.0).normalized(), {0.1, -0.2, 0.3});
+    const auto field = geometry::SdfShape::cook(geometry::boxMesh(Eigen::Vector3f(0.3F, 0.2F, 0.1F)), 16).unwrap();
+    const BodyInertia filled = fillInertia(700.0, {{field, placed, none}}).unwrap();
+    const BodyInertia box =
+        fillInertia(700.0, {{geometry::Box3f(Eigen::Vector3f(0.3F, 0.2F, 0.1F)), placed, none}}).unwrap();
+    EXPECT_NEAR(filled.mass, box.mass, 1e-6 * box.mass);
+    EXPECT_LT((filled.center - box.center).norm(), 1e-6);
+    EXPECT_LT((filled.rotational - box.rotational).norm(), 1e-5 * box.rotational.norm());
 }
 
 class PhysicsAssetsTest : public ::testing::Test {

@@ -9,9 +9,7 @@
 #include "model/import/imported_scene.h"
 #include "model/mesh_build.h"
 #include "model/model.h"
-#include "physics/collision_detector.h"
 #include "physics/physics_components.h"
-#include "physics/simulation.h"
 #include "robotics/locomotion/quadruped.h"
 #include "robotics/robot.h"
 #include "scene/camera.h"
@@ -166,9 +164,9 @@ Result<f64, std::string> TerrainSystem::groundHeight(world::Entity terrain, f64 
     return drawn->second.terrain->groundHeight(east, north);
 }
 
-EditorSystem::EditorSystem(world::World &world, EditorViewport &viewport, SimulationSystem &simulation,
+EditorSystem::EditorSystem(world::World &world, EditorViewport &viewport, RobotControlSystem &control,
                            const TerrainSystem &terrains, world::Entity camera, world::Entity editor)
-    : viewport_(viewport), simulation_(simulation), drawn_terrains_(terrains), camera_(camera), editor_(editor),
+    : viewport_(viewport), control_(control), drawn_terrains_(terrains), camera_(camera), editor_(editor),
       inputs_(world.eventCursor<ui::ViewportInput>()), shapes_(world.eventCursor<CreateShape>()),
       terrains_(world.eventCursor<CreateTerrain>()), files_(world.eventCursor<OpenFile>()),
       saves_(world.eventCursor<SaveScene>()), saves_as_(world.eventCursor<SaveSceneAs>()),
@@ -262,7 +260,7 @@ Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Cl
 }
 
 void EditorSystem::follow(world::World &world) {
-    const std::vector<robotics::Robot *> robots = simulation_.robots();
+    const std::vector<robotics::Robot *> robots = control_.robots();
     if (robots.empty()) {
         followed_ = none;
         return;
@@ -287,7 +285,7 @@ void EditorSystem::spawnDemoDog(world::World &world, robotics::GroundHeight grou
         world.set(patch->entity(), world::Transient{}).expect("the ground patch is alive");
     }
     const Eigen::Vector3d at = dog.unwrap()->state().position;
-    simulation_.add(std::move(dog).unwrap(), std::move(patch));
+    control_.add(std::move(dog).unwrap(), std::move(patch));
     EditorCamera::cast(world, camera_)
         .expect("the editor camera stays one")
         .look(at + Eigen::Vector3d(-0.6, -0.9, 0.33), at)
@@ -434,7 +432,7 @@ void EditorSystem::command(world::World &world, const ui::ViewportInput &input) 
     };
     const std::array<Key, robotics::gait_kinds.size()> gait_keys{Key_1, Key_2, Key_3, Key_4, Key_5,    Key_6,
                                                                  Key_7, Key_8, Key_9, Key_0, Key_Minus};
-    for (const auto &robot : simulation_.robots()) {
+    for (const auto &robot : control_.robots()) {
         auto command = world.get<robotics::LocomotionCommand>(robot->root());
         if (!command) {
             continue;
@@ -465,15 +463,15 @@ Result<Option<world::Entity>, std::string> EditorSystem::entityAt(const ui::View
     return picked;
 }
 
-SimulationSystem::SimulationSystem(world::World &) {}
+RobotControlSystem::RobotControlSystem(world::World &) : System(Duration{step}) {}
 
-SimulationSystem::~SimulationSystem() = default;
+RobotControlSystem::~RobotControlSystem() = default;
 
-void SimulationSystem::add(std::unique_ptr<robotics::Robot> robot, std::unique_ptr<physics::GroundPatch> ground) {
+void RobotControlSystem::add(std::unique_ptr<robotics::Robot> robot, std::unique_ptr<physics::GroundPatch> ground) {
     simulated_.push_back({std::move(ground), std::move(robot), {}});
 }
 
-std::vector<robotics::Robot *> SimulationSystem::robots() const {
+std::vector<robotics::Robot *> RobotControlSystem::robots() const {
     std::vector<robotics::Robot *> robots;
     robots.reserve(simulated_.size());
     for (const Simulated &simulated : simulated_) {
@@ -482,33 +480,18 @@ std::vector<robotics::Robot *> SimulationSystem::robots() const {
     return robots;
 }
 
-Result<Unit, std::string> SimulationSystem::run(world::World &world, const world::Clock &clock) {
+Result<Unit, std::string> RobotControlSystem::run(world::World &, const world::Clock &clock) {
     for (Simulated &simulated : simulated_) {
-        if (simulated.ground == nullptr) {
-            continue;
+        if (simulated.ground != nullptr) {
+            auto followed = simulated.ground->follow(simulated.robot->centerOfMass().head<2>());
+            if (followed) {
+                simulated.error.clear();
+            } else if (followed.unwrap_err() != simulated.error) {
+                simulated.error = followed.unwrap_err();
+                VLogging.getLogger("Editor").VWarning("the ground under a robot stays behind: {}", simulated.error);
+            }
         }
-        auto followed = simulated.ground->follow(simulated.robot->centerOfMass().head<2>());
-        if (followed) {
-            simulated.error.clear();
-        } else if (followed.unwrap_err() != simulated.error) {
-            simulated.error = followed.unwrap_err();
-            VLogging.getLogger("Editor").VWarning("the ground under a robot stays behind: {}", simulated.error);
-        }
-    }
-    const f64 duration = clock.step.count();
-    const auto steps = static_cast<int>(std::ceil(duration / max_step - 1e-9));
-    const f64 step = duration / std::max(steps, 1);
-    for (int i = 0; i < steps; ++i) {
-        auto contacts = physics::detectContacts(world, physics::contactMargin(step));
-        if (!contacts) {
-            return Err("failed to detect contacts: " + contacts.unwrap_err());
-        }
-        for (Simulated &simulated : simulated_) {
-            simulated.robot->update(contacts.unwrap(), step);
-        }
-        if (auto simulated = physics::simulate(world, contacts.unwrap(), step); !simulated) {
-            return simulated;
-        }
+        simulated.robot->update(clock.step.count());
     }
     return Ok(unit);
 }
@@ -659,7 +642,9 @@ RobotSim::RobotSim(bool vsync)
     world_.set(editor, world::TimeControl{1.0, true}).expect("the editor is alive");
     schedule().setTimeControl(world_, editor).expect("the editor is alive");
     // Half a 60 Hz frame; a scene too heavy to simulate in real time then plays in slow motion at a steady frame rate.
+    // The budget rather than a count of steps bounds a frame, so a slow frame's millisecond steps all run.
     schedule().setFixedBudget(Duration{0.008});
+    schedule().setMaxFixedSteps(100);
 
     auto viewport = EditorViewport::create(world_, initial_viewport_extent, "cubemaps/skybox");
     if (!viewport) {
@@ -670,11 +655,14 @@ RobotSim::RobotSim(bool vsync)
                                           .expect("the editor viewport reads views the world has")
                                           .get()
                                           .viewport();
-    SimulationSystem &simulation = schedule().add<SimulationSystem>(world_).expect("the simulation is a barrier");
+    schedule()
+        .add<physics::PhysicsSystem>(world_, physics::PhysicsOptions{}, Duration{RobotControlSystem::step})
+        .expect("the physics writes what nothing else does");
+    RobotControlSystem &control = schedule().add<RobotControlSystem>(world_).expect("the robots' control is a barrier");
     const TerrainSystem &terrains =
         schedule().add<TerrainSystem>(world_, editor_viewport, camera).expect("the terrains are a barrier").get();
     schedule()
-        .add<EditorSystem>(world_, editor_viewport, simulation, terrains, camera, editor)
+        .add<EditorSystem>(world_, editor_viewport, control, terrains, camera, editor)
         .expect("the editor is a barrier");
     schedule()
         .add<EditorView>(world_, getGUI()->host(), editor_viewport, camera, editor)

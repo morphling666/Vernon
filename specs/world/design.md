@@ -232,14 +232,16 @@ public:
     Result<Unit, std::string> run(const Context &context, const Clock &clock);
 };
 
-class SimulationSystem : public System<SimulationSystem, Structural> {
+class RobotControlSystem : public System<RobotControlSystem, Structural> {
 public:
     static constexpr Phase phase = Phase::Fixed;
+    using Before = world::Before<physics::PhysicsSystem>;
     Result<Unit, std::string> run(World &world, const Clock &clock);
 };
 
 Schedule play(ScheduleOptions{.fixed_step = 0.02s, .max_fixed_steps = 8});
-play.add<SimulationSystem>(world);
+play.add<physics::PhysicsSystem>(world, physics::PhysicsOptions{}, 1ms);
+play.add<RobotControlSystem>(world);
 play.add<SkinAnimationSystem>(world);
 play.add<ViewportSystem>(world, std::move(viewport), camera);
 play.run(frame_step);  // Result: the first failing system, named
@@ -256,7 +258,7 @@ play.run(frame_step);  // Result: the first failing system, named
   membership and do not compile there.
 - The context is `Access<Reads<...>, Writes<...>>`, built from a `World &`
   and narrowing implicitly to any access touching no more, so engine
-  helpers (`simulate`, `detectContacts`, `poseLinks`, `Skeleton::solveIK`,
+  helpers (`colliderBody`, `poseLinks`, `Skeleton::solveIK`,
   `RenderTables::synchronize`, `frameLighting`) take the narrowest access
   they need and a system or derivation passes its own. Only a
   derivation's access writes derived components. Editor code and tests outside a schedule pass
@@ -1143,9 +1145,10 @@ names would fix those names before the schema does.
    `PySystem` (its reads and writes declared by component name, checked at
    run time at the binding) move to a `Schedule` the `Application` owns.
    Then `SystemGraph`, `SystemBase`, `FunctionSystem` and their
-   `utils::Module` wiring are deleted. Done. The physics step became the
-   editor's structural `SimulationSystem` rather than a `Fixed` system of
-   its own, since the robots it steps first are opaque.
+   `utils::Module` wiring are deleted. Done. The physics step is the
+   `Fixed` `physics::PhysicsSystem`; the editor's structural
+   `RobotControlSystem`, a `Fixed` system ordered before it, runs the
+   robots' controllers, which are opaque to the schedule.
 6. **Isolated systems** ("Isolated systems"): the undo log, deferred
    structural changes and commit checks for systems added `Isolated`,
    `SystemHealth`, and the Python `PySystem` made isolated; then threaded

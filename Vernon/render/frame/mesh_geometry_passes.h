@@ -17,12 +17,12 @@ constexpr const char *mesh_geometry_group = "geometry.";
 /// of a skinned one) after the pass's binding `prefix`: corner columns as they are and positions gathered from their
 /// points, and color0 white for a mesh without it. Rows of corners that are not representatives are never read.
 struct MeshBuffers {
-    std::shared_ptr<DeviceBuffer> position;
-    std::shared_ptr<DeviceBuffer> normal;
-    std::shared_ptr<DeviceBuffer> tangent;
-    std::shared_ptr<DeviceBuffer> uv0;
-    std::shared_ptr<DeviceBuffer> color0;
-    std::shared_ptr<DeviceBuffer> indices;
+    std::shared_ptr<backend::DeviceBuffer> position;
+    std::shared_ptr<backend::DeviceBuffer> normal;
+    std::shared_ptr<backend::DeviceBuffer> tangent;
+    std::shared_ptr<backend::DeviceBuffer> uv0;
+    std::shared_ptr<backend::DeviceBuffer> color0;
+    std::shared_ptr<backend::DeviceBuffer> indices;
     u64 corners{};
 
     /// The buffers of a row of a mesh kind.

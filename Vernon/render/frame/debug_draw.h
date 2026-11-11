@@ -10,9 +10,11 @@
 #include <memory>
 #include <vector>
 
-namespace vernon::render {
-
+namespace vernon::backend {
 class DeviceBuffer;
+} // namespace vernon::backend
+
+namespace vernon::render {
 
 enum class DebugDepth : u8 {
     /// Hidden where the scene is nearer.
@@ -64,7 +66,7 @@ private:
     GraphPass pass_;
     std::shared_ptr<program::ProgramExecutable> program_;
     std::shared_ptr<const program::ProgramGraphicsPipeline> pipeline_;
-    std::shared_ptr<DeviceBuffer> placeholder_;
+    std::shared_ptr<backend::DeviceBuffer> placeholder_;
 };
 
 } // namespace vernon::render

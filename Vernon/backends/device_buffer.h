@@ -1,5 +1,5 @@
-#ifndef VERNON_RENDER_FRAME_DEVICE_BUFFER_H
-#define VERNON_RENDER_FRAME_DEVICE_BUFFER_H
+#ifndef VERNON_BACKENDS_DEVICE_BUFFER_H
+#define VERNON_BACKENDS_DEVICE_BUFFER_H
 
 #include "program/core/program_binding.h"
 #include "utils/result.hpp"
@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace vernon::render {
+namespace vernon::backend {
 
 /// A device-local buffer, destroyed with its last owner. Bindings retain it, so it outlives the frames that read it.
 class DeviceBuffer {
@@ -60,6 +60,6 @@ program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer,
                                     std::vector<u64> shape, usize byte_offset = 0,
                                     VernonValueAccess access = VERNON_ACCESS_READ);
 
-} // namespace vernon::render
+} // namespace vernon::backend
 
 #endif

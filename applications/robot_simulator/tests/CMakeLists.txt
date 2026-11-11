@@ -2,6 +2,7 @@ file(GLOB TEST_SOURCES *.cpp)
 
 add_executable(RobotSimulatorTests ${TEST_SOURCES})
 target_link_libraries(RobotSimulatorTests PRIVATE RobotSimulator GTest::gtest_main)
+target_compile_definitions(RobotSimulatorTests PRIVATE VERNON_COOKED_ASSET_DIR="${VERNON_COOKED_ASSET_DIR}")
 
 if(WIN32)
     add_custom_command(

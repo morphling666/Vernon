@@ -55,7 +55,7 @@ struct BodyAsset {
 /// that bounds no volume is an error.
 Result<BodyInertia, std::string> fillInertia(f64 density, const std::vector<ColliderAsset::Shape> &shapes);
 
-inline constexpr u16 physics_artifact_version = 2;
+inline constexpr u16 physics_artifact_version = 3;
 
 Result<Unit, std::string> encode(BinarySerializer &out, const ColliderAsset &collider);
 void decode(ArtifactDecoder &in, ColliderAsset &collider);

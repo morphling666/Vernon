@@ -1,5 +1,9 @@
 #include "physics_traits.h"
 
+#include "geometry/collision/convex_core.hpp"
+
+#include <Eigen/Cholesky>
+
 namespace vernon {
 namespace physics {
 namespace {
@@ -15,6 +19,28 @@ template <typename Access> Result<Unit, std::string> oneKind(const Access &acces
 
 } // namespace
 
+bool movable(const ColliderShape &shape) {
+    return std::visit(
+        [](const auto &held) {
+            using Shape = std::decay_t<decltype(held)>;
+            return geometry::is_convex_shape<Shape> || std::is_same_v<Shape, geometry::SdfShape>;
+        },
+        shape);
+}
+
+Option<world::Entity> colliderBody(BodyLookup world, world::Entity collider) {
+    world::Entity entity = collider;
+    // Not `Body::cast`: the walk runs per collider per step, and a rejection builds a message.
+    while (!world.admits<Body>(entity)) {
+        const auto local = world.get<ParentFromLocal>(entity);
+        if (!local || !world.alive(local->get().parent)) {
+            return none;
+        }
+        entity = local->get().parent;
+    }
+    return entity;
+}
+
 Result<Unit, std::string> FreeBody::accepts(const Access &access) {
     if (auto one = oneKind(access); one.is_err()) {
         return one;
@@ -22,8 +48,13 @@ Result<Unit, std::string> FreeBody::accepts(const Access &access) {
     if (access.has<Articulation>()) {
         return Err(std::string("is an articulation"));
     }
-    if (!(access.get<BodyInertia>().mass > 0.0)) {
+    const BodyInertia &inertia = access.get<BodyInertia>();
+    if (!(inertia.mass > 0.0)) {
         return Err(std::string("has a mass that is not positive"));
+    }
+    if (access.has<RigidMotion>() && (!inertia.rotational.isApprox(inertia.rotational.transpose()) ||
+                                      inertia.rotational.llt().info() != Eigen::Success)) {
+        return Err(std::string("is a rigid body whose rotational inertia is not positive definite"));
     }
     // A parent's destruction clears `parent` (`RelationPolicy::Detach`), so a valid one is alive.
     const ParentFromLocal &local = access.get<ParentFromLocal>();

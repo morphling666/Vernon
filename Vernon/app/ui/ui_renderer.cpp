@@ -1,10 +1,10 @@
 #include "app/ui/ui_renderer.h"
 
 #include "asset/asset_service.h"
+#include "backends/device_buffer.h"
 #include "backends/hal_error.h"
 #include "backends/runtime.h"
 #include "program/core/program_asset.h"
-#include "render/frame/device_buffer.h"
 #include "render/frame/frame_values.h"
 #include "render/frame/render_graph.h"
 #include "render/texture/sampler_cache.h"
@@ -58,7 +58,7 @@ f32 colorChannel(ImU32 color, u32 shift) { return static_cast<f32>((color >> shi
 /// submitted with. Values that do not fit replace it with a buffer of at least twice its size, which the sets and draws
 /// of earlier frames keep alive while they need it.
 template <typename T>
-Result<Unit, std::string> stream(std::shared_ptr<render::DeviceBuffer> &buffer, const std::vector<T> &values,
+Result<Unit, std::string> stream(std::shared_ptr<backend::DeviceBuffer> &buffer, const std::vector<T> &values,
                                  u32 usage) {
     const usize byte_size = values.size() * sizeof(T);
     if (buffer != nullptr && buffer->byteSize() >= byte_size) {
@@ -66,7 +66,7 @@ Result<Unit, std::string> stream(std::shared_ptr<render::DeviceBuffer> &buffer, 
     }
     std::vector<T> grown(std::max(values.size(), buffer != nullptr ? 2 * buffer->byteSize() / sizeof(T) : 0));
     std::copy(values.begin(), values.end(), grown.begin());
-    auto uploaded = render::upload(grown, usage);
+    auto uploaded = backend::upload(grown, usage);
     if (!uploaded) {
         return Err(std::move(uploaded).unwrap_err());
     }
@@ -95,7 +95,7 @@ struct UiRenderer::State {
     render::ImportedTextureStorage surface_images;
     render::SamplerCache samplers;
     program::ProgramSamplerBinding sampler;
-    std::shared_ptr<render::DeviceBuffer> placeholder_vertices;
+    std::shared_ptr<backend::DeviceBuffer> placeholder_vertices;
     render::Texture2D placeholder_image;
     /// The textures ImGui asked for through ImTextureData, under the ImTextureID each was given.
     std::unordered_map<ImTextureID, render::Texture2D> managed_textures;
@@ -165,8 +165,8 @@ private:
     /// Sealed for `pipeline_`, so each window seals its own.
     std::unordered_map<ImTextureID, CachedSet> texture_sets_;
     /// Each frame's vertices by column and indices, written with `stream`.
-    std::array<std::shared_ptr<render::DeviceBuffer>, vertex_columns.size()> vertex_buffers_;
-    std::shared_ptr<render::DeviceBuffer> index_buffer_;
+    std::array<std::shared_ptr<backend::DeviceBuffer>, vertex_columns.size()> vertex_buffers_;
+    std::shared_ptr<backend::DeviceBuffer> index_buffer_;
 };
 
 Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRenderer::State &state, SDL_Window *window,
@@ -209,7 +209,7 @@ Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRend
                                                         const std::string &prefix) -> Result<Unit, std::string> {
         for (const VertexColumn &column : vertex_columns) {
             auto bound = bindings.bind(prefix + geometry_group + column.field,
-                                       render::table(state.placeholder_vertices, VERNON_DATA_F32, {1, column.width}));
+                                       backend::table(state.placeholder_vertices, VERNON_DATA_F32, {1, column.width}));
             if (!bound) {
                 return bound;
             }
@@ -442,7 +442,7 @@ Result<program::ProgramGraphicsRecording, std::string> WindowSurface::record(UiR
         }
         auto bound = geometry.bind(
             std::string(geometry_group) + vertex_columns[column].field,
-            render::table(vertex_buffers_[column], VERNON_DATA_F32, {vertex_count, vertex_columns[column].width}));
+            backend::table(vertex_buffers_[column], VERNON_DATA_F32, {vertex_count, vertex_columns[column].width}));
         if (!bound) {
             return Err(std::move(bound).unwrap_err());
         }
@@ -738,7 +738,7 @@ Result<std::unique_ptr<UiRenderer>, std::string> UiRenderer::install(SDL_Window 
     }
     state->sampler.sampler = *sampler.unwrap();
     state->sampler.retained_resource = sampler.unwrap();
-    auto placeholder = render::upload(std::vector<f32>(placeholder_floats, 0.0F), vertex_usage);
+    auto placeholder = backend::upload(std::vector<f32>(placeholder_floats, 0.0F), vertex_usage);
     if (!placeholder) {
         return Err(std::move(placeholder).unwrap_err());
     }

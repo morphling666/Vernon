@@ -44,7 +44,7 @@ public:
                                                                  const Eigen::Vector2d &position, f64 yaw,
                                                                  GroundHeight ground);
 
-    void update(const std::vector<physics::ColliderContact> &contacts, f64 time_step) override;
+    void update(f64 time_step) override;
 
     /// The robot as its controller sees it now.
     QuadrupedState state() const;

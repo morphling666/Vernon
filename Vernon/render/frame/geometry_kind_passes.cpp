@@ -23,7 +23,8 @@ Result<SealedSet, std::string> sealSet(const program::ProgramBindingSet &set, co
     return Ok(SealedSet(std::move(sealed).unwrap()));
 }
 
-program::ProgramIndexedDraw indexedDraw(const std::shared_ptr<DeviceBuffer> &indices, const GeometrySection &section) {
+program::ProgramIndexedDraw indexedDraw(const std::shared_ptr<backend::DeviceBuffer> &indices,
+                                        const GeometrySection &section) {
     program::ProgramIndexBinding index{indices->handle(), 0, indices->byteSize(), section.index_count, indices};
     return {std::move(index), section.first_index * sizeof(u32)};
 }

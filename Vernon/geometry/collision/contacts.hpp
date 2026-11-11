@@ -120,16 +120,26 @@ inline void clipFaces(const Vec3 &normal, const SupportingFace<double> &face_a, 
         for (const Vec3 &corner : corners) {
             centroid += corner / static_cast<double>(corners.size());
         }
+        // The side planes hold the normal, as Jolt's do, so a kept point projects along the normal into the face:
+        // with planes square to a tilted face it would land past the face and deeper than the shapes reach.
         for (usize i = 0; i < corners.size() && !clipped.empty(); ++i) {
-            Vec3 side = (corners[(i + 1) % corners.size()] - corners[i]).cross(plane);
+            Vec3 side = (corners[(i + 1) % corners.size()] - corners[i]).cross(normal);
             if (side.dot(centroid - corners[i]) > 0) {
                 side = -side;
             }
             clipped = clip(clipped, corners[i], side);
         }
     } else {
+        // Skew segments touch at one point, the deepest; only segments parallel across the normal touch along a
+        // stretch, within the angle at which a segment is the face across the normal.
+        constexpr double parallel_sine = 0.1;
         Vec3 along = corners[1] - corners[0];
         along -= normal * normal.dot(along);
+        Vec3 incident_along = clipped.back() - clipped.front();
+        incident_along -= normal * normal.dot(incident_along);
+        if (along.cross(incident_along).norm() > parallel_sine * along.norm() * incident_along.norm()) {
+            return;
+        }
         if (along.norm() > tolerance) {
             clipped = clip(clip(clipped, corners[0], -along), corners[1], along);
         }

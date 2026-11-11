@@ -16,17 +16,17 @@ constexpr f64 terrain_layer_period = 1024.0;
 
 /// The shared grid of one terrain resolution, bound as geometry.py's `Terrain.grid`.
 struct TerrainGridBuffers {
-    std::shared_ptr<DeviceBuffer> coordinates;
-    std::shared_ptr<DeviceBuffer> indices;
+    std::shared_ptr<backend::DeviceBuffer> coordinates;
+    std::shared_ptr<backend::DeviceBuffer> indices;
     u64 vertex_count{};
 
     static Result<TerrainGridBuffers, std::string> create(u32 resolution) {
         const TerrainGrid grid = makeTerrainGrid(resolution);
-        auto coordinates = upload(grid.coordinates, vertex_buffer_usage);
+        auto coordinates = backend::upload(grid.coordinates, vertex_buffer_usage);
         if (!coordinates) {
             return Err(std::move(coordinates).unwrap_err());
         }
-        auto indices = upload(grid.indices, VERNON_HAL_BUFFER_INDEX);
+        auto indices = backend::upload(grid.indices, VERNON_HAL_BUFFER_INDEX);
         if (!indices) {
             return Err(std::move(indices).unwrap_err());
         }
@@ -105,7 +105,7 @@ public:
         }
         program::ProgramBindingSet set(depth.program);
         for (auto bound :
-             {set.bind("geometry.grid", table(grid_->coordinates, VERNON_DATA_F32, {grid_->vertex_count, 3})),
+             {set.bind("geometry.grid", backend::table(grid_->coordinates, VERNON_DATA_F32, {grid_->vertex_count, 3})),
               set.bindValue(terrain_patch_constants, packed.unwrap().data(), packed.unwrap().size()),
               set.bind("geometry.heights", height_image.unwrap())}) {
             if (!bound) {

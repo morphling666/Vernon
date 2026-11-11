@@ -312,7 +312,7 @@ class Exposure(vd.Module):
     ) -> None:
         # `level` is the bloom chain's first level before the upsamples add
         # the coarser levels into it; `groups` counts its tiles.
-        histogram = vd.zeros(dtype=vd.u32, shape=(HISTOGRAM_BINS,))
+        histogram = vd.storage.zeros(dtype=vd.u32, shape=(HISTOGRAM_BINS,))
         exposure_histogram_kernel(
             post, level, level_size, linear, histogram, grid=(groups, 1, 1)
         )

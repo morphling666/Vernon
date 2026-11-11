@@ -59,7 +59,6 @@ add_library(
     frame/cascaded_shadows.cpp
     frame/cull_tree.cpp
     frame/debug_draw.cpp
-    frame/device_buffer.cpp
     frame/frame_graph.cpp
     frame/frame_values.cpp
     frame/geometry_kind_passes.cpp

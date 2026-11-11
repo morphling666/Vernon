@@ -43,6 +43,10 @@ Responsibilities:
 Program Core may depend on the generic Asset module and VernonRuntime. It must
 not depend on render, scene, editor, GLAD, or a concrete graphics backend.
 
+Physics depends on Program Core: `BatchPhysics` runs a cooked physics Step
+through `ProgramAsset`, `ProgramBindingSet` and `ProgramSchedule`. Program Core
+knows nothing of physics.
+
 An OpenGL runtime is supplied through an injected resolver owned by graphics
 bootstrap. `ProgramProvider` must not include or call `GraphicsRuntime`
 directly. CPU and CUDA contexts remain provider-owned lazy contexts.

@@ -1,11 +1,14 @@
 #include "demo_scenes.h"
 #include "editor.h"
 
+#include "asset/asset_service.h"
+#include "backends/runtime.h"
 #include "physics/articulation.h"
-#include "physics/collision_detector.h"
 #include "physics/physics_components.h"
-#include "physics/simulation.h"
+#include "physics/physics_system.h"
+#include "program/core/program_provider.h"
 #include "world/name.h"
+#include "world/schedule.h"
 #include "world/transform_hierarchy.h"
 
 #include <gtest/gtest.h>
@@ -14,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <limits>
 #include <vector>
 
@@ -50,16 +54,33 @@ protected:
         drop_ = spawnBodyDrop(world_, false);
     }
 
-    void step(f64 time_step) {
+    void SetUp() override {
+        // The physics loads its CPU step through the asset service; the other cooked programs need a graphics runtime.
+        asset::AssetServiceConfig config;
+        config.addProvider<program::ProgramProvider>([]() -> Result<program::SharedProgramRuntime, std::string> {
+            return Ok(backend::Runtime::programRuntimeState());
+        });
+        auto assets = asset::AssetService::init(std::move(config));
+        ASSERT_TRUE(assets) << assets.unwrap_err();
+        auto provider = asset::AssetService::provider<program::ProgramProvider>();
+        ASSERT_TRUE(provider) << provider.unwrap_err();
+        const std::filesystem::path cooked(VERNON_COOKED_ASSET_DIR);
+        ASSERT_TRUE(provider.unwrap().get().mount(cooked / "builtin" / "programs" / "physics" / "world"));
+        auto added = schedule_.add<physics::PhysicsSystem>(world_, physics::PhysicsOptions{},
+                                                           Duration{RobotControlSystem::step});
+        ASSERT_TRUE(added) << added.unwrap_err();
+    }
+
+    void TearDown() override {
+        schedule_.clear();
+        asset::AssetService::destroy();
+    }
+
+    void step() {
         const auto start = std::chrono::steady_clock::now();
-        auto contacts = physics::detectContacts(world_, physics::contactMargin(time_step));
-        ASSERT_TRUE(contacts) << contacts.unwrap_err();
-        const auto detected = std::chrono::steady_clock::now();
-        contact_count_ = contacts.unwrap().size();
-        auto stepped = physics::simulate(world_, contacts.unwrap(), time_step);
-        ASSERT_TRUE(stepped) << stepped.unwrap_err();
-        detect_ms_ += std::chrono::duration<f64, std::milli>(detected - start).count();
-        solve_ms_ += std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - detected).count();
+        auto ran = schedule_.run(Duration{RobotControlSystem::step});
+        ASSERT_TRUE(ran) << ran.unwrap_err();
+        step_ms_ += std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - start).count();
     }
 
     const Rigid &worldPose(world::Entity body) const {
@@ -108,41 +129,40 @@ protected:
 
     world::World world_{world::WorldOptions{1}};
     BodyDrop drop_;
-    usize contact_count_{0};
-    f64 detect_ms_{0.0};
-    f64 solve_ms_{0.0};
+    f64 step_ms_{0.0};
+    // Declared after what its systems reach, so that it goes first.
+    world::Schedule schedule_;
 };
 
 /// The solver must keep each kind of body on the plane: nothing sinks, nothing bounces once landed, the pile only loses
-/// energy, and rolling and spinning friction bring every body to rest, where it sleeps.
+/// energy, and rolling and spinning friction bring every body to rest, where a free body sleeps; an articulation never
+/// sleeps, so it only stills.
 TEST_F(BodyDropTest, EveryKindOfBodyLandsOnThePlaneAndStaysThere) {
     ASSERT_EQ(drop_.rigid_bodies.size(), 72U);
     ASSERT_EQ(drop_.particles.size(), 100U);
     ASSERT_EQ(drop_.articulations.size(), 5U);
 
-    constexpr f64 time_step = SimulationSystem::max_step;
+    constexpr f64 time_step = RobotControlSystem::step;
     constexpr int steps_per_report = 250;
     constexpr int reports = 24;
     // Every body has landed by then; toppling bodies still fall and rise a little until `settled_report`.
     constexpr int landed_report = 12;
     constexpr int settled_report = 18;
-    std::printf("%6s %8s %13s | %-26s | %-26s | %-15s\n", "time", "contacts", "ms/step d+s", "rigid |vz| low energy",
+    std::printf("%6s %7s | %-26s | %-26s | %-15s\n", "time", "ms/step", "rigid |vz| low energy",
                 "particle |vz| low energy", "articulated low |v|^2");
     f64 landed_energy = 0.0;
     std::vector<f64> link_heights;
     for (int report = 1; report <= reports; ++report) {
-        detect_ms_ = 0.0;
-        solve_ms_ = 0.0;
+        step_ms_ = 0.0;
         for (int i = 0; i < steps_per_report; ++i) {
-            ASSERT_NO_FATAL_FAILURE(step(time_step));
+            ASSERT_NO_FATAL_FAILURE(step());
         }
         const Extremes r = rigid();
         const Extremes p = particles();
         const Extremes a = articulations();
-        std::printf("%5.2fs %8zu %6.3f+%6.3f | %7.4f %8.4f %9.5f | %7.4f %8.4f %9.6f | %7.4f %8.5f\n",
-                    report * steps_per_report * time_step, contact_count_, detect_ms_ / steps_per_report,
-                    solve_ms_ / steps_per_report, r.vertical, r.height, r.energy, p.vertical, p.height, p.energy,
-                    a.height, a.energy);
+        std::printf("%5.2fs %7.3f | %7.4f %8.4f %9.5f | %7.4f %8.4f %9.6f | %7.4f %8.5f\n",
+                    report * steps_per_report * time_step, step_ms_ / steps_per_report, r.vertical, r.height, r.energy,
+                    p.vertical, p.height, p.energy, a.height, a.energy);
         ASSERT_TRUE(r.finite && p.finite && a.finite) << "a body's state is not finite";
         EXPECT_GT(r.height, -1e-3) << "a rigid body sank through the plane";
         EXPECT_GT(p.height, 0.04 - 5e-3) << "a particle sank through the plane";
@@ -162,6 +182,9 @@ TEST_F(BodyDropTest, EveryKindOfBodyLandsOnThePlaneAndStaysThere) {
                 EXPECT_NEAR(heights[i], link_heights[i], 0.005) << "a link bounces";
             }
         }
+        if (report == reports) {
+            EXPECT_LT(a.energy, 1e-3) << "an articulation keeps moving";
+        }
         if (report > landed_report) {
             EXPECT_LE(r.energy + p.energy, landed_energy * 1.05 + 1e-4) << "the pile gains energy";
         }
@@ -172,7 +195,6 @@ TEST_F(BodyDropTest, EveryKindOfBodyLandsOnThePlaneAndStaysThere) {
     }
     std::vector<world::Entity> bodies = drop_.rigid_bodies;
     bodies.insert(bodies.end(), drop_.particles.begin(), drop_.particles.end());
-    bodies.insert(bodies.end(), drop_.articulations.begin(), drop_.articulations.end());
     std::string awake;
     for (const world::Entity body : bodies) {
         const auto rest = world_.get<physics::Rest>(body);

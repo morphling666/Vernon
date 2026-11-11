@@ -225,6 +225,8 @@ public:
 
     /// Changes `ScheduleOptions::fixed_budget`, also from within a run.
     void setFixedBudget(Option<Duration> budget) { options_.fixed_budget = budget; }
+    /// Changes `ScheduleOptions::max_fixed_steps`, also from within a run.
+    void setMaxFixedSteps(u32 steps) { options_.max_fixed_steps = steps; }
 
     /// Makes the game clock follow the `TimeControl` of `entity`, read at the start of each run; until then it follows
     /// the real clock.

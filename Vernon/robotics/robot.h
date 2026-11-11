@@ -3,8 +3,8 @@
 #define VERNON_ROBOT_H
 
 #include "physics/articulation.h"
-#include "physics/collision_detector.h"
 #include "physics/multibody.h"
+#include "physics/physics_components.h"
 
 #include <memory>
 #include <string>
@@ -72,8 +72,8 @@ public:
     Eigen::MatrixXd computeJointTorqueRegressor(const Eigen::VectorXd &q, const Eigen::VectorXd &v,
                                                 const Eigen::VectorXd &v_dot);
 
-    /// Runs the robot's controller on the contacts found before the next step, `time_step` seconds long.
-    virtual void update(const std::vector<physics::ColliderContact> &, f64) {}
+    /// Runs the robot's controller before the next physics step, `time_step` seconds long.
+    virtual void update(f64) {}
 
     double mass() const;
     /// About the center of mass, along world axes.

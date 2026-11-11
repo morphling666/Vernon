@@ -101,6 +101,13 @@ Result<Unit, std::string> validateShape(const ColliderShape &shape) {
                 if (auto valid = value.validate(); !valid) {
                     return valid;
                 }
+            } else if constexpr (std::is_same_v<Shape, geometry::SdfShape>) {
+                if (!finiteMesh(value.mesh())) {
+                    return invalid("a collider's signed distance shape must have a finite mesh");
+                }
+                if (auto valid = value.validate(); !valid) {
+                    return Err("a collider's signed distance shape is not one: " + std::move(valid).unwrap_err());
+                }
             } else {
                 if (value.rows() < 2 || value.cols() < 2 || !value.heights().allFinite() ||
                     !value.cellSize().allFinite() || (value.cellSize().array() <= 0.0F).any()) {
@@ -186,7 +193,8 @@ Option<BodyInertia> shapeInertia(const ColliderShape &shape, f64 density) {
                 const f64 transverse = inertia.mass * (3.0 * radius * radius + length * length) / 12.0;
                 inertia.rotational =
                     Eigen::Vector3d(transverse, transverse, inertia.mass * radius * radius / 2.0).asDiagonal();
-            } else if constexpr (std::is_same_v<Shape, geometry::ConvexHullf>) {
+            } else if constexpr (std::is_same_v<Shape, geometry::ConvexHullf> ||
+                                 std::is_same_v<Shape, geometry::SdfShape>) {
                 inertia = polyhedronInertia(value.mesh(), density);
             } else {
                 return none;
@@ -197,7 +205,7 @@ Option<BodyInertia> shapeInertia(const ColliderShape &shape, f64 density) {
 }
 
 /// Tags of `ColliderShape`, in its alternatives' order.
-enum class ShapeTag : u8 { Sphere, Box, Capsule, Cylinder, ConvexHull, Plane, TriangleMesh, Heightmap };
+enum class ShapeTag : u8 { Sphere, Box, Capsule, Cylinder, ConvexHull, Plane, TriangleMesh, Heightmap, Sdf };
 /// Tags of `BodyAsset::mass`, in its alternatives' order.
 enum class MassTag : u8 { Inertia, Density };
 
@@ -275,6 +283,23 @@ void putShape(BinarySerializer &out, const ColliderShape &shape) {
                         out << value.heights()(row, col);
                     }
                 }
+            } else if constexpr (std::is_same_v<Shape, geometry::SdfShape>) {
+                putMesh(out, value.mesh());
+                const geometry::SparseSdf &field = value.field();
+                out << field.low() << field.h() << field.bricks().x() << field.bricks().y() << field.bricks().z()
+                    << field.band() << value.spacing();
+                putCount(out, field.coarse().size());
+                for (const f64 distance : field.coarse()) {
+                    out << distance;
+                }
+                putCount(out, field.index().size());
+                for (const i32 row : field.index()) {
+                    out << row;
+                }
+                putCount(out, field.samples().size());
+                for (const f64 distance : field.samples()) {
+                    out << distance;
+                }
             } else {
                 putMesh(out, value.mesh());
             }
@@ -324,6 +349,44 @@ ColliderShape takeShape(ArtifactDecoder &in) {
         }
         return geometry::Heightmapf(std::move(heights), cell_size);
     }
+    case ShapeTag::Sdf: {
+        geometry::SurfaceMesh mesh = takeMesh(in);
+        const auto low = in.take<Eigen::Vector3d>();
+        const auto h = in.take<f64>();
+        Eigen::Vector3i bricks;
+        for (int axis = 0; axis < 3; ++axis) {
+            bricks(axis) = in.take<i32>();
+        }
+        const auto band = in.take<f64>();
+        const auto spacing = in.take<f64>();
+        std::vector<f64> coarse;
+        for (usize i = 0, count = in.count(); i < count && !in.failed(); ++i) {
+            coarse.push_back(in.take<f64>());
+        }
+        std::vector<i32> index;
+        for (usize i = 0, count = in.count(); i < count && !in.failed(); ++i) {
+            index.push_back(in.take<i32>());
+        }
+        std::vector<f64> samples;
+        for (usize i = 0, count = in.count(); i < count && !in.failed(); ++i) {
+            samples.push_back(in.take<f64>());
+        }
+        if (in.failed()) {
+            break;
+        }
+        auto field = geometry::SparseSdf::fromParts(low, h, bricks, band, std::move(coarse), std::move(index),
+                                                    std::move(samples));
+        if (!field) {
+            in.fail("a collider's signed distance field is not one: " + std::move(field).unwrap_err());
+            break;
+        }
+        auto shape = geometry::SdfShape::fromParts(std::move(mesh), std::move(field).unwrap(), spacing);
+        if (!shape) {
+            in.fail("a collider's signed distance shape is not one: " + std::move(shape).unwrap_err());
+            break;
+        }
+        return std::move(shape).unwrap();
+    }
     default:
         in.fail("a collider's shape is of no known kind");
         break;
@@ -358,6 +421,11 @@ Result<Unit, std::string> PhysicsMaterialAsset::validate() const {
     }
     if (!nonNegative(material.contact_stiffness) || !nonNegative(material.contact_damping)) {
         return Err(std::string("a physics material's contact stiffness and damping must be finite and not negative"));
+    }
+    if (!nonNegative(material.hydroelastic_modulus) || !nonNegative(material.hydroelastic_dissipation) ||
+        !(material.hydroelastic_thickness > 0.0 && std::isfinite(material.hydroelastic_thickness))) {
+        return Err(std::string("a physics material's hydroelastic modulus and dissipation must be finite and not "
+                               "negative, and its thickness positive"));
     }
     return Ok(unit);
 }
@@ -472,11 +540,11 @@ void decode(ArtifactDecoder &in, BodyAsset &body) {
 }
 
 Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysicsMaterial(const nlohmann::json &json) {
-    if (auto header =
-            asset::checkDocument(json, "physics_material", physics_document_version,
-                                 {"schema_version", "type", "id", "static_friction", "dynamic_friction",
-                                  "rolling_friction", "torsional_friction", "restitution", "contact_stiffness",
-                                  "contact_damping", "friction_combine", "restitution_combine"});
+    if (auto header = asset::checkDocument(
+            json, "physics_material", physics_document_version,
+            {"schema_version", "type", "id", "static_friction", "dynamic_friction", "rolling_friction",
+             "torsional_friction", "restitution", "contact_stiffness", "contact_damping", "hydroelastic_modulus",
+             "hydroelastic_thickness", "hydroelastic_dissipation", "friction_combine", "restitution_combine"});
         !header) {
         return Err(std::move(header).unwrap_err());
     }
@@ -493,6 +561,9 @@ Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysic
                        takeNumber(json, "restitution", material.restitution),
                        takeNumber(json, "contact_stiffness", material.contact_stiffness),
                        takeNumber(json, "contact_damping", material.contact_damping),
+                       takeNumber(json, "hydroelastic_modulus", material.hydroelastic_modulus),
+                       takeNumber(json, "hydroelastic_thickness", material.hydroelastic_thickness),
+                       takeNumber(json, "hydroelastic_dissipation", material.hydroelastic_dissipation),
                        takeName(json, "friction_combine", combine_names, material.friction_combine),
                        takeName(json, "restitution_combine", combine_names, material.restitution_combine)}) {
         if (!taken) {

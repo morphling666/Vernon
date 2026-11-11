@@ -118,6 +118,13 @@ public:
     }
     const std::vector<Vector> &positions() const { return data_->positions; }
     const SurfaceMesh &mesh() const { return data_->mesh; }
+    usize facetCount() const { return data_->facet_face.size(); }
+    /// \brief facet `facet`'s boundary points, ccw seen from outside
+    std::vector<u32> facetPoints(usize facet) const {
+        return {data_->facet_points.begin() + data_->facet_start[facet],
+                data_->facet_points.begin() + data_->facet_start[facet + 1]};
+    }
+    const Vector &facetNormal(usize facet) const { return data_->normals[data_->facet_face[facet]]; }
 
     /// \brief Every face has at least 3 points and a unit outward normal, every point lies on or below every face's
     /// plane, every edge joins two faces, the point adjacency matches the mesh's edges, and every facet is a loop of at

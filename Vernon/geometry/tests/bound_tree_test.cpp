@@ -63,6 +63,27 @@ TEST(BoundTreeTest, QueriesMatchTheBruteForceOverlaps) {
     }
 }
 
+TEST(BoundTreeTest, NearestMatchesTheBruteForceMinimum) {
+    std::mt19937 random(5);
+    const std::vector<AxisAlignedBound3f> boxes = randomBoxes(random, 2000, 40);
+    const BoundTree3f tree(boxes);
+    // a box's center lies no nearer than the box, as `nearest` requires
+    const auto centerDistance = [&](const Eigen::Vector3f &point, u32 item) {
+        return (point - boxes[item].center()).squaredNorm();
+    };
+    std::uniform_real_distribution<float> place(-50, 50);
+    for (int i = 0; i < 200; ++i) {
+        const Eigen::Vector3f point(place(random), place(random), place(random));
+        float expected = std::numeric_limits<float>::infinity();
+        for (u32 item = 0; item < boxes.size(); ++item) {
+            expected = std::min(expected, centerDistance(point, item));
+        }
+        EXPECT_EQ(tree.nearest(point, [&](u32 item) { return centerDistance(point, item); }), expected);
+    }
+    EXPECT_EQ(BoundTree3f{}.nearest(Eigen::Vector3f::Zero(), [](u32) { return 0.0f; }),
+              std::numeric_limits<float>::infinity());
+}
+
 TEST(BoundTreeTest, TouchingBoundsCount) {
     const std::vector<AxisAlignedBound3f> boxes{AxisAlignedBound3f(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1)),
                                                 AxisAlignedBound3f(Eigen::Vector3f(2, 0, 0), Eigen::Vector3f(3, 1, 1))};

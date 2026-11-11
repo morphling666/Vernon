@@ -8,6 +8,7 @@
 #include "editor/viewport.h"
 #include "model/procedural_mesh.h"
 #include "physics/ground_patch.h"
+#include "physics/physics_system.h"
 #include "robotics/locomotion/locomotion.h"
 #include "terrain/landscape_terrain.h"
 #include "terrain/terrain.h"
@@ -100,18 +101,18 @@ private:
     world::Entity camera_;
 };
 
-/// Steps the physics of its world on the game clock in steps of at most `max_step` seconds, and lets each robot react
-/// to the contacts before each. A robot standing on a ground patch has the patch follow its center of mass each fixed
-/// step, logging each error that meets once until the patch follows again. A robot's controller may reach any of the
-/// world, so it is structural.
-class SimulationSystem : public world::System<SimulationSystem, world::Structural> {
+/// Runs each robot's controller every `step` seconds of game time, before the physics steps by as much. A robot
+/// standing on a ground patch has the patch follow its center of mass first, logging each error that meets once until
+/// the patch follows again. A robot's controller may reach any of the world, so it is structural.
+class RobotControlSystem : public world::System<RobotControlSystem, world::Structural> {
 public:
     static constexpr world::Phase phase = world::Phase::Fixed;
-    /// Joint servos of small robots stay stable at a millisecond.
-    static constexpr f64 max_step = 0.001;
+    using Before = world::Before<physics::PhysicsSystem>;
+    /// Joint servos of small robots stay stable at a millisecond; the physics steps at the same rate.
+    static constexpr f64 step = 0.001;
 
-    explicit SimulationSystem(world::World &);
-    ~SimulationSystem() override;
+    explicit RobotControlSystem(world::World &);
+    ~RobotControlSystem() override;
     /// Simulates `robot`, standing on `ground` when there is one.
     void add(std::unique_ptr<robotics::Robot> robot, std::unique_ptr<physics::GroundPatch> ground = nullptr);
     /// The simulated robots, in the order added.
@@ -160,7 +161,7 @@ public:
     // A terrain it spawns draws on the same frame.
     using Before = world::Before<TerrainSystem>;
 
-    EditorSystem(world::World &world, EditorViewport &viewport, SimulationSystem &simulation,
+    EditorSystem(world::World &world, EditorViewport &viewport, RobotControlSystem &control,
                  const TerrainSystem &terrains, world::Entity camera, world::Entity editor);
     Result<Unit, std::string> run(world::World &world, const world::Clock &clock);
 
@@ -183,7 +184,7 @@ private:
     Result<Option<world::Entity>, std::string> entityAt(const ui::ViewportInput &input);
 
     EditorViewport &viewport_;
-    SimulationSystem &simulation_;
+    RobotControlSystem &control_;
     const TerrainSystem &drawn_terrains_;
     world::Entity camera_;
     world::Entity editor_;

@@ -1,9 +1,9 @@
-#include "physics/collision_detector.h"
 #include "physics/ground_patch.h"
 #include "physics/physics_components.h"
-#include "physics/simulation.h"
+#include "physics/physics_system.h"
 #include "robotics/locomotion/quadruped.h"
 #include "testing/common.h"
+#include "world/schedule.h"
 #include "world/transform_hierarchy.h"
 
 #include <chrono>
@@ -57,10 +57,20 @@ protected:
     }
 
     void renew() {
+        schedule_.reset();
         dog_.reset();
         patch_.reset();
         world_ = std::make_unique<world::World>(world::WorldOptions{1});
         world_->addDerivation<TransformHierarchy>();
+        schedule_ = std::make_unique<world::Schedule>();
+        auto added = schedule_->add<physics::PhysicsSystem>(*world_, physics::PhysicsOptions{}, Duration{time_step});
+        ASSERT_TRUE(added) << added.unwrap_err();
+    }
+
+    /// Steps the world's physics by one `time_step`.
+    void step() {
+        const auto ran = schedule_->run(Duration{time_step});
+        EXPECT_TRUE(ran) << ran.unwrap_err();
     }
 
     void spawnDog(robotics::GroundHeight ground) {
@@ -83,12 +93,10 @@ protected:
             if (patch_ != nullptr) {
                 EXPECT_TRUE(patch_->follow(dog_->state().position.head<2>()));
             }
-            auto contacts = physics::detectContacts(*world_, physics::contactMargin(time_step));
-            EXPECT_TRUE(contacts) << contacts.unwrap_err();
             const auto start = std::chrono::steady_clock::now();
-            dog_->update(contacts.unwrap(), time_step);
+            dog_->update(time_step);
             walk.control_seconds += std::chrono::duration<f64>(std::chrono::steady_clock::now() - start).count();
-            EXPECT_TRUE(physics::simulate(*world_, contacts.unwrap(), time_step));
+            step();
             if (!dog_->articulation().q.allFinite()) {
                 walk.finite = false;
                 return walk;
@@ -115,6 +123,8 @@ protected:
     std::unique_ptr<world::World> world_;
     std::unique_ptr<physics::GroundPatch> patch_;
     std::unique_ptr<robotics::Quadruped> dog_;
+    // Declared after what its systems reach, so that it goes first.
+    std::unique_ptr<world::Schedule> schedule_;
 };
 
 } // namespace
@@ -125,9 +135,7 @@ TEST_F(LocomotionTest, AnUpsideDownDogRestsOnItsBody) {
     q(6) = 0.1;
     dog_->setStateVector(q, Eigen::VectorXd::Zero(dog_->degreeOfFreedom()));
     for (int i = 0; i < 1500; ++i) {
-        auto contacts = physics::detectContacts(*world_, physics::contactMargin(time_step));
-        ASSERT_TRUE(contacts) << contacts.unwrap_err();
-        ASSERT_TRUE(physics::simulate(*world_, contacts.unwrap(), time_step));
+        step();
     }
     ASSERT_TRUE(dog_->articulation().q.allFinite());
     const robotics::QuadrupedState state = dog_->state();

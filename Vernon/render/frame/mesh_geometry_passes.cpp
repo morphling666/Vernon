@@ -36,8 +36,8 @@ std::vector<T> gather(const std::vector<T> &point_values, const std::vector<geom
 
 /// Writes `values` over rows [first_row, first_row + rows) of `buffer`, which they must fill; counts the bytes.
 template <typename T>
-Result<Unit, std::string> writeWhole(DeviceBuffer &buffer, u64 first_row, u64 rows, const std::vector<T> &values,
-                                     u64 &bytes) {
+Result<Unit, std::string> writeWhole(backend::DeviceBuffer &buffer, u64 first_row, u64 rows,
+                                     const std::vector<T> &values, u64 &bytes) {
     if (values.size() != rows) {
         return Err("a mesh written in place keeps its " + std::to_string(rows) + " rows, not " +
                    std::to_string(values.size()));
@@ -49,7 +49,7 @@ Result<Unit, std::string> writeWhole(DeviceBuffer &buffer, u64 first_row, u64 ro
 /// Uploads the ranges of `attribute` written since `revision` into the mesh's rows from `first_row`, or all of it when
 /// there is no revision or the ranges are unknown; counts the bytes.
 template <typename T>
-Result<Unit, std::string> writeChanged(DeviceBuffer &buffer, u64 first_row, u64 rows,
+Result<Unit, std::string> writeChanged(backend::DeviceBuffer &buffer, u64 first_row, u64 rows,
                                        const geometry::MeshAttributes &store, const geometry::Attribute<T> &attribute,
                                        Option<u64> revision, u64 &bytes) {
     const std::vector<T> &values = store.get(attribute).unwrap().get();
@@ -92,12 +92,12 @@ fromRows(const std::vector<Eigen::Vector3f> &positions, const std::vector<Eigen:
          const std::vector<Eigen::Vector4f> &colors, const std::vector<u32> &triangle_indices) {
     MeshBuffers buffers;
     buffers.corners = positions.size();
-    auto position = upload(positions, vertex_buffer_usage);
-    auto normal = upload(normals, vertex_buffer_usage);
-    auto tangent = upload(tangents, vertex_buffer_usage);
-    auto uv0 = upload(uvs, vertex_buffer_usage);
-    auto color0 = upload(colors, vertex_buffer_usage);
-    auto indices = upload(triangle_indices, VERNON_HAL_BUFFER_INDEX);
+    auto position = backend::upload(positions, vertex_buffer_usage);
+    auto normal = backend::upload(normals, vertex_buffer_usage);
+    auto tangent = backend::upload(tangents, vertex_buffer_usage);
+    auto uv0 = backend::upload(uvs, vertex_buffer_usage);
+    auto color0 = backend::upload(colors, vertex_buffer_usage);
+    auto indices = backend::upload(triangle_indices, VERNON_HAL_BUFFER_INDEX);
     for (auto *created : {&position, &normal, &tangent, &uv0, &color0, &indices}) {
         if (!*created) {
             return Err(std::move(*created).unwrap_err());
@@ -392,12 +392,12 @@ private:
         }
         MeshBuffers columns;
         columns.corners = rows;
-        auto position = DeviceBuffer::create(rows * sizeof(Eigen::Vector3f), vertex_buffer_usage);
-        auto normal = DeviceBuffer::create(rows * sizeof(Eigen::Vector3f), vertex_buffer_usage);
-        auto tangent = DeviceBuffer::create(rows * sizeof(Eigen::Vector4f), vertex_buffer_usage);
-        auto uv0 = DeviceBuffer::create(rows * sizeof(Eigen::Vector2f), vertex_buffer_usage);
-        auto color0 = DeviceBuffer::create(rows * sizeof(Eigen::Vector4f), vertex_buffer_usage);
-        auto indices = DeviceBuffer::create(rows * sizeof(u32), VERNON_HAL_BUFFER_INDEX);
+        auto position = backend::DeviceBuffer::create(rows * sizeof(Eigen::Vector3f), vertex_buffer_usage);
+        auto normal = backend::DeviceBuffer::create(rows * sizeof(Eigen::Vector3f), vertex_buffer_usage);
+        auto tangent = backend::DeviceBuffer::create(rows * sizeof(Eigen::Vector4f), vertex_buffer_usage);
+        auto uv0 = backend::DeviceBuffer::create(rows * sizeof(Eigen::Vector2f), vertex_buffer_usage);
+        auto color0 = backend::DeviceBuffer::create(rows * sizeof(Eigen::Vector4f), vertex_buffer_usage);
+        auto indices = backend::DeviceBuffer::create(rows * sizeof(u32), VERNON_HAL_BUFFER_INDEX);
         for (auto *created : {&position, &normal, &tangent, &uv0, &color0, &indices}) {
             if (!*created) {
                 return Err(std::move(*created).unwrap_err());
@@ -432,8 +432,8 @@ StaticMeshMirror::~StaticMeshMirror() { state_.release(chunk_, rows_); }
 /// A skinned row's mesh and the joint influences of its points, gathered to its corners like the positions.
 struct SkinnedBuffers {
     MeshBuffers mesh;
-    std::shared_ptr<DeviceBuffer> joints;
-    std::shared_ptr<DeviceBuffer> weights;
+    std::shared_ptr<backend::DeviceBuffer> joints;
+    std::shared_ptr<backend::DeviceBuffer> weights;
     /// The joints a pose must provide.
     u32 joint_count{};
 
@@ -444,13 +444,13 @@ struct SkinnedBuffers {
         }
         const geometry::SurfaceMesh &surface = *geometryMesh(geometry);
         const geometry::MeshAttributes &store = surface.attributes();
-        auto joints = upload(gather(store.get(attributes::joint_indices).unwrap().get(), surface.cornerPoints()),
-                             vertex_buffer_usage);
+        auto joints = backend::upload(
+            gather(store.get(attributes::joint_indices).unwrap().get(), surface.cornerPoints()), vertex_buffer_usage);
         if (!joints) {
             return Err(std::move(joints).unwrap_err());
         }
-        auto weights = upload(gather(store.get(attributes::joint_weights).unwrap().get(), surface.cornerPoints()),
-                              vertex_buffer_usage);
+        auto weights = backend::upload(
+            gather(store.get(attributes::joint_weights).unwrap().get(), surface.cornerPoints()), vertex_buffer_usage);
         if (!weights) {
             return Err(std::move(weights).unwrap_err());
         }
@@ -612,10 +612,11 @@ private:
         if (!bound) {
             return Err(std::move(bound).unwrap_err());
         }
-        for (auto skin_bound : {set.bind("geometry.joints", table(buffers->joints, VERNON_DATA_I32, {corners, 4})),
-                                set.bind("geometry.weights", table(buffers->weights, VERNON_DATA_F32, {corners, 4})),
-                                set.bind("geometry.bones", image.unwrap()),
-                                set.bind("geometry.previous_bones", previous_image.unwrap())}) {
+        for (auto skin_bound :
+             {set.bind("geometry.joints", backend::table(buffers->joints, VERNON_DATA_I32, {corners, 4})),
+              set.bind("geometry.weights", backend::table(buffers->weights, VERNON_DATA_F32, {corners, 4})),
+              set.bind("geometry.bones", image.unwrap()),
+              set.bind("geometry.previous_bones", previous_image.unwrap())}) {
             if (!skin_bound) {
                 return Err(std::move(skin_bound).unwrap_err());
             }
@@ -696,11 +697,11 @@ Result<MeshBuffers, std::string> MeshBuffers::placeholder() {
 Result<Unit, std::string> MeshBuffers::bind(program::ProgramBindingSet &bindings, const std::string &prefix,
                                             const std::string &group) const {
     const std::string bound_group = prefix + group;
-    for (auto bound : {bindings.bind(bound_group + "position", table(position, VERNON_DATA_F32, {corners, 3})),
-                       bindings.bind(bound_group + "normal", table(normal, VERNON_DATA_F32, {corners, 3})),
-                       bindings.bind(bound_group + "tangent", table(tangent, VERNON_DATA_F32, {corners, 4})),
-                       bindings.bind(bound_group + "uv0", table(uv0, VERNON_DATA_F32, {corners, 2})),
-                       bindings.bind(bound_group + "color0", table(color0, VERNON_DATA_F32, {corners, 4}))}) {
+    for (auto bound : {bindings.bind(bound_group + "position", backend::table(position, VERNON_DATA_F32, {corners, 3})),
+                       bindings.bind(bound_group + "normal", backend::table(normal, VERNON_DATA_F32, {corners, 3})),
+                       bindings.bind(bound_group + "tangent", backend::table(tangent, VERNON_DATA_F32, {corners, 4})),
+                       bindings.bind(bound_group + "uv0", backend::table(uv0, VERNON_DATA_F32, {corners, 2})),
+                       bindings.bind(bound_group + "color0", backend::table(color0, VERNON_DATA_F32, {corners, 4}))}) {
         if (!bound) {
             return bound;
         }

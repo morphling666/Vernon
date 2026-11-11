@@ -1,8 +1,8 @@
 #include "prefab_physics.h"
 
 #include "physics/articulation.h"
-#include "physics/collision_detector.h"
 #include "physics/physics_assets.h"
+#include "physics/physics_traits.h"
 #include "utils/format.hpp"
 #include "world/transform_hierarchy.h"
 

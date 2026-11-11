@@ -1,6 +1,6 @@
 #include "render/frame/debug_draw.h"
 
-#include "render/frame/device_buffer.h"
+#include "backends/device_buffer.h"
 #include "render/frame/frame_values.h"
 
 #include <algorithm>
@@ -72,7 +72,7 @@ void DebugDraw::sphere(const Eigen::Vector3d &center, f64 radius, const DebugCol
 }
 
 Result<Unit, std::string> DebugDraw::setup(RenderGraphBuilder &builder, const FrameTargets &targets) {
-    auto placeholder = upload(std::vector<f32>(4, 0.0F), vertex_usage);
+    auto placeholder = backend::upload(std::vector<f32>(4, 0.0F), vertex_usage);
     if (!placeholder) {
         return Err(std::move(placeholder).unwrap_err());
     }
@@ -83,7 +83,7 @@ Result<Unit, std::string> DebugDraw::setup(RenderGraphBuilder &builder, const Fr
                                               const std::string &prefix) -> Result<Unit, std::string> {
         for (const VertexColumn &column : vertex_columns) {
             auto bound = bindings.bind(prefix + lines_group + column.field,
-                                       table(placeholder_, VERNON_DATA_F32, columnShape(column, 1)));
+                                       backend::table(placeholder_, VERNON_DATA_F32, columnShape(column, 1)));
             if (!bound) {
                 return bound;
             }
@@ -158,13 +158,13 @@ Result<program::ProgramGraphicsRecording, std::string> DebugDraw::record(const s
     // New buffers every frame: the set retains them until the frames that read them retire.
     program::ProgramBindingSet set(program_);
     for (usize column = 0; column < columns.size(); ++column) {
-        auto buffer = upload(columns[column], vertex_usage);
+        auto buffer = backend::upload(columns[column], vertex_usage);
         if (!buffer) {
             return Err(std::move(buffer).unwrap_err());
         }
-        auto bound =
-            set.bind(std::string(lines_group) + vertex_columns[column].field,
-                     table(buffer.unwrap(), VERNON_DATA_F32, columnShape(vertex_columns[column], vertex_count)));
+        auto bound = set.bind(
+            std::string(lines_group) + vertex_columns[column].field,
+            backend::table(buffer.unwrap(), VERNON_DATA_F32, columnShape(vertex_columns[column], vertex_count)));
         if (!bound) {
             return Err(std::move(bound).unwrap_err());
         }

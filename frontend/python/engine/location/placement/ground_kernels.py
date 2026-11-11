@@ -153,20 +153,6 @@ def _octaves(
 
 
 @vd.func
-def _rint(v: vd.f32) -> vd.i32:
-    """`v` rounded half to even, as numpy's rint."""
-    f = vd.floor(v)
-    d = v - f
-    r = f
-    if d > 0.5:
-        r = f + 1.0
-    elif d == 0.5:
-        if f - 2.0 * vd.floor(0.5 * f) == 1.0:
-            r = f + 1.0
-    return vd.i32(r)
-
-
-@vd.func
 def _layer(
     weights: vd.TensorView[vd.u32, (vd.dyn, 2), vd.read],
     i: vd.u32,
@@ -198,7 +184,7 @@ def _byte(r: vd.i32) -> vd.u32:
 
 @vd.func
 def _scaled(w: vd.f32, scale: vd.f32) -> vd.i32:
-    return _rint(vd.max(w, 0.0) * scale)
+    return vd.i32(vd.round(vd.max(w, 0.0) * scale))
 
 
 @vd.func
@@ -374,7 +360,7 @@ def _paint(
         w = water[i]
         bank = vd.f64(0.0)
         # Infinite water distances read past the field's reach paint no bank.
-        if w - w == 0.0 and w > -EDGE_SOFTNESS_M:
+        if vd.isfinite(w) and w > -EDGE_SOFTNESS_M:
             bank = _SHORE_SAND_SHARE * (1.0 - _step(0.0, _SHORE_SAND_M, w))
         # Sand, water, trails then roads, each blended over all layers.
         share = vd.f32(bank)

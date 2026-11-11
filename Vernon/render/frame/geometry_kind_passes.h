@@ -1,7 +1,7 @@
 #ifndef VERNON_RENDER_GEOMETRY_KIND_PASSES_H
 #define VERNON_RENDER_GEOMETRY_KIND_PASSES_H
 
-#include "render/frame/device_buffer.h"
+#include "backends/device_buffer.h"
 #include "render/frame/frame_values.h"
 #include "render/material/asset/material_asset.h"
 #include "render/material/asset/material_binding.h"
@@ -27,7 +27,8 @@ constexpr u32 vertex_buffer_usage = VERNON_HAL_BUFFER_STORAGE | VERNON_HAL_BUFFE
 Result<SealedSet, std::string> sealSet(const program::ProgramBindingSet &set, const ConformedProgram &pipeline);
 
 /// The indexed draw of `section` from a buffer of 32-bit triangle indices.
-program::ProgramIndexedDraw indexedDraw(const std::shared_ptr<DeviceBuffer> &indices, const GeometrySection &section);
+program::ProgramIndexedDraw indexedDraw(const std::shared_ptr<backend::DeviceBuffer> &indices,
+                                        const GeometrySection &section);
 
 /// What a frame half reaches of the scene passes that own it.
 class GeometryPassContext {

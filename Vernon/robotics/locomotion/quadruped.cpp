@@ -151,7 +151,7 @@ QuadrupedState Quadruped::state() const {
     return state;
 }
 
-void Quadruped::update(const std::vector<physics::ColliderContact> &, f64 time_step) {
+void Quadruped::update(f64 time_step) {
     const LocomotionCommand command = world()
                                           .get<LocomotionCommand>(root())
                                           .map([](const auto &found) { return found.get(); })

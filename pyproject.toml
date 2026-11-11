@@ -41,6 +41,7 @@ desktop = [
     "psycopg[binary]>=3.3.4",
     "pybullet>=3.2.7; sys_platform != 'darwin'",
     "rsl-rl-lib>=2.3.0; sys_platform != 'darwin'",
+    "tensorboard>=2.19; sys_platform != 'darwin'",
     "torch==2.7.0; sys_platform != 'darwin'",
     "torchvision==0.22.0; sys_platform != 'darwin'",
     "torchaudio==2.7.0; sys_platform != 'darwin'",

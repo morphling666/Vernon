@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -63,6 +64,37 @@ public:
         }
     }
 
+    /// \brief The least `distance(item)` over every item, infinite for an empty tree. `distance` returns a squared
+    /// distance from `point` no less than the squared distance from `point` to the item's bound, which lets a node
+    /// farther than the best found be skipped.
+    template <typename Distance> T nearest(const Eigen::Vector<T, DIM> &point, Distance &&distance) const {
+        T best = std::numeric_limits<T>::infinity();
+        if (nodes_.empty()) {
+            return best;
+        }
+        std::array<u32, max_depth + 1> stack{};
+        usize top = 0;
+        stack[top++] = 0;
+        while (top > 0) {
+            const Node &node = nodes_[stack[--top]];
+            if (squaredDistance(node.bound, point) >= best) {
+                continue;
+            }
+            if (node.count > 0) {
+                for (u32 i = node.start; i < node.start + node.count; ++i) {
+                    best = std::min(best, static_cast<T>(distance(items_[i])));
+                }
+                continue;
+            }
+            const u32 first = static_cast<u32>(&node - nodes_.data()) + 1;
+            const bool second_nearer =
+                squaredDistance(nodes_[node.start].bound, point) < squaredDistance(nodes_[first].bound, point);
+            stack[top++] = second_nearer ? first : node.start;
+            stack[top++] = second_nearer ? node.start : first;
+        }
+        return best;
+    }
+
     /// \brief Every item lies in exactly one leaf of at most `max_leaf_items`, each node's bound holds its children's,
     /// and a branch's second child follows its first child's subtree.
     Result<Unit, std::string> validate() const {
@@ -101,6 +133,11 @@ private:
     static bool overlaps(const Bound &a, const Bound &b) {
         return (a.minVertex().array() <= b.maxVertex().array()).all() &&
                (b.minVertex().array() <= a.maxVertex().array()).all();
+    }
+
+    static T squaredDistance(const Bound &bound, const Eigen::Vector<T, DIM> &point) {
+        const Eigen::Vector<T, DIM> clamped = point.cwiseMax(bound.minVertex()).cwiseMin(bound.maxVertex());
+        return (point - clamped).squaredNorm();
     }
 
     /// \brief the node over items_[first, last), returning its index

@@ -1,6 +1,7 @@
 #include "asset/asset_service.h"
 #include "backends/OpenGL/opengl_impl.h"
 #include "backends/backend.h"
+#include "backends/device_buffer.h"
 #include "backends/runtime.h"
 #include "env.h"
 #include "model/import/object_loader.h"
@@ -9,7 +10,6 @@
 #include "program/core/program_invocation.h"
 #include "program/core/program_schedule.h"
 #include "render/frame/debug_draw.h"
-#include "render/frame/device_buffer.h"
 #include "render/frame/frame_graph.h"
 #include "render/frame/frame_values.h"
 #include "render/frame/geometry_kind_passes.h"
@@ -183,9 +183,9 @@ class DeviceBufferTest : public AppTestEnvironment {};
 TEST_F(DeviceBufferTest, RegionWritesReplaceOnlyTheirRegions) {
     std::vector<u32> values(16);
     std::iota(values.begin(), values.end(), 0U);
-    auto created = DeviceBuffer::upload(values.data(), values.size() * sizeof(u32));
+    auto created = backend::DeviceBuffer::upload(values.data(), values.size() * sizeof(u32));
     ASSERT_TRUE(created) << created.unwrap_err();
-    const std::shared_ptr<DeviceBuffer> buffer = std::move(created).unwrap();
+    const std::shared_ptr<backend::DeviceBuffer> buffer = std::move(created).unwrap();
     const std::array<u32, 2> head{100, 101};
     const std::array<u32, 3> tail{110, 111, 112};
     auto written = buffer->write(std::vector<VernonHalBufferWrite>{{1 * sizeof(u32), head.data(), sizeof(head)},
@@ -282,8 +282,8 @@ protected:
     }
 
     void createMesh() {
-        const auto stream = [](std::shared_ptr<DeviceBuffer> &buffer, const auto &values, u32 usage) {
-            auto uploaded = DeviceBuffer::upload(values.data(), sizeof(values), usage);
+        const auto stream = [](std::shared_ptr<backend::DeviceBuffer> &buffer, const auto &values, u32 usage) {
+            auto uploaded = backend::DeviceBuffer::upload(values.data(), sizeof(values), usage);
             ASSERT_TRUE(uploaded) << uploaded.unwrap_err();
             buffer = std::move(uploaded).unwrap();
         };
@@ -306,11 +306,11 @@ protected:
 
     void bindGeometry(program::ProgramBindingSet &bindings, const std::string &prefix) const {
         const std::string name = prefix + "geometry.";
-        EXPECT_TRUE(bindings.bind(name + "position", table(positions_, VERNON_DATA_F32, {4, 3})));
-        EXPECT_TRUE(bindings.bind(name + "normal", table(normals_, VERNON_DATA_F32, {4, 3})));
-        EXPECT_TRUE(bindings.bind(name + "tangent", table(tangents_, VERNON_DATA_F32, {4, 4})));
-        EXPECT_TRUE(bindings.bind(name + "uv0", table(uvs_, VERNON_DATA_F32, {4, 2})));
-        EXPECT_TRUE(bindings.bind(name + "color0", table(colors_, VERNON_DATA_F32, {4, 4})));
+        EXPECT_TRUE(bindings.bind(name + "position", backend::table(positions_, VERNON_DATA_F32, {4, 3})));
+        EXPECT_TRUE(bindings.bind(name + "normal", backend::table(normals_, VERNON_DATA_F32, {4, 3})));
+        EXPECT_TRUE(bindings.bind(name + "tangent", backend::table(tangents_, VERNON_DATA_F32, {4, 4})));
+        EXPECT_TRUE(bindings.bind(name + "uv0", backend::table(uvs_, VERNON_DATA_F32, {4, 2})));
+        EXPECT_TRUE(bindings.bind(name + "color0", backend::table(colors_, VERNON_DATA_F32, {4, 4})));
     }
 
     program::ProgramIndexedDraw quadDraw() const {
@@ -331,13 +331,13 @@ protected:
         const std::array<u32, 2> uints{object.id, 0};
         instances_.write(row, floats.data(), uints.data());
         ASSERT_TRUE(instances_.flush());
-        auto rows = DeviceBuffer::upload(&row, sizeof(row), vertex_buffer_usage);
+        auto rows = backend::DeviceBuffer::upload(&row, sizeof(row), vertex_buffer_usage);
         ASSERT_TRUE(rows) << rows.unwrap_err();
         auto transforms = programImageBinding(instances_.floats());
         ASSERT_TRUE(transforms) << transforms.unwrap_err();
         auto ids = programImageBinding(instances_.uints());
         ASSERT_TRUE(ids) << ids.unwrap_err();
-        EXPECT_TRUE(bindings.bind(prefix + "instances.row", table(rows.unwrap(), VERNON_DATA_U32, {1})));
+        EXPECT_TRUE(bindings.bind(prefix + "instances.row", backend::table(rows.unwrap(), VERNON_DATA_U32, {1})));
         EXPECT_TRUE(bindings.bind(prefix + "instances.transforms", transforms.unwrap()));
         EXPECT_TRUE(bindings.bind(prefix + "instances.ids", ids.unwrap()));
     }
@@ -435,12 +435,12 @@ protected:
     std::shared_ptr<program::ProgramExecutable> display_program_;
     material::AssetMaterialResourceResolver resources_{backend::Runtime::halDevice()};
     InstanceTable instances_{10, 2};
-    std::shared_ptr<DeviceBuffer> positions_;
-    std::shared_ptr<DeviceBuffer> normals_;
-    std::shared_ptr<DeviceBuffer> tangents_;
-    std::shared_ptr<DeviceBuffer> uvs_;
-    std::shared_ptr<DeviceBuffer> colors_;
-    std::shared_ptr<DeviceBuffer> indices_;
+    std::shared_ptr<backend::DeviceBuffer> positions_;
+    std::shared_ptr<backend::DeviceBuffer> normals_;
+    std::shared_ptr<backend::DeviceBuffer> tangents_;
+    std::shared_ptr<backend::DeviceBuffer> uvs_;
+    std::shared_ptr<backend::DeviceBuffer> colors_;
+    std::shared_ptr<backend::DeviceBuffer> indices_;
     Texture2D hdr_color_;
     Texture2D object_ids_;
     Texture2D object_motion_;
