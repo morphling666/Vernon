@@ -5,9 +5,9 @@ include_guard(GLOBAL)
 #
 # Cooks every material Program the materials under MATERIALS need into OUTPUT_DIRECTORY/programs/materials, replacing
 # the previous ones there, and creates the INTERFACE library <name>, which orders its consumers after the cook. The
-# materials under PROVIDED are cooked by another call into another mount; their bundles are left out because a Program
-# id mounted twice is rejected. PROJECT_ROOTS are the projects declaring content surface types; list their sources in
-# DEPENDS.
+# materials under PROVIDED are cooked by another call into another mount; their bundles are left out because a second
+# copy of a Program for the same target would be shadowed by whichever root is mounted first. PROJECT_ROOTS are the
+# projects declaring content surface types; list their sources in DEPENDS.
 
 set(_vernon_material_cooker "${CMAKE_CURRENT_LIST_DIR}/../frontend/python/engine/assets/materials.py")
 set(_vernon_shader_library "${CMAKE_CURRENT_LIST_DIR}/../frontend/python/engine/render/shader")

@@ -10,7 +10,10 @@
 #include <Eigen/Geometry>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <filesystem>
+#include <limits>
+#include <numeric>
 
 #if defined(VERNON_PHYSICS_COOKED_ASSETS)
 
@@ -63,10 +66,11 @@ protected:
         auto provider = asset::AssetService::provider<program::ProgramProvider>();
         ASSERT_TRUE(provider) << provider.unwrap_err();
         const std::filesystem::path cooked(VERNON_PHYSICS_COOKED_ASSETS);
-        ASSERT_TRUE(provider.unwrap().get().mount(cooked / device.root / "programs" / "physics" / "world"));
+        ASSERT_TRUE(provider.unwrap().get().mount(cooked / device.root));
         PhysicsOptions options;
         options.device = device.device;
         options.world_files = cooked / "builtin" / "physics" / "world";
+        options.deformable_files = cooked / "builtin" / "physics" / "deformables";
         auto added = schedule_->add<PhysicsSystem>(world_, options);
         ASSERT_TRUE(added) << added.unwrap_err();
         system_ = &added.unwrap().get();
@@ -973,6 +977,146 @@ TEST_P(PhysicsSystemTest, AChainWiderThanTheSmallestClassTakesALargerTierAndLeav
     EXPECT_EQ(system_->tier()->bodies, 16U);
     EXPECT_EQ(system_->rows().bodyCount(), 1U);
     EXPECT_LT(motion(ball).linear_velocity.z(), 0.0);
+}
+
+/// The signed distance from `point` to a box of `half` extents at `pose`.
+f64 boxDistance(const Eigen::Vector3d &point, const Rigid &pose, const Eigen::Vector3d &half) {
+    const Eigen::Vector3d q = (pose.linear().transpose() * (point - pose.translation())).cwiseAbs() - half;
+    return q.cwiseMax(0.0).norm() + std::min(q.maxCoeff(), 0.0);
+}
+
+Eigen::Matrix3d boxInertia(f64 mass, const Eigen::Vector3d &half) {
+    const Eigen::Vector3d s = half.cwiseProduct(half);
+    return (mass / 3.0 * Eigen::Vector3d(s.y() + s.z(), s.x() + s.z(), s.x() + s.y())).asDiagonal();
+}
+
+/// The cooked hammock and curtain are coupling.py's tests' scenes (test_coupling.py), so the System's coupling holds
+/// to what those check; f32 widens the momentum balances.
+TEST_P(PhysicsSystemTest, ABoxDroppedOnAHammockComesToRestOnIt) {
+    const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.05);
+    const f64 mass = 0.2;
+    const Entity box = place(Eigen::Vector3d(0.0, 0.0, 0.1));
+    ASSERT_TRUE(world_.emplace(box, BodyInertia{mass, boxInertia(mass, half)}));
+    ASSERT_TRUE(world_.emplace(box, RigidMotion{}));
+    collide(box, geometry::Box3f((2.0 * half).cast<f32>()));
+    const Entity hammock = place(Eigen::Vector3d::Zero());
+    ASSERT_TRUE(world_.emplace(hammock, Deformable{"hammock"}));
+    const f64 dt = 1.0 / 60.0;
+    f64 nearest = std::numeric_limits<f64>::infinity();
+    std::vector<f64> heights;
+    std::vector<f64> pushes;
+    for (int i = 0; i < 200; ++i) {
+        step(dt);
+        const DeformableState &state = world_.get<DeformableState>(hammock)->get();
+        ASSERT_EQ(state.positions.size(), 17U * 17U);
+        ASSERT_EQ(state.colliders, std::vector<Entity>{box});
+        for (const Eigen::Vector3d &point : state.positions) {
+            nearest = std::min(nearest, boxDistance(point, pose(box), half));
+        }
+        heights.push_back(pose(box).translation().z());
+        pushes.push_back(state.reactions[0][5] / dt);
+    }
+    EXPECT_GT(nearest, 0.0) << "no particle enters the box";
+    EXPECT_LT((pose(box).linear() - Eigen::Matrix3d::Identity()).cwiseAbs().maxCoeff(), 2e-3);
+    const auto settled = heights.end() - 50;
+    const auto [low, high] = std::minmax_element(settled, heights.end());
+    EXPECT_GT(*low, -0.2);
+    EXPECT_LT(*high, 0.05);
+    EXPECT_LT(*high - *low, 3e-3) << "the box settles";
+    const f64 push = std::accumulate(pushes.end() - 50, pushes.end(), 0.0) / 50.0;
+    const f64 balance = GetParam().device == PhysicsDevice::Cpu ? 0.02 : 0.05;
+    EXPECT_NEAR(push, mass * gravity_acc, balance * mass * gravity_acc) << "the cloth bears the box's weight";
+    const DeformableRender &render = *world_.get<DeformableState>(hammock)->get().render;
+    EXPECT_EQ(render.triangles.size(), 2U * 3U * 2U * 16U * 16U) << "a cloth draws both sides";
+    EXPECT_EQ(render.embedding.particles, 17U * 17U);
+}
+
+TEST_P(PhysicsSystemTest, AHingedArmSweepingThroughACurtainLosesTheAngularMomentumTheClothTakes) {
+    const Eigen::Vector3d half(0.3, 0.03, 0.05);
+    const f64 mass = 2.0;
+    const Eigen::Vector3d hinge_at(0.0, 0.0, 0.1);
+    const Entity root = place(Eigen::Vector3d::Zero());
+    const Entity hinge = joint(root, "hinge", kinematics::RevoluteJointParam(Eigen::Vector3f::UnitZ()), {}, hinge_at);
+    const Entity arm = link(hinge, "arm", BodyInertia{mass, boxInertia(mass, half), Eigen::Vector3d(0.3, 0.0, 0.0)});
+    const Entity bar = place(Eigen::Vector3d(0.3, 0.0, 0.0), arm);
+    collide(bar, geometry::Box3f((2.0 * half).cast<f32>()));
+    ASSERT_TRUE(articulate(world_, root, {arm}));
+    world_.write<Articulation>(root)->get().v(0) = 2.0;
+    const Entity curtain = place(Eigen::Vector3d::Zero());
+    ASSERT_TRUE(world_.emplace(curtain, Deformable{"curtain"}));
+    const f64 dt = 1.0 / 60.0;
+    f64 nearest = std::numeric_limits<f64>::infinity();
+    std::vector<f64> speeds;
+    std::vector<f64> swings;
+    bool met = false;
+    for (int i = 0; i < 40; ++i) {
+        step(dt);
+        const DeformableState &state = world_.get<DeformableState>(curtain)->get();
+        // The bar starts clear of the curtain, which meets it once it sweeps near.
+        ASSERT_LE(state.colliders.size(), 1U);
+        if (state.colliders.empty()) {
+            speeds.push_back(articulation(root).v(0));
+            swings.push_back(0.0);
+            continue;
+        }
+        ASSERT_EQ(state.colliders[0], bar);
+        met = true;
+        const Rotation turned =
+            Rotation::from(Eigen::AngleAxisd(articulation(root).q(0), Eigen::Vector3d::UnitZ()).toRotationMatrix())
+                .unwrap();
+        const Rigid frame = Rigid::from(turned, hinge_at + turned.matrix() * Eigen::Vector3d(0.3, 0.0, 0.0)).unwrap();
+        for (const Eigen::Vector3d &point : state.positions) {
+            nearest = std::min(nearest, boxDistance(point, frame, half));
+        }
+        const Eigen::Matrix<f64, 6, 1> &impulse = state.reactions[0];
+        const Eigen::Vector3d force = impulse.tail<3>();
+        swings.push_back(impulse[2] + (frame.translation() - hinge_at).cross(force).z());
+        speeds.push_back(articulation(root).v(0));
+    }
+    const std::vector<Eigen::Vector3d> &points = world_.get<DeformableState>(curtain)->get().positions;
+    f64 mean_y = 0.0;
+    for (const Eigen::Vector3d &point : points) {
+        mean_y += point.y() / static_cast<f64>(points.size());
+    }
+    EXPECT_TRUE(met);
+    EXPECT_GT(nearest, 0.0) << "no particle enters the bar";
+    EXPECT_GT(mean_y, 0.25 + 0.02) << "the bar pushes the curtain aside";
+    EXPECT_LT(speeds.back(), 1.9);
+    // A link takes its reactions over the next step, so the last step's are not yet in its speed.
+    const f64 moment = boxInertia(mass, half)(2, 2) + mass * 0.3 * 0.3;
+    const f64 taken = std::accumulate(swings.begin(), swings.end() - 1, 0.0);
+    const f64 balance = GetParam().device == PhysicsDevice::Cpu ? 0.03 : 0.05;
+    EXPECT_NEAR(moment * (speeds.back() - 2.0), taken, balance * std::abs(taken));
+}
+
+TEST_P(PhysicsSystemTest, ADeformableMeetsTheCollidersNearItAndRestsOnThePlaneBelowIt) {
+    const Entity ball = rigidBody(Eigen::Vector3d(0.1, 0.0, 0.08), 0.2);
+    collide(ball, geometry::Sphere3f(0.05f));
+    const Entity far = rigidBody(Eigen::Vector3d(5.0, 0.0, 0.08), 0.2);
+    collide(far, geometry::Sphere3f(0.05f));
+    const f64 floor = -0.03;
+    collide(place(Eigen::Vector3d(0.0, 0.0, floor)),
+            geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+    const Entity hammock = place(Eigen::Vector3d::Zero());
+    ASSERT_TRUE(world_.emplace(hammock, Deformable{"hammock"}));
+    f64 lowest = std::numeric_limits<f64>::infinity();
+    f64 nearest = std::numeric_limits<f64>::infinity();
+    for (int i = 0; i < 120; ++i) {
+        step(1.0 / 60.0);
+        const DeformableState &state = world_.get<DeformableState>(hammock)->get();
+        ASSERT_EQ(state.colliders, std::vector<Entity>{ball}) << "the far ball and the plane are no colliders";
+        for (const Eigen::Vector3d &point : state.positions) {
+            lowest = std::min(lowest, point.z());
+            nearest = std::min(nearest, (point - pose(ball).translation()).norm() - 0.05);
+        }
+    }
+    EXPECT_GT(lowest, floor - 1e-3) << "the cloth rests on the plane, its ground";
+    EXPECT_GT(nearest, -1e-3) << "no particle enters the ball";
+
+    ASSERT_TRUE(world_.set(hammock, Deformable{"missing"}));
+    const auto failed = tryStep(1.0 / 60.0);
+    ASSERT_TRUE(failed.is_err());
+    EXPECT_NE(failed.unwrap_err().find("missing_f"), std::string::npos) << failed.unwrap_err();
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, PhysicsSystemTest, ::testing::ValuesIn(testDevices()),

@@ -8,6 +8,7 @@
 #include "render/readback.h"
 #include "render/texture/texture_storage.h"
 #include "scene/camera.h"
+#include "scene/render_records.h"
 #include "scene/render_tables.h"
 #include "testing/common.h"
 
@@ -271,6 +272,46 @@ TEST_F(SceneFrameTest, VertexColorsTintAMeshWithoutTextureCoordinates) {
     EXPECT_GT(right[0] - right[2], 30) << right;
     EXPECT_NEAR(left[2], right[0], 4) << left << right;
     EXPECT_NEAR(left[1], right[1], 12) << left << right;
+}
+
+TEST_F(SceneFrameTest, ADeformedMeshDrawsWhereItsParticlesCarryIt) {
+    using geometry::PointIndex;
+    // At rest the quad faces the camera across the point it looks at; each point is its own particle.
+    auto mesh = geometry::SurfaceMesh::fromPolygons(
+        {{-1, 0, 0}, {1, 0, 0}, {1, 2, 0}, {-1, 2, 0}}, {3, 3},
+        {PointIndex(0), PointIndex(1), PointIndex(2), PointIndex(0), PointIndex(2), PointIndex(3)});
+    ASSERT_TRUE(mesh) << mesh.unwrap_err();
+    geometry::MeshEmbedding embedding;
+    embedding.particles = 4;
+    for (i32 point = 0; point < 4; ++point) {
+        embedding.corners.emplace_back(point, point, point, point);
+        embedding.weights.emplace_back(1.0F, 0.0F, 0.0F, 0.0F);
+        embedding.offsets.emplace_back(Eigen::Vector3f::Zero());
+        embedding.axes.emplace_back(Eigen::Vector3f::Zero());
+    }
+    embedding.rings = {{1, 3, 0, 0}, {1, 2, 0, 1}, {2, 2, 3, 1}, {2, 3, 3, 0}};
+    auto geometry = buildDeformedGeometry(std::move(mesh).unwrap(), std::move(embedding));
+    ASSERT_TRUE(geometry) << geometry.unwrap_err();
+    const world::Entity sheet = world_.create();
+    ASSERT_TRUE(world_.set(sheet, ParentFromLocal{}));
+    auto record = Mesh::spawn(world_, "deformed quad", sheet, std::move(geometry).unwrap());
+    ASSERT_TRUE(record) << record.unwrap_err();
+    ASSERT_TRUE(world_.set(sheet, MeshRenderer{record.unwrap().entity(), {}}));
+    // The particles carry the quad 2.5 m to the right of where it rests.
+    const Eigen::Vector3f shift(2.5F, 0.0F, 0.0F);
+    ASSERT_TRUE(world_.set(sheet, Deformation{std::make_shared<const render::DeformedPose>(std::vector<Eigen::Vector3f>{
+                                      Eigen::Vector3f(-1, 0, 0) + shift, Eigen::Vector3f(1, 0, 0) + shift,
+                                      Eigen::Vector3f(1, 2, 0) + shift, Eigen::Vector3f(-1, 2, 0) + shift})}));
+
+    const cv::Mat captured = render({}, Eigen::Vector3f::Ones());
+    ASSERT_FALSE(captured.empty());
+    EXPECT_GT(frame_->telemetry().scene.kind_data_uploads, 0U);
+    const int row = static_cast<int>(extent[1] / 2);
+    const int center = static_cast<int>(extent[0] / 2);
+    const cv::Vec4b rest = captured.at<cv::Vec4b>(row, center);
+    const cv::Vec4b carried = captured.at<cv::Vec4b>(row, center + 170);
+    EXPECT_LT(rest[1], 10) << "nothing draws where the quad rests: " << rest;
+    EXPECT_GT(carried[1], 100) << "the quad draws where its particles are: " << carried;
 }
 
 } // namespace

@@ -14,6 +14,7 @@ target_link_libraries(
 
 add_custom_target(ProgramUnitTests DEPENDS ProgramCoreUnitTests ProgramRuntimeTests ProgramGraphicsTests)
 
+# One asset root per target, since the scale Program is cooked for both the CPU and CUDA under one id.
 set(VERNON_PROGRAM_TEST_ASSET_ROOT "${CMAKE_CURRENT_BINARY_DIR}/programs")
 set(_vernon_test_programs "${CMAKE_CURRENT_SOURCE_DIR}/programs/test_programs.py")
 target_compile_definitions(ProgramRuntimeTests
@@ -28,7 +29,7 @@ vernon_add_program_asset(
     TARGET
     opengl
     OUTPUT_DIRECTORY
-    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl_triangle")
+    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl/tests/triangle")
 vernon_add_program_asset(
     ProgramTestOpenGLRecordedOpaque
     SOURCE
@@ -36,7 +37,7 @@ vernon_add_program_asset(
     TARGET
     opengl
     OUTPUT_DIRECTORY
-    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl_recorded_opaque")
+    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl/tests/recorded_opaque")
 vernon_add_program_asset(
     ProgramTestOpenGLRecordedBlended
     SOURCE
@@ -44,7 +45,7 @@ vernon_add_program_asset(
     TARGET
     opengl
     OUTPUT_DIRECTORY
-    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl_recorded_blended")
+    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl/tests/recorded_blended")
 target_link_libraries(ProgramGraphicsTests PRIVATE ProgramTestOpenGLTriangle ProgramTestOpenGLRecordedOpaque
                                                    ProgramTestOpenGLRecordedBlended)
 
@@ -57,7 +58,7 @@ if(NOT CMAKE_CROSSCOMPILING)
         TARGET
         cpu
         OUTPUT_DIRECTORY
-        "${VERNON_PROGRAM_TEST_ASSET_ROOT}/cpu_scale")
+        "${VERNON_PROGRAM_TEST_ASSET_ROOT}/cpu/tests/scale")
     vernon_add_program_asset(
         ProgramTestCpuSquare
         SOURCE
@@ -65,7 +66,7 @@ if(NOT CMAKE_CROSSCOMPILING)
         TARGET
         cpu
         OUTPUT_DIRECTORY
-        "${VERNON_PROGRAM_TEST_ASSET_ROOT}/cpu_square")
+        "${VERNON_PROGRAM_TEST_ASSET_ROOT}/cpu/tests/square")
     vernon_add_program_asset(
         ProgramTestCpuOperators
         SOURCE
@@ -73,7 +74,7 @@ if(NOT CMAKE_CROSSCOMPILING)
         TARGET
         cpu
         OUTPUT_DIRECTORY
-        "${VERNON_PROGRAM_TEST_ASSET_ROOT}/cpu_operators")
+        "${VERNON_PROGRAM_TEST_ASSET_ROOT}/cpu/tests/operators")
     target_link_libraries(ProgramRuntimeTests PRIVATE ProgramTestCpuScale ProgramTestCpuSquare ProgramTestCpuOperators)
     target_compile_definitions(ProgramRuntimeTests PRIVATE VERNON_HAS_CPU_PROGRAM_TEST_ASSET=1)
 endif()
@@ -86,7 +87,7 @@ if(VERNON_ENABLE_CUDA_RUNTIME)
         TARGET
         cuda
         OUTPUT_DIRECTORY
-        "${VERNON_PROGRAM_TEST_ASSET_ROOT}/cuda_scale")
+        "${VERNON_PROGRAM_TEST_ASSET_ROOT}/cuda/tests/scale")
     target_link_libraries(ProgramRuntimeTests PRIVATE ProgramTestCudaScale)
 endif()
 

@@ -632,3 +632,27 @@ and volumes are frusta.
 `nearest` walks the tree depth first, nearer child first, and skips a node
 whose bound lies no nearer than the best distance found. The SDF cooker uses it
 for each sample's closest triangle.
+
+## Deformable meshes
+
+A deformable's simulation mesh is one of three kinds, all cooked in Python
+(frontend/python/engine/physics) and loaded as flat arrays:
+
+- **Cloth** is a `SurfaceMesh` of triangles: the cooked particles are its
+  welded points, so the render mesh can be the simulation mesh itself.
+- **Solids** are a `TetMesh`: points and positively oriented tets, every face
+  shared by at most two tets, the face opposite corner i wound outward
+  (`face_corners`), the neighbor across each face, the unshared faces as the
+  boundary, and a `BoundTree` over the tets. It replaces the old pointer graph
+  of string-keyed facets, which nothing used. A render mesh rides on a solid by
+  embedding: each render point keeps its tet and barycentric weights from
+  `locate`, or from `nearest` when it lies just outside (the weights then
+  extrapolate, which an affine tet reproduces), so the cage can be a coarse
+  lattice while the render mesh keeps its detail.
+- **Rods and cables** are a `Polyline`: strands as a CSR over points. A render
+  tube rides on it by each render point's segment and parameter (`nearest`)
+  and its offset in the segment's frame.
+
+Validation is part of each type: `TetMesh::validate` checks orientation,
+neighbor symmetry across one face with opposite windings, the boundary and the
+tree, and `create` refuses what would fail it.

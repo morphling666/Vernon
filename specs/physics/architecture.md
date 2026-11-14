@@ -11,8 +11,10 @@ One physics engine, written once in VernonDSL, that:
   interactions;
 - steps thousands of independent worlds at once for robot learning, and one
   large world for the editor and gameplay, with the same code;
-- runs on every VernonDSL compute backend (CPU, CUDA, Vulkan, D3D12, OpenGL,
-  Metal), in Python mode and as cooked Programs;
+- runs on every VernonDSL compute backend (CPU, CUDA, Vulkan, D3D12, Metal),
+  in Python mode and as cooked Programs; on OpenGL and OpenGL ES only the
+  deformables run, since the rigid stacks' kernels bind more than the 16
+  storage buffers OpenGL portably allows;
 - grows by adding physics kinds against fixed interfaces (section 9), not by
   editing the core.
 
@@ -83,7 +85,9 @@ Elements are terms that depend on DoFs and contribute energy, force, or
 both. Each kind is one pool with fixed-size records:
 
 - joint springs, actuators and damping (articulations);
-- springs and rod segments (particles), with Cosserat rods later;
+- springs, and rods (particles): position-only cables of stretch segments
+  and a bending term over each three consecutive vertices, without twist,
+  with Cosserat rods later;
 - cloth triangles (membrane) and hinge edges (bending);
 - tetrahedra (volumetric FEM);
 - body forces: gravity, drag and aerodynamics.
@@ -200,8 +204,9 @@ batch is one template, whose counts fold to constants (`design.md`,
     with the surface area heuristic. Its quality is better than an LBVH's
     and it is rebuilt only when the static shapes change; dynamic shapes
     query it.
-  - **Particles** use a hashed uniform grid built by sorting cell keys.
-    Liquids, granular material and cloth self-collision share it.
+  - **Particles** use MPM's sparse block grid (7.3), built by sorting
+    block and cell keys. Liquids, granular material and cloth
+    self-collision share it.
   - Collision groups and masks filter pairs in every tier.
 - **Narrowphase.**
   - Candidate pairs are sorted by shape-pair kind, so neighboring lanes run
@@ -354,9 +359,13 @@ Its linear solve depends on the island's size:
   `L D L^T`, and a 3x3 or 6x6 block per particle or free body. MuJoCo
   Warp's equivalent block preconditioner cut its cloth CG iterations by a
   third to a half.
-- **Schur complement.** For a deformable in contact with rigid bodies, the
-  deformable's interior is eliminated so contact only couples the DoFs it
-  touches, as in Han et al. 2023.
+- **Promoted soft solids** (section 7.4) always take the matrix-free path,
+  their tets adding their Hessian-vector products to the CG product and a
+  3x3 block per vertex to its particle's preconditioner block. Han et al.
+  2023 instead eliminate the deformable's interior by a Schur complement,
+  so contact couples only the DoFs it touches. That needs a sparse
+  factorization per step, which the matrix-free path avoids at the 3000
+  dof of a promoted solid.
 
 ### 7.2 Block descent (cloth, rods, large soft bodies)
 
@@ -369,9 +378,11 @@ global linear solve, so the cost per sweep is linear and fully parallel
 within a color. It is what Newton 1.0 ships for cables, cloth and rubber
 parts in robot manipulation.
 
-Free bodies touching cloth join the sweeps as 6-dof blocks, with their
-contacts and attachments as augmented-Lagrangian constraints (AVBD, Giles,
-Diaz, Yuksel, SIGGRAPH 2025). Articulations never do (section 15).
+Rigid bodies never join the sweeps. A free body touching cloth stays in
+Newton-SAP and responds to the cloth's impulses within the deformable step,
+substep by substep, and a link takes them as its wrench over the next step
+(section 7.4). Rigid bodies as 6-dof blocks in the sweeps (AVBD, Giles,
+Diaz, Yuksel, SIGGRAPH 2025) were set aside (section 15).
 
 VBD's documented weakness is global convergence: a sweep moves information
 one color, so stiff, high-resolution meshes and high stiffness ratios
@@ -425,30 +436,74 @@ triangle BVH of section 5.
 MLS-MPM (Hu et al., SIGGRAPH 2018) simulates liquids, sand, snow, mud and
 very soft solids with one particle-grid method and per-material constitutive
 models. It handles large deformation and topology change without remeshing,
-and it is proven on GPUs (Taichi, Genesis, Newton). Particle-to-grid
-transfer accumulates by sort and segmented reduction, keeping the step
-deterministic; float atomics are an optional faster path (section 12).
+and it is proven on GPUs (Taichi, Genesis, Newton).
 
-Coupling to rigid bodies uses the convex formulation of Yu, Du, Zong,
-Castro, Jiang and Han (2025, in Drake), rather than impulses at grid
-nodes:
+**Which solver owns an object.** Both families can model an elastic or
+mildly plastic solid, so ownership follows the object's topology, not its
+material:
 
-- MPM advances explicitly at its own small substep, and rigid bodies at
-  theirs.
-- Contact between MPM material and rigid bodies is a convex problem of the
-  same SAP form as section 7.1, solved by a globally convergent quasi-Newton
-  method on the GPU. The authors report up to 500 times the speed of the
-  earlier convex formulation.
-- The result is two-way coupling with a unique solution, where impulse
-  coupling jitters with light bodies on heavy material. Genesis is retiring
-  its impulse coupler for SAP and IPC couplers for the same reason.
+- An object whose topology stays (cloth, rods, a solid that keeps its shape,
+  a panel that dents and stays dented) is a mesh deformable (7.2, 7.4). A
+  mesh keeps a sharp surface, a penetration guarantee and a cost that
+  follows its vertices.
+- Material that flows, splits or mixes (liquid, sand, snow, mud, clay) is
+  MPM. Its elastoplastic models yield until the material flows.
+- MPM's elastic model serves an elastic body that must mix with other MPM
+  material (a soft ball buried in sand), since materials on one grid couple
+  through it, and checks MPM against the tet solids.
+
+**Sparse block grid.** The grid follows the material rather than a cooked
+box, so material can leave any region and memory follows what is filled:
+
+- Nodes come in blocks of 4 x 4 x 4 (Gao et al. 2018; Claymore and Taichi
+  use the same). Each substep the particles are radix sorted by block and
+  then by the cell of their B-spline base node, the occupied blocks and their
+  forward neighbors are activated by a sort and a compaction, and each block
+  gets a table of its neighbors. Nothing is maintained between substeps.
+- A node gathers its mass and momentum from the particles of the 27 cells
+  whose kernels reach it, in sorted order. Every sum has a fixed order with
+  no atomics, so the step is deterministic and the same on every backend.
+  Sorting the particles alone costs a 27th of sorting their node
+  contributions, which a segmented reduction would need.
+- The grid's capacity in blocks is a tier, as the rigid world's are: a
+  substep that activates more blocks counts the overflow, and the host moves
+  to a larger tier.
+- The same sorted cells serve as the particle neighbor grid of section 5.
+
+**Contact and coupling to rigid bodies** use the convex formulation of Yu,
+Du, Zong, Castro, Jiang and Han (IROS 2025, in Drake), rather than impulses
+at grid nodes:
+
+- MPM advances explicitly at its own substep, the fewest within the step
+  that respect its materials' wave speed (CFL), while the rigid bodies'
+  motion over the step is given.
+- Each substep, a particle inside or within a margin of a collider or the
+  ground is a contact point, a SAP friction cone (7.1) on the particle's
+  velocity, which the grid-to-particle transfer gives from the nodes'. The
+  nodes' velocities minimize `1/2 |v - v*|^2_M` plus the cones' costs, a
+  strictly convex problem since the lumped `M` is diagonal. Newton with
+  preconditioned conjugate gradients directions and an exact line search
+  solves it, globally convergent, to the paper's loose relative tolerance:
+  frictional cones on points that share nodes defeat even exact Newton
+  directions (design.md, Continuum).
+- The responding bodies are unknowns of the same convex problem: a free
+  body's twist and an articulation's joint velocities, through the rigid
+  step's mass matrix and link Jacobians, so a robot's whole tree yields to
+  the sand within the substep. Each takes its summed change and the
+  displacement it moved by at the step's end.
+- Two-way coupling with a unique solution, where impulse coupling jitters
+  with light bodies on heavy material. Genesis is retiring its impulse
+  coupler for SAP and IPC couplers for the same reason.
+
+The ground is one more collider of the same contact problem, so every
+boundary takes the same friction cone.
 
 Explicit MPM's substep is limited by the material's wave speed, so stiff
 sand under a robot's foot costs many substeps. Mixed MPM (Daviet et al.,
 NVIDIA; Newton's implicit MPM) solves a symmetric optimization at the CFL
 rate and handles incompressible fluids. It needs a global iterative solve
 per step, and is the candidate for terrain locomotion if explicit substeps
-prove too costly (phase 5).
+prove too costly (phase 6).
 
 ### 7.4 Coupling between families
 
@@ -464,6 +519,14 @@ monolithic. Two kinds of cross-family coupling remain:
     whether the grasp holds, and it stays small enough for the matrix-free
     path.
 
+  A promoted solid's vertices become particle bodies of the pools, and its
+  tets are elements over their body rows. Spheres on its surface vertices
+  are its colliders. Solids touch neither each other nor themselves, so
+  self-contact stays with block descent. The tets join their particles
+  into one island, which always takes the matrix-free class. Their Hessian
+  is Gauss-Newton, the PSD part of the Stable Neo-Hookean Hessian, so
+  Newton needs no eigenvalue clamp per tet.
+
   Larger volumetric deformables, such as a big soft mat, use staggered
   exchange; their coupling is weak relative to their own inertia. Cloth,
   shells and rods always stay in block descent with Offset Geometric
@@ -477,14 +540,40 @@ monolithic. Two kinds of cross-family coupling remain:
   1. Newton-SAP predicts rigid motion.
   2. The deformable solver treats the rigid points as moving
      boundaries with effective masses, and accumulates the impulses it
-     applies to them.
-  3. Newton-SAP applies those impulses as known forces and solves.
+     applies to them. A free body responds to them within the
+     deformable step, substep by substep, and ends at the pose and
+     velocity its response took it to.
+  3. Newton-SAP applies a link's impulses from block descent as known
+     forces over the next step, since its joints share them. MPM's solve
+     takes the link's tree as unknowns instead (7.3), so the tree ends the
+     step at the velocities and configuration the sand allowed.
+
+  One coupling layer runs this exchange for both deformable families,
+  mesh deformables and the continuum. They share the collider tables, the
+  body rows and the response, and each collider takes its shape material's
+  friction.
 
   Staggered exchange is first order and can jitter when a light body
   touches heavy material. Promotion is the cure where it applies.
   Otherwise the exchange runs once per substep. It runs twice when the
   rigid body's mass is less than a tenth of the deformable mass it touches,
   which is the case that jitters.
+- **Mesh deformables and MPM** couple by the same staggered exchange, with
+  a deformable's surface as an MPM collider whose motion is per vertex
+  rather than a rigid frame:
+  1. A collider is a triangle mesh moving over the step, either by a
+     rigid frame or by its vertices' positions at the step's start and end;
+     MPM's contacts, cones and solve are the same for both.
+  2. A contact's boundary velocity is the barycentric blend of its
+     triangle's vertex velocities, and its impulse splits onto those
+     vertices by the same weights, summed per vertex in sorted order.
+  3. The mesh solver takes its vertices' impulses as external forces over
+     its next step, as a link takes its wrench.
+
+  Unifying the representations instead (cloth as MPM particles with mesh
+  forces, Jiang et al. 2017; one IPC contact for every solid) would give up
+  either the mesh's penetration guarantee or MPM's flow, and Genesis couples
+  its separate solvers pairwise the same way.
 
 ## 8. Time stepping
 
@@ -525,8 +614,16 @@ How the planned physics map onto this:
 - **Liquids and granular material.** Particles, the MPM family with its
   convex rigid coupling, and the particle hash grid.
 - **Rods and cables.** Particles, rod elements, and block descent.
-- **Vehicles, tendons, motors.** New row sources and elements on
-  articulations.
+- **Vehicles.** An articulation of rigid hubs on suspension joints, with
+  steering, engine and drivetrain row sources. Each tire is a soft body: a
+  tet or shell carcass with an inflation pressure element on its inner
+  surface, its inner ring attached to its hub, gripping through contact
+  friction over the deformed patch with a slip-speed dependence on the
+  rubber. Body panels and bushings are tet or shell elements attached to the
+  chassis, optionally plastic: an element's rest shape yields toward its
+  current shape past a yield strain, so a crash leaves dents. Elements do
+  not break.
+- **Tendons, motors.** New row sources and elements on articulations.
 
 ## 10. Precision, determinism and derivatives
 
@@ -560,6 +657,20 @@ How the planned physics map onto this:
   code and the step. C++ never calls DSL code once per object. The Python
   pools in `engine/physics` duplicate the System's packing for Python-mode
   tests and training.
+- **Deformables in the engine.** A deformable mesh asset is cooked into its
+  own substep Program and world file (`deformable_assets.py`): its
+  particles, elements and surface fixed at cook time, and a capacity for
+  colliders. An entity with a `Deformable` component names the asset.
+  Each step the System writes the colliders near the particles into the
+  collider tables, nearest first within the capacity, and the nearest
+  plane as their ground (`deformable_colliders.h`), so any entity's
+  collider meets any deformable. It runs the asset's substeps after the
+  rigid tiers, with the colliders' poses at the step's start and end, and
+  returns the cloth's reactions to the bodies: a free body's velocity
+  changes directly, an articulation link receives a wrench over the next
+  step. The positions land in `DeformableState`, which `DeformablePoses`
+  hands to the entity's `DeformedMesh` record, whose vertex shader carries
+  the render mesh by the particles.
 - **Layering.** Dependencies point down, and generated code never depends
   on the target that consumes it:
 
@@ -617,6 +728,25 @@ How the planned physics map onto this:
   - IMU readings (linear acceleration and angular velocity) at link frames;
   - raycasts batched per world against the static BVH, heightfields and the
     step's dynamic shapes, for the height scans of legged training.
+- **Transfer to hardware.** Policies and controllers trained here run on
+  real robots, so each family is measured against hardware, not only
+  against itself:
+  - Material parameters are identified at the solver settings training
+    uses. Block descent stops before convergence at real-time iteration
+    counts, so a cloth's effective stiffness and damping depend on its
+    substeps and iterations; parameters measured on fabric do not carry
+    over unchanged.
+  - Reference benchmarks compare with recorded hardware: a cloth drape and
+    bending test on real fabric, a gripper squeezing a soft object against
+    a force sensor, and a body dropped on cloth filmed against a scale.
+  - Identification tools fit material, friction and inertial parameters to
+    those recordings by minimizing the trajectory error.
+  - Actuator models (torque and speed limits, gearbox friction, backlash),
+    control and sensor latency, and sensor noise sit between the
+    controller and the step, each with a randomization range.
+  - Sensors read physical quantities, not the stepping's artifacts: a body
+    resting on a deformable reports its velocity averaged over the step,
+    since its velocity at a step's end carries the step's gravity.
 - **The editor.** The editor's robots run their controllers in a `Fixed`
   System ordered before the physics System, at the physics' step of 1 ms.
   The world tests (`physics_system_test.cpp`) run every case on the CPU
@@ -681,16 +811,38 @@ Each phase ships something usable and builds the core the next one needs.
      steps through the engine.
 3. **Deformables.** Particles, cloth, rod and tet elements, VBD with its
    accelerations and Offset Geometric Contact, promotion and staggered
-   coupling, and the Schur-complement contact path. JGS2 is evaluated
-   against accelerated VBD for stiff solids. Done when cloth drapes on a
-   moving robot without penetrating it or itself, and a gripper squeezes a
-   soft object.
-4. **Continuum.** Explicit MLS-MPM with liquid, sand and elastoplastic
-   materials, the particle hash grid, and the convex rigid coupling. Done
-   when a legged robot walks on sand with two-way coupling.
-5. **Later**, each when a use needs it: mixed (implicit) MPM, an IPC mode
-   for offline fidelity, Eulerian smoke, derivatives, and the section 15
-   candidates.
+   coupling, and promoted soft solids in Newton-SAP. Done when cloth drapes
+   on a moving robot without penetrating it or itself, and a gripper
+   squeezes a soft object. The cloth drape and grasp benchmarks against
+   hardware (section 11) and the identification of cloth parameters at
+   the training settings come with it.
+4. **Continuum.** Explicit MLS-MPM with elastic, liquid, sand, snow and
+   clay materials, the sparse block grid, the convex rigid coupling, then
+   mesh deformables as MPM colliders (7.4). Done when a legged robot walks
+   on sand with two-way coupling, and cloth lies on sand. It completes the
+   solver families before the vehicle demo builds on them.
+5. **Vehicles.** Built on phase 3's contact and coupling.
+   - Stiff solids for the metal panels: VBD's sweeps leave them soft at
+     real-time iteration counts, so JGS2 is evaluated against Anderson- and
+     Chebyshev-accelerated VBD here.
+   - The vehicle articulation: rigid hubs on suspension joints with spring
+     and damper rows, steering, and engine and drivetrain row sources.
+   - Soft tires: a tet or shell carcass, an inflation pressure element, the
+     inner ring attached to the hub, and slip-speed-dependent friction at
+     the contact patch.
+   - Deformable body panels and bushings attached to the chassis, and the
+     optional plastic yield of their rest shapes.
+   - Real time on the GPU in `f32`: a small mesh such as a tire runs all its
+     color sweeps in one workgroup between barriers, and coarse simulation
+     meshes drive finer render meshes, since per-color launches over 20
+     substeps of 10 iterations alone take most of a 60 Hz frame.
+   - Done when a car drives a track in real time on the GPU with visibly
+     deforming tires, and a wall crash dents its panels with nothing
+     passing through.
+6. **Later**, each when a use needs it: mixed (implicit) MPM, an IPC mode
+   for offline fidelity, Eulerian smoke, derivatives, breakable elements
+   (an element that stops contributing past a force or strain threshold,
+   and fracture that splits the mesh), and the section 15 candidates.
 
 ## 14. Tuned by measurement
 
@@ -772,7 +924,8 @@ Solver and contact methods:
   - An independent engine port reports scene-dependent tuning, chain
     artifacts that depend on solve order, and violation of Newton's third
     law.
-  - It is kept only for free bodies inside VBD islands (section 7.2).
+  - Free bodies stay out of it as well: they couple to block descent by
+    staggered exchange (section 7.2).
 - **Projected Gauss-Seidel** (PhysX, Newton's Steel solver): cheap
   iterations but first-order convergence. MuJoCo replaced it with its
   Newton solver, which its documentation calls "better in every way".

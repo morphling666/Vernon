@@ -55,7 +55,6 @@ protected:
     }
 
     void SetUp() override {
-        // The physics loads its CPU step through the asset service; the other cooked programs need a graphics runtime.
         asset::AssetServiceConfig config;
         config.addProvider<program::ProgramProvider>([]() -> Result<program::SharedProgramRuntime, std::string> {
             return Ok(backend::Runtime::programRuntimeState());
@@ -65,7 +64,7 @@ protected:
         auto provider = asset::AssetService::provider<program::ProgramProvider>();
         ASSERT_TRUE(provider) << provider.unwrap_err();
         const std::filesystem::path cooked(VERNON_COOKED_ASSET_DIR);
-        ASSERT_TRUE(provider.unwrap().get().mount(cooked / "builtin" / "programs" / "physics" / "world"));
+        ASSERT_TRUE(provider.unwrap().get().mount(cooked / "builtin"));
         auto added = schedule_.add<physics::PhysicsSystem>(world_, physics::PhysicsOptions{},
                                                            Duration{RobotControlSystem::step});
         ASSERT_TRUE(added) << added.unwrap_err();

@@ -289,4 +289,38 @@ Result<Unit, std::string> BatchPhysics::write(const std::string &name, const voi
     return writeRange(name, data, size, 0);
 }
 
+Result<std::vector<f64>, std::string> BatchPhysics::readReals(const std::string &name) const {
+    const BatchStorage *storage = find(name);
+    if (storage == nullptr || storage->dtype != real_) {
+        return Err("the batch has no real storage " + name);
+    }
+    std::vector<f64> values;
+    if (real_ == VERNON_DATA_F64) {
+        values.resize(storage->bytes / sizeof(f64));
+        if (auto copied = read(name, values.data(), storage->bytes); !copied) {
+            return Err(std::move(copied).unwrap_err());
+        }
+        return Ok(std::move(values));
+    }
+    std::vector<f32> narrow(storage->bytes / sizeof(f32));
+    if (auto copied = read(name, narrow.data(), storage->bytes); !copied) {
+        return Err(std::move(copied).unwrap_err());
+    }
+    values.assign(narrow.begin(), narrow.end());
+    return Ok(std::move(values));
+}
+
+Result<Unit, std::string> BatchPhysics::writeReals(const std::string &name, const std::vector<f64> &values) {
+    const BatchStorage *storage = find(name);
+    if (storage == nullptr || storage->dtype != real_) {
+        return Err("the batch has no real storage " + name);
+    }
+    if (real_ == VERNON_DATA_F64) {
+        return write(name, values.data(), values.size() * sizeof(f64));
+    }
+    std::vector<f32> narrow(values.size());
+    std::transform(values.begin(), values.end(), narrow.begin(), [](f64 value) { return static_cast<f32>(value); });
+    return write(name, narrow.data(), narrow.size() * sizeof(f32));
+}
+
 } // namespace vernon::physics

@@ -15,8 +15,11 @@ namespace {
 
 namespace attributes = geometry::attributes;
 
-// The static mesh the SkinnedMesh binding group nests.
-constexpr const char *skinned_mesh_group = "geometry.mesh.";
+// The static mesh the SkinnedMesh and DeformedMesh binding groups nest.
+constexpr const char *nested_mesh_group = "geometry.mesh.";
+// geometry.py's PARTICLE_ROW and EMBEDDING_ROW: a DeformedMesh's particles and embedded points per texture row.
+constexpr u32 particle_row = 1024;
+constexpr u32 embedding_row = 256;
 
 /// The triangle indices a mesh kind derived for `geometry`.
 const std::vector<u32> &meshIndices(const Geometry &geometry) {
@@ -429,6 +432,54 @@ private:
 
 StaticMeshMirror::~StaticMeshMirror() { state_.release(chunk_, rows_); }
 
+/// RGBA32F texels a vertex stage reads without filtering: `size` columns and rows, four floats per texel.
+struct Texels {
+    std::array<u32, 2> size{};
+    std::vector<f32> data;
+};
+
+Result<Texture2D, std::string> texelTexture(const Texels &texels, const std::string &what) {
+    Texture2DDescriptor descriptor;
+    descriptor.size = texels.size;
+    descriptor.format = TextureFormat::RGBA32Float;
+    Texture2DUploadDescriptor upload;
+    upload.size = descriptor.size;
+    upload.data_type = TextureDataType::Float32;
+    upload.data = texels.data.data();
+    Texture2D texture;
+    auto created = texture.createTexture(defaultResidentStorage(), descriptor, {&upload, 1});
+    if (!created) {
+        return Err(what + ": " + created.unwrap_err());
+    }
+    return Ok(std::move(texture));
+}
+
+Result<Unit, std::string> writeTexels(Texture2D &texture, const Texels &texels, const std::string &what) {
+    Texture2DUploadDescriptor upload;
+    upload.size = texels.size;
+    upload.data_type = TextureDataType::Float32;
+    upload.data = texels.data.data();
+    auto uploaded = texture.uploadTexture(TextureUploadBatch<Texture2DUploadDescriptor>{&upload, 1});
+    if (!uploaded) {
+        return Err(what + ": " + uploaded.unwrap_err());
+    }
+    return Ok(unit);
+}
+
+/// `texels`, `per_item` consecutive ones per item, packed `items_per_row` items to a texture row; the last row's tail
+/// is zero.
+Texels packedTexels(const std::vector<Eigen::Vector4f> &texels, u32 per_item, u32 items_per_row) {
+    const auto items = static_cast<u32>(texels.size() / per_item);
+    const u32 columns = std::min(items, items_per_row);
+    const u32 rows = (items + items_per_row - 1) / items_per_row;
+    Texels packed{{columns * per_item, rows},
+                  std::vector<f32>(static_cast<usize>(columns) * per_item * rows * 4, 0.0F)};
+    for (usize texel = 0; texel < texels.size(); ++texel) {
+        std::copy_n(texels[texel].data(), 4, packed.data.begin() + static_cast<std::ptrdiff_t>(texel * 4));
+    }
+    return packed;
+}
+
 /// A skinned row's mesh and the joint influences of its points, gathered to its corners like the positions.
 struct SkinnedBuffers {
     MeshBuffers mesh;
@@ -436,8 +487,19 @@ struct SkinnedBuffers {
     std::shared_ptr<backend::DeviceBuffer> weights;
     /// The joints a pose must provide.
     u32 joint_count{};
+};
 
-    static Result<SkinnedBuffers, std::string> create(const Geometry &geometry) {
+/// geometry.py's `SkinnedMesh`: its pose is `bones`, where texel (row, joint) is that row of the joint's row-major
+/// matrix.
+struct Skinning {
+    using Pose = SkinPose;
+    using Buffers = SkinnedBuffers;
+    static constexpr const char *pose_binding = "geometry.bones";
+    static constexpr const char *previous_binding = "geometry.previous_bones";
+
+    static GeometryKindId kind() { return skinnedMeshKind(); }
+
+    static Result<Buffers, std::string> create(const Geometry &geometry) {
         auto mesh = MeshBuffers::create(geometry);
         if (!mesh) {
             return Err(std::move(mesh).unwrap_err());
@@ -459,58 +521,161 @@ struct SkinnedBuffers {
         return Ok(SkinnedBuffers{std::move(mesh).unwrap(), std::move(joints).unwrap(), std::move(weights).unwrap(),
                                  joint_count});
     }
+
+    static bool valid(const Buffers &buffers) {
+        return buffers.mesh.valid() && buffers.joints != nullptr && buffers.weights != nullptr;
+    }
+
+    static Result<Unit, std::string> fits(const Pose &pose, const Buffers &buffers) {
+        if (pose.jointCount() < buffers.joint_count) {
+            return Err("skinned render proxy needs a pose of at least " + std::to_string(buffers.joint_count) +
+                       " joints");
+        }
+        return Ok(unit);
+    }
+
+    static bool sameShape(const Pose &left, const Pose &right) { return left.jointCount() == right.jointCount(); }
+
+    static Texels texels(const Pose &pose) { return {{4, pose.jointCount()}, pose.bones}; }
+
+    static std::string describe(const Pose &pose) {
+        return "bones of " + std::to_string(pose.jointCount()) + " joints";
+    }
+
+    static Result<Unit, std::string> bind(program::ProgramBindingSet &set, const Buffers &buffers) {
+        const u64 corners = buffers.mesh.corners;
+        auto bound = buffers.mesh.bind(set, "", nested_mesh_group);
+        if (!bound) {
+            return bound;
+        }
+        for (auto skin_bound :
+             {set.bind("geometry.joints", backend::table(buffers.joints, VERNON_DATA_I32, {corners, 4})),
+              set.bind("geometry.weights", backend::table(buffers.weights, VERNON_DATA_F32, {corners, 4}))}) {
+            if (!skin_bound) {
+                return skin_bound;
+            }
+        }
+        return Ok(unit);
+    }
 };
 
-/// geometry.py's `SkinnedMesh.bones`: texel (row, joint) is that row of the joint's row-major matrix.
-Result<Texture2D, std::string> boneTexture(const SkinPose &pose) {
-    Texture2DDescriptor descriptor;
-    descriptor.size = {4, pose.jointCount()};
-    descriptor.format = TextureFormat::RGBA32Float;
-    Texture2DUploadDescriptor upload;
-    upload.size = descriptor.size;
-    upload.data_type = TextureDataType::Float32;
-    upload.data = pose.bones.data();
-    Texture2D bones;
-    auto created = bones.createTexture(defaultResidentStorage(), descriptor, {&upload, 1});
-    if (!created) {
-        return Err("bones of " + std::to_string(pose.jointCount()) + " joints: " + created.unwrap_err());
-    }
-    return Ok(std::move(bones));
-}
-
-Result<Unit, std::string> writeBones(Texture2D &bones, const SkinPose &pose) {
-    Texture2DUploadDescriptor upload;
-    upload.size = {4, pose.jointCount()};
-    upload.data_type = TextureDataType::Float32;
-    upload.data = pose.bones.data();
-    auto uploaded = bones.uploadTexture(TextureUploadBatch<Texture2DUploadDescriptor>{&upload, 1});
-    if (!uploaded) {
-        return Err("bones of " + std::to_string(pose.jointCount()) + " joints: " + uploaded.unwrap_err());
-    }
-    return Ok(unit);
-}
-
-/// The bones and geometry set of one skinned proxy, current while its pose, its previous frame's pose and its row's
-/// buffers are the ones held here. Holding them keeps their addresses from being reused while they are compared.
-struct PoseMirror {
-    std::shared_ptr<const GeometryKindData> kind_data;
-    std::shared_ptr<const GeometryKindData> previous_kind_data;
-    std::shared_ptr<const SkinnedBuffers> buffers;
-    Texture2D bones;
-    /// geometry.py's `SkinnedMesh.previous_bones`, which the motion of the skinned surface is measured from.
-    Texture2D previous_bones;
-    SealedSet set;
+/// A deformed row's mesh, each corner's point and the point's ring, and the embedding of its points, which
+/// geometry.py's `DeformedMesh.embedding` reads as four texels per point: its corners, weights, offset and axis.
+struct DeformedBuffers {
+    MeshBuffers mesh;
+    std::shared_ptr<backend::DeviceBuffer> point;
+    std::shared_ptr<backend::DeviceBuffer> ring;
+    Texture2D embedding;
+    /// The particles a pose must provide.
+    u32 particles{};
 };
 
-/// The pose the proxy had at the previous frame; its current one when the previous pose had other joints, which then
-/// shows no skinned motion.
-const SkinPose *previousPose(const RenderProxy &proxy, const SkinPose &pose) {
-    const auto *previous = dynamic_cast<const SkinPose *>(proxy.previous_kind_data.get());
-    return previous != nullptr && previous->jointCount() == pose.jointCount() ? previous : &pose;
-}
+/// geometry.py's `DeformedMesh`: its pose is `particles`, one texel per particle.
+struct Deforming {
+    using Pose = DeformedPose;
+    using Buffers = DeformedBuffers;
+    static constexpr const char *pose_binding = "geometry.particles";
+    static constexpr const char *previous_binding = "geometry.previous_particles";
 
-class SkinnedMeshState final : public GeometryKindState {
+    static GeometryKindId kind() { return deformedMeshKind(); }
+
+    static Result<Buffers, std::string> create(const Geometry &geometry) {
+        auto mesh = MeshBuffers::create(geometry);
+        if (!mesh) {
+            return Err(std::move(mesh).unwrap_err());
+        }
+        const geometry::SurfaceMesh &surface = *geometryMesh(geometry);
+        const geometry::MeshEmbedding &embedding = geometry.inputAs<DeformedMeshInput>()
+                                                       .expect("a deformed mesh is made of a DeformedMeshInput")
+                                                       .get()
+                                                       .embedding;
+        std::vector<i32> points;
+        points.reserve(surface.cornerPoints().size());
+        for (const geometry::PointIndex point : surface.cornerPoints()) {
+            points.push_back(static_cast<i32>(point.value));
+        }
+        auto point = backend::upload(points, vertex_buffer_usage);
+        if (!point) {
+            return Err(std::move(point).unwrap_err());
+        }
+        auto ring = backend::upload(gather(embedding.rings, surface.cornerPoints()), vertex_buffer_usage);
+        if (!ring) {
+            return Err(std::move(ring).unwrap_err());
+        }
+        std::vector<Eigen::Vector4f> texels;
+        texels.reserve(embedding.pointCount() * 4);
+        for (usize at = 0; at < embedding.pointCount(); ++at) {
+            texels.push_back(embedding.corners[at].cast<f32>());
+            texels.push_back(embedding.weights[at]);
+            texels.emplace_back(embedding.offsets[at].x(), embedding.offsets[at].y(), embedding.offsets[at].z(), 0.0F);
+            texels.emplace_back(embedding.axes[at].x(), embedding.axes[at].y(), embedding.axes[at].z(), 0.0F);
+        }
+        auto embedded = texelTexture(packedTexels(texels, 4, embedding_row),
+                                     "embedding of " + std::to_string(embedding.pointCount()) + " points");
+        if (!embedded) {
+            return Err(std::move(embedded).unwrap_err());
+        }
+        return Ok(DeformedBuffers{std::move(mesh).unwrap(), std::move(point).unwrap(), std::move(ring).unwrap(),
+                                  std::move(embedded).unwrap(), embedding.particles});
+    }
+
+    static bool valid(const Buffers &buffers) {
+        return buffers.mesh.valid() && buffers.point != nullptr && buffers.ring != nullptr && buffers.embedding.valid();
+    }
+
+    static Result<Unit, std::string> fits(const Pose &pose, const Buffers &buffers) {
+        if (pose.particles.size() != buffers.particles) {
+            return Err("deformed render proxy needs a pose of " + std::to_string(buffers.particles) + " particles");
+        }
+        return Ok(unit);
+    }
+
+    static bool sameShape(const Pose &left, const Pose &right) {
+        return left.particles.size() == right.particles.size();
+    }
+
+    static Texels texels(const Pose &pose) {
+        std::vector<Eigen::Vector4f> texels;
+        texels.reserve(pose.particles.size());
+        for (const Eigen::Vector3f &particle : pose.particles) {
+            texels.emplace_back(particle.x(), particle.y(), particle.z(), 1.0F);
+        }
+        return packedTexels(texels, 1, particle_row);
+    }
+
+    static std::string describe(const Pose &pose) { return "particles of " + std::to_string(pose.particles.size()); }
+
+    static Result<Unit, std::string> bind(program::ProgramBindingSet &set, const Buffers &buffers) {
+        const u64 corners = buffers.mesh.corners;
+        auto bound = buffers.mesh.bind(set, "", nested_mesh_group);
+        if (!bound) {
+            return bound;
+        }
+        auto image = programImageBinding(buffers.embedding);
+        if (!image) {
+            return Err(std::move(image).unwrap_err());
+        }
+        for (auto embedding_bound :
+             {set.bind("geometry.point", backend::table(buffers.point, VERNON_DATA_I32, {corners})),
+              set.bind("geometry.ring", backend::table(buffers.ring, VERNON_DATA_I32, {corners, 4})),
+              set.bind("geometry.embedding", image.unwrap())}) {
+            if (!embedding_bound) {
+                return embedding_bound;
+            }
+        }
+        return Ok(unit);
+    }
+};
+
+template <typename Traits> class PosedMeshMirror;
+
+/// What draws a kind whose proxies each bind a pose of their own as a texture, and the pose their previous frame drew,
+/// beside their row's buffers: geometry sets live here, one per proxy.
+template <typename Traits> class PosedMeshState final : public GeometryKindState {
 public:
+    using Pose = typename Traits::Pose;
+    using Buffers = typename Traits::Buffers;
+
     Result<std::unique_ptr<GeometryRowMirror>, std::string> mirror(const Geometry &geometry,
                                                                    GeometryPassContext &context) override;
 
@@ -526,8 +691,9 @@ public:
                 continue;
             }
             if (entry->kind_data == nullptr || entry->previous_kind_data == nullptr || entry->buffers == nullptr ||
-                !entry->bones.valid() || !entry->previous_bones.valid() || entry->set == nullptr) {
-                return Err(std::string("pose mirror row has no pose, previous pose, buffers, bones or geometry set"));
+                !entry->pose.valid() || !entry->previous_pose.valid() || entry->set == nullptr) {
+                return Err(
+                    std::string("pose mirror row has no pose, previous pose, buffers, textures or geometry set"));
             }
             geometry_sets.insert(entry->set.get());
         }
@@ -535,27 +701,28 @@ public:
     }
 
     /// The geometry set `proxy` draws `buffers` with, mirroring its pose first if it changed.
-    Result<const SealedSet *, std::string> poseSet(const RenderProxy &proxy,
-                                                   const std::shared_ptr<const SkinnedBuffers> &buffers,
-                                                   GeometryPassContext &context) {
+    Result<const SealedSet *, std::string>
+    poseSet(const RenderProxy &proxy, const std::shared_ptr<const Buffers> &buffers, GeometryPassContext &context) {
         if (poses_.size() <= proxy.handle.index) {
             poses_.resize(proxy.handle.index + 1);
         }
         Option<PoseMirror> &entry = poses_[proxy.handle.index];
-        const auto *pose = dynamic_cast<const SkinPose *>(proxy.kind_data.get());
+        const auto *pose = dynamic_cast<const Pose *>(proxy.kind_data.get());
         if (entry && pose != nullptr && entry->buffers == buffers &&
             (entry->kind_data != proxy.kind_data || entry->previous_kind_data != proxy.previous_kind_data) &&
-            pose->jointCount() == entry->bones.descriptor().size[1]) {
-            // A pose of as many joints writes into the bones the set binds, so the set, and the batches and recordings
-            // naming it, survive an animation. The upload is in queue order: frames in flight still read the old pose.
+            Traits::sameShape(*pose, *dynamic_cast<const Pose *>(entry->kind_data.get()))) {
+            // A pose of the same shape writes into the textures the set binds, so the set, and the batches and
+            // recordings naming it, survive an animation. The upload is in queue order: frames in flight still read
+            // the old pose.
             if (entry->kind_data != proxy.kind_data) {
-                auto written = writeBones(entry->bones, *pose);
+                auto written = writeTexels(entry->pose, Traits::texels(*pose), Traits::describe(*pose));
                 if (!written) {
                     return Err(std::move(written).unwrap_err());
                 }
                 context.countKindDataUpload();
             }
-            auto written = writeBones(entry->previous_bones, *previousPose(proxy, *pose));
+            const Pose &previous = previousPose(proxy, *pose);
+            auto written = writeTexels(entry->previous_pose, Traits::texels(previous), Traits::describe(previous));
             if (!written) {
                 return Err(std::move(written).unwrap_err());
             }
@@ -574,51 +741,72 @@ public:
     }
 
 private:
-    /// New bones and a new set, for a proxy's first pose or one of another joint count: the sets retain the old bones
+    /// The textures and geometry set of one proxy, current while its pose, its previous frame's pose and its row's
+    /// buffers are the ones held here. Holding them keeps their addresses from being reused while they are compared.
+    struct PoseMirror {
+        std::shared_ptr<const GeometryKindData> kind_data;
+        std::shared_ptr<const GeometryKindData> previous_kind_data;
+        std::shared_ptr<const Buffers> buffers;
+        Texture2D pose;
+        /// The previous frame's pose, which the motion of the surface is measured from.
+        Texture2D previous_pose;
+        SealedSet set;
+    };
+
+    /// The pose the proxy had at the previous frame; its current one when the previous pose had another shape, which
+    /// then shows no motion of its own.
+    static const Pose &previousPose(const RenderProxy &proxy, const Pose &pose) {
+        const auto *previous = dynamic_cast<const Pose *>(proxy.previous_kind_data.get());
+        return previous != nullptr && Traits::sameShape(*previous, pose) ? *previous : pose;
+    }
+
+    /// New textures and a new set, for a proxy's first pose or one of another shape: the sets retain the old textures
     /// until the frames that read them retire.
-    static Result<PoseMirror, std::string> mirrorPose(const RenderProxy &proxy,
-                                                      const std::shared_ptr<const SkinnedBuffers> &buffers,
-                                                      GeometryPassContext &context) {
-        const auto *pose = dynamic_cast<const SkinPose *>(proxy.kind_data.get());
-        if (pose == nullptr || pose->jointCount() < buffers->joint_count) {
-            return Err("skinned render proxy needs a pose of at least " + std::to_string(buffers->joint_count) +
-                       " joints");
+    static Result<PoseMirror, std::string>
+    mirrorPose(const RenderProxy &proxy, const std::shared_ptr<const Buffers> &buffers, GeometryPassContext &context) {
+        const auto *pose = dynamic_cast<const Pose *>(proxy.kind_data.get());
+        if (pose == nullptr) {
+            return Err(Traits::kind()->name() + " render proxy has no pose");
         }
-        auto pipeline = context.depthPipeline(skinnedMeshKind());
+        if (auto fits = Traits::fits(*pose, *buffers); !fits) {
+            return Err(std::move(fits).unwrap_err());
+        }
+        auto pipeline = context.depthPipeline(Traits::kind());
         if (!pipeline) {
             return Err(std::move(pipeline).unwrap_err());
         }
-        auto bones = boneTexture(*pose);
-        if (!bones) {
-            return Err(std::move(bones).unwrap_err());
+        auto texture = texelTexture(Traits::texels(*pose), Traits::describe(*pose));
+        if (!texture) {
+            return Err(std::move(texture).unwrap_err());
         }
-        auto previous_bones = boneTexture(*previousPose(proxy, *pose));
-        if (!previous_bones) {
-            return Err(std::move(previous_bones).unwrap_err());
+        const Pose &previous = previousPose(proxy, *pose);
+        auto previous_texture = texelTexture(Traits::texels(previous), Traits::describe(previous));
+        if (!previous_texture) {
+            return Err(std::move(previous_texture).unwrap_err());
         }
-        PoseMirror mirror{proxy.kind_data,           proxy.previous_kind_data,           buffers,
-                          std::move(bones).unwrap(), std::move(previous_bones).unwrap(), nullptr};
-        auto image = programImageBinding(mirror.bones);
+        PoseMirror mirror{proxy.kind_data,
+                          proxy.previous_kind_data,
+                          buffers,
+                          std::move(texture).unwrap(),
+                          std::move(previous_texture).unwrap(),
+                          nullptr};
+        auto image = programImageBinding(mirror.pose);
         if (!image) {
             return Err(std::move(image).unwrap_err());
         }
-        auto previous_image = programImageBinding(mirror.previous_bones);
+        auto previous_image = programImageBinding(mirror.previous_pose);
         if (!previous_image) {
             return Err(std::move(previous_image).unwrap_err());
         }
-        const u64 corners = buffers->mesh.corners;
         program::ProgramBindingSet set(pipeline.unwrap()->program);
-        auto bound = buffers->mesh.bind(set, "", skinned_mesh_group);
+        auto bound = Traits::bind(set, *buffers);
         if (!bound) {
             return Err(std::move(bound).unwrap_err());
         }
-        for (auto skin_bound :
-             {set.bind("geometry.joints", backend::table(buffers->joints, VERNON_DATA_I32, {corners, 4})),
-              set.bind("geometry.weights", backend::table(buffers->weights, VERNON_DATA_F32, {corners, 4})),
-              set.bind("geometry.bones", image.unwrap()),
-              set.bind("geometry.previous_bones", previous_image.unwrap())}) {
-            if (!skin_bound) {
-                return Err(std::move(skin_bound).unwrap_err());
+        for (auto pose_bound : {set.bind(Traits::pose_binding, image.unwrap()),
+                                set.bind(Traits::previous_binding, previous_image.unwrap())}) {
+            if (!pose_bound) {
+                return Err(std::move(pose_bound).unwrap_err());
             }
         }
         auto sealed = sealSet(set, *pipeline.unwrap());
@@ -634,10 +822,10 @@ private:
     std::vector<Option<PoseMirror>> poses_;
 };
 
-/// A skinned row draws with a set per proxy, which binds the proxy's pose, so its geometry sets live in the state.
-class SkinnedMeshMirror final : public GeometryRowMirror {
+/// A posed row draws with a set per proxy, which binds the proxy's pose, so its geometry sets live in the state.
+template <typename Traits> class PosedMeshMirror final : public GeometryRowMirror {
 public:
-    SkinnedMeshMirror(SkinnedMeshState &state, std::shared_ptr<const SkinnedBuffers> buffers)
+    PosedMeshMirror(PosedMeshState<Traits> &state, std::shared_ptr<const typename Traits::Buffers> buffers)
         : state_(state), buffers_(std::move(buffers)) {}
 
     program::ProgramIndexedDraw draw(const GeometrySection &section) const override {
@@ -650,26 +838,26 @@ public:
     }
 
     Result<Unit, std::string> validate(LiveSets &) const override {
-        if (buffers_ == nullptr || !buffers_->mesh.valid() || buffers_->joints == nullptr ||
-            buffers_->weights == nullptr) {
-            return Err(std::string("skinned mesh mirror has no mesh or joint buffers"));
+        if (buffers_ == nullptr || !Traits::valid(*buffers_)) {
+            return Err(Traits::kind()->name() + " mirror has no mesh or kind buffers");
         }
         return Ok(unit);
     }
 
 private:
-    SkinnedMeshState &state_;
-    std::shared_ptr<const SkinnedBuffers> buffers_;
+    PosedMeshState<Traits> &state_;
+    std::shared_ptr<const typename Traits::Buffers> buffers_;
 };
 
-Result<std::unique_ptr<GeometryRowMirror>, std::string> SkinnedMeshState::mirror(const Geometry &geometry,
-                                                                                 GeometryPassContext &) {
-    auto buffers = SkinnedBuffers::create(geometry);
+template <typename Traits>
+Result<std::unique_ptr<GeometryRowMirror>, std::string> PosedMeshState<Traits>::mirror(const Geometry &geometry,
+                                                                                       GeometryPassContext &) {
+    auto buffers = Traits::create(geometry);
     if (!buffers) {
         return Err(std::move(buffers).unwrap_err());
     }
-    return Ok<std::unique_ptr<GeometryRowMirror>>(std::make_unique<SkinnedMeshMirror>(
-        *this, std::make_shared<const SkinnedBuffers>(std::move(buffers).unwrap())));
+    return Ok<std::unique_ptr<GeometryRowMirror>>(
+        std::make_unique<PosedMeshMirror<Traits>>(*this, std::make_shared<const Buffers>(std::move(buffers).unwrap())));
 }
 
 template <typename State> class MeshPasses final : public GeometryKindPasses {
@@ -716,7 +904,11 @@ std::unique_ptr<const GeometryKindPasses> makeStaticMeshPasses() {
 }
 
 std::unique_ptr<const GeometryKindPasses> makeSkinnedMeshPasses() {
-    return std::make_unique<MeshPasses<SkinnedMeshState>>(skinnedMeshKind());
+    return std::make_unique<MeshPasses<PosedMeshState<Skinning>>>(skinnedMeshKind());
+}
+
+std::unique_ptr<const GeometryKindPasses> makeDeformedMeshPasses() {
+    return std::make_unique<MeshPasses<PosedMeshState<Deforming>>>(deformedMeshKind());
 }
 
 } // namespace detail

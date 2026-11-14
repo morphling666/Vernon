@@ -6,6 +6,7 @@
 #include "editor/selection.h"
 #include "env.h"
 #include "geometry/surface_mesh/shapes.h"
+#include "model/deformable_mesh.h"
 #include "model/import/imported_scene.h"
 #include "model/mesh_build.h"
 #include "model/model.h"
@@ -172,8 +173,9 @@ EditorSystem::EditorSystem(world::World &world, EditorViewport &viewport, RobotC
       saves_(world.eventCursor<SaveScene>()), saves_as_(world.eventCursor<SaveSceneAs>()),
       save_as_edits_(world.eventCursor<SaveAsEdited>()), save_as_closes_(world.eventCursor<CloseSaveAs>()),
       demos_(world.eventCursor<OpenDemo>()), body_drops_(world.eventCursor<OpenBodyDrop>()),
-      selections_(world.eventCursor<SelectEntity>()), gizmos_(world.eventCursor<SetGizmo>()),
-      drags_(world.eventCursor<GizmoDragged>()), edits_(world.eventCursor<TransformEdited>()) {}
+      deformable_demos_(world.eventCursor<OpenDeformableDemo>()), selections_(world.eventCursor<SelectEntity>()),
+      gizmos_(world.eventCursor<SetGizmo>()), drags_(world.eventCursor<GizmoDragged>()),
+      edits_(world.eventCursor<TransformEdited>()) {}
 
 Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Clock &clock) {
     if (const f64 speed = world.get<EditorState>(editor_).expect("the editor keeps its state").get().orbit_speed;
@@ -242,7 +244,23 @@ Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Cl
             .look(Eigen::Vector3d(5.5, -6.5, 4.0), Eigen::Vector3d(0, 0, 0.3))
             .expect("the demo camera looks down at the drop");
     });
+    world.events(deformable_demos_, [&](const OpenDeformableDemo &opened) {
+        spawnGround(world, 0.0);
+        if (opened.demo == DeformableDemo::StripCurtain) {
+            spawnDemoDog(world, [](const Eigen::Vector2d &) { return 0.0; }, nullptr);
+        }
+        const DeformableScene scene = spawnDeformableDemo(world, opened.demo);
+        undrawn_.insert(undrawn_.end(), scene.deformables.begin(), scene.deformables.end());
+        EditorCamera::cast(world, camera_)
+            .expect("the editor camera stays one")
+            .look(scene.eye, scene.focus)
+            .expect("the demo camera looks down at the deformable");
+        world::TimeControl time = world.get<world::TimeControl>(editor_).expect("the editor keeps the time").get();
+        time.paused = false;
+        world.set(editor_, time).expect("the editor is alive");
+    });
     standOnPlanet(world);
+    drawDeformables(world);
     world.events(selections_, [&](const SelectEntity &selected) { select(world, {selected.entity}); });
     world.events(gizmos_, [&](const SetGizmo &gizmo) {
         EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
@@ -319,6 +337,21 @@ void EditorSystem::standOnPlanet(world::World &world) {
     const physics::GroundPatch *ground = patch.unwrap().get();
     spawnDemoDog(
         world, [ground](const Eigen::Vector2d &point) { return ground->height(point); }, std::move(patch).unwrap());
+}
+
+void EditorSystem::drawDeformables(world::World &world) {
+    std::vector<std::pair<world::Entity, world::Entity>> waiting;
+    for (const auto &[deformable, material] : undrawn_) {
+        if (!world.alive(deformable)) {
+            continue;
+        }
+        if (!world.has<physics::DeformableState>(deformable)) {
+            waiting.emplace_back(deformable, material);
+        } else if (auto mesh = drawDeformable(world, deformable, material); !mesh) {
+            VLogging.getLogger("Editor").VError("cannot draw the deformable: {}", mesh.unwrap_err());
+        }
+    }
+    undrawn_ = std::move(waiting);
 }
 
 void EditorSystem::open(world::World &world, const std::string &path) {
@@ -521,6 +554,15 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
                 ui.menuItem("LittleDog", "", ui::Message(OpenDemo{DemoGround::Plane}));
                 ui.menuItem("LittleDog on the planet", "", ui::Message(OpenDemo{DemoGround::Planet}));
                 ui.menuItem("Falling bodies", "", ui::Message(OpenBodyDrop{}));
+                if (const ui::Ui::Scope deformables = ui.menu("Deformables")) {
+                    for (const auto &[label, demo] :
+                         {std::pair{"Hammock", DeformableDemo::Hammock},
+                          std::pair{"LittleDog through a strip curtain", DeformableDemo::StripCurtain},
+                          std::pair{"Jelly cube", DeformableDemo::JellyCube},
+                          std::pair{"Cable", DeformableDemo::Cable}}) {
+                        ui.menuItem(label, "", ui::Message(OpenDeformableDemo{demo}));
+                    }
+                }
             }
             if (const ui::Ui::Scope help = ui.menu("Help")) {
                 ui.menuItem("Version", "", none);
@@ -658,6 +700,7 @@ RobotSim::RobotSim(bool vsync)
     schedule()
         .add<physics::PhysicsSystem>(world_, physics::PhysicsOptions{}, Duration{RobotControlSystem::step})
         .expect("the physics writes what nothing else does");
+    schedule().add<DeformablePoses>(world_).expect("the deformables' poses write what nothing else does");
     RobotControlSystem &control = schedule().add<RobotControlSystem>(world_).expect("the robots' control is a barrier");
     const TerrainSystem &terrains =
         schedule().add<TerrainSystem>(world_, editor_viewport, camera).expect("the terrains are a barrier").get();

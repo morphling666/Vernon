@@ -1,5 +1,5 @@
 """Free bodies on the ground against analytic motion: resting, sliding, rolling, bouncing and compliant contact, on a
-plane and on heightmaps, in f64."""
+plane and on heightmaps, and a hinged bar the plane leaves alone, in f64."""
 
 import numpy as np
 from engine.physics.model import Heightmap, Plane
@@ -195,3 +195,30 @@ def test_rolling_friction_stops_a_rolling_ball():
     np.testing.assert_allclose(
         runner.v[0, 3], speed - deceleration * steps * runner.h, atol=1e-2
     )
+
+
+def test_a_bar_hinged_about_the_normal_swings_freely_just_above_the_plane():
+    """The bar's corners sit within the speculative margin, but no dof moves
+    them along the normal, so they make no contact and leave its swing alone."""
+    half, mass = (0.3, 0.03, 0.05), 2.0
+    builder = TemplateBuilder()
+    bar = builder.add_link(
+        "bar",
+        -1,
+        JointType.REVOLUTE,
+        mass=mass,
+        inertia=mass / 3.0 * np.array([0.0034, 0.0925, 0.0909]),
+        center=(0.3, 0.0, 0.0),
+        axis=(0.0, 0.0, 1.0),
+        position=(0.0, 0.0, 0.1),
+    )
+    builder.add_shape(bar, ShapeKind.BOX, half, position=(0.3, 0.0, 0.0))
+    runner = Runner(builder.build(), dt=1.0 / 60.0)
+    runner.set_force([1.0])
+    steps = 10
+    runner.run(steps)
+    moment = mass / 3.0 * 0.0909 + mass * 0.3**2
+    np.testing.assert_allclose(
+        runner.v[0, 0], steps * runner.dt / moment, rtol=1e-9
+    )
+    assert runner.model.counts()[0, 2] == 0

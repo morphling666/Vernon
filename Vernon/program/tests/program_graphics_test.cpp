@@ -20,10 +20,9 @@ namespace {
 
 class ProgramGraphicsTest : public AppTestEnvironment {};
 
-std::shared_ptr<program::ProgramExecutable> resolveTestProgram(const std::string &directory, const std::string &id) {
-    auto provider = asset::AssetService::provider<program::ProgramProvider>();
-    EXPECT_TRUE(provider) << provider.unwrap_err();
-    EXPECT_TRUE(provider.unwrap().get().mount(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / directory));
+const std::filesystem::path opengl_test_programs = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "opengl";
+
+std::shared_ptr<program::ProgramExecutable> resolveTestProgram(const std::string &id) {
     auto asset = asset::AssetService::load<program::ProgramAsset>(id);
     EXPECT_TRUE(asset) << asset.unwrap_err();
     auto executable = asset.unwrap()->resolve();
@@ -37,8 +36,11 @@ protected:
 
     void SetUp() override {
         ProgramGraphicsTest::SetUp();
-        pass_ = resolveTestProgram("opengl_recorded_opaque", "tests/recorded_opaque");
-        blended_ = resolveTestProgram("opengl_recorded_blended", "tests/recorded_blended");
+        auto provider = asset::AssetService::provider<program::ProgramProvider>();
+        ASSERT_TRUE(provider) << provider.unwrap_err();
+        ASSERT_TRUE(provider.unwrap().get().mount(opengl_test_programs));
+        pass_ = resolveTestProgram("tests/recorded_opaque");
+        blended_ = resolveTestProgram("tests/recorded_blended");
         auto vertices = backend::DeviceBuffer::upload(full_triangle.data(), sizeof(full_triangle));
         ASSERT_TRUE(vertices) << vertices.unwrap_err();
         vertices_ = std::move(vertices).unwrap();
@@ -339,10 +341,9 @@ TEST_F(RecordedPassTest, RejectsMisuseBeforeTheRuntime) {
 }
 
 TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
-    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "opengl_triangle";
     auto provider = asset::AssetService::provider<program::ProgramProvider>();
     ASSERT_TRUE(provider) << provider.unwrap_err();
-    ASSERT_TRUE(provider.unwrap().get().mount(root));
+    ASSERT_TRUE(provider.unwrap().get().mount(opengl_test_programs));
     auto asset = asset::AssetService::load<program::ProgramAsset>("tests/triangle");
     ASSERT_TRUE(asset) << asset.unwrap_err();
     auto executable = asset.unwrap()->resolve();

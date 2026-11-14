@@ -31,6 +31,7 @@ from .broadphase import (
     triangle_boxes,
     triangle_leaf,
 )
+from .deformable_cook import TETS
 from .hulls import Hull, cook_hull
 from .kernels import (
     SET_ABSOLUTE_TOLERANCE,
@@ -61,6 +62,14 @@ from .narrowphase import (
 )
 from .pools import Column, Handle, Pool
 from .sdf import RESOLUTION, SdfShape, cook_sdf_shape, pack_sdfs
+from .solids import (
+    SOLID_GROUP,
+    Solid,
+    SolidElements,
+    check_promotable,
+    solid_table,
+    surface_vertices,
+)
 from .spatial import REAL, congruent, quaternion_matrix, quaternion_product
 from .surfaces import (
     heightmap_triangles,
@@ -343,6 +352,11 @@ class Scene:
             )
         self._links: dict[int, list[Handle]] = {}
         self._link_rows: vd.storage.TensorStorage | None = None
+        # The promoted solids, and their tets' device table over the body rows, rebuilt by `solid_elements` after a
+        # solid is promoted or despawned, the bodies compact or the pool grows.
+        self._solids: list[Solid] = []
+        self._solid_table: SolidElements | None = None
+        self._solid_capacity = 0
 
     # ---- objects -----------------------------------------------------------------------------------------------------
 
@@ -419,6 +433,82 @@ class Scene:
             wrench=np.zeros(6),
             free=np.zeros(6),
             link=[PARTICLE, -1],
+        )
+
+    def promote_solid(
+        self,
+        world: int,
+        cooked,
+        *,
+        radius: float,
+        material: int = 0,
+        offset=(0.0, 0.0, 0.0),
+        velocity=(0.0, 0.0, 0.0),
+    ) -> Solid:
+        """The tet mesh of `cooked` (`deformable_cook.DeformableBuilder`) as a soft solid the islands solve
+        (`solids.py`): a particle per vertex with its lumped mass, at its rest position moved by `offset`, and a
+        sphere of `radius` on each surface vertex."""
+        check_promotable(cooked)
+        if not radius > 0.0:
+            raise ValueError(
+                "a promoted solid's spheres have a positive radius"
+            )
+        if np.any(cooked.inverse_mass <= 0.0):
+            raise ValueError("every vertex of a promoted solid is in a tet")
+        tets = cooked.elements[TETS].astype(np.int64)
+        positions = cooked.positions + np.asarray(offset, dtype=np.float64)
+        particles = tuple(
+            self.spawn_particle(
+                world,
+                mass=1.0 / inverse,
+                position=position,
+                velocity=velocity,
+            )
+            for position, inverse in zip(
+                positions, cooked.inverse_mass, strict=True
+            )
+        )
+        for vertex in surface_vertices(tets):
+            self.attach_shape(
+                particles[vertex],
+                ShapeKind.SPHERE,
+                [radius],
+                material=material,
+                group=SOLID_GROUP,
+                mask=~SOLID_GROUP,
+            )
+        solid = Solid(particles, tets, cooked.records[TETS].copy())
+        self._solids.append(solid)
+        self._solid_table = None
+        return solid
+
+    def despawn_solid(self, solid: Solid) -> None:
+        """Despawns a promoted solid's particles and their spheres."""
+        self._solids.remove(solid)
+        self._solid_table = None
+        for particle in solid.particles:
+            self.despawn_body(particle)
+
+    def solid_elements(self) -> tuple[SolidElements, int]:
+        """The promoted solids' tets over the current body rows (`solids.SolidElements`), and how many."""
+        capacity = self.bodies.capacity
+        if self._solid_table is None or self._solid_capacity != capacity:
+            corners = [
+                np.array(
+                    [self.bodies.row(particle) for particle in solid.particles]
+                )[solid.tets]
+                for solid in self._solids
+            ]
+            records = [solid.records for solid in self._solids]
+            self._solid_table = solid_table(
+                self.real,
+                capacity,
+                np.concatenate(corners) if corners else np.zeros((0, 4)),
+                np.concatenate(records) if records else np.zeros((0, 0)),
+            )
+            self._solid_capacity = capacity
+        return self._solid_table, sum(
+            solid.tets.shape[0] for solid in self._solids
         )
 
     def add_articulation(
@@ -818,11 +908,26 @@ class Scene:
         self.bodies.row(body)
         if any(body in links for links in self._links.values()):
             raise ValueError("a link's proxy body goes with its articulation")
+        if any(body in solid.particles for solid in self._solids):
+            raise ValueError(
+                "a solid's particle goes with its solid (despawn_solid)"
+            )
         for shape in self.shapes.handles():
             if self._shape_body[shape.slot] == body:
                 self.despawn_shape(shape)
         self.wake_world(self.bodies.world(body))
         self.bodies.despawn(body)
+
+    def shape_body(self, shape: Handle) -> Handle | None:
+        """The body the shape is on, None for a static shape."""
+        self.shapes.row(shape)
+        return self._shape_body[shape.slot]
+
+    def shape_material(self, shape: Handle) -> Material:
+        row = self.shapes.row(shape)
+        return self._materials[
+            int(self.shapes.storages["material"].to_numpy()[row])
+        ]
 
     def set_wrench(
         self, body: Handle, torque=(0.0, 0.0, 0.0), force=(0.0, 0.0, 0.0)
@@ -849,6 +954,7 @@ class Scene:
                 if body is not None and self.bodies.row(body) in moved:
                     self.shapes.write(shape, body=self.bodies.row(body))
             self._link_rows = None
+            self._solid_table = None
         self.shapes.compact()
         self._static_tree = None
 
@@ -1315,6 +1421,7 @@ class Scene:
             )
         broadphase = self.broadphase_arguments()
         rows = self.bodies.rows
+        solids, tets = self.solid_elements()
         return (
             self.shape_rows(),
             self.surface_table(),
@@ -1349,6 +1456,8 @@ class Scene:
             np.uint32(rows),
             broadphase[-1],
             np.uint32(max(-(-rows // BODY_LANES), 1)),
+            solids,
+            np.uint32(max(-(-tets // BODY_LANES), 1)),
         )
 
     def contact_impulses(self) -> np.ndarray:
@@ -1419,6 +1528,28 @@ class Scene:
             ] != self.bodies.row(body):
                 raise AssertionError(
                     f"shape {shape} does not name its body's row"
+                )
+        live_bodies = set(self.bodies.handles())
+        for solid in self._solids:
+            if not live_bodies.issuperset(solid.particles):
+                raise AssertionError("a promoted solid lost a particle")
+        if device and self._solid_table is not None:
+            indices = self._solid_table.indices.to_numpy()
+            corners = indices[indices[1] :].reshape(-1, 4)
+            expected = [
+                np.array(
+                    [self.bodies.row(particle) for particle in solid.particles]
+                )[solid.tets]
+                for solid in self._solids
+            ]
+            if (
+                self._solid_capacity == self.bodies.capacity
+                and not np.array_equal(
+                    corners, np.concatenate(expected) if expected else corners
+                )
+            ):
+                raise AssertionError(
+                    "the solid table does not name its tets' particle rows"
                 )
         templates = (
             {} if self.articulations is None else self.articulations.templates

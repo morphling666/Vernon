@@ -1,6 +1,7 @@
 #ifndef VERNON_RENDER_MESH_GEOMETRY_H
 #define VERNON_RENDER_MESH_GEOMETRY_H
 
+#include "geometry/common/mesh_embedding.hpp"
 #include "geometry/surface_mesh/surface_mesh.h"
 #include "render/scene/geometry_kind.h"
 
@@ -43,16 +44,45 @@ struct SkinPose : GeometryKindData {
     Result<Unit, std::string> validate() const override;
 };
 
+/// The input of a DeformedMesh: its mesh, read as a StaticMesh's in its rest pose, and how particles carry the mesh's
+/// points, one embedded point per mesh point.
+struct DeformedMeshInput : MeshInput {
+    DeformedMeshInput(std::shared_ptr<const geometry::SurfaceMesh> mesh, geometry::MeshEmbedding embedding)
+        : MeshInput(std::move(mesh)), embedding(std::move(embedding)) {}
+
+    geometry::MeshEmbedding embedding;
+};
+
+struct DeformedMeshPayload : MeshPayload {
+    /// The longest offset, and the most an embedded point's weights fall below zero in sum.
+    f32 offset_reach{};
+    f32 extrapolation{};
+};
+
+/// The kind data of a DeformedMesh: its particles' positions in the proxy's local space.
+struct DeformedPose : GeometryKindData {
+    explicit DeformedPose(std::vector<Eigen::Vector3f> particles) : particles(std::move(particles)) {}
+
+    std::vector<Eigen::Vector3f> particles;
+
+    Result<Unit, std::string> validate() const override;
+};
+
 /// The only mesh kind that may be Dynamic: a skinned mesh deforms by its pose instead.
 GeometryKindId staticMeshKind();
 /// Draws each proxy under its `SkinPose`, whose bounds are the union of each joint's bind-pose box under its matrix,
 /// which contains every posed vertex because the weights are convex.
 GeometryKindId skinnedMeshKind();
+/// Draws each proxy where its `DeformedPose` carries the mesh's points, with the normals and tangents the points'
+/// rings give. Its bounds are the particles' box grown by the longest offset and by how far negative weights
+/// extrapolate past the particles.
+GeometryKindId deformedMeshKind();
 
 std::shared_ptr<const MeshInput> meshInput(std::shared_ptr<const geometry::SurfaceMesh> mesh);
 GeometryDesc meshGeometry(std::shared_ptr<const geometry::SurfaceMesh> mesh,
                           GeometryUsage usage = GeometryUsage::Static);
 GeometryDesc skinnedMeshGeometry(std::shared_ptr<const geometry::SurfaceMesh> mesh);
+GeometryDesc deformedMeshGeometry(std::shared_ptr<const geometry::SurfaceMesh> mesh, geometry::MeshEmbedding embedding);
 
 /// The mesh `geometry` was made of; null for a kind not made of a `MeshInput`.
 std::shared_ptr<const geometry::SurfaceMesh> geometryMesh(const Geometry &geometry);

@@ -1,6 +1,7 @@
 #ifndef VERNON_SCENE_MESH_BUILD_H
 #define VERNON_SCENE_MESH_BUILD_H
 
+#include "geometry/common/mesh_embedding.hpp"
 #include "geometry/surface_mesh/mesh_operator.h"
 #include "render/scene/geometry_table.h"
 
@@ -21,6 +22,10 @@ Result<render::GeometryDesc, std::string> buildMesh(geometry::SurfaceMesh mesh,
 /// `mesh` built with `defaultMeshOperators()` into the geometry a mesh record holds (`Mesh::spawn`).
 Result<render::Geometry, std::string> buildGeometry(geometry::SurfaceMesh mesh,
                                                     render::GeometryUsage usage = render::GeometryUsage::Static);
+
+/// `mesh`, in its rest pose, built with `defaultMeshOperators()` into a DeformedMesh whose points `embedding` carries.
+Result<render::Geometry, std::string> buildDeformedGeometry(geometry::SurfaceMesh mesh,
+                                                            geometry::MeshEmbedding embedding);
 
 } // namespace vernon
 

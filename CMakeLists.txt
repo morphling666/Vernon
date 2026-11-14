@@ -436,8 +436,10 @@ endif()
 include(cmake/IncludeProgram.cmake)
 
 # Cooked built-ins mirror assets/builtin/ under the build tree, the models in builtin_models/; createEngineAssetConfig()
-# mounts every root, and duplicate asset ids across them are rejected. Vulkan builds cook each graphics Program a second
-# time under vulkan/; the Program provider loads the copy for the device's backend and skips the other.
+# mounts every root, and duplicate asset ids across them are rejected. A Program's id is its directory under a root,
+# where the Program provider looks it up; AssetBootstrapTest checks every cooked bundle sits there. Vulkan builds cook
+# each graphics Program a second time under vulkan/; the Program provider loads the copy for the device's backend and
+# skips the other.
 set(VERNON_COOKED_ASSET_DIR "${CMAKE_BINARY_DIR}/assets")
 set(VERNON_SHADER_LIBRARY "${CMAKE_SOURCE_DIR}/frontend/python/engine/render/shader")
 file(
@@ -445,7 +447,7 @@ file(
     VERNON_SHADER_LIBRARY_SOURCES
     CONFIGURE_DEPENDS
     "${VERNON_SHADER_LIBRARY}/*.py")
-# Each entry is <target suffix>|<declaration under the shader library>|<directory under builtin/shaders>|<GLSL version>.
+# Each entry is <target suffix>|<declaration under the shader library>|<its id under pipelines/>|<GLSL version>.
 # Programs both tiers run cook at the compatibility tier's GLSL 330; only the high tier's compute Programs need 430.
 foreach(
     pipeline IN
@@ -507,7 +509,7 @@ foreach(
         --opengl-version
         ${glsl_version}
         OUTPUT_DIRECTORY
-        "${VERNON_COOKED_ASSET_DIR}/builtin/shaders/${directory}"
+        "${VERNON_COOKED_ASSET_DIR}/builtin/pipelines/${directory}"
         PYTHON_PATH
         "${CMAKE_SOURCE_DIR}/frontend/python"
         DEPENDS
@@ -521,7 +523,7 @@ foreach(
             TARGET
             vulkan
             OUTPUT_DIRECTORY
-            "${VERNON_COOKED_ASSET_DIR}/vulkan/builtin/shaders/${directory}"
+            "${VERNON_COOKED_ASSET_DIR}/vulkan/builtin/pipelines/${directory}"
             PYTHON_PATH
             "${CMAKE_SOURCE_DIR}/frontend/python"
             DEPENDS
@@ -536,7 +538,7 @@ foreach(
             TARGET
             directx
             OUTPUT_DIRECTORY
-            "${VERNON_COOKED_ASSET_DIR}/directx/builtin/shaders/${directory}"
+            "${VERNON_COOKED_ASSET_DIR}/directx/builtin/pipelines/${directory}"
             PYTHON_PATH
             "${CMAKE_SOURCE_DIR}/frontend/python"
             DEPENDS
@@ -551,7 +553,7 @@ foreach(
             TARGET
             metal
             OUTPUT_DIRECTORY
-            "${VERNON_COOKED_ASSET_DIR}/metal/builtin/shaders/${directory}"
+            "${VERNON_COOKED_ASSET_DIR}/metal/builtin/pipelines/${directory}"
             PYTHON_PATH
             "${CMAKE_SOURCE_DIR}/frontend/python"
             DEPENDS
@@ -567,7 +569,7 @@ vernon_add_program_asset(
     TARGET
     cpu
     OUTPUT_DIRECTORY
-    "${VERNON_COOKED_ASSET_DIR}/builtin/programs/instance_cull"
+    "${VERNON_COOKED_ASSET_DIR}/builtin/pipelines/instance_cull"
     PYTHON_PATH
     "${CMAKE_SOURCE_DIR}/frontend/python"
     DEPENDS

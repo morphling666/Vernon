@@ -7,9 +7,9 @@ namespace vernon::render {
 namespace {
 
 NamedRegistry<GeometryKindPasses> &registry() {
-    static NamedRegistry<GeometryKindPasses> instance(
-        "frame half of geometry kind",
-        {&detail::makeStaticMeshPasses, &detail::makeSkinnedMeshPasses, &detail::makeTerrainPasses});
+    static NamedRegistry<GeometryKindPasses> instance("frame half of geometry kind",
+                                                      {&detail::makeStaticMeshPasses, &detail::makeSkinnedMeshPasses,
+                                                       &detail::makeDeformedMeshPasses, &detail::makeTerrainPasses});
     return instance;
 }
 

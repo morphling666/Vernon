@@ -88,4 +88,13 @@ Result<render::Geometry, std::string> buildGeometry(SurfaceMesh mesh, render::Ge
     return render::makeGeometry(desc.unwrap());
 }
 
+Result<render::Geometry, std::string> buildDeformedGeometry(SurfaceMesh mesh, geometry::MeshEmbedding embedding) {
+    auto resolved = defaultMeshOperators().resolve(mesh, requirements(render::deformedMeshKind()));
+    if (!resolved) {
+        return Err(std::move(resolved).unwrap_err());
+    }
+    return render::makeGeometry(
+        render::deformedMeshGeometry(std::make_shared<const SurfaceMesh>(std::move(mesh)), std::move(embedding)));
+}
+
 } // namespace vernon

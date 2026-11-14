@@ -57,9 +57,11 @@ systems; `GUI` then destroys UI and asset GPU resources before the `MainWindow`.
 A completed shutdown permits a later application or test to initialize a new
 runtime.
 
-Program manifests are inspected before loading. `ProgramProvider` discovers
-only version-1 `*.program.json` assets. Every manifest is loaded with its parent
-directory so VernonRuntime alone resolves and validates external artifacts.
+`ProgramProvider` finds a Program by its id: the copy of `a/b/name` is the
+version-1 bundle `a/b/name/name.program.json` under a mounted root (see
+`specs/program.md`). A copy is inspected for its target and loaded on its
+Program's first load, with its parent directory so VernonRuntime alone resolves
+and validates external artifacts.
 OpenGL/OpenGL ES programs use the graphics runtime context, while CPU and CUDA
 use provider-owned contexts created on first use. Assets, executables,
 invocations, and persistent tensors retain shared runtime state so native
@@ -535,6 +537,35 @@ through identity bones. The bones texture is `RGBA32Float`, 4 texels wide
 and one row per joint, each texel a matrix row, read with `texture_load`:
 the compatibility tier has no storage buffers in a vertex stage, and a
 texture serves both tiers with one Program.
+
+## Deformed meshes
+
+The DeformedMesh kind draws a render mesh that a deformable's particles
+carry (`geometry::MeshEmbedding`, cooked by `deformable_sources.py`): a
+point is a weighted sum of up to four particles plus an offset turned by the
+least rotation from its cooked axis to its current one (two particles' span),
+so a cable's tube keeps its radius and an embedded surface rides its tets.
+The geometry holds the rest mesh and the embedding; the proxy's kind data is
+an immutable `DeformedPose` of particles in the proxy's local space, compared
+by pointer like a `SkinPose`. Rejected: a compute pass writing positions,
+normals and tangents into a Dynamic row, which needs storage writes the
+compatibility tier lacks and a pass per deformable; the vertex shader draws
+on every tier, as SkinnedMesh does.
+
+- Per corner the mesh carries its point and a ring of four neighbors cooked
+  nearest +u, +v, -u and -v in the rest tangent plane (within 67.5 degrees,
+  else the point itself). The vertex shader places the point and its ring,
+  five embedding evaluations, and takes the normal as the cross of the
+  ring's diagonals and the tangent along +u, so normals follow folds with no
+  adjacency pass.
+- A cloth's render mesh has a back copy, its triangles and rings reversed,
+  so a one-sided material draws both faces lit from their own side.
+- The particles mirror into an `RGBA32Float` texture of 1024 particles a
+  row, and the previous pose into a second one for motion vectors; the
+  embedding is 4 texels a point (corners, weights, offset, axis), 256 points
+  a row. Posed bounds are the particles' box grown by the embedding's
+  largest offset and twice the box's diagonal times the largest weight
+  extrapolation, which holds every point.
 
 ## Dynamic geometry
 

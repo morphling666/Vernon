@@ -25,8 +25,8 @@ struct DrawnProxy {
     /// Of the entity's `MeshInstances`, relative to `transform`; none without them.
     std::vector<render::ProxyTransform> instances;
     /// What the mesh's kind draws the renderer with: for a SkinnedMesh the `render::SkinPose` of its `Skin`, its bind
-    /// pose without one; null for the kinds that take none. Replaced only when it changes, so unchanged kind data
-    /// uploads nothing.
+    /// pose without one; for a DeformedMesh its `Deformation`'s pose; null for the kinds that take none. Replaced only
+    /// when it changes, so unchanged kind data uploads nothing.
     std::shared_ptr<const render::GeometryKindData> kind_data;
     /// The kind's bounds of the mesh under the kind data (`render::GeometryKind::kindDataBounds`).
     geometry::AxisAlignedBound3f local_bounds;
@@ -45,10 +45,11 @@ struct UndrawnProxy {
 /// Keeps every renderer's `DrawnProxy` or `UndrawnProxy` current. Each update re-derives only the renderers an input
 /// change can affect, found through reverse indices of the records and joints they name and the owners they inherit
 /// selection from.
-class RenderProxies : public world::Derivation<RenderProxies,
-                                               world::Reads<MeshRenderer, MeshInstances, WorldFromLocal, MeshResource,
-                                                            MaterialResource, Skin, Selected, world::OwnedBy>,
-                                               world::Writes<DrawnProxy, UndrawnProxy>> {
+class RenderProxies
+    : public world::Derivation<RenderProxies,
+                               world::Reads<MeshRenderer, MeshInstances, WorldFromLocal, MeshResource, MaterialResource,
+                                            Skin, Deformation, Selected, world::OwnedBy>,
+                               world::Writes<DrawnProxy, UndrawnProxy>> {
 public:
     explicit RenderProxies(world::World &world);
 
@@ -73,6 +74,7 @@ private:
     world::ChangeCursor<MeshResource> meshes_;
     world::ChangeCursor<MaterialResource> materials_;
     world::ChangeCursor<Skin> skins_;
+    world::ChangeCursor<Deformation> deformations_;
     world::ChangeCursor<Selected> selected_;
     world::ChangeCursor<world::OwnedBy> owners_;
     std::unordered_map<world::Entity, Uses> uses_;
@@ -87,9 +89,9 @@ private:
 render::ProxyTransform proxyTransform(const SpaceTransform &transform);
 
 /// What a proxy is derived from.
-using ProxyInputs =
-    world::Access<world::Reads<const MeshRenderer, const MeshInstances, const WorldFromLocal, const MeshResource,
-                               const MaterialResource, const Skin, const Selected, const world::OwnedBy>>;
+using ProxyInputs = world::Access<
+    world::Reads<const MeshRenderer, const MeshInstances, const WorldFromLocal, const MeshResource,
+                 const MaterialResource, const Skin, const Deformation, const Selected, const world::OwnedBy>>;
 
 /// What `entity`'s renderer draws now: none when it draws nothing, an error when it would draw but cannot. `previous`
 /// is the proxy it last drew, whose kind data is kept when the new data is equal.

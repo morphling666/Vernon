@@ -18,6 +18,7 @@ using geometry::SurfaceMesh;
 
 constexpr const char *static_mesh_name = "frontend.python.engine.render.shader.geometry:StaticMesh";
 constexpr const char *skinned_mesh_name = "frontend.python.engine.render.shader.geometry:SkinnedMesh";
+constexpr const char *deformed_mesh_name = "frontend.python.engine.render.shader.geometry:DeformedMesh";
 constexpr const char *mesh_surface_data_name = "frontend.python.engine.render.shader.geometry:MeshSurfaceData";
 
 // The rounding of dividing four weights by their sum; producers renormalize quantized rows (glTF stores 8 or 16 bits).
@@ -283,6 +284,67 @@ public:
     }
 };
 
+class DeformedMeshKind final : public MeshKind {
+public:
+    DeformedMeshKind() : MeshKind(deformed_mesh_name, false) {}
+
+    Result<GeometryContent, std::string> make(const GeometryInput &input) const override {
+        const auto *deformed = dynamic_cast<const DeformedMeshInput *>(&input);
+        if (deformed == nullptr) {
+            return Err(name() + " geometry is made of a DeformedMeshInput");
+        }
+        auto content = MeshKind::make(input);
+        if (!content) {
+            return content;
+        }
+        const geometry::MeshEmbedding &embedding = deformed->embedding;
+        if (auto valid = embedding.validate(); !valid) {
+            return Err("Geometry embedding: " + std::move(valid).unwrap_err());
+        }
+        if (embedding.pointCount() != deformed->mesh->pointCount()) {
+            return Err("Geometry embeds " + std::to_string(embedding.pointCount()) + " points, not its mesh's " +
+                       std::to_string(deformed->mesh->pointCount()));
+        }
+        auto payload = std::make_shared<DeformedMeshPayload>();
+        static_cast<MeshPayload &>(*payload) = *std::static_pointer_cast<const MeshPayload>(content.unwrap().payload);
+        for (usize point = 0; point < embedding.pointCount(); ++point) {
+            payload->offset_reach = std::max(payload->offset_reach, embedding.offsets[point].norm());
+            payload->extrapolation = std::max(payload->extrapolation, -embedding.weights[point].cwiseMin(0.0F).sum());
+        }
+        content.unwrap().payload = std::move(payload);
+        return content;
+    }
+
+    bool samePayload(const GeometryPayload *left, const GeometryPayload *right) const override {
+        const auto *first = dynamic_cast<const DeformedMeshPayload *>(left);
+        const auto *second = dynamic_cast<const DeformedMeshPayload *>(right);
+        return first != nullptr && second != nullptr && MeshKind::samePayload(left, right) &&
+               first->offset_reach == second->offset_reach && first->extrapolation == second->extrapolation;
+    }
+
+    Result<geometry::AxisAlignedBound3f, std::string> kindDataBounds(const Geometry &geometry,
+                                                                     const GeometryKindData *kind_data) const override {
+        const auto *pose = dynamic_cast<const DeformedPose *>(kind_data);
+        if (pose == nullptr) {
+            return Err(name() + " geometry is drawn with a DeformedPose");
+        }
+        const auto input = geometry.inputAs<DeformedMeshInput>();
+        const auto payload = geometry.payloadAs<DeformedMeshPayload>();
+        if (!input || !payload) {
+            return Err(name() + " geometry has no embedding");
+        }
+        if (pose->particles.size() != input->get().embedding.particles) {
+            return Err("Pose has " + std::to_string(pose->particles.size()) + " particles but the geometry embeds in " +
+                       std::to_string(input->get().embedding.particles));
+        }
+        geometry::AxisAlignedBound3f bounds(pose->particles.begin(), pose->particles.end());
+        // A blend with negative weights lies at most their sum times the box's diagonal, twice, outside the box.
+        const f32 reach = payload->get().offset_reach + (2.0F * payload->get().extrapolation * bounds.sizes().norm());
+        return Ok(geometry::AxisAlignedBound3f(bounds.minVertex() - Eigen::Vector3f::Constant(reach),
+                                               bounds.maxVertex() + Eigen::Vector3f::Constant(reach)));
+    }
+};
+
 GeometryKindId builtin(const char *name) { return geometryKind(name).expect("built-in kinds are registered"); }
 
 } // namespace
@@ -291,8 +353,17 @@ namespace detail {
 
 std::unique_ptr<const GeometryKind> makeStaticMeshKind() { return std::make_unique<StaticMeshKind>(); }
 std::unique_ptr<const GeometryKind> makeSkinnedMeshKind() { return std::make_unique<SkinnedMeshKind>(); }
+std::unique_ptr<const GeometryKind> makeDeformedMeshKind() { return std::make_unique<DeformedMeshKind>(); }
 
 } // namespace detail
+
+Result<Unit, std::string> DeformedPose::validate() const {
+    if (particles.empty() ||
+        !std::all_of(particles.begin(), particles.end(), [](const Eigen::Vector3f &p) { return p.allFinite(); })) {
+        return Err(std::string("A deformed pose must be finite particles"));
+    }
+    return Ok(unit);
+}
 
 Result<Unit, std::string> SkinPose::validate() const {
     if (bones.empty() || bones.size() % 16 != 0 ||
@@ -312,6 +383,11 @@ GeometryKindId skinnedMeshKind() {
     return kind;
 }
 
+GeometryKindId deformedMeshKind() {
+    static const GeometryKindId kind = builtin(deformed_mesh_name);
+    return kind;
+}
+
 std::shared_ptr<const MeshInput> meshInput(std::shared_ptr<const SurfaceMesh> mesh) {
     return std::make_shared<const MeshInput>(std::move(mesh));
 }
@@ -322,6 +398,11 @@ GeometryDesc meshGeometry(std::shared_ptr<const SurfaceMesh> mesh, GeometryUsage
 
 GeometryDesc skinnedMeshGeometry(std::shared_ptr<const SurfaceMesh> mesh) {
     return {skinnedMeshKind(), meshInput(std::move(mesh)), GeometryUsage::Static};
+}
+
+GeometryDesc deformedMeshGeometry(std::shared_ptr<const SurfaceMesh> mesh, geometry::MeshEmbedding embedding) {
+    return {deformedMeshKind(), std::make_shared<const DeformedMeshInput>(std::move(mesh), std::move(embedding)),
+            GeometryUsage::Static};
 }
 
 std::shared_ptr<const SurfaceMesh> geometryMesh(const Geometry &geometry) {

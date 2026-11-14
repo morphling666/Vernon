@@ -72,6 +72,16 @@ physics::BodyInertia capsuleInertia(f64 length, f64 radius) {
     return {cylinder + caps, diagonal(across, across, along)};
 }
 
+/// A plain `color` material record owned by `owner`.
+world::Entity paint(world::World &world, const std::string &name, world::Entity owner, const Eigen::Vector3f &color) {
+    ImportedMaterial material{name, render::material::phongLitMaterial(color.homogeneous()), {}};
+    return Material::spawn(world, name, owner,
+                           std::make_shared<const render::material::MaterialInstance>(
+                               buildMaterial(material).expect("a plain color builds")))
+        .expect("the owner is alive")
+        .entity();
+}
+
 /// How one kind of shape looks: its mesh and material records, none when undrawn, and whether the mesh runs along y,
 /// where the collider's shape runs along z.
 struct Look {
@@ -93,12 +103,7 @@ public:
         }
         const Mesh record = Mesh::spawn(world_, name, drop_.root, buildGeometry(std::move(mesh)).expect("shapes build"))
                                 .expect("the drop is alive");
-        ImportedMaterial material{name, render::material::phongLitMaterial(color.homogeneous()), {}};
-        const Material paint = Material::spawn(world_, name, drop_.root,
-                                               std::make_shared<const render::material::MaterialInstance>(
-                                                   buildMaterial(material).expect("a plain color builds")))
-                                   .expect("the drop is alive");
-        return {record.entity(), paint.entity(), along_y};
+        return {record.entity(), paint(world_, name, drop_.root, color), along_y};
     }
 
     /// A body in world space at `place`, owned by the drop.
@@ -229,6 +234,145 @@ void spawnTable(DropBuilder &drop, const std::string &name, const Rigid &place, 
         drop.shape(links.back(), at(leg.center), geometry::Capsule3f(leg_length, leg_radius), leg_look);
     }
     drop.articulate(root, links, tilt);
+}
+
+class DeformableBuilder {
+public:
+    DeformableBuilder(world::World &world, bool drawn, const std::string &name) : world_(world), drawn_(drawn) {
+        scene_.root = spawnPart(world_, name, world::Entity{}, Rigid{});
+        world_.set(scene_.root, world::Transient{}).expect("the demo is alive");
+    }
+
+    /// An entity in world space at `place`, owned by the demo.
+    world::Entity part(const std::string &name, const Rigid &place) {
+        const world::Entity entity = spawnPart(world_, name, world::Entity{}, place);
+        world_.set(entity, world::OwnedBy{scene_.root}).expect("the demo is alive");
+        world_.set(entity, world::Transient{}).expect("a new part is alive");
+        return entity;
+    }
+
+    void deformable(const std::string &asset, const Rigid &place, const Eigen::Vector3f &color) {
+        const world::Entity entity = part(asset, place);
+        world_.set(entity, physics::Deformable{asset}).expect("a new part is alive");
+        scene_.deformables.emplace_back(entity, drawn_ ? paint(world_, asset, scene_.root, color) : world::Entity{});
+    }
+
+    /// Draws `mesh` at `place` in `entity`.
+    void draw(world::Entity entity, const std::string &name, geometry::SurfaceMesh mesh, const Rigid &place,
+              const Eigen::Vector3f &color) {
+        if (!drawn_) {
+            return;
+        }
+        const world::Entity visual = spawnPart(world_, name, entity, place);
+        const Mesh record = Mesh::spawn(world_, name, visual, buildGeometry(std::move(mesh)).expect("shapes build"))
+                                .expect("the visual is alive");
+        world_.set(visual, MeshRenderer{record.entity(), {{0, paint(world_, name, visual, color)}}})
+            .expect("the visual is alive");
+    }
+
+    /// A collider of `shape` at `entity`'s origin.
+    void collide(world::Entity entity, physics::ColliderShape shape) {
+        const world::Entity collider = spawnPart(world_, "collider", entity, Rigid{});
+        world_.set(collider, physics::Collider{std::move(shape), wood()}).expect("a new part is alive");
+    }
+
+    /// A free rigid body of `shape` at `place`, drawn as `mesh`.
+    void body(const std::string &name, const Rigid &place, physics::BodyInertia inertia, physics::ColliderShape shape,
+              geometry::SurfaceMesh mesh, const Eigen::Vector3f &color) {
+        const world::Entity entity = part(name, place);
+        world_.set(entity, std::move(inertia)).expect("a new body is alive");
+        world_.set(entity, physics::RigidMotion{}).expect("a new body is alive");
+        collide(entity, std::move(shape));
+        draw(entity, name, std::move(mesh), Rigid{}, color);
+    }
+
+    DeformableScene finish(const Eigen::Vector3d &eye, const Eigen::Vector3d &focus) {
+        scene_.eye = eye;
+        scene_.focus = focus;
+        return std::move(scene_);
+    }
+
+private:
+    world::World &world_;
+    bool drawn_;
+    DeformableScene scene_;
+};
+
+physics::BodyInertia ballInertia(f64 mass, f64 radius) {
+    return {mass, Eigen::Matrix3d::Identity() * 0.4 * mass * radius * radius};
+}
+
+const Eigen::Vector3f steel(0.55F, 0.55F, 0.6F);
+
+/// Turns y, along which the capsule meshes run, to z.
+Eigen::Matrix3d upright() { return turn(pi / 2, Eigen::Vector3d::UnitX()); }
+
+DeformableScene spawnHammock(world::World &world, bool drawn) {
+    DeformableBuilder demo(world, drawn, "hammock demo");
+    constexpr f64 height = 0.4;
+    demo.deformable("hammock", at(Eigen::Vector3d(0, 0, height)), {0.85F, 0.35F, 0.2F});
+    const world::Entity frame = demo.part("frame", Rigid{});
+    for (const f64 x : {-0.3, 0.3}) {
+        for (const f64 y : {-0.3, 0.3}) {
+            demo.draw(frame, "post", geometry::capsuleMesh(static_cast<f32>(height), 0.015F),
+                      pose(upright(), Eigen::Vector3d(x, y, height / 2)), steel);
+        }
+    }
+    const f32 side = 0.1F;
+    const f64 box_mass = 0.2;
+    demo.body("box", pose(turn(0.4, Eigen::Vector3d(1, 0.5, 0)), Eigen::Vector3d(0.05, 0, height + 0.25)),
+              {box_mass, Eigen::Matrix3d::Identity() * box_mass * side * side / 6.0},
+              geometry::Box3f(Eigen::Vector3f::Constant(side)), geometry::boxMesh(Eigen::Vector3f::Constant(side)),
+              {0.9F, 0.75F, 0.2F});
+    constexpr f64 ball_radius = 0.04;
+    demo.body("ball", at(Eigen::Vector3d(-0.1, 0.08, height + 0.55)), ballInertia(0.1, ball_radius),
+              geometry::Sphere3f(static_cast<f32>(ball_radius)), geometry::sphereMesh(ball_radius),
+              {0.2F, 0.45F, 0.9F});
+    return demo.finish(Eigen::Vector3d(0.9, -1.1, 0.9), Eigen::Vector3d(0, 0, height - 0.05));
+}
+
+DeformableScene spawnStripCurtain(world::World &world, bool drawn) {
+    DeformableBuilder demo(world, drawn, "strip curtain demo");
+    // LittleDog spawns at the origin facing +x with its nose about 0.13 m ahead, so the strips hang a step in front.
+    constexpr f64 ahead = 0.35;
+    constexpr f64 rail = 0.46;
+    // The strips hang across the asset's x, which the turn lays along y, across the dog's way along +x.
+    demo.deformable("strip_curtain", pose(turn(pi / 2, Eigen::Vector3d::UnitZ()), Eigen::Vector3d(ahead, 0, 0)),
+                    {0.2F, 0.55F, 0.8F});
+    const world::Entity frame = demo.part("frame", Rigid{});
+    demo.draw(frame, "rail", geometry::capsuleMesh(0.72F, 0.012F), at(Eigen::Vector3d(ahead, 0, rail)), steel);
+    for (const f64 y : {-0.36, 0.36}) {
+        demo.draw(frame, "post", geometry::capsuleMesh(static_cast<f32>(rail), 0.015F),
+                  pose(upright(), Eigen::Vector3d(ahead, y, rail / 2)), steel);
+    }
+    return demo.finish(Eigen::Vector3d(-0.4, -1.2, 0.6), Eigen::Vector3d(0.2, 0, 0.2));
+}
+
+DeformableScene spawnJellyCube(world::World &world, bool drawn) {
+    DeformableBuilder demo(world, drawn, "jelly cube demo");
+    demo.deformable("jelly_cube", pose(turn(0.6, Eigen::Vector3d(1, 0.4, 0.2)), Eigen::Vector3d(0, 0, 0.45)),
+                    {0.3F, 0.85F, 0.4F});
+    const Eigen::Vector3f ledge_size(0.3F, 0.4F, 0.1F);
+    const world::Entity ledge = demo.part("ledge", at(Eigen::Vector3d(0.17, 0, ledge_size.z() / 2)));
+    demo.collide(ledge, geometry::Box3f(ledge_size));
+    demo.draw(ledge, "ledge", geometry::boxMesh(ledge_size), Rigid{}, steel);
+    return demo.finish(Eigen::Vector3d(0.8, -1.0, 0.6), Eigen::Vector3d(0, 0, 0.12));
+}
+
+DeformableScene spawnCable(world::World &world, bool drawn) {
+    DeformableBuilder demo(world, drawn, "cable demo");
+    const Eigen::Vector3d anchor(0, 0, 1.0);
+    demo.deformable("cable", at(anchor), {0.1F, 0.1F, 0.1F});
+    const world::Entity hook = demo.part("hook", at(anchor));
+    demo.draw(hook, "hook", geometry::sphereMesh(0.02F), Rigid{}, steel);
+    // A collider's capsule runs along its z, which the bar's turn lays along -y.
+    constexpr f32 bar_length = 0.4F;
+    constexpr f32 bar_radius = 0.03F;
+    const world::Entity bar = demo.part("bar", pose(upright(), Eigen::Vector3d(0.45, 0, 0.75)));
+    demo.collide(bar, geometry::Capsule3f(bar_length, bar_radius));
+    demo.draw(bar, "bar", geometry::capsuleMesh(bar_length, bar_radius), pose(upright(), Eigen::Vector3d::Zero()),
+              steel);
+    return demo.finish(Eigen::Vector3d(1.3, -1.1, 1.1), Eigen::Vector3d(0.35, 0, 0.7));
 }
 
 } // namespace
@@ -378,6 +522,20 @@ BodyDrop spawnBodyDrop(world::World &world, bool drawn) {
     spawnChain(drop, "chain", pose(turn(0.6, Eigen::Vector3d::UnitZ()), Eigen::Vector3d(-0.9, -0.3, 2.4)),
                turn(0.2, Eigen::Vector3d::UnitY()), link);
     return drop.finish();
+}
+
+DeformableScene spawnDeformableDemo(world::World &world, DeformableDemo demo, bool drawn) {
+    switch (demo) {
+    case DeformableDemo::Hammock:
+        return spawnHammock(world, drawn);
+    case DeformableDemo::StripCurtain:
+        return spawnStripCurtain(world, drawn);
+    case DeformableDemo::JellyCube:
+        return spawnJellyCube(world, drawn);
+    case DeformableDemo::Cable:
+        break;
+    }
+    return spawnCable(world, drawn);
 }
 
 } // namespace vernon

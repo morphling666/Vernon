@@ -163,7 +163,7 @@ GeometryKindId countedKind() {
 }
 
 TEST(GeometryKindPassesTest, EveryBuiltInKindHasAFrameHalfAndEachNameIsTakenOnce) {
-    for (const GeometryKindId kind : {staticMeshKind(), skinnedMeshKind(), terrainKind()}) {
+    for (const GeometryKindId kind : {staticMeshKind(), skinnedMeshKind(), deformedMeshKind(), terrainKind()}) {
         auto passes = geometryKindPasses(kind->name());
         ASSERT_TRUE(passes) << passes.unwrap_err();
         EXPECT_EQ(passes.unwrap()->name(), kind->name());

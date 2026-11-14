@@ -10,7 +10,8 @@
 
 namespace {
 
-constexpr std::string_view usage = "usage: Editor [--no-vsync] [--open <file>]... [--demo <dog|planet|bodies>] "
+constexpr std::string_view usage = "usage: Editor [--no-vsync] [--open <file>]... "
+                                   "[--demo <dog|planet|bodies|hammock|curtain|jelly|cable>] "
                                    "[--simulate] [--orbit <degrees per second>] [--labels] [--validation] "
                                    "[--frames <count>] [--frame-stats] [--device <opengl|vulkan|directx|metal>]";
 
@@ -75,6 +76,14 @@ int main(int argc, char **argv) {
         simulator.world().publish(vernon::OpenDemo{vernon::DemoGround::Planet});
     } else if (demo == "bodies") {
         simulator.world().publish(vernon::OpenBodyDrop{});
+    } else if (demo == "hammock") {
+        simulator.world().publish(vernon::OpenDeformableDemo{vernon::DeformableDemo::Hammock});
+    } else if (demo == "curtain") {
+        simulator.world().publish(vernon::OpenDeformableDemo{vernon::DeformableDemo::StripCurtain});
+    } else if (demo == "jelly") {
+        simulator.world().publish(vernon::OpenDeformableDemo{vernon::DeformableDemo::JellyCube});
+    } else if (demo == "cable") {
+        simulator.world().publish(vernon::OpenDeformableDemo{vernon::DeformableDemo::Cable});
     } else if (!demo.empty()) {
         std::cerr << usage << '\n';
         return 2;

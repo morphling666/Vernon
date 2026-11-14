@@ -144,7 +144,9 @@ integrator rather than a split explicit pass, so they stay consistent with conta
   contact impulses see the damped joint too.
 - Springs (`stiffness` toward `springref`) and actuators are explicit forces at the step's start. An actuator's force
   is clamped (control range, effort limit, DC saturation), which an implicit servo could not honor; a stiff servo needs
-  a small enough step, as Isaac Lab's explicit actuators do. Only revolute and prismatic joints have springs, as
+  a small enough step, as Isaac Lab's explicit actuators do. A position servo's `kv` is explicit damping, so it
+  reverses a light joint's velocity once `h kv` exceeds the joint's effective mass; a geared joint's armature keeps
+  it below. Only revolute and prismatic joints have springs, as
   MuJoCo's ball joints need a quaternion spring that does not exist yet, and only they have actuators.
 - `frictionloss` is an interval constraint `|lambda| <= h * frictionloss` on the joint's velocity, in the same SAP
   solve as the contacts and regularized like friction. A viscous or smoothed stand-in would creep without bound under
@@ -587,6 +589,32 @@ solve and the integration.
   sliding contact of this convex formulation does (Anitescu's relaxation), so a slide is not Coulomb's `mu g`
   deceleration while it lasts.
 
+### Promoted solids
+
+A cooked tet mesh promoted into the pools (`Scene.promote_solid`, architecture.md 7.4) is a particle body per vertex
+and its tets as elements over their body rows (`solids.py`), solved monolithically with its contacts.
+
+- The solid table holds, per body row, the CSR of its incident `(tet, corner)` entries and then each tet's four
+  rows. So a particle's solve gathers its tets' terms itself and no row needs atomics. Promotion and compaction
+  rebuild it.
+- Each substep minimizes `1/2 |v - v*|^2_M + w E(q + h v)` plus the contacts' terms, `w = 1 + kd/h`. That is the
+  element damping of the deformables' block descent, `(kd/h)(E(x) - dE(x_start) . x)`: its linear part is fixed
+  over the substep, so it moves the target, `v* += kd dE(q) / m` per particle, and the cost stays convex in `v`
+  where `E` is.
+- The Hessian is Gauss-Newton, `V (mu B^T B + lambda c c^T)` with `c = cof(F) w`, dropping `lambda (J - alpha)`
+  times `J`'s Hessian. That term is indefinite once a tet compresses or stretches, and without it the Hessian is PSD
+  at every `F`, inverted included, with no eigenvalue clamp. Newton's exact line search evaluates the true energy,
+  so the approximation slows convergence but does not change the minimizer.
+- The tets join their particles into one island (`hook_elements` beside the contacts' hooking). An island holding a
+  tet always takes the matrix-free class: its block preconditioner gains each vertex's own 3x3 corner blocks, and the
+  CG product sums per tet. The line search's slope and curvature are summed per tet at its corner-0 owner, so each
+  tet counts once.
+- A solid's colliders are spheres on its surface vertices, in their own group (`SOLID_GROUP`), that touch every
+  shape but each other's. Spheres of one solid are its own elements' neighbors and would fight its elasticity at
+  rest. Spheres of two solids could pass between each other's vertices, and self-contact stays with block descent.
+- A promoted solid's vertices may not be pinned; a pinned vertex is block descent's attachment, which the pools
+  model as a static or kinematic shape.
+
 ## Articulations in islands
 
 `Scene.add_articulation` gives a template a row of the scene's articulation rows (`tree_rows.py`): the lowest free
@@ -619,12 +647,20 @@ and its integration; the islands couple it to the pools (`articulated.py`).
   steps it as without pools, so a robot touching nothing skips the islands. Otherwise the islands write its velocity
   and row impulses and set `Rows.coupled`; the rows' solve then only integrates it. `constrain` clears the flag
   every substep.
-- A cone whose normal Delassus diagonal is at most `CONE_DELASSUS_FLOOR` stays empty. No dof moves its point along
-  the normal (a hinge about the normal, or a link welded to the world), so its normal impulse would act on nothing
-  and its regularization `R = s W` would vanish, which made the solve NaN.
+- A cone whose normal Delassus diagonal is at most `CONE_DELASSUS_FLOOR` stays empty, in the islands and in the
+  rows' own `constrain`. No dof moves its point along the normal (a hinge about the normal, or a link welded to the
+  world), so its normal impulse would act on nothing and its regularization `R = s W` would vanish, which made the
+  solve NaN; a hinged bar within the speculative margin of the ground lost every applied force.
 - A kernel may only take the specializations it reaches, so each launch passes its own subset of the batch's.
-- The iterative kernel takes `A`, `v*` and the motion columns as three views, not the whole `Dynamics` group: with
-  it, the kernel's parameters passed CUDA's 4352-byte limit.
+- The iterative kernel takes `A`, `v*` and the motion columns as three views, not the whole `Dynamics` group, and
+  only the fields it reads of `BodyModel` and `Topology` (`MemberBodies`, `TreeDofs`) and of `LiveSlots`. A group
+  passes every field whether the kernel reads it or not, and each view costs CUDA 40 bytes of pointers and extents
+  plus its offset, extents and strides in the metadata carrier; with the whole groups the kernel took 5120 bytes,
+  over the 4352 a PTX module below sm_70 accepts, and it now takes 4176.
+- The rigid stacks do not run on OpenGL or OpenGL ES. Each storage view is its own OpenGL buffer, and counting only
+  the fields a kernel reads the cooked `predict` needs 20, `constrain` 26 and the iterative island solve 66, against
+  a portable limit of 16. Fitting them means packed tables across both stacks, or VernonDSL binding one buffer per
+  element type on OpenGL; the deformables, at 16 or fewer per kernel, run there.
 - A robot on a pool plane follows the robot on its cooked plane through a workgroup class and through the iterative
   class, and a one-link articulation pushes a box as a pool free body does, to `1e-7` in f64 (`test_articulated.py`).
 
@@ -691,3 +727,458 @@ cooked per capacity tier (`world_step.py`): f64 for the CPU, f32 for each GPU ba
   a tree's links touch each other only through its rows. A collider on the root is static, as the base is fixed.
 - A spring or actuator on a joint of other than one degree of freedom, or negative passive dynamics, fail the step;
   the rows' kernels would otherwise apply them per dof.
+
+## Deformables
+
+Deformables are the particle DoF kind (`particles.py`) and element kinds (`elements.py`), cooked on the CPU
+(`deformable_cook.py`) and stepped by Vertex Block Descent (Chen et al., SIGGRAPH 2024; `vbd.py`), the block descent
+family of architecture.md 7.2. Nothing in the rigid core changes for them.
+
+- A particle has a position, a velocity, an inverse mass and a pinned flag. A pinned particle or one of inverse mass
+  0 is an attachment: the solve never moves it and its velocity is zero.
+- Every element kind gives, per corner, its energy, its gradient and a PSD 3x3 block approximating the corner's own
+  Hessian block, from one function the solve and the tests share:
+  - Spring: `k/2 (l - L)^2`. The exact block, with its eigenvalue `k (1 - L/l)` across the spring clamped at 0.
+  - Cloth triangle: StVK membrane in the triangle's rest frame, `A (mu |G|^2 + lambda/2 tr(G)^2)` with
+    `G = (F^T F - I)/2`, `F` 3x2, and plane-stress Lamé parameters from the membrane's `E t` and Poisson ratio. Its
+    exact block turns indefinite under compression. It is `c I + B`, with `c` the strain term and `B` PSD of
+    range within the span of `F`'s columns, so its eigenvalues are `c` across that span and `c` plus `B`'s on it;
+    the projection is a 2x2 eigenproblem in closed form rather than a Jacobi `project_psd3`, and `c >= 0` skips it.
+    StVK over Baraff-Witkin: one isotropic energy with a closed-form block, and it is the membrane VBD's paper
+    evaluates.
+  - Hinge: `k (theta - theta0)^2` over each interior edge, `k = bending 3 |e|^2 / (A0 + A1)` (Grinspun et al.
+    2003), with the dihedral gradients of Bridson et al. (2003). Its block is the Gauss-Newton `2 k g g^T`: the
+    angle's own Hessian is long and indefinite, and the Gauss-Newton block is exact at the rest angle.
+  - Tet: stable Neo-Hookean (Smith, de Goes and Kim 2018) without the log term, `V (mu/2 (I_C - 3) + lambda/2 (J -
+    alpha)^2)`, `alpha = 1 + mu/lambda`. `J`'s Hessian is a cross product between columns and vanishes on a vertex's
+    own block, so the corner block `V (mu |w|^2 I + lambda c c^T)`, `c = cof(F) w`, is exact and PSD at any `F`,
+    inverted included: the tet needs neither `svd3` nor a projection.
+  - Rod: a position-only cable, its segments springs and a bend over each three consecutive vertices, `k (|D| -
+    |D0|)^2` with `D = t1 - t0` the change of unit tangent and `k = EI / (l0 + l1)`. Its block is the Gauss-Newton
+    `2 k J^T J`, exact at rest, where a straight rod's `D` is zero. A cantilever sags as an Euler-Bernoulli beam to
+    a ratio `1 + 2 l / L` of segment to span, the discretization's. Twist is left out: a cable in a robot's gripper
+    or over its arm hangs by bending, and a Cosserat rod's frames double the unknowns.
+- Cooking builds rest matrices, interior hinges (a non-manifold edge or an inconsistent winding fails the cook),
+  lumped masses, a per-kind CSR of each vertex's (element, corner) entries, and a greedy coloring of the graph
+  joining two vertices of one element, largest degree first (Welsh and Powell 1967). A color's vertices share no
+  element, so they step in parallel, each gathering its own sums with no atomics. Greedy rather than a
+  distance-2 or balanced coloring: it is one pass over a sorted edge list, and it takes 6 colors on cloth grids and 4 to 8 on Kuhn tet
+  grids, near the 4 that a hinge or a tet forces.
+- A substep predicts the inertial target `y = x + h v + h^2 g` and VBD's adaptive initial guess (the guess takes
+  gravity only as far as the last substep's acceleration followed it), runs a fixed number of iterations, each one
+  Gauss-Seidel sweep over the colors, then sets `v = (x - x_start)/h`. A fixed count keeps one Program per world
+  with no readback or convergence reduction; the step's cost and its damping are the same every frame.
+- A Program is one substep (`VbdSubstep`) and the host runs the substeps. A Program unrolls its launches and its
+  compile grows with them; one Program per step held hundreds of launches and took gigabytes to compile.
+- The element kinds share one vertex table and one record table, and each vertex's entries of every kind one CSR
+  grouped by kind; the colliding surface faces and edges follow as rows of corners. An entry repeats its row's
+  vertices, so a vertex reads its neighbors' ids with its entry rather than through the vertex table. The solve
+  binds 16 storage buffers, OpenGL's portable limit: another buffer must replace one.
+- A vertex minimizes its local incremental potential, `m/(2 h^2) |x - y|^2` plus its elements' energies with its
+  neighbors fixed plus its contacts', by one Newton step on its 3x3 system, cut to its displacement bound, then
+  backtracks until the potential does not increase, at most `LINE_SEARCH_STEPS` = 8 tries, else it stays. A system
+  whose determinant is below `SINGULAR` times its mean diagonal cubed is skipped. The line search is needed because
+  a projected block can be far softer than the energy along the step: under compression the membrane's projected
+  curvature is near zero, and the Newton step is the force over the inertia `m/h^2` alone, metres for a centimetre
+  of strain (`reports/physics/vbd_cloth.md`). With it every vertex step, and so every sweep, lowers the substep's
+  potential.
+  - A try sums its items' energy changes in closed form (a rank-one change of `F` for triangles and tets, the
+    length and angle differences for springs and hinges, the distance change for contacts) rather than comparing
+    two potentials: near rest the potentials differ by less than their rounding in f32, and the comparison then
+    rejects good steps or accepts uphill ones at random. A friction change drops `f0`'s constant, which cancels.
+  - A rejected try shrinks the step by the minimizer of the quadratic through the slope and the change (Nocedal
+    and Wright, 3.5), clamped to [0.1, 0.5], rather than halving: a vertex just outside a contact whose step
+    lands deep in it, where `k` dwarfs `m/h^2`, needs a far shorter step than a few halvings give.
+  - A vertex stops once `x + step` rounds to `x`, where accepting changes nothing; the tries then end as soon as no
+    team of the workgroup still searches, a workgroup-uniform count through workgroup storage. A launch's time is
+    its slowest workgroup's, so the gain needs every vertex to accept within a try or two, which the exact changes
+    give at rest and in free fall.
+- Chebyshev semi-iterative acceleration (Wang 2015, as in VBD's paper) is an option, `chebyshev` = the spectral
+  radius estimate, off by default. Sweep `n` extrapolates each vertex from its position two sweeps back,
+  `w_n (x - x_{n-2}) + x_{n-2}`, inside the vertex's solve and pulled back into its bound, so it adds no launch.
+  It halves the error a substep's sweeps leave at `rho` 0.7 to 0.8 on hanging cloth, and diverges from 0.85.
+  It is off because the unconverged extrapolation becomes velocity: at `rho` 0.7 a swinging cloth gains height
+  and speed over its unaccelerated swing, and a cloth draped over a box keeps corners thrown up off its sides.
+- On a GPU a team of `GPU_TEAM` = 16 lanes steps each vertex (`TEAM`, one on the CPU, whose lanes run in turn): a
+  lane sums every 16th of the vertex's items (element and surface entries, then its own contacts) and the team adds
+  the lanes' sums in lane order through workgroup storage, so its lanes agree on every step and try. A launch's
+  time is a vertex's latency, not launch overhead (2 µs a launch): a lane walking its ~20 items in chains of
+  dependent loads took 70-145 µs a color on an RTX 4090, as a color of a few hundred to a thousand vertices fills
+  few lanes; a team takes about 20 µs. Teams of 8 and 32 were slower and even. Every lane runs all the tries,
+  which hold the barriers.
+- Element damping is Rayleigh stiffness damping, `f = -(kd/h)(dE(x) - dE(x_start))`, the potential `(kd/h)(E(x) -
+  dE(x_start) . x)`, so the local solve stays a minimization and its block gains `kd/h`. VBD's paper damps with
+  `(kd/h) H (x - x_start)` on the vertex's own block alone, which also resists a vertex's rigid motion with its
+  neighbors fixed, slowing a falling cloth to a fraction of free fall. The linear term is fixed over the substep,
+  so once per substep, when some element damps, `damp_targets` moves each inertial target by `h^2/m (kd/h)
+  dE(x_start)`, which the inertia term then holds up to a constant; the solve never evaluates the start positions.
+- A swing about an attachment strains nothing, so stiffness damping cannot still it; air drag `dv/dt = -drag v`,
+  the mass-proportional half of Rayleigh damping, decays the velocity exactly by `exp(-drag h)` in predict.
+
+### Contact against colliders
+
+Deformables touch kinematic colliders and the ground by Offset Geometric Contact (Chen et al., SIGGRAPH 2025;
+`deformable_contact.py`): offset energies on the pairs where contact starts, and a per-vertex displacement bound in
+place of continuous collision detection.
+
+- A collider is an outward-wound triangle mesh (a box, a convex hull, a Fibonacci-hull sphere, or any mesh whose
+  edges join at most two triangles), cooked in its own frame with one SAH tree per collider from
+  `build_static_tree`. The host gives each collider a pose and velocities per step and the device moves it on per
+  substep, so a step makes no round trip; a detection sees it where the substep starts and where it ends.
+- Contact starts where a vertex meets a face or an edge meets an edge, so the pairs are a deformable vertex
+  against a collider face, edge or vertex; a deformable surface face (cloth triangles, tet faces on one tet) against
+  a collider vertex; a deformable surface edge against a collider edge. Against the ground alone only the vertex
+  pair exists: a face or an edge cannot reach a plane before its vertices do.
+- A point near a mesh lists one feature per nearby sheet of surface: the feature whose Voronoi region holds it, a
+  face from its triangle, an edge from the lower of its triangles, a vertex from its lowest triangle (each cooked as
+  owned flags, with each edge's direction across into its other triangle and each vertex's neighbors). A surface
+  face or edge queries with its point closest to the collider feature and lists only interior closest points; at
+  its boundary one of its vertices' or edges' pairs holds the contact. Without the ownership a point near an edge
+  would list the edge twice and both faces' planes.
+- A pair at distance `d` within the contact radius `r` holds `k/2 (r - d)^2` down to `r/2`, and below it a log
+  barrier `-k r^2/4 log(2d/r)` C1 with the quadratic, infinite at 0. Its block is the Gauss-Newton one along the
+  pair's direction, scaled by the square of the solved vertex's barycentric weight in the pair. The quadratic band
+  keeps resting contact soft and smooth; the barrier makes zero distance unreachable for any step the line search
+  accepts. A face pair's distance is signed (the face's plane) and a face is listed only with the vertex outside it.
+- Friction is IPC's smoothed `mu lambda f0(|u|)` on the contact point's tangential displacement relative to the
+  collider over the substep, `f0` quadratic-cubic below `friction_speed h`, with `lambda`, the direction and the
+  weights lagged at the vertex's iterate. Each collider record keeps the collider's mean velocity at the contact,
+  so a moving platform carries what rests on it.
+- Detection runs once per substep, after predict, at the substep's start positions with each collider where the
+  substep starts, and writes the records where it ends, where the solve's positions are. A primitive's distance to
+  the nearest collider feature of its pair, within the query radius, names its carrier (that feature's collider,
+  none for the ground). A vertex takes the least of its own and its faces' and edges' distances `d` and that
+  carrier, and moves at most `BOUND_SHARE d - m` (`BOUND_SHARE = 0.4`) from its start carried by the carrier's
+  motion, where `m` is how far any other collider within the query radius (and the static ground) moves relative
+  to the carrier at the vertex. A point of a face or edge moves by a blend of its vertices' motion, so relative to
+  every collider no primitive closes more than `BOUND_SHARE` of its gap, and nothing passes through. Below 1/2 so
+  that self-contact, where both sides move, keeps the same share. Without the carrier a pushing collider closes the
+  gap by its own motion each substep while the pushed vertex may move only a share of it, and the gap passes zero
+  between detections.
+- The bound limits speed where anything collides to `BOUND_SHARE contact_query / h` (12 m/s at the defaults and 600
+  substeps per second), and a vertex in contact moves at most `0.4 d` per substep, also tangentially; faster scenes
+  take more substeps. A collider must move less than the query radius per substep relative to its neighbors.
+- The solve cuts the Newton step at the bound's sphere before halving: the ball is convex and holds the iterate, so
+  each halving stays in it and the line search still decreases the potential. Detection also pulls predict's
+  initial guess into the ball.
+- A primitive lists the features within the radius's reach `r / (1 - BOUND_SHARE)`, not within `r`: it closes at
+  most `BOUND_SHARE` of a distance over the substep, so only those can enter `r`, and a pair entering `r` unlisted
+  has no energy for the rest of the substep. A vertex resting just inside `r` that ends a substep a hair outside it
+  otherwise falls `g h^2` freely through the next, lands far below its rest distance and is thrown back out, a cycle
+  that keeps a resting cloth's edge vertices bouncing at centimetres per second.
+- Each primitive lists at most `VERTEX_CONTACTS` features; past that the bound still holds, so an overflow costs
+  resistance, not penetration.
+- With `VbdOptions.reactions` each collider sums its impulse from the deformables over a step: per substep, its
+  records' offset and friction forces where the sweeps stop, as a torque about the collider's origin where the
+  substep ends and a force. A record names its collider. A workgroup per collider sums its rows in a fixed lane
+  order and a fixed tree, so the sum is deterministic, with no float atomics. The forces at the last iterate
+  overstate the momentum the solve delivered by the sweeps' residual, about twice over in a cloth's impact at 10
+  iterations, and a body handed them gains energy. So the sum is scaled by the delivered share
+  `alpha = clamp(D.R / |R|^2, 0, 1)`, where `R` sums the contact forces and `D` the momentum the solve delivered:
+  `m (x - y) / h^2` over free vertices and every force on fixed ones. One factor for the whole solve keeps each
+  collider's direction and torque and makes the total match the deformables' change of momentum; a factor per
+  vertex mixes each vertex's element forces into its share and matches it no better.
+- Coupling with the pools' bodies (`coupling.py`) steps the rigid side first, then the deformables with each
+  coupled shape a collider moving from its pose at the step's start toward where the rigid step took it. A free
+  body responds within the deformables' step, substep by substep (`deformable_contact.respond_colliders`): its colliders' impulses
+  change their velocities for the next substep, and the body takes the pose its first collider ends at and the
+  change of velocity. A response a step late fails on a cloth stiff against the body's mass: with the hammock's
+  stiffness `K` near a 0.2 kg box `K dt^2 / m` is about 2.4 at 60 Hz, and each bounce rises higher, while at the
+  substep it is about 0.024. A link proxy holds to its motion and its link takes the reactions as its wrench over
+  the next step, since its joints share them. A proxy holds its link's pose where the last substep started, so the
+  coupling senses the articulations' link poses (`kernels.sense`) before and after the rigid step and moves a link's
+  colliders between those; a cooked model's links (`ModelCoupling`) move between the poses its steps sense. On the
+  same arm sweeping a curtain the two stacks agree to the last digit. A body resting on a deformable ends each step moving up at about
+  `g dt (N - 1) / (2 N)` for `N` substeps, and the next rigid step's gravity takes it back: gravity enters at the
+  step's start and the deformables' push over the step.
+- Each family keeps its own solver and they meet in this coupling layer (colliders, contact records, reactions,
+  attachments), rather than one solver taking every kind. Rigid bodies as 6-dof blocks in block descent (AVBD,
+  Giles et al. 2025) were set aside: their joints are per-body constraints in world coordinates, which gives up
+  the reduced-coordinate articulations' exact joints and stability at high mass ratios, and MPM would still
+  couple from outside it. A stiff pair gets a tighter exchange instead: a grasped soft solid is promoted into
+  Newton-SAP's island (architecture.md 7.4).
+- An attachment holds a vertex at a point in a collider's frame by a spring `k/2 |x - target|^2`, the target where
+  the collider is at the substep's end. It is a record in the vertex's contact row, written after the detections,
+  so the solve takes it as one more own item and binds no table of its own: the solve already binds 16 storage
+  buffers, OpenGL's portable limit. It replaces the row's last contact when the row is full, and a vertex has at
+  most one attachment, so each row has one writer. Its reaction is in its collider's. The displacement bound still
+  holds an attached vertex, so a collider dragging it away from its carrier is followed only as fast as the bound
+  allows.
+
+### Self-contact
+
+With `VbdOptions.self_contact` the deformable surfaces collide with themselves and each other by the same
+Offset Geometric Contact (`self_contact.py`): the energies, friction and bounds of collider contact with a moving
+deformable primitive on the other side. It is an option because its bound caps every surface vertex's speed, not
+only those near a collider.
+
+- The pairs are a vertex against a face, an edge or a vertex, and an edge against an edge, of surface primitives
+  sharing no vertex. A self record names the other side's vertices, not positions, and the solve reads where they
+  are, so each sweep sees the other side's latest iterate and a pair pushes both sides apart.
+- Both rows a pair touches list it (the vertex's and the face's, both edges'), so both sides feel it. Each lists by
+  a predicate of the substep's start positions that reads the same from either side, so the two rows agree: a
+  vertex and a face pair where the vertex's closest point is interior (outside a one-sided tet face); a vertex and
+  an edge where the closest point is interior and in the edge's wedge, off both its faces' sides (through the
+  faces' third vertices); two vertices that are not neighbors where either lies in the other's cone, no nearer any
+  of its neighbors; two edges where both closest points are interior and each lies in the other's wedge, with the
+  lower edge first so both rows compute the same closest points. Where a closest point reaches a boundary, a
+  lower-dimensional pair takes over, as against colliders.
+- A row holds half of each self pair's energy, so the rows' energies sum to the contacts' energy, and the gradient
+  a vertex's solve takes is the whole pair's by that vertex.
+- The candidates come from one SAH tree over all surface faces (`build_static_tree`), refit at the substep's start
+  one depth at a time, deepest first, a launch per depth, so each launch finds its nodes' children done. A face
+  lists the edges and vertices whose lowest face it is, so a tree walk meets each primitive once.
+- The bound adds the self distances: a vertex's to the nearest face without it, a face's to the nearest vertex not
+  on it and an edge's to the nearest edge sharing no vertex, within the query radius. These are the pairs whose
+  distance reaching zero is a crossing. Both sides move, so each may close at most `BOUND_SHARE` < 1/2 of the gap,
+  and the gap stays open. A vertex moves at most `BOUND_SHARE d_self - max(m, |c|)` from its carried start, where
+  `c` is the carrier's motion it was carried by, since that motion is not shared by the other side.
+- On a flat grid a vertex's nearest face without it is a cell's diagonal half away, `cell / sqrt(2)`, so
+  self-contact caps a surface vertex's speed at about `BOUND_SHARE cell / (sqrt(2) h)` (2.6 m/s on a 1.6 cm cell
+  at 600 substeps per second).
+- The coloring separates element neighbors only, so both sides of a self pair may move in one color, each against
+  the other's start. Their joint move can raise the potential by the order of the pair's cross term. A sweep still
+  lowers it until the sweeps converge.
+
+### In the engine
+
+- Each deformable mesh asset cooks its own substep Program (`deformable_assets.py`), not rows in a shared pool:
+  the coloring, the element adjacency, the surface tree's order and the contact rows' sizes are all cook-time
+  shapes of one mesh. `plan_deformables` derives them from host data alone, so an asset cooks with no VernonDSL
+  session. The world file carries the storages the substep binds and a layout (`capacity`, `settings`,
+  `triangle`, `pose` and `body` fields), which `DeformableStep` checks against its own constants on load.
+- A deformable asset is a `*.deformable.json` manifest under `assets/builtin/physics/deformables`
+  (`deformable_sources.py`): a kind (cloth, solid or rod), a source (a grid sheet or a triangle OBJ for cloth, a
+  box or a closed OBJ for a solid, a line for a rod), pins as boxes and the `VbdOptions`. CMake cooks every
+  manifest into its Program and world file, so adding a deformable is adding a manifest. The layout also carries
+  the simulation mesh (`mesh`: tets or strands) and the render embedding (`render`).
+- A closed mesh becomes a solid by a BCC lattice (Molino et al. 2003, "A crystalline, red green strategy for
+  meshing highly deformable objects"): a grid over the mesh's box padded by one cell, plus the cell centers, and
+  4 tets around each face between two face-adjacent centers, all congruent, so no sliver needs repair. A tet
+  stays when its centroid or any corner is inside the mesh (generalized winding number above one half, Jacobson
+  et al. 2013, which tolerates holes and self-intersections) or when it holds a render point: carving by
+  centroid alone left about half the bunny's points outside the cage. A box is a Kuhn grid instead, which
+  matches its faces exactly.
+- The render mesh is cooked with each vertex's embedding: four particle corners and weights, a rest offset and
+  a rest axis. A cloth vertex is its own particle; a solid's vertex blends its tet's corners by barycentric
+  weights; a rod's tube vertex sits at the ring offset from its particle, turned by the least rotation from the
+  rest tangent (between the previous and next particle) to the current one. One evaluation thus serves the
+  three kinds, and the render mesh keeps uvs and detail the simulation mesh lacks.
+- Colliders are run-time data, not cook-time: the substep specializes on a `ColliderCapacity` (colliders,
+  vertices, triangles, bodies; tree nodes and neighbor entries follow from the triangles), and every collider
+  table is padded to it. A slot past the live colliders has an empty tree root, which the kernels already skip,
+  so a world with spare capacity steps bitwise as a fitted one (test_deformable_contact.py). The engine's assets
+  hold 16 colliders, 2048 vertices, 4096 triangles and 8 bodies. Baking colliders instead would mean one Program
+  per scene and a collider entity list kept in step with the asset by hand.
+- `deformable_colliders.h` builds the contact meshes in C++ from `ColliderShape`, so the cooker needs no hull
+  code (its Python has no SciPy): a box's 12 triangles, a sphere, capsule or cylinder as the hull of surface
+  points whose faces sag at most 2% of the radius inside it (a subdivided icosahedron, rings of
+  `ceil(pi / acos(0.98))` points), a hull's facets fanned, a mesh's or heightmap's triangles near the deformable.
+  `colliderTables` mirrors `deformable_contact.collider_tables` and `validate()` its invariants.
+- Each step the System picks a deformable's colliders (`selectColliders`): every shape row whose box, grown by its
+  body's sweep over the step, meets the particles' last box grown by the contact query and their fastest speed
+  times the step. The nearest by center take the capacity; one that does not fit is left out. Shapes on one
+  body form one responding body. Planes are not meshes: the plane nearest the box's lowest point along its normal
+  becomes the substep's ground through `settings`. A surface's mesh holds the triangles within the grown box
+  grown again by its half size, and is rebuilt only when the particles leave that region, so the tables change
+  only when the picked shapes or their meshes do. SDF shapes are not met.
+- The System steps a deformable after the rigid tiers, as `coupling.py` does: the colliders move from their
+  bodies' poses at the step's start to those at its end, a free body responds within the substeps (its row's
+  velocities and pose change and it wakes when pushed), and a link's reactions become its tree's `control.wrench`
+  over the next step, about its center of mass. Link poses come from the tree's kinematics, since the proxy rows
+  hold where the last substep started. The step rewrites `settings` when the step's `dt` changes, since the
+  substep `h` and the drag's decay `exp(-drag h)` are cooked into them.
+- A step runs the fewest substeps none longer than the cooked one (1/600 s), whose stiffness and iterations the
+  cook holds stable, so the editor's 8 ms steps run five. While a body with mass responds within the step none is
+  longer than 0.5 ms either (`DeformableStep::longest_coupled_substep`): its response lags a substep
+  (`respond_colliders`), and at 1 ms substeps a 0.2 kg box landing at 2 m/s on the hammock gains energy until the
+  cloth explodes. A link is held to its motion and takes its reactions as the next step's wrench, so a robot walking
+  through cloth keeps the cooked substep. A substep costs about 2.5 ms for a 300-particle cloth on the CPU, most of
+  it in the ten sweeps: each colour's launch is one thread there, as a colour of a few dozen vertices is far below
+  the CPU device's invocations per runner, and waking workers costs more than it saves at that size.
+- The render mesh draws on the GPU as the `DeformedMesh` geometry kind (geometry/design.md): `drawDeformable`
+  spawns its record once from the asset's render mesh and embedding, and `DeformablePoses` writes the particles
+  in the entity's frame into its `Deformation` when `DeformableState` changes. `drawDeformable` takes the `World`,
+  since a System cannot create the record's entity, so a structural System (the editor's) calls it once a
+  deformable has a state.
+
+## Continuum
+
+Explicit MLS-MPM (Hu et al., SIGGRAPH 2018) with APIC transfers on a sparse block grid, `continuum.py`; contact
+on its points, `continuum_contact.py`; the step and its storage, `mpm.py`; materials and sampling,
+`continuum_cook.py`. Ownership against the mesh deformables and the coupling plan are architecture.md 7.3 and 7.4.
+
+- **Grid build, every substep.** Each point's key is its quadratic B-spline base node's block (10 bits per axis,
+  shifted by `NODE_SHIFT` so keys are nonnegative) and that node's cell in the block (6 bits). The points are radix
+  sorted by cell, then stably by block, so a block's points lie together ordered by cell. A compaction gives the
+  occupied blocks. Their 8 upper neighbors (a point's 27 nodes reach at most one block up per axis), sorted and
+  deduplicated, are the active blocks. Each active block has the 8 occupied blocks that gather into it
+  (`sources`), and each occupied block has the 8 active blocks its points reach (`targets`). Nothing persists
+  between substeps, so material can go anywhere within the key range (about plus or minus 1000 blocks per axis).
+- **Gather, not scatter.** A workgroup per active block and a lane per node sums the mass and APIC momentum of the
+  points in the 27 cells whose kernels reach the node, walking `cells` ranges in sorted order. There are no
+  atomics, so a substep is bit-identical across runs and backends. Neighbor `t` of a node's source cell is
+  `(bx - cx/4) + 2 (by - cy/4) + 4 (bz - cz/4)`, using the cell's block, not the node's.
+- **Capacities.** The active block capacity is fixed per world, by default 4 times what the cooked points occupy.
+  Blocks past it are dropped with their points, which keep their state for the substep. A point outside the key
+  range is lost the same way. Both are counted (`stats()`) so the host can move to a larger tier, as the rigid
+  world's capacities do.
+- **Materials**, one row of 7 per material:
+  - Fixed corotated elastic.
+  - Tait liquid (`F` reset to `J^(1/3) I`, viscosity on the strain rate from `C`).
+  - Cohesionless Mohr-Coulomb sand on Hencky strain, returned in principal strains onto the main plane or an
+    edge in closed form, with Tresca flow (no dilatancy). Drucker-Prager's cone (Klar et al. 2016) meets
+    Mohr-Coulomb only at triaxial compression: in plane strain its 30° cone acted as about 44° sand, and a footing
+    met 3 to 6 times the bearing capacity of 30° (Validation). Mohr-Coulomb's angle is the one a shear or
+    triaxial test measures in every stress state.
+  - Snow (Stomakhin et al. 2013). Its hardening is capped at `hardest`, because hardening raises the wave speed
+    and so would shorten a static substep without bound.
+  - Von Mises clay on Hencky strain.
+
+  The substep is the fewest per step that keep `h (wave + speed) <= cfl dx`. `speed` is the fastest the material
+  is expected to move, so the count is fixed per step size and the Program stays static.
+- **Contact solve.** Yu, Du, Zong, Castro, Jiang and Han (IROS 2025) is used as published:
+  - Each point within half a spacing of a surface is a SAP cone on its G2P velocity, relative to the surface.
+  - A liquid point's cone is frictionless. Its tangential resistance is its viscosity, already in its stress.
+    With Coulomb friction a liquid acts like sand at the walls: at friction 0.5 a box half as dense as the liquid
+    rested on its surface with no draft.
+  - The regularizations come from the point's Delassus estimate `sum w^2 / m`: near-rigid normal, `1e-3`
+    friction.
+  - The nodes' velocities minimize momentum plus the cones' costs, from the free velocities. A start from the
+    impulses each contact point gave the material at the last substep's solution left the pressed strip footing
+    (Validation) short of the tolerance at 64 iterations as from rest, and at 16 a solve ending near its start
+    kept giving the last impulse after the contact changed: the bed under the footing burst at 2 cm.
+  - The direction is preconditioned conjugate gradients iterations (1 by default) on the Newton system from a zero
+    start,
+    followed by an exact line search. The Hessian product gathers `J^T G J p` through the same transfers as the
+    gradient, and the preconditioner is below (Bodies in the solve). It stops at relative tolerance `5e-2` of the
+    momentum scale (Castro et al. 2022's criterion) or 16 iterations.
+
+  Nonsmooth friction still bounds the convergence. On an elastic cube landing, frictionless exact Newton converges
+  in 2 iterations, but with friction even exact directions (200 conjugate gradients iterations) stall at 4 to 30%
+  relative residual: the cones change between sliding and sticking along the direction and the steps collapse.
+  Points share nodes, so the solve is overdetermined, and the paper reports the dynamics insensitive to the
+  tolerance from `1e-1` to `1e-5`. An unconverged solve leaves lateral drift near 1e-3 m/s on a symmetric
+  landing. More conjugate gradients iterations straighten frictionless directions: on the light box the
+  line search steps rise from near 0.2 at 1 iteration to near 1 at 4. Under friction they do not converge
+  LittleDog's stance either. At 1, 2 and 4 iterations every stance substep takes all 16 Newton iterations at
+  steps of 0.02 to 0.4, and the stance reactions rise from 1.3 to 2.0 and 2.2 times its weight. A last
+  re-solve of each system's own block, with the nodes held, left them at 2.1. Those reactions were the cones'
+  alone (Reactions). The default is 1: it compiles fastest, and under the footing (Validation) the iteration
+  counts change the forces less than the material model does.
+- **Program size.** A Program's loops unroll, and both the native compile and the DSL's graph typing grow with
+  its kernel launches, superlinearly. The substep at 16 Newton iterations of 4 conjugate gradients iterations
+  compiles in about 6 minutes on the CPU, 2 of 2 in 40 seconds. So the line search is one single-workgroup kernel whose lanes stride the
+  contact points through all its iterations, rather than two launches per iteration, and each conjugate
+  gradients step and conjugate update ride in the next kernel that touches the same unknowns. That halved the
+  compile; the search's cone evaluations are a small share of the solve.
+- **Validation.** A rough strip footing 6 cm wide is pushed at 5 cm/s into a plane-strain sand bed: frictionless
+  walls 2 cells apart, 0.6 m long and 0.3 m deep. Its stress `q` gives `k = q / (rho g z)` at depth `z`, compared
+  with Terzaghi-Vesic bearing capacity `N_q + N_gamma B / 2z`:
+  - Drucker-Prager's 30° cone gave `k` about 160 at 3 and 1.5 cm spacing alike, against 27 to 55: in
+    non-associated plane strain the cone meets Mohr-Coulomb at `alpha = sin(phi) / 3`, where the 30° cone acts as
+    about 44°.
+  - Mohr-Coulomb at 30° gave `k` 53 to 74 from 3 to 8 cm at 16 Newton iterations and 64 to 85 at 64, about twice
+    the theory's 27 to 36. A ten times stiffer bed resisted more, 72 to 98, so the soft bed's compaction does not
+    explain the excess.
+  - Sand and clay flow without changing volume, and 8 points per cell sharing 27 nodes over-constrain that, so
+    each point takes its nodes' mass-weighted mean volume change over the substep (F-bar, de Souza Neto et al.
+    1996). That lowers `k` by 10 to 15%, to 49 to 64 from 3 to 8 cm at 3 cm spacing and 42 to 58 at 1.5 cm.
+    Averaging each point's total volume every substep instead diffused the compression away from the footing:
+    `k` fell to 5 at 3 cm spacing and 2 at 1 cm.
+  - The footing presses the nodes its contact points reach, so in MPM it loads a strip about a spacing wider.
+    On that width the theory gives 32 to 44 at 3 cm spacing and 30 to 39 at 1.5 cm, against the measured 33 to 43
+    and 33 to 46: within 5% and 17%.
+  - The solve does not converge under the footing at 16 or 64 iterations; within that range the forces change by
+    15%. In a 0.3 m box with the floor 7 cm under a square plate the settings mattered more: `k` was 300 at 16
+    iterations, 200 at 64 and 405 at 16 of 4 conjugate gradients iterations.
+- **Bodies in the solve.** The responding bodies are unknowns of the same solve as the nodes, as the paper's rigid
+  bodies are, rather than a response a substep behind it:
+  - A system is one unknown block: a free body's change of velocity (6 dofs, spin then push of its center), a
+    particle's push (3), or an articulation's `dq/dt` change (its tree's dofs). Frames are the colliders' bodies
+    and links, and a frame's velocity change is `J` times its system's.
+  - An articulation's inertia `A` and motion columns are the rigid step's last substep's (`kernels.Dynamics`):
+    `A` holds the armature and the joints' implicit damping and stiffness, so the sand meets the tree as its own
+    step would. A frame's Jacobian column is the dof's angular column and its linear column moved to the frame's
+    center, for the dofs that move the link. A free body's `A` is its world inertia and mass.
+  - The preconditioner is the exact block `L D L^T` of a model of nodes and systems, positive definite, so the
+    conjugate gradients' direction descends under the shared exact line search after any number of iterations. A
+    node held by a frame (its first contact point's) is tied to it by the spring `K = sum w G` its block `H`
+    already holds. Eliminating that tie gives the frame the Schur Hessian `sum A^T (K - K H^-1 K) A` over its
+    nodes. Applying it to a residual `r` is `z0 = H^-1 r` per node, each system's `S^-1` of its residual plus its
+    nodes' pull `sum J^T A^T K z0`, then each held node following its frame by `H^-1 K`. Each system factors
+    `S = A + sum J^T S_f J` once per Newton iteration with a dense `L D L^T`, one lane per system. A stiffly held
+    node moves with its frame, and the frame meets its mass once.
+  - Two simpler preconditioners fail as directions:
+    - Block-diagonal directions stop a light frame against nodes held still, and the reverse. A dog's legs took
+      ten times its weight per step and kicked the sand out.
+    - A Schur complement per contact point, `G (I + W G)^-1`, counts a node once per point that shares it, so a
+      frame on many points overshoots.
+  - A node's block is the row sum of the Hessian over its points, `m + sum w G`, not the diagonal
+    `m + sum w^2 G`. With the weights summing to one, `diag(w) - w w^T` is positive semidefinite, so the block
+    bounds the Hessian. On the diagonal each of a stiff point's 27 nodes moves it by the whole correction. The
+    point then overshoots about twentyfold, the shared step shrinks to 0.05, and a box resting on sand reported
+    twice its weight at 64 iterations. With the row sum its reactions match its momentum to a few percent at 16.
+  - The line search takes 12 iterations. At 6, stiff cones end it short: LittleDog's stance reactions averaged
+    1.8 times its weight, against 1.26 at 12 and 1.23 at 24.
+  - The convergence test holds over nodes and systems together and over each system alone, since a light
+    system's residual is lost in a bed's momentum scale.
+  - Static friction under four planted feet still converges slowest. At the defaults the cones' reactions
+    during LittleDog's stance average 1.3 times its weight while its momentum takes one; trotting, they
+    average 1.07.
+  - Over the step each system sums its changes (`taken`) and the displacement they moved its frames by (`moved`,
+    `h` times the running sum per substep). The tree's velocities add `taken`, and its configuration integrates
+    `moved` with the rigid solve's joint integration (additive for revolute and prismatic dofs, the quaternion
+    product for ball and free joints). Without the configuration the feet start the next step where the rigid
+    step put them, inside the sand the solve pushed them out of. The links are sensed again for the next step's
+    start.
+  - The coupling is still staggered between steps: the rigid step runs PD, damping and gravity without the
+    sand's support, and the sand's solve corrects it a step later. At a 0.01 s coupling step LittleDog standing
+    on sand pitches over within 0.7 s; at 0.005 s it stands at its weight and trots. Its 1 cm feet are below the
+    resolution of a 3 cm bed and sink through it, so the test enlarges them to 3 cm.
+  - The mesh deformables keep links as wrenches over the next step (above): block descent has no global solve to
+    put a tree's dofs into, and the cloth's reaction on a robot is small.
+- **Reactions.** A collider's impulse over a substep sums its contacts' cones in sorted contact order: a workgroup
+  per collider, lanes striding the contacts, and a fixed tree. Each point's cones also take its share of its
+  nodes' residual `m (v - v*) - sum w gamma`, split by kernel weight over the contact points reaching a node and
+  by impulse norm over a point's cones, so the colliders' impulses sum to the momentum the material took. The
+  cones alone sum to it only at convergence: unconverged, a pressed plate's and its floor's summed impulses swung by
+  up to the bed's weight either way while the bed's momentum showed only its weight. The contact record keeps the
+  nearest triangle and its barycentric weights, which a collider moving per vertex (a mesh deformable,
+  architecture.md 7.4) uses to blend velocities and split impulses.
+- **Coupling.** The coupling layer takes either family, `MeshDeformables` or `Continuum`, and builds the family's
+  world from the coupled shapes' meshes, their materials' friction and the responding bodies. Both share the
+  collider tables, body rows and response in `deformable_contact.py`, so neither family's solver depends on the
+  other. A collider's friction is its shape material's, so a wall and a box can grip differently.
+- **Buoyancy is resolved by the grid.** The quadratic kernel spreads a collider's contact impulses over the nodes
+  its contact points reach, so a body presses material as if it were about a spacing wider, as the footing does
+  (Validation). A 12 cm box half as dense as the liquid, which should float 6 cm deep, floats 2 cm deep at 1 s at
+  dx 0.04 over a bed six cells deep and settles to 3.4 cm by 2.5 s, the draft of a 16 cm box. The same
+  happens at 4 conjugate gradients iterations. A body should therefore span several cells.
+- **Material under a body must be thicker than the kernel.** Inside one solve the material is inertia alone; its
+  stiffness acts through the stress between substeps. When a body's contact points share nodes with a floor's,
+  the solve stacks the body on the floor's near-rigid cones through those nodes. Over a bed three cells deep the
+  light box floats 0.7 cm deep, and the solve converged at 32 iterations (23 to 29 per substep) gives the same as
+  16. The staggered coupling this replaced floated it 3.2 cm deep there only because its response lagged.
+
+## Identification
+
+The hardware benchmarks of architecture.md 11 and the fits of their parameters live in `identification.py`. A
+benchmark is a rig's scene at fixed solver settings, the ones training steps at, and simulates what the rig records
+for named parameters: a fabric strip's cantilever bending test (ASTM D1388, markers on its free edge), a box
+released onto a hammock (its height) and a finger pressing a soft cube against a wall (its slider's force sensor).
+
+- A fit is `scipy.optimize.least_squares` over the parameters' logarithms, with finite differences: the parameters
+  are positive and span decades, and a ratio is the step that means the same for a stiffness and a damping time.
+  Each observation is weighed by the benchmark's typical error and NaN marks one the rig missed.
+- The steps are deterministic in `f64`, so a finite difference sees the simulation's own slope. A fit from a
+  recording made at known parameters recovers them exactly without noise. With noise, the residual it stops at is
+  the noise.
+- A benchmark must be smooth in its parameters, which rules out a body that leaves contact. A box dropped 6 cm onto
+  the hammock bounces off it, and when it lands again turns on the parameters' last digits: a 2% change of stretch
+  changed the trajectory by 19 mm RMS. Released 2 mm above the cloth, it rides the cloth.
+- A benchmark's observations may fix a combination better than its parts. The ride fixes stretch over mass to 0.2%
+  at 0.5 mm of noise and each to 5%, so the rig weighs the box. The cantilever's clamp holds a whole cell, since one
+  pinned column of vertices is a hinge line about which the first cell turns freely.
+- The squeeze's servo is ten times stiffer than the cube, so its force follows the cube's stiffness rather than the
+  servo's. Its finger weighs 1 kg so that the explicit servo stays stable at the substep (`h sqrt(kp / m)` 0.6).

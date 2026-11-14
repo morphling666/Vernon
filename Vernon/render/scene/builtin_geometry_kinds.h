@@ -8,6 +8,7 @@ namespace vernon::render::detail {
 // The registry makes these when it is first used, before any lookup, so the built-ins are always registered.
 std::unique_ptr<const GeometryKind> makeStaticMeshKind();
 std::unique_ptr<const GeometryKind> makeSkinnedMeshKind();
+std::unique_ptr<const GeometryKind> makeDeformedMeshKind();
 std::unique_ptr<const GeometryKind> makeTerrainKind();
 
 } // namespace vernon::render::detail

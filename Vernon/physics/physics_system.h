@@ -3,6 +3,7 @@
 
 #include "physics/articulation.h"
 #include "physics/batch_physics.h"
+#include "physics/deformable_step.h"
 #include "physics/physics_components.h"
 #include "physics/tree_rows.h"
 #include "world/schedule.h"
@@ -31,6 +32,9 @@ struct PhysicsOptions {
     PhysicsDevice device{PhysicsDevice::Cpu};
     /// The world files of the step tiers; empty for the engine's cooked ones.
     std::filesystem::path world_files;
+    /// The world files of the cooked deformables, `<asset>_f64.world.json` for the CPU and `<asset>_f32.world.json`
+    /// for the GPU, whose Programs the asset service holds.
+    std::filesystem::path deformable_files;
     /// A group of touching bodies sleeps once each has moved slower than `still_speed` and turned slower than
     /// `still_spin` for `rest_time`; a `rest_time` of 0 never sleeps.
     f64 still_speed{physics::still_speed};
@@ -137,11 +141,14 @@ void buildStaticTree(const std::vector<f64> &boxes, const std::vector<i32> &leav
 /// `tau`. An articulation takes a row of the tier's articulation rows, and each of its links a body row as its proxy,
 /// which carries the colliders below the link; colliders on the root are static. A body whose pose, velocity or force
 /// was set since the last step, or whose `Rest` was removed, wakes, as does every body when a body, an articulation or
-/// a collider comes or goes.
+/// a collider comes or goes. Each `Deformable` steps after the rigid step, its colliders moving from where their
+/// bodies started it to where it took them (frontend/python/engine/physics/coupling.py): a free body takes the
+/// particles' reactions within the step, a link as its wrench over the next step.
 class PhysicsSystem
-    : public world::System<PhysicsSystem,
-                           world::Reads<const BodyInertia, const Collider, const WorldFromLocal, const Joint>,
-                           world::Writes<RigidMotion, PointMotion, ParentFromLocal, Rest, Articulation, Actuator>> {
+    : public world::System<
+          PhysicsSystem,
+          world::Reads<const BodyInertia, const Collider, const WorldFromLocal, const Joint, const Deformable>,
+          world::Writes<RigidMotion, PointMotion, ParentFromLocal, Rest, Articulation, Actuator, DeformableState>> {
 public:
     static constexpr world::Phase phase = world::Phase::Fixed;
 
@@ -179,7 +186,14 @@ private:
         Eigen::VectorXd written_q;
         Eigen::VectorXd written_v;
         kinematics::JointPose base;
+        /// Per link the deformables' push on it over the last step, which it takes over the next: the torque about
+        /// its center of mass, then the force, in the world; empty for none.
+        std::vector<f64> wrench;
     };
+
+    /// A body row's pose where the rigid step starts or ends: rotation (w, x, y, z), then origin.
+    using BodyPose = std::array<f64, 7>;
+    struct Coupled;
 
     /// Packs every body when `full`, else the articulations and the free bodies `changed`, whose components changed.
     Result<Unit, std::string> packBodies(Context &world, bool full, const std::vector<world::Entity> &changed,
@@ -201,6 +215,20 @@ private:
     Result<Unit, std::string> uploadTrees(Loaded &step, usize tier);
     Result<Unit, std::string> store(Context &world);
     Result<Unit, std::string> storeTrees(Context &world);
+    /// Loads the deformables that came and drops those that went, placing a new one by its entity's pose, and selects
+    /// each one's colliders for a step of `time_step`; `repacked` when the shape rows were packed anew.
+    Result<Unit, std::string> findDeformables(Context &world, f64 time_step, bool repacked);
+    /// Picks the shapes `coupled`'s particles may meet over the step, nearest first within its capacity, and its
+    /// ground, the nearest plane; rebuilds its collider tables when the picked shapes or their meshes changed.
+    Result<Unit, std::string> selectColliders(Context &world, Coupled &coupled, f64 time_step, bool repacked);
+    /// Body row `body`'s pose as the rows hold it: a free body's row, a link's from its articulation's state; the
+    /// identity for a static shape's -1.
+    BodyPose bodyPose(Context &world, i32 body) const;
+    /// Per deformable, per collider its body's pose where the rigid step starts.
+    std::vector<std::vector<BodyPose>> deformableStarts(Context &world) const;
+    /// Steps each deformable from `starts` to where the rigid step took its colliders and hands the reactions back.
+    Result<Unit, std::string> stepDeformables(Context &world, f64 time_step,
+                                              const std::vector<std::vector<BodyPose>> &starts);
 
     PhysicsOptions options_;
     std::vector<WorldTier> tiers_;
@@ -231,6 +259,8 @@ private:
     /// Counts changes of the materials, hulls, fields and static tree, which a tier uploads when its count differs.
     u64 tables_{1};
     std::vector<i32> stats_;
+    /// Per `Deformable` entity its step and the collider shape rows it selected this step, ordered by entity.
+    std::vector<std::unique_ptr<Coupled>> deformables_;
 };
 
 } // namespace vernon::physics

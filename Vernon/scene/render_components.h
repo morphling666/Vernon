@@ -3,6 +3,7 @@
 
 #include "render/material/asset/material_asset.h"
 #include "render/scene/geometry_table.h"
+#include "render/scene/mesh_geometry.h"
 #include "world/entity.h"
 #include "world/transform_hierarchy.h"
 
@@ -52,6 +53,13 @@ struct MeshInstances {
 struct Skin {
     std::vector<world::Entity> joints;
     std::vector<Eigen::Matrix4d> inverse_binds;
+};
+
+/// Poses the entity's DeformedMesh renderer: the particles that carry the mesh's points, in the entity's local space.
+/// Replaced, not changed in place, so a proxy keeps the pose it drew while comparing it. Without one the mesh does not
+/// draw.
+struct Deformation {
+    std::shared_ptr<const render::DeformedPose> pose;
 };
 
 /// Selects the proxies of the entity and of the entities it owns (`world::OwnedBy`), transitively. An entity selected

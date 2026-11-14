@@ -55,7 +55,7 @@ if(NOT CMAKE_CROSSCOMPILING)
             TARGET
             cpu
             OUTPUT_DIRECTORY
-            "${physics_programs}/${batch}"
+            "${physics_programs}/physics/tests/${batch}"
             PYTHON_PATH
             "${physics_python}"
             DEPENDS
@@ -74,7 +74,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_custom_target(PhysicsTestWorlds DEPENDS ${worlds})
     add_dependencies(PhysicsUnitTests PhysicsTestWorlds)
     target_compile_definitions(PhysicsUnitTests PRIVATE VERNON_PHYSICS_TEST_PROGRAMS="${physics_programs}")
-    # The physics System's tiers, which VCore cooks and links.
+    # The physics System's tiers and builtin deformables, which VCore cooks and links.
     add_dependencies(PhysicsUnitTests VernonPhysicsWorlds)
     target_compile_definitions(PhysicsUnitTests PRIVATE VERNON_PHYSICS_COOKED_ASSETS="${VERNON_COOKED_ASSET_DIR}")
 endif()

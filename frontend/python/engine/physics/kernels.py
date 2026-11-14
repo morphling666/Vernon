@@ -154,6 +154,8 @@ FRICTION_REGULARIZATION = 1e-3
 # A redundant loop row, such as a planar mechanism's out-of-plane rows, has a zero Jacobian and Delassus diagonal; its R
 # stays positive so the cost stays strictly convex.
 LOOP_DELASSUS_FLOOR = 1e-8
+# A cone's normal Delassus diagonal at or below this (1/kg) has no dof to move it; the cone stays out.
+CONE_DELASSUS_FLOOR = 1e-8
 BOUNCE_SPEED = 1.0
 # The speculative margin is this speed times the substep.
 MARGIN_SPEED = 10.0
@@ -1218,6 +1220,11 @@ def constrain(
                                     [cone[0, j], cone[1, j], cone[2, j]]
                                 )
                             masses = masses + product * product
+                    # No dof moves the point along the normal (a hinge about it): the
+                    # normal impulse would act on nothing and `R = s W` vanish.
+                    if masses[0] <= CONE_DELASSUS_FLOOR:
+                        active = False
+                        size = 0
                     tangential = (
                         FRICTION_REGULARIZATION * 0.5 * (masses[1] + masses[2])
                     )
@@ -2453,10 +2460,11 @@ def sense(
             angular = twist[0:3]
             pose = vd.Vector([position, matrix_quaternion(rotation)])
             velocity = vd.Vector([angular, twist[3:6] + vd.cross(angular, arm)])
+            # A row's sensors are its workgroup's alone, which a runtime `row_start` hides from the store proof.
             for k in vd.static(range(7)):
-                sensors.link_poses[w, lane, k] = pose[k]
+                vd.scatter(sensors.link_poses, (w, lane, k), pose[k])
             for k in vd.static(range(6)):
-                sensors.link_velocities[w, lane, k] = velocity[k]
+                vd.scatter(sensors.link_velocities, (w, lane, k), velocity[k])
             force = vd.tensor.zeros(REAL, (3,))
             for c in range(rows.counts[w, 2]):
                 if rows.constraints[w, c, 3] == lane:
@@ -2470,7 +2478,7 @@ def sense(
                             ]
                         )
             for k in vd.static(range(3)):
-                sensors.contact_forces[w, lane, k] = force[k] / h
+                vd.scatter(sensors.contact_forces, (w, lane, k), force[k] / h)
         vd.workgroup_barrier()
 
         gravity = parameters.gravity[w]
@@ -2503,13 +2511,16 @@ def sense(
                 angular, arm + link_rotation @ frame[0:3]
             )
             acceleration = (velocity - sensors.imu_velocity[w, k]) / frame_step
-            sensors.imu_velocity[w, k] = velocity
-            sensors.imu[w, k] = vd.Vector(
+            reading = vd.Vector(
                 [
                     transposed_times(rotation, acceleration - gravity),
                     transposed_times(rotation, angular),
                 ]
             )
+            for e in vd.static(range(3)):
+                vd.scatter(sensors.imu_velocity, (w, k, e), velocity[e])
+            for e in vd.static(range(6)):
+                vd.scatter(sensors.imu, (w, k, e), reading[e])
 
         ground = parameters.ground[w]
         follow = layout.ray_link[0]
@@ -2533,4 +2544,4 @@ def sense(
             height = (
                 plane - normal[0] * origin[0] - normal[1] * origin[1]
             ) / normal[2]
-            sensors.heights[w, k] = height
+            vd.scatter(sensors.heights, (w, k), height)

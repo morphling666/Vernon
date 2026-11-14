@@ -3,7 +3,12 @@
 #include "render/material/asset/material_asset.h"
 #include "testing/common.h"
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+#include <set>
+#include <string>
+#include <utility>
 
 namespace vernon {
 namespace {
@@ -12,7 +17,7 @@ namespace {
 TEST(AssetBootstrapTest, ExactlyOneBuiltinRootPerGraphicsTargetHoldsTheCookedCubeMapProgram) {
     int roots_with_cube_map = 0;
     for (const auto &root : engineBuiltinAssetRoots()) {
-        if (std::filesystem::exists(root / "shaders/cube_map/cube_map.program.json")) {
+        if (std::filesystem::exists(root / "pipelines/cube_map/cube_map.program.json")) {
             ++roots_with_cube_map;
         }
     }
@@ -27,6 +32,33 @@ TEST(AssetBootstrapTest, ExactlyOneBuiltinRootPerGraphicsTargetHoldsTheCookedCub
     ++graphics_targets;
 #endif
     EXPECT_EQ(roots_with_cube_map, graphics_targets);
+}
+
+// The Program provider finds a Program by its id alone, so each cooked bundle must sit under its id, and no two roots
+// may hold copies of an id for the same target.
+TEST(AssetBootstrapTest, EveryCookedProgramSitsUnderItsIdOncePerTarget) {
+    std::set<std::pair<std::string, std::string>> copies;
+    usize bundles = 0;
+    for (const auto &root : engineBuiltinAssetRoots()) {
+        for (const auto &entry : std::filesystem::recursive_directory_iterator(root)) {
+            const std::string filename = entry.path().filename().string();
+            if (!entry.is_regular_file() || filename.size() <= 13 ||
+                filename.compare(filename.size() - 13, 13, ".program.json") != 0) {
+                continue;
+            }
+            ++bundles;
+            std::ifstream input(entry.path());
+            const nlohmann::json bundle = nlohmann::json::parse(input, nullptr, false);
+            ASSERT_TRUE(bundle.is_object()) << entry.path();
+            const std::string id = bundle.value("id", "");
+            const std::string target = bundle["target"].value("kind", "");
+            const std::filesystem::path directory = entry.path().parent_path().lexically_relative(root);
+            EXPECT_EQ(directory.generic_string(), id) << entry.path();
+            EXPECT_EQ(filename, directory.filename().string() + ".program.json") << entry.path();
+            EXPECT_TRUE(copies.emplace(id, target).second) << id << " is cooked twice for " << target;
+        }
+    }
+    EXPECT_GT(bundles, 0U);
 }
 
 TEST(AssetBootstrapTest, ExactlyOneBuiltinRootHoldsEachCookedTexture) {

@@ -7,15 +7,20 @@
 #include "geometry/common/convex_hull.hpp"
 #include "geometry/common/cylinder.hpp"
 #include "geometry/common/heightmap.hpp"
+#include "geometry/common/mesh_embedding.hpp"
 #include "geometry/common/plane.hpp"
 #include "geometry/common/sdf_shape.h"
 #include "geometry/common/sphere.hpp"
 #include "geometry/common/triangle_mesh.hpp"
 #include "physics_material.h"
 #include "utils/types.h"
+#include "world/entity.h"
 
 #include <Eigen/Eigen>
+#include <memory>
+#include <string>
 #include <variant>
+#include <vector>
 
 namespace vernon {
 namespace physics {
@@ -56,6 +61,36 @@ struct PointMotion {
 /// the body. An articulation never sleeps and has none.
 struct Rest {
     f64 still_for{0.0};
+};
+
+/// Cooked deformables (frontend/python/engine/physics/deformable_assets.py) the physics System steps with the bodies.
+/// `asset` names the cooked asset, whose world file lies under `PhysicsOptions::deformable_files`. The entity's world
+/// pose places the asset's rest mesh at its first step and nothing after. Each step the particles meet the colliders
+/// near them, as many as the asset's capacity holds, nearest first, and the plane nearest them as their ground; a
+/// collider on a free body takes the particles' reactions within the step, one on a link as its wrench over the next
+/// step. Signed distance shapes are not met.
+struct Deformable {
+    std::string asset;
+};
+
+/// A cooked deformable's render mesh: per point its position in the rest mesh's world placement and its uv, triangles
+/// over the points wound outward, three indices each, and how the particles carry the points.
+struct DeformableRender {
+    std::vector<Eigen::Vector3f> positions;
+    std::vector<Eigen::Vector2f> uvs;
+    std::vector<u32> triangles;
+    geometry::MeshEmbedding embedding;
+};
+
+/// What the physics System last stepped a `Deformable` to, in the world: per particle its position and velocity, per
+/// collider it met its entity and its impulse from the particles over the step (the torque about the collider's
+/// origin where the step ends, then the force), and the asset's render mesh.
+struct DeformableState {
+    std::vector<Eigen::Vector3d> positions;
+    std::vector<Eigen::Vector3d> velocities;
+    std::vector<world::Entity> colliders;
+    std::vector<Eigen::Matrix<f64, 6, 1>> reactions;
+    std::shared_ptr<const DeformableRender> render;
 };
 
 } // namespace physics

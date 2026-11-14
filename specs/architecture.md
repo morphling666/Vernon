@@ -140,6 +140,9 @@ optional. Resource kinds:
   sections, bounds; later clusters and LODs (render architecture section 5).
 - `SkinnedMesh`: static streams plus joint indices and weights; the pose is
   per instance, not part of the resource.
+- `DeformedMesh`: static streams plus each corner's point and normal ring,
+  and the embedding that carries the points by a deformable's particles; the
+  particles are per instance.
 - `CollisionShape`: convex hulls or a triangle BVH, built separately because
   physics wants a different, often simplified, representation.
 - `TerrainSource`: height and layer-weight pages; never a SurfaceMesh.
@@ -150,7 +153,7 @@ Content changes at three rates, each with its own mechanism:
 |---|---|---|
 | Rarely | a cooked prop; an edited mesh after each edit | a new immutable revision and new GPU buffers |
 | Every frame, on the CPU | CPU cloth, a mesh a script regenerates | `Dynamic` usage: one set of device buffers, rewritten in place |
-| Every frame, on the GPU | skinning, morph targets, a DSL deformer | a per-instance output buffer (section 6) |
+| Every frame, on the GPU | skinning, a deformable's particles, morph targets, a DSL deformer | per-instance kind data the vertex shader reads (section 6) |
 
 `Dynamic` exists because a new revision allocates new buffers, which is
 right for edits and wasteful at frame rate. A write uploads into the same
@@ -182,7 +185,7 @@ surface types are) and provides:
 - the attribute requirements it imposes on cooking;
 - optionally, later, a cluster source.
 
-StaticMesh, SkinnedMesh and Terrain are built-in registrations; point clouds,
+StaticMesh, SkinnedMesh, DeformedMesh and Terrain are built-in registrations; point clouds,
 splats or plugin kinds add entries without changing the FrameGraph.
 GeometryTable keeps one handle space with rows tagged by kind.
 

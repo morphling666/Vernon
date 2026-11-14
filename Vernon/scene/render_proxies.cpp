@@ -118,6 +118,12 @@ Result<Option<DrawnProxy>, std::string> deriveProxy(ProxyInputs world, Entity en
         } else {
             proxy.kind_data = std::make_shared<const render::SkinPose>(std::move(bones).unwrap());
         }
+    } else if (geometry.kind == render::deformedMeshKind()) {
+        const auto deformation = world.get<Deformation>(entity);
+        if (!deformation || deformation->get().pose == nullptr) {
+            return Err(world::describe(entity) + ": a deformed mesh draws once a Deformation poses it");
+        }
+        proxy.kind_data = deformation->get().pose;
     }
     auto bounds = geometry.kind->kindDataBounds(geometry, proxy.kind_data.get());
     if (!bounds) {
@@ -131,7 +137,8 @@ Result<Option<DrawnProxy>, std::string> deriveProxy(ProxyInputs world, Entity en
 RenderProxies::RenderProxies(world::World &world)
     : renderers_(world.cursor<MeshRenderer>()), instances_(world.cursor<MeshInstances>()),
       transforms_(world.cursor<WorldFromLocal>()), meshes_(world.cursor<MeshResource>()),
-      materials_(world.cursor<MaterialResource>()), skins_(world.cursor<Skin>()), selected_(world.cursor<Selected>()),
+      materials_(world.cursor<MaterialResource>()), skins_(world.cursor<Skin>()),
+      deformations_(world.cursor<Deformation>()), selected_(world.cursor<Selected>()),
       owners_(world.cursor<world::OwnedBy>()) {}
 
 void RenderProxies::update(Context &context) {
@@ -171,6 +178,11 @@ void RenderProxies::update(Context &context) {
         }
     });
     changed(context.changes(skins_), reindexed);
+    changed(context.changes(deformations_), [&](Entity entity) {
+        if (uses_.count(entity) != 0) {
+            mark(entity);
+        }
+    });
     changed(context.changes(transforms_), [&](Entity entity) {
         if (uses_.count(entity) != 0) {
             mark(entity);

@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iterator>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace vernon::program {
@@ -48,11 +49,13 @@ bool isGraphicsTarget(VernonRuntimeBackend target) {
            target == VERNON_RUNTIME_DIRECTX12 || target == VERNON_RUNTIME_METAL;
 }
 
-bool isProgramManifest(const std::filesystem::path &path) {
-    const std::string filename = path.filename().string();
-    constexpr const char suffix[] = ".program.json";
-    constexpr usize suffix_size = sizeof(suffix) - 1;
-    return filename.size() >= suffix_size && filename.compare(filename.size() - suffix_size, suffix_size, suffix) == 0;
+Option<std::string> copyId(const std::filesystem::path &root, const std::filesystem::path &manifest) {
+    const std::filesystem::path directory = manifest.parent_path().lexically_relative(root);
+    if (directory.empty() || directory == "." || *directory.begin() == ".." ||
+        manifest.filename().string() != directory.filename().string() + ".program.json") {
+        return {};
+    }
+    return directory.generic_string();
 }
 
 } // namespace
@@ -115,20 +118,45 @@ Result<Unit, std::string> ProgramProvider::mount(const std::filesystem::path &as
     if (!std::filesystem::is_directory(asset_root)) {
         return Err("Program asset root does not exist: " + asset_root.string());
     }
-    std::vector<std::filesystem::path> manifests;
+    const std::filesystem::path root = asset_root.lexically_normal();
+    if (std::find(roots_.begin(), roots_.end(), root) != roots_.end()) {
+        return Err("Program asset root is already mounted: " + root.string());
+    }
+    std::vector<std::pair<std::string, std::filesystem::path>> found;
     std::error_code error;
-    for (std::filesystem::recursive_directory_iterator iterator(asset_root, error), end; iterator != end;
+    for (std::filesystem::recursive_directory_iterator iterator(root, error), end; iterator != end;
          iterator.increment(error)) {
         if (error) {
             return Err("Failed to scan Program asset root: " + error.message());
         }
-        if (iterator->is_regular_file() && isProgramManifest(iterator->path())) {
-            manifests.push_back(iterator->path());
+        if (!iterator->is_regular_file()) {
+            continue;
+        }
+        if (Option<std::string> id = copyId(root, iterator->path())) {
+            found.emplace_back(std::move(*id), iterator->path());
         }
     }
-    std::sort(manifests.begin(), manifests.end());
+    for (auto &[id, manifest] : found) {
+        copies_[id].push_back(std::move(manifest));
+    }
+    roots_.push_back(root);
+    return Ok(unit);
+}
 
-    for (const std::filesystem::path &manifest : manifests) {
+Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(const asset::AssetId &asset_id) {
+    auto valid = asset_id.validate();
+    if (!valid) {
+        return Err(std::move(valid).unwrap_err());
+    }
+    const std::string &id = asset_id.string();
+    if (const auto cached = loaded_.find(id); cached != loaded_.end()) {
+        return Ok(asset::AssetHandle<ProgramAsset>(asset_id, cached->second));
+    }
+    const auto copies = copies_.find(id);
+    if (copies == copies_.end()) {
+        return Err("Unknown Program asset id: " + id);
+    }
+    for (const std::filesystem::path &manifest : copies->second) {
         auto bytes = readBundle(manifest);
         if (!bytes) {
             return Err(std::move(bytes).unwrap_err());
@@ -155,42 +183,39 @@ Result<Unit, std::string> ProgramProvider::mount(const std::filesystem::path &as
             return Err(
                 runtimeError(runtime.unwrap()->context(), "Failed to load Program bundle: " + manifest.string()));
         }
-        const VernonStringView id_view = vernonRuntimeProgramBundleGetId(bundle);
-        const std::string id(id_view.data != nullptr ? id_view.data : "", id_view.size);
-        if (id.empty() || assets_.count(id) != 0) {
+        const std::string bundle_id = stringView(vernonRuntimeProgramBundleGetId(bundle));
+        if (bundle_id != id) {
             vernonRuntimeProgramBundleDestroy(bundle);
-            return Err(id.empty() ? "Program bundle has an empty asset id" : "Duplicate Program asset id: " + id);
+            return Err("Program bundle " + manifest.string() + " holds the id '" + bundle_id +
+                       "', not its directory's '" + id + "'");
         }
-        assets_[id] = std::make_shared<ProgramAsset>(id, runtime.unwrap(), bundle);
+        auto asset = std::make_shared<ProgramAsset>(id, runtime.unwrap(), bundle);
+        loaded_.emplace(id, asset);
+        return Ok(asset::AssetHandle<ProgramAsset>(asset_id, std::move(asset)));
     }
-    return Ok(unit);
-}
-
-Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(const asset::AssetId &asset_id) {
-    auto valid = asset_id.validate();
-    if (!valid) {
-        return Err(std::move(valid).unwrap_err());
-    }
-    const auto found = assets_.find(asset_id.string());
-    if (found == assets_.end()) {
-        return Err("Unknown Program asset id: " + asset_id.string());
-    }
-    return Ok(asset::AssetHandle<ProgramAsset>(asset_id, found->second));
+    return Err("No mounted copy of Program " + id + " is cooked for the device's graphics backend");
 }
 
 Result<Unit, std::string> ProgramProvider::validate() const {
-    for (const auto &[id, asset] : assets_) {
-        if (id.empty() || asset == nullptr || asset->id() != id) {
-            return Err("Program provider contains an invalid asset");
+    for (const auto &[id, asset] : loaded_) {
+        if (asset == nullptr || asset->id() != id || copies_.count(id) == 0) {
+            return Err("Program provider holds an invalid asset " + id);
+        }
+    }
+    for (const auto &[id, copies] : copies_) {
+        if (id.empty() || copies.empty()) {
+            return Err("Program provider lists an id without copies");
         }
     }
     return Ok(unit);
 }
 
-void ProgramProvider::clear() { assets_.clear(); }
+void ProgramProvider::clear() { loaded_.clear(); }
 
 void ProgramProvider::shutdown() {
     clear();
+    copies_.clear();
+    roots_.clear();
 #if defined(VERNON_HAS_CUDA_RUNTIME)
     cuda_runtime_.reset();
 #endif

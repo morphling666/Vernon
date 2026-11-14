@@ -3,6 +3,7 @@
 
 #include "app/ui/application.h"
 #include "app/ui/view.h"
+#include "demo_scenes.h"
 #include "editor/inspector.h"
 #include "editor/transform_gizmo.h"
 #include "editor/viewport.h"
@@ -19,6 +20,8 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace vernon {
 namespace robotics {
@@ -75,6 +78,11 @@ struct OpenDemo {
 };
 /// Drops rigid bodies, particles and articulations on a checker plane (`spawnBodyDrop`), all transient.
 struct OpenBodyDrop {};
+/// Opens a builtin deformable on a checker plane (`spawnDeformableDemo`), all transient, with LittleDog at the origin
+/// for the strip curtain, and starts the simulation: a deformable draws once the physics has stepped it.
+struct OpenDeformableDemo {
+    DeformableDemo demo;
+};
 struct SelectEntity {
     world::Entity entity;
 };
@@ -180,6 +188,8 @@ private:
     void spawnDemoDog(world::World &world, robotics::GroundHeight ground, std::unique_ptr<physics::GroundPatch> patch);
     /// Stands the demo's LittleDog on the planet `planet_demo_` once its terrain has drawn.
     void standOnPlanet(world::World &world);
+    /// Draws each of `undrawn_` the physics has stepped, and forgets those destroyed.
+    void drawDeformables(world::World &world);
     /// The entity drawn under the input's pointer.
     Result<Option<world::Entity>, std::string> entityAt(const ui::ViewportInput &input);
 
@@ -198,6 +208,7 @@ private:
     world::EventCursor<CloseSaveAs> save_as_closes_;
     world::EventCursor<OpenDemo> demos_;
     world::EventCursor<OpenBodyDrop> body_drops_;
+    world::EventCursor<OpenDeformableDemo> deformable_demos_;
     world::EventCursor<SelectEntity> selections_;
     world::EventCursor<SetGizmo> gizmos_;
     world::EventCursor<GizmoDragged> drags_;
@@ -206,6 +217,8 @@ private:
     Option<Eigen::Vector3d> followed_;
     /// The planet terrain the demo's LittleDog waits to stand on.
     Option<world::Entity> planet_demo_;
+    /// The demos' deformables the physics has not stepped yet, each with the material to draw it with.
+    std::vector<std::pair<world::Entity, world::Entity>> undrawn_;
 };
 
 using EditorViewReads =

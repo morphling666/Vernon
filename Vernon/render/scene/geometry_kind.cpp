@@ -7,8 +7,9 @@ namespace vernon::render {
 namespace {
 
 NamedRegistry<GeometryKind> &registry() {
-    static NamedRegistry<GeometryKind> instance(
-        "geometry kind", {&detail::makeStaticMeshKind, &detail::makeSkinnedMeshKind, &detail::makeTerrainKind});
+    static NamedRegistry<GeometryKind> instance("geometry kind",
+                                                {&detail::makeStaticMeshKind, &detail::makeSkinnedMeshKind,
+                                                 &detail::makeDeformedMeshKind, &detail::makeTerrainKind});
     return instance;
 }
 

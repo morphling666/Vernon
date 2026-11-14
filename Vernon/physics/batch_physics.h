@@ -68,6 +68,10 @@ public:
     Result<Unit, std::string> resize(const std::string &name, std::vector<u64> shape, const void *data, usize size);
     /// Sets the Step's scalar parameter `name`, as the world file's `values` do.
     Result<Unit, std::string> setValue(const std::string &name, u32 value);
+    /// Real storage `name`'s values, widened from `real()`.
+    Result<std::vector<f64>, std::string> readReals(const std::string &name) const;
+    /// Overwrites real storage `name`, which holds exactly as many values, narrowed to `real()`.
+    Result<Unit, std::string> writeReals(const std::string &name, const std::vector<f64> &values);
 
     template <typename T> Result<std::vector<T>, std::string> read(const std::string &name) const {
         const BatchStorage *storage = find(name);

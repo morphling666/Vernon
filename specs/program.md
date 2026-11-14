@@ -51,6 +51,25 @@ An OpenGL runtime is supplied through an injected resolver owned by graphics
 bootstrap. `ProgramProvider` must not include or call `GraphicsRuntime`
 directly. CPU and CUDA contexts remain provider-owned lazy contexts.
 
+### Program ids are directories
+
+A Program's id is its bundle's directory under an asset root: the cook writes
+the Program `a/b/name` to `<root>/a/b/name/name.program.json`, and the bundle's
+own id must equal it, which loading checks. Mounting a root therefore only
+lists its bundles, and the first load of an id reads its copies in mount order
+and loads the first one cooked for a backend the provider runs; the copies for
+other graphics backends live under their own roots with the same id.
+
+Chosen over loading every bundle at mount: a bundle is one JSON document of
+several MB for the physics and deformable Programs, which the runtime parses
+twice (once for its target, once to load), and the engine's roots hold about
+270 MB across three backends. Eager mounting cost every Application about 5.5 s,
+paid by each GUI test, for Programs it mostly never ran. Chosen over a cooked
+id index because the path already is the index, and one more cooked file per
+root would have to be kept in step with every cook rule. An id cooked for two
+targets of one kind (the test `tests/scale` for the CPU and CUDA) needs a root
+per target.
+
 ### Program Graph and autodiff
 
 `ProgramGraph` directly wraps VernonRuntime's Program graph linker. Each

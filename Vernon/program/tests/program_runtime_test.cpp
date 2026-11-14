@@ -75,7 +75,7 @@ void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend 
 
 #if defined(VERNON_HAS_CPU_PROGRAM_TEST_ASSET)
 TEST(ProgramRuntimeTest, InvokesCpuProgramWithPersistentBindings) {
-    invokeScaleProgram(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu_scale", VERNON_RUNTIME_CPU);
+    invokeScaleProgram(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu", VERNON_RUNTIME_CPU);
 }
 
 TEST(ProgramRuntimeTest, ResolvesTypeVariantsAndBindsStructValues) {
@@ -86,7 +86,7 @@ TEST(ProgramRuntimeTest, ResolvesTypeVariantsAndBindsStructValues) {
 
     auto provider = asset::AssetService::provider<ProgramProvider>();
     ASSERT_TRUE(provider) << provider.unwrap_err();
-    ASSERT_TRUE(provider.unwrap().get().mount(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu_operators"));
+    ASSERT_TRUE(provider.unwrap().get().mount(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu"));
     auto asset = asset::AssetService::load<ProgramAsset>("tests/operators");
     ASSERT_TRUE(asset) << asset.unwrap_err();
 
@@ -163,7 +163,7 @@ TEST(ProgramRuntimeTest, RunsCpuProgramPullback) {
 
     auto provider = asset::AssetService::provider<ProgramProvider>();
     ASSERT_TRUE(provider) << provider.unwrap_err();
-    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu_square";
+    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu";
     ASSERT_TRUE(provider.unwrap().get().mount(root));
     auto asset = asset::AssetService::load<ProgramAsset>("tests/square");
     ASSERT_TRUE(asset) << asset.unwrap_err();
@@ -205,7 +205,7 @@ TEST(ProgramRuntimeTest, ComposesProgramGraphAndRunsItsPullback) {
 
     auto provider = asset::AssetService::provider<ProgramProvider>();
     ASSERT_TRUE(provider) << provider.unwrap_err();
-    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu_square";
+    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu";
     ASSERT_TRUE(provider.unwrap().get().mount(root));
     auto asset = asset::AssetService::load<ProgramAsset>("tests/square");
     ASSERT_TRUE(asset) << asset.unwrap_err();
@@ -279,22 +279,59 @@ TEST(ProgramRuntimeTest, InvokesCudaProgramWithPersistentBindings) {
     if (!capabilities.available) {
         GTEST_SKIP() << toString(capabilities.diagnostic);
     }
-    invokeScaleProgram(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cuda_scale", VERNON_RUNTIME_CUDA);
+    invokeScaleProgram(std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cuda", VERNON_RUNTIME_CUDA);
 }
 #endif
 
 #if defined(VERNON_HAS_CPU_PROGRAM_TEST_ASSET)
-TEST(ProgramProviderTest, RejectsDuplicateProgramIds) {
+TEST(ProgramProviderTest, RejectsARootMountedTwice) {
     ProgramProvider provider;
     ASSERT_TRUE(provider.initialize());
-    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu_scale";
+    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu";
     ASSERT_TRUE(provider.mount(root));
     auto duplicate = provider.mount(root);
     ASSERT_FALSE(duplicate);
-    EXPECT_NE(duplicate.unwrap_err().find("Duplicate Program asset id"), std::string::npos);
+    EXPECT_NE(duplicate.unwrap_err().find("already mounted"), std::string::npos);
     provider.shutdown();
 }
+
+TEST(ProgramProviderTest, RejectsABundleMovedAwayFromItsId) {
+    const auto root = std::filesystem::path(testing::TempDir()) / "vernon_program_moved_bundle";
+    std::filesystem::remove_all(root);
+    const auto moved = root / "tests" / "moved";
+    std::filesystem::create_directories(moved);
+    const auto scale = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu" / "tests" / "scale";
+    std::filesystem::copy(scale / "artifacts", moved / "artifacts", std::filesystem::copy_options::recursive);
+    std::filesystem::copy_file(scale / "scale.program.json", moved / "moved.program.json");
+
+    ProgramProvider provider;
+    ASSERT_TRUE(provider.initialize());
+    ASSERT_TRUE(provider.mount(root));
+    auto loaded = provider.load(asset::AssetId("tests/moved"));
+    ASSERT_FALSE(loaded);
+    EXPECT_NE(loaded.unwrap_err().find("holds the id 'tests/scale'"), std::string::npos) << loaded.unwrap_err();
+    provider.shutdown();
+    std::filesystem::remove_all(root);
+}
 #endif
+
+TEST(ProgramProviderTest, MountsWithoutReadingItsBundles) {
+    const auto root = std::filesystem::path(testing::TempDir()) / "vernon_program_unread_bundle";
+    std::filesystem::remove_all(root);
+    ASSERT_TRUE(std::filesystem::create_directories(root / "tests" / "broken"));
+    std::ofstream(root / "tests" / "broken" / "broken.program.json") << "{}";
+    std::ofstream(root / "tests" / "stray.program.json") << "{}";
+
+    ProgramProvider provider;
+    ASSERT_TRUE(provider.initialize());
+    ASSERT_TRUE(provider.mount(root));
+    auto broken = provider.load(asset::AssetId("tests/broken"));
+    ASSERT_FALSE(broken);
+    EXPECT_NE(broken.unwrap_err().find("Failed to inspect"), std::string::npos) << broken.unwrap_err();
+    EXPECT_FALSE(provider.load(asset::AssetId("tests/stray")));
+    provider.shutdown();
+    std::filesystem::remove_all(root);
+}
 
 TEST(ProgramProviderTest, RegistrationIsOwnedByProgramModule) {
     asset::AssetServiceConfig config;

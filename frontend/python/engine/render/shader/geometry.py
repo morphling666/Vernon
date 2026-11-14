@@ -139,6 +139,134 @@ class SkinnedMesh:
         return True
 
 
+# A DeformedMesh's particle textures hold this many particles per row, and its
+# embedding texture this many points, four texels each, per row
+# (mesh_geometry_passes.cpp's particle_row and embedding_row).
+PARTICLE_ROW = 1024
+EMBEDDING_ROW = 256
+
+
+@vd.func
+def particle(
+    particles: vd.Texture["2d", vd.f32],  # noqa: F722
+    index: vd.i32,
+) -> vd.Vector[vd.f32, 3]:
+    row = vd.i32(PARTICLE_ROW)
+    return xyz(
+        vd.texture_load(particles, vd.Vector([index % row, index // row]))
+    )
+
+
+@vd.func
+def least_turn(
+    axis: vd.Vector[vd.f32, 3],
+    along: vd.Vector[vd.f32, 3],
+    offset: vd.Vector[vd.f32, 3],
+) -> vd.Vector[vd.f32, 3]:
+    # `offset` turned by the least rotation taking `axis` to `along`: with
+    # unit a and b, c = a . b and w = a x b, R v = c v + w x v + w (w . v) /
+    # (1 + c). A zero axis, a vanished `along` or a reversal leave it as is.
+    turned = offset
+    if vd.dot(axis, axis) * vd.dot(along, along) > 0.0:
+        a = vd.normalize(axis)
+        b = vd.normalize(along)
+        c = vd.dot(a, b)
+        w = vd.cross(a, b)
+        if c > -0.999:
+            turned = (
+                offset * c
+                + vd.cross(w, offset)
+                + w * (vd.dot(w, offset) / (1.0 + c))
+            )
+    return turned
+
+
+@vd.params
+class DeformedMesh:
+    # A mesh its proxy's particles carry (geometry/common/mesh_embedding.hpp):
+    # each corner names its point and the point's ring, and the embedding
+    # texture holds per point its four particle corners (as floats), their
+    # weights, its rest offset and its rest axis, one texel each.
+    mesh: StaticMesh
+    point: Annotated[vd.i32, vd.attribute()]
+    ring: Annotated[vd.Vector[vd.i32, 4], vd.attribute()]
+    embedding: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=2),
+    ]
+    # RGBA32F, the particles' positions in the proxy's local space, read
+    # without filtering like `SkinnedMesh.bones`.
+    particles: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=2),
+    ]
+    # `particles` where the previous frame drew them.
+    previous_particles: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=2),
+    ]
+
+    @vd.func
+    def place(
+        self,
+        particles: vd.Texture["2d", vd.f32],  # noqa: F722
+        point: vd.i32,
+    ) -> vd.Vector[vd.f32, 3]:
+        per_row = vd.i32(EMBEDDING_ROW)
+        column = (point % per_row) * vd.i32(4)
+        row = point // per_row
+        corners = vd.texture_load(self.embedding, vd.Vector([column, row]))
+        weights = vd.texture_load(
+            self.embedding, vd.Vector([column + vd.i32(1), row])
+        )
+        offset = xyz(
+            vd.texture_load(
+                self.embedding, vd.Vector([column + vd.i32(2), row])
+            )
+        )
+        axis = xyz(
+            vd.texture_load(
+                self.embedding, vd.Vector([column + vd.i32(3), row])
+            )
+        )
+        before = particle(particles, vd.i32(corners[1]))
+        after = particle(particles, vd.i32(corners[2]))
+        blend = (
+            particle(particles, vd.i32(corners[0])) * weights[0]
+            + before * weights[1]
+            + after * weights[2]
+            + particle(particles, vd.i32(corners[3])) * weights[3]
+        )
+        return blend + least_turn(axis, after - before, offset)
+
+    @vd.func
+    def fetch(self) -> VertexInputs:
+        rest = self.mesh.fetch()
+        along = self.place(self.particles, self.ring[0]) - self.place(
+            self.particles, self.ring[2]
+        )
+        across = self.place(self.particles, self.ring[1]) - self.place(
+            self.particles, self.ring[3]
+        )
+        normal = vd.normalize(vd.cross(along, across))
+        tangent = vd.normalize(along - normal * vd.dot(normal, along))
+        return VertexInputs(
+            self.place(self.particles, self.point),
+            normal,
+            vd.Vector([tangent, rest.tangent[3]]),
+            rest.uv,
+            rest.color,
+        )
+
+    @vd.func
+    def fetch_previous_position(self) -> vd.Vector[vd.f32, 3]:
+        return self.place(self.previous_particles, self.point)
+
+    @vd.func
+    def deforms(self) -> bool:
+        return True
+
+
 @vd.params
 class MeshSurfaceData:
     # A mesh is one layer and tiles it over its own uv.
@@ -350,5 +478,6 @@ class GeometryKind:
 GEOMETRY_KINDS = (
     GeometryKind(StaticMesh, MeshSurfaceData),
     GeometryKind(SkinnedMesh, MeshSurfaceData),
+    GeometryKind(DeformedMesh, MeshSurfaceData),
     GeometryKind(Terrain, TerrainSurfaceData),
 )

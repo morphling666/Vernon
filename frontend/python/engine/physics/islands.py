@@ -55,9 +55,17 @@ from .bodies import (
     symmetric_inverse,
 )
 from .broadphase import BroadPhase, ShapeRows, StaticTree
+from .elements import (
+    TET_DAMPING,
+    scaled_identity,
+    tet_directional,
+    tet_hessian_times,
+    tet_terms,
+)
 from .kernels import (
     BOUNCE_SPEED,
     CONE,
+    CONE_DELASSUS_FLOOR,
     CONE_SIZE,
     CONFIGS,
     CONSTRAINTS,
@@ -81,6 +89,7 @@ from .kernels import (
     SET_SLEEP_TIME,
     SET_STEP,
     SETTINGS,
+    SIZE_FIELDS,
     TRIANGLE,
     WORLDS,
     Control,
@@ -112,6 +121,7 @@ from .narrowphase import (
     lower_bound,
     slot_count,
 )
+from .solids import SolidElements, element_corner, incident_elements
 from .spatial import (
     DOFS,
     REAL,
@@ -191,11 +201,9 @@ STATS = 8
 # The block preconditioner's packed lower triangle per member, its spatial columns' (a particle's uses the linear
 # corner).
 BLOCK = 21
-# Per island: its first sorted member, its members, its cones' range in the sorted slots, its pool members' dofs, and
-# its articulations' dofs.
-ISLAND_FIELDS = 6
-# A cone's normal Delassus diagonal at or below this (1/kg) has no dof to move it; its slot stays empty.
-CONE_DELASSUS_FLOOR = 1e-8
+# Per island: its first sorted member, its members, its cones' range in the sorted slots, its pool members' dofs, its
+# articulations' dofs, and 1 when it holds a promoted solid's tet.
+ISLAND_FIELDS = 7
 
 
 @vd.params
@@ -607,6 +615,24 @@ def hook_edges(
 
 
 @vd.kernel(workgroup_size=(LANES, 1, 1))
+def hook_elements(
+    solids: SolidElements,
+    nodes: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    labels: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    hooks: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write],
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Hooks each tet's corners' trees with its first corner's, as `hook_edges` a cone's two."""
+    e = vd.i32(gid[0])
+    if e < solids.indices[0]:
+        root = labels[nodes[element_corner(solids, e, 0)]]
+        for k in vd.static(range(1, 4)):
+            other = labels[nodes[element_corner(solids, e, k)]]
+            if other != root:
+                vd.atomic_min(hooks, vd.max(root, other), vd.min(root, other))
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
 def compress_labels(
     hooks: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     labels: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write],
@@ -722,6 +748,7 @@ def island_table(
     stats: vd.TensorView[vd.i32, (STATS,), vd.read_write],
     live: LiveSlots,
     topology: Topology,
+    solids: SolidElements,
     capacity: vd.u32,
     class_dofs: vd.Tensor[vd.i32, (ITERATIVE_CLASS,)],
     group_class: vd.i32,
@@ -730,8 +757,9 @@ def island_table(
     """Island `j`'s row of `islands` and its class: with an articulation the cooked class without cones, else the
     first workgroup class (from `group_class`) whose most dofs admit its pool and articulation dofs, else the
     iterative class; without one the resting class when all its bodies sleep, else the first size class whose most
-    dofs `class_dofs` admits it, else the iterative class; each member's dof offset in its island, and its island. A
-    sleeping body that touches an awake one is in an awake island, which wakes it; an articulation never sleeps."""
+    dofs `class_dofs` admits it, else the iterative class; and the iterative class whenever it holds a tet, unless it
+    rests. Each member's dof offset in its island, and its island. A sleeping body that touches an awake one is in an
+    awake island, which wakes it; an articulation never sleeps."""
     j = gid[0]
     if j < capacity:
         size_class = vd.u32(NO_CLASS)
@@ -750,6 +778,7 @@ def island_table(
             # A body is in one island, so each body's offset has one writer.
             resting = True
             articulated = False
+            elastic = 0
             dofs = 0
             tree_part = 0
             for p in range(start, end):
@@ -758,6 +787,9 @@ def island_table(
                 vd.scatter(island_of, (member,), vd.i32(j))
                 if asleep[member] == 0:
                     resting = False
+                begin, finish = incident_elements(solids, member)
+                if finish > begin:
+                    elastic = 1
                 if link[member, 0] >= 0:
                     articulated = True
                     if ARTICULATED == 1:
@@ -771,6 +803,7 @@ def island_table(
             islands[j, 3] = last
             islands[j, 4] = dofs
             islands[j, 5] = tree_part
+            islands[j, 6] = elastic
             size_class = vd.u32(ITERATIVE_CLASS)
             for bound in vd.static(range(ITERATIVE_CLASS - 1, -1, -1)):
                 if dofs <= class_dofs[bound]:
@@ -787,6 +820,8 @@ def island_table(
                         size_class = vd.u32(bound)
                 if last == first:
                     size_class = vd.u32(COOKED_CLASS)
+            if elastic != 0 and size_class != vd.u32(RESTING_CLASS):
+                size_class = vd.u32(ITERATIVE_CLASS)
             vd.atomic_max(stats, STAT_LARGEST, count)
         class_keys[j] = size_class
         class_values[j] = j
@@ -2471,6 +2506,141 @@ def member_tree(model, body):
 
 
 @vd.func
+def particle_part(vector, start, local, body):
+    """A particle member's three dofs of an island vector."""
+    index = member_index(start, local, body)
+    return vd.Vector([vector[index], vector[index + 1], vector[index + 2]])
+
+
+@vd.func
+def element_points(solids, q, vector, h, start, local, e):
+    """A tet's corners at the end of the substep, `x + h v`, with the island vector `vector` as `v`; its corners
+    are in the island, which the tet joined (`hook_elements`)."""
+    b0 = element_corner(solids, e, 0)
+    b1 = element_corner(solids, e, 1)
+    b2 = element_corner(solids, e, 2)
+    b3 = element_corner(solids, e, 3)
+    return (
+        q[b0][4:7] + h * particle_part(vector, start, local, b0),
+        q[b1][4:7] + h * particle_part(vector, start, local, b1),
+        q[b2][4:7] + h * particle_part(vector, start, local, b2),
+        q[b3][4:7] + h * particle_part(vector, start, local, b3),
+    )
+
+
+@vd.func
+def element_moves(solids, vector, start, local, e):
+    return (
+        particle_part(vector, start, local, element_corner(solids, e, 0)),
+        particle_part(vector, start, local, element_corner(solids, e, 1)),
+        particle_part(vector, start, local, element_corner(solids, e, 2)),
+        particle_part(vector, start, local, element_corner(solids, e, 3)),
+    )
+
+
+@vd.func
+def elastic_weight(record, h):
+    """Damping weights a tet's energy by `1 + kd / h`, as block descent does (`vbd.py`); the damping potential's
+    linear term is in the inertial target (`damping_shift`)."""
+    return 1.0 + record[TET_DAMPING] / h
+
+
+@vd.func
+def damping_shift(solids, q, mass, body):
+    """The damping potential's linear term `-(kd / h) dE(x).x'` over a particle's tets, at the substep's start `x`,
+    as a shift of its inertial target, `kd dE(x) / m`: with it the damping force vanishes at zero velocity."""
+    shift = vd.tensor.zeros(REAL, (3,))
+    begin, end = incident_elements(solids, body)
+    for n in range(begin, end):
+        code = solids.indices[n]
+        e = code // 4
+        record = solids.records[e]
+        if record[TET_DAMPING] > 0.0:
+            unused_energy, gradient, unused_block = tet_terms(
+                q[element_corner(solids, e, 0)][4:7],
+                q[element_corner(solids, e, 1)][4:7],
+                q[element_corner(solids, e, 2)][4:7],
+                q[element_corner(solids, e, 3)][4:7],
+                record,
+                code % 4,
+            )
+            shift = shift + record[TET_DAMPING] * gradient
+    return shift / mass
+
+
+@vd.func
+def elastic_terms(solids, q, velocity, h, start, local, body):
+    """A particle's elastic impulse `h w dE` over its tets at the island velocity `velocity`, and its 3x3 block
+    `h^2 w H` of the Hessian."""
+    impulse = vd.tensor.zeros(REAL, (3,))
+    block = scaled_identity(REAL(0.0))
+    begin, end = incident_elements(solids, body)
+    for n in range(begin, end):
+        code = solids.indices[n]
+        e = code // 4
+        record = solids.records[e]
+        x0, x1, x2, x3 = element_points(solids, q, velocity, h, start, local, e)
+        unused_energy, gradient, hessian = tet_terms(
+            x0, x1, x2, x3, record, code % 4
+        )
+        weight = h * elastic_weight(record, h)
+        impulse = impulse + weight * gradient
+        block = block + (h * weight) * hessian
+    return impulse, block
+
+
+@vd.func
+def elastic_product(solids, q, velocity, search, h, start, local, body):
+    """A particle's rows of the tets' Hessian `h^2 w H` times the island vector `search`."""
+    product = vd.tensor.zeros(REAL, (3,))
+    begin, end = incident_elements(solids, body)
+    for n in range(begin, end):
+        code = solids.indices[n]
+        e = code // 4
+        record = solids.records[e]
+        x0, x1, x2, x3 = element_points(solids, q, velocity, h, start, local, e)
+        d0, d1, d2, d3 = element_moves(solids, search, start, local, e)
+        product = product + (
+            h * h * elastic_weight(record, h)
+        ) * tet_hessian_times(x0, x1, x2, x3, d0, d1, d2, d3, record, code % 4)
+    return product
+
+
+@vd.func
+def elastic_line(solids, q, velocity, direction, h, trial, start, local, body):
+    """The line search's shares of the tets whose first corner is `body`, each tet once: the cost's derivative at
+    `trial` along `direction` and its Gauss-Newton curvature there."""
+    slope = REAL(0.0)
+    curvature = REAL(0.0)
+    begin, end = incident_elements(solids, body)
+    for n in range(begin, end):
+        code = solids.indices[n]
+        if code % 4 == 0:
+            e = code // 4
+            record = solids.records[e]
+            x0, x1, x2, x3 = element_points(
+                solids, q, velocity, h, start, local, e
+            )
+            d0, d1, d2, d3 = element_moves(solids, direction, start, local, e)
+            move = h * trial
+            along, bend = tet_directional(
+                x0 + move * d0,
+                x1 + move * d1,
+                x2 + move * d2,
+                x3 + move * d3,
+                d0,
+                d1,
+                d2,
+                d3,
+                record,
+            )
+            weight = elastic_weight(record, h)
+            slope = slope + h * weight * along
+            curvature = curvature + h * h * weight * bend
+    return slope, curvature
+
+
+@vd.func
 def iterate_side(
     rows,
     q,
@@ -2917,9 +3087,24 @@ def lane_sums(partials):
     return totals
 
 
+# The iterative solve takes only the fields it reads of `BodyModel` and `Topology`, which pass every field: with
+# both whole, its CUDA parameters passed the 4352 bytes a PTX module below sm_70 accepts.
+@vd.params
+class MemberBodies:
+    inertia: vd.TensorView[REAL, (vd.dyn, 10), vd.read]
+    link: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
+
+
+@vd.params
+class TreeDofs:
+    sizes: vd.TensorView[vd.i32, (vd.dyn, SIZE_FIELDS), vd.read]
+    spans: vd.TensorView[vd.i32, (vd.dyn, LINKS), vd.read]
+    dof_links: vd.TensorView[vd.i32, (vd.dyn, DOFS), vd.read]
+
+
 @vd.kernel(workgroup_size=(ISLAND_LANES, 1, 1))
 def solve_island_iterations(
-    model: BodyModel,
+    model: MemberBodies,
     q: vd.TensorView[REAL, (vd.dyn, 7), vd.read],
     v: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
     free: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
@@ -2945,8 +3130,9 @@ def solve_island_iterations(
     tree_v: vd.TensorView[REAL, (vd.dyn, DOFS), vd.read_write],
     link_rows: vd.TensorView[vd.i32, (vd.dyn, LINKS), vd.read],
     links: vd.TensorView[REAL, (vd.dyn, 2, CONE_SIZE, 6), vd.read],
-    topology: Topology,
-    live: LiveSlots,
+    topology: TreeDofs,
+    live_entries: vd.TensorView[vd.u32, (1,), vd.read],
+    solids: SolidElements,
     capacity: vd.i32,
     tolerance: REAL,
     lid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")],
@@ -2964,11 +3150,17 @@ def solve_island_iterations(
 
     An articulation member (`articulated.py`) has `A` for its mass block and its world's cooked rows besides its links'
     cones, which its lane takes in each phase; its block is `A + J^T G J` over both. Its velocity and its rows'
-    impulses go to the cooked step, which then only integrates the world."""
+    impulses go to the cooked step, which then only integrates the world.
+
+    A promoted solid's tets (`solids.py`) add `E(x + h v)` to the cost: each particle gathers its tets' gradient,
+    3x3 block and Hessian product from the incidence as it gathers its cones', and the line search takes each tet's
+    share at its first corner's lane. Their Hessian is Gauss-Newton (`elements.tet_directional`), so it is PSD while
+    the cost stays the true energy, and the exact line search keeps every step a descent."""
     partials = vd.workgroup_storage(REAL, shape=(ISLAND_LANES, 3))
     lane = vd.i32(lid[0])
     t = vd.i32(group[0])
-    entries = vd.i32(live.entries[0])
+    entries = vd.i32(live_entries[0])
+    h = vd.workgroup_uniform(settings[SET_STEP])
     if t < vd.workgroup_uniform(ranges[ITERATIVE_CLASS, 1]):
         island = vd.workgroup_uniform(
             vd.i32(by_class[ranges[ITERATIVE_CLASS, 0] + t])
@@ -2996,11 +3188,13 @@ def solve_island_iterations(
                     width,
                     v[body],
                 )
+                goal = free[body]
+                shift = damping_shift(solids, q, model.inertia[body, 0], body)
                 store_block(
                     scratch.target,
                     member_index(start, local, body),
                     width,
-                    free[body],
+                    vd.Vector([goal[0:3], goal[3:6] + shift]),
                 )
         partials[lane, 0] = REAL(tree_part)
         vd.workgroup_barrier()
@@ -3010,7 +3204,8 @@ def solve_island_iterations(
         iterations = 0
         most_steps = 0
         all_steps = 0
-        if last > first:
+        elastic = vd.workgroup_uniform(islands[island, 6])
+        if last > first or elastic != 0:
             relative_tolerance = vd.workgroup_uniform(
                 settings[SET_RELATIVE_TOLERANCE]
             )
@@ -3126,6 +3321,18 @@ def solve_island_iterations(
                                         scratch.blocks[m, entry]
                                         + block_entry(jacobian, weighted, p, r),
                                     )
+                    impulse, stiffness = elastic_terms(
+                        solids, q, scratch.velocity, h, start, local, body
+                    )
+                    for p in vd.static(range(3)):
+                        generalized = generalized.at[3 + p].add(-impulse[p])
+                        for r in vd.static(range(p + 1)):
+                            entry = (p + 3) * (p + 4) // 2 + r + 3
+                            vd.scatter(
+                                scratch.blocks,
+                                (m, entry),
+                                scratch.blocks[m, entry] + stiffness[p, r],
+                            )
                     factor_block(scratch.blocks, m, width)
                     gradient = momenta - targets - generalized
                     store_block(scratch.gradient, index, width, gradient)
@@ -3311,6 +3518,18 @@ def solve_island_iterations(
                                 product = product + rows_transposed(
                                     jacobian, slot_rows(scratch.weighted, slot)
                                 )
+                            stiff = elastic_product(
+                                solids,
+                                q,
+                                scratch.velocity,
+                                scratch.search,
+                                h,
+                                start,
+                                local,
+                                body,
+                            )
+                            for p in vd.static(range(3)):
+                                product = product.at[3 + p].add(stiff[p])
                             # The product goes in `gradient`, which CG no longer reads.
                             store_block(scratch.gradient, index, width, product)
                             curvature_part = curvature_part + vd.dot(
@@ -3498,12 +3717,27 @@ def solve_island_iterations(
                             direction, pushed
                         )
                         offset_part = offset_part + vd.dot(lag, pushed)
-                        slope_part = slope_part + vd.dot(
-                            inertia_times(
-                                mass, moment, rotational, lag[0:3], lag[3:6]
+                        elastic_slope, unused_bend = elastic_line(
+                            solids,
+                            q,
+                            scratch.velocity,
+                            scratch.direction,
+                            h,
+                            REAL(0.0),
+                            start,
+                            local,
+                            body,
+                        )
+                        slope_part = (
+                            slope_part
+                            + vd.dot(
+                                inertia_times(
+                                    mass, moment, rotational, lag[0:3], lag[3:6]
+                                )
+                                - generalized,
+                                direction,
                             )
-                            - generalized,
-                            direction,
+                            + elastic_slope
                         )
                     vd.workgroup_barrier()
                     partials[lane, 0] = curvature_part
@@ -3560,7 +3794,8 @@ def solve_island_iterations(
                                 changes, g @ changes
                             )
                         for b in range(lane, count, ISLAND_LANES):
-                            w = member_tree(model, vd.i32(members[start + b]))
+                            body = vd.i32(members[start + b])
+                            w = member_tree(model, body)
                             if w >= 0:
                                 tree_first, tree_second = tree_trial(
                                     scratch,
@@ -3572,6 +3807,20 @@ def solve_island_iterations(
                                 )
                                 first_part = first_part + tree_first
                                 second_part = second_part + tree_second
+                            else:
+                                elastic_first, elastic_second = elastic_line(
+                                    solids,
+                                    q,
+                                    scratch.velocity,
+                                    scratch.direction,
+                                    h,
+                                    trial,
+                                    start,
+                                    local,
+                                    body,
+                                )
+                                first_part = first_part + elastic_first
+                                second_part = second_part + elastic_second
                         vd.workgroup_barrier()
                         partials[lane, 0] = first_part
                         partials[lane, 1] = second_part
@@ -3811,7 +4060,10 @@ class IslandSolve(vd.Module):
             size_class: {**self.tree_specializations, CLASS_DOFS: dofs}
             for size_class, dofs, _ in self.group_classes
         }
-        self.iterative_limit = self._most_islands(dofs_by_class[-1])
+        # Every island holding a tet is iterative whatever its dofs, and has at least a tet's four particles.
+        self.iterative_limit = max(
+            self._most_islands(dofs_by_class[-1]), self.capacity // 4
+        )
         if self.articulated:
             self.iterative_limit += self.tree_worlds
         # The relative CG residual each Newton step solves to. Stopped anywhere, CG from zero is a descent direction and
@@ -3867,6 +4119,8 @@ class IslandSolve(vd.Module):
         slot_groups: vd.TensorView[vd.u32, (3,), vd.read],
         entry_groups: vd.TensorView[vd.u32, (3,), vd.read],
         count: vd.u32,
+        solids: SolidElements,
+        tet_groups: vd.u32,
     ) -> None:
         capacity = self.capacity
         nodes = vd.storage.zeros(dtype=vd.i32, shape=(capacity,))
@@ -3905,6 +4159,14 @@ class IslandSolve(vd.Module):
                 live,
                 slot_groups,
                 grid=slot_groups,
+            )
+            hook_elements(
+                solids,
+                nodes,
+                labels,
+                hooks,
+                grid=(tet_groups, 1, 1),
+                specializations={REAL: self.real},
             )
             compress_labels(hooks, labels, count, grid=self.body_grid)
         count_unmerged(
@@ -3959,6 +4221,7 @@ class IslandSolve(vd.Module):
             stats,
             live,
             topology,
+            solids,
             capacity,
             self.class_dofs,
             self.first_group_class,
@@ -4109,7 +4372,7 @@ class IslandSolve(vd.Module):
             grid=(1, 1, 1),
         )
         solve_island_iterations(
-            model,
+            MemberBodies(inertia=model.inertia, link=model.link),
             q,
             v,
             free,
@@ -4135,8 +4398,13 @@ class IslandSolve(vd.Module):
             tree_v,
             link_rows,
             links,
-            topology,
-            live,
+            TreeDofs(
+                sizes=topology.sizes,
+                spans=topology.spans,
+                dof_links=topology.dof_links,
+            ),
+            live.entries,
+            solids,
             self.capacity,
             self.cg_tolerance,
             grid=groups,
@@ -4315,6 +4583,8 @@ class ContactStep(vd.Module):
         body_rows: vd.u32,
         shape_rows: vd.u32,
         body_groups: vd.u32,
+        solids: SolidElements,
+        tet_groups: vd.u32,
     ) -> None:
         velocity = vd.storage.zeros(
             dtype=self.real, shape=(self.body_capacity, 6)
@@ -4456,6 +4726,8 @@ class ContactStep(vd.Module):
                 slot_groups,
                 entry_groups,
                 body_rows,
+                solids,
+                tet_groups,
             )
             if self.articulated:
                 for start, count, cooked in self.launches:

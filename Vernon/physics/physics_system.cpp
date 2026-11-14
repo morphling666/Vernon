@@ -708,7 +708,7 @@ struct PhysicsSystem::Loaded {
     /// Per storage the bytes the device holds, as far as the System wrote or read them.
     std::unordered_map<std::string, std::vector<u8>> shadow;
     u64 tables{0};
-    Option<std::array<u32, 3>> values;
+    Option<std::array<u32, 4>> values;
 
     /// Writes the rows of `bytes`, `row_bytes` each, that differ from the shadow, as one range.
     Result<Unit, std::string> sync(const std::string &name, const std::vector<u8> &bytes, usize row_bytes) {
@@ -766,6 +766,94 @@ struct PhysicsSystem::Loaded {
     }
 };
 
+struct PhysicsSystem::Coupled {
+    /// A shape's contact mesh; a surface's holds its triangles within `region`, a box in the surface's frame.
+    struct Mesh {
+        ColliderMesh mesh;
+        Eigen::Vector3d low{Eigen::Vector3d::Zero()};
+        Eigen::Vector3d high{Eigen::Vector3d::Zero()};
+        u64 version{};
+    };
+
+    world::Entity entity;
+    std::string asset;
+    std::unique_ptr<DeformableStep> step;
+    /// Per live collider its shape row this step, and per responding body its colliders.
+    std::vector<u32> shapes;
+    std::vector<std::vector<u32>> bodies;
+    Option<DeformableGround> ground;
+    /// The particles' box and fastest speed after the last step, which bound where the next step's contacts lie.
+    Eigen::Vector3d low{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d high{Eigen::Vector3d::Zero()};
+    f64 speed{};
+    /// Per collider entity its mesh, cleared when the shape rows are repacked, and the (shape row, mesh version) of
+    /// each live collider the step's tables were built from.
+    std::unordered_map<world::Entity, Mesh> meshes;
+    u64 versions{};
+    std::vector<std::pair<u32, u64>> built;
+};
+
+namespace {
+
+Eigen::Quaterniond turnOf(const f64 *wxyz) { return {wxyz[0], wxyz[1], wxyz[2], wxyz[3]}; }
+
+/// A shape's motion over a step from its body's poses where the step starts and ends (coupling.py
+/// `motion_between`): its frame at the start and the constant velocities that take it to the end, the angular one from
+/// the logarithm of the turn between them.
+ColliderMotion motionBetween(const std::array<f64, 7> &start, const std::array<f64, 7> &end, const f64 *geometry,
+                             f64 time_step) {
+    const Eigen::Quaterniond local = turnOf(geometry + 6);
+    const Eigen::Vector3d offset(geometry[3], geometry[4], geometry[5]);
+    const Eigen::Quaterniond from = turnOf(start.data());
+    const Eigen::Quaterniond to = turnOf(end.data());
+    const Eigen::Quaterniond first = from * local;
+    const Eigen::Quaterniond last = to * local;
+    const Eigen::Vector3d origin = Eigen::Vector3d(start[4], start[5], start[6]) + from.toRotationMatrix() * offset;
+    const Eigen::Vector3d finish = Eigen::Vector3d(end[4], end[5], end[6]) + to.toRotationMatrix() * offset;
+    Eigen::Quaterniond turn = last * first.conjugate();
+    if (turn.w() < 0.0) {
+        turn.coeffs() = -turn.coeffs();
+    }
+    const f64 sine = turn.vec().norm();
+    ColliderMotion motion;
+    motion.rotation = first.toRotationMatrix();
+    motion.origin = origin;
+    motion.linear = (finish - origin) / time_step;
+    if (sine > 0.0) {
+        motion.angular = turn.vec() * (2.0 * std::atan2(sine, turn.w()) / (sine * time_step));
+    }
+    return motion;
+}
+
+/// A shape's geometry row placed in the world by its body's `pose`.
+std::array<f64, WorldRows::geometry_width> placedGeometry(const std::array<f64, 7> &pose, const f64 *geometry) {
+    const Eigen::Quaterniond body = turnOf(pose.data());
+    const Eigen::Quaterniond turn = body * turnOf(geometry + 6);
+    const Eigen::Vector3d origin =
+        Eigen::Vector3d(pose[4], pose[5], pose[6]) + body * Eigen::Vector3d(geometry[3], geometry[4], geometry[5]);
+    return {geometry[0], geometry[1], geometry[2], origin.x(), origin.y(),
+            origin.z(),  turn.w(),    turn.x(),    turn.y(),   turn.z()};
+}
+
+/// The box (low, high) in a shape's frame holding the world box (`low`, `high`), the shape placed by `geometry`.
+std::pair<Eigen::Vector3d, Eigen::Vector3d> boxInShape(const f64 *geometry, const Eigen::Vector3d &low,
+                                                       const Eigen::Vector3d &high) {
+    const Eigen::Matrix3d rotation = rotationOf(geometry + 6);
+    const Eigen::Vector3d center =
+        rotation.transpose() * ((low + high) / 2.0 - Eigen::Vector3d(geometry[3], geometry[4], geometry[5]));
+    const Eigen::Vector3d half = rotation.transpose().cwiseAbs() * ((high - low) / 2.0);
+    return {center - half, center + half};
+}
+
+/// A body row's inertia about its center of mass in its own axes (bodies.py's inertia row).
+Eigen::Matrix3d localInertia(const f64 *inertia) {
+    Eigen::Matrix3d local;
+    local << inertia[4], inertia[7], inertia[8], inertia[7], inertia[5], inertia[9], inertia[8], inertia[9], inertia[6];
+    return local;
+}
+
+} // namespace
+
 PhysicsSystem::PhysicsSystem(world::World &world, PhysicsOptions options, Option<Duration> fixed_step)
     : System(fixed_step), options_(std::move(options)),
       cursors_(std::make_unique<Cursors>(Cursors{world.cursor<RigidMotion>(), world.cursor<PointMotion>(),
@@ -774,6 +862,10 @@ PhysicsSystem::PhysicsSystem(world::World &world, PhysicsOptions options, Option
                                                  world.cursor<Collider>()})) {
     if (options_.world_files.empty()) {
         options_.world_files = std::filesystem::path(VERNON_COOKED_ASSET_DIR) / "builtin" / "physics" / "world";
+    }
+    if (options_.deformable_files.empty()) {
+        options_.deformable_files =
+            std::filesystem::path(VERNON_COOKED_ASSET_DIR) / "builtin" / "physics" / "deformables";
     }
 }
 
@@ -848,7 +940,8 @@ Result<Unit, std::string> PhysicsSystem::run(Context &world, const world::Clock 
     if (auto packed = packBodies(world, full, changed.bodies, structural); !packed) {
         return packed;
     }
-    if (full || structural || changed.shapes) {
+    const bool repacked = full || structural || changed.shapes;
+    if (repacked) {
         if (auto packed = packShapes(world, structural); !packed) {
             return packed;
         }
@@ -857,8 +950,13 @@ Result<Unit, std::string> PhysicsSystem::run(Context &world, const world::Clock 
         std::fill(rows_.rest.begin(), rows_.rest.end(), 0.0);
         std::fill(rows_.asleep.begin(), rows_.asleep.end(), 0);
     }
+    if (auto found = findDeformables(world, time_step, repacked); !found) {
+        return found;
+    }
+    // The rigid step overwrites the rows, so the colliders' starts are read off them first.
+    const std::vector<std::vector<BodyPose>> starts = deformableStarts(world);
     if (rows_.bodyCount() == 0) {
-        return Ok(unit);
+        return stepDeformables(world, time_step, starts);
     }
     const std::vector<std::pair<world::Entity, u32>> widths = treeWidths();
     const bool fields = std::any_of(rows_.sdf.begin(), rows_.sdf.end(), [](i32 field) { return field >= 0; });
@@ -888,6 +986,10 @@ Result<Unit, std::string> PhysicsSystem::run(Context &world, const world::Clock 
         if (pairs_found_ <= tiers_[tier].pairs && sdf_pairs_found_ <= tiers_[tier].sdf_pairs) {
             break;
         }
+    }
+    // The free bodies' reactions change their rows, which `store` then writes to their components.
+    if (auto coupled = stepDeformables(world, time_step, starts); !coupled) {
+        return coupled;
     }
     auto stored = store(world);
     if (stored) {
@@ -1581,10 +1683,11 @@ Result<Unit, std::string> PhysicsSystem::upload(Loaded &step, usize tier, f64 ti
         step.tables = tables_;
     }
 
-    const std::array<u32, 3> values{static_cast<u32>(n), static_cast<u32>(m),
-                                    std::max((static_cast<u32>(n) + body_lanes - 1) / body_lanes, 1U)};
+    // The System promotes no solids, so the world file's empty solid table stands and one group of tets suffices.
+    const std::array<u32, 4> values{static_cast<u32>(n), static_cast<u32>(m),
+                                    std::max((static_cast<u32>(n) + body_lanes - 1) / body_lanes, 1U), 1U};
     if (!step.values || *step.values != values) {
-        const char *names[] = {"body_rows", "shape_rows", "body_groups"};
+        const char *names[] = {"body_rows", "shape_rows", "body_groups", "tet_groups"};
         for (usize i = 0; i < values.size(); ++i) {
             if (auto set = step.batch->setValue(names[i], values[i]); !set) {
                 return set;
@@ -1624,6 +1727,7 @@ Result<Unit, std::string> PhysicsSystem::uploadTrees(Loaded &step, usize tier) {
     std::vector<f64> v(rows * dofs, 0.0);
     std::vector<f64> force(rows * dofs, 0.0);
     std::vector<f64> command(rows * dofs, 0.0);
+    std::vector<f64> wrench(rows * links * 6, 0.0);
     const auto place = [](const auto &values, auto &column, usize row, usize stride) {
         std::copy(values.begin(), values.end(), column.begin() + static_cast<std::ptrdiff_t>(row * stride));
     };
@@ -1644,6 +1748,7 @@ Result<Unit, std::string> PhysicsSystem::uploadTrees(Loaded &step, usize tier) {
         place(tree.v, v, row, dofs);
         place(tree.force, force, row, dofs);
         place(packed.command, command, row, dofs);
+        place(tree.wrench, wrench, row, links * 6);
         for (u32 link = 0; link < packed.linkCount(); ++link) {
             link_rows[(row * links) + link] = static_cast<i32>(rows_.body_rows.at(packed.entities[link]));
         }
@@ -1662,6 +1767,7 @@ Result<Unit, std::string> PhysicsSystem::uploadTrees(Loaded &step, usize tier) {
         {"tree_state.v", {encode(v, real), dofs * r}},
         {"control.force", {encode(force, real), dofs * r}},
         {"control.command", {encode(command, real), dofs * r}},
+        {"control.wrench", {encode(wrench, real), links * 6 * r}},
         {"link_rows", {bytesOf(link_rows), links * sizeof(i32)}},
     };
     for (const auto &[name, column] : columns) {
@@ -1783,6 +1889,420 @@ Result<Unit, std::string> PhysicsSystem::storeTrees(Context &world) {
         tree.known = true;
         tree.written_q = stored.q;
         tree.written_v = stored.v;
+    }
+    return Ok(unit);
+}
+
+Result<Unit, std::string> PhysicsSystem::findDeformables(Context &world, f64 time_step, bool repacked) {
+    std::vector<std::pair<world::Entity, const Deformable *>> found;
+    world.each<Deformable>(
+        [&](world::Entity entity, const Deformable &deformable) { found.emplace_back(entity, &deformable); });
+    std::sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return before(a.first, b.first); });
+    const std::string suffix = options_.device == PhysicsDevice::Cpu ? "_f64.world.json" : "_f32.world.json";
+    std::vector<std::unique_ptr<Coupled>> kept;
+    for (const auto &[entity, deformable] : found) {
+        const std::string described = "deformable " + world::describe(entity);
+        std::unique_ptr<Coupled> coupled;
+        for (std::unique_ptr<Coupled> &known : deformables_) {
+            if (known != nullptr && known->entity == entity && known->asset == deformable->asset) {
+                coupled = std::move(known);
+                break;
+            }
+        }
+        if (coupled == nullptr) {
+            auto step = DeformableStep::load(options_.deformable_files / (deformable->asset + suffix));
+            if (!step) {
+                return Err(described + ": " + std::move(step).unwrap_err());
+            }
+            coupled = std::make_unique<Coupled>();
+            coupled->entity = entity;
+            coupled->asset = deformable->asset;
+            coupled->step = std::move(step).unwrap();
+            if (const auto placed = world.get<WorldFromLocal>(entity)) {
+                const auto rigid = transformAs<ColliderPose>(placed->get().transform);
+                if (!rigid) {
+                    return Err(described + " is not placed by a rigid transform");
+                }
+                if (auto moved = coupled->step->place(rigid->get()); !moved) {
+                    return Err(described + ": " + std::move(moved).unwrap_err());
+                }
+            }
+            auto positions = coupled->step->positions();
+            if (!positions) {
+                return Err(described + ": " + std::move(positions).unwrap_err());
+            }
+            coupled->low = Eigen::Vector3d::Constant(std::numeric_limits<f64>::max());
+            coupled->high = -coupled->low;
+            for (const Eigen::Vector3d &point : positions.unwrap()) {
+                coupled->low = coupled->low.cwiseMin(point);
+                coupled->high = coupled->high.cwiseMax(point);
+            }
+        }
+        if (auto selected = selectColliders(world, *coupled, time_step, repacked); !selected) {
+            return Err(described + ": " + std::move(selected).unwrap_err());
+        }
+        kept.push_back(std::move(coupled));
+    }
+    deformables_ = std::move(kept);
+    return Ok(unit);
+}
+
+Result<Unit, std::string> PhysicsSystem::selectColliders(Context &world, Coupled &coupled, f64 time_step,
+                                                         bool repacked) {
+    DeformableStep &step = *coupled.step;
+    const ColliderCapacity &capacity = step.capacity();
+    if (repacked) {
+        coupled.meshes.clear();
+    }
+    // A particle meets what lies within the query radius of where a substep starts, and moves at most its speed.
+    const Eigen::Vector3d reach = Eigen::Vector3d::Constant(step.query() + (coupled.speed * time_step));
+    const Eigen::Vector3d low = coupled.low - reach;
+    const Eigen::Vector3d high = coupled.high + reach;
+    const Eigen::Vector3d center = (low + high) / 2.0;
+    const Eigen::Vector3d half = (high - low) / 2.0;
+    struct Candidate {
+        f64 distance{};
+        u32 row{};
+        i32 body{};
+        const Coupled::Mesh *mesh{};
+    };
+    std::vector<Candidate> candidates;
+    coupled.ground = none;
+    f64 ground_gap = std::numeric_limits<f64>::infinity();
+    for (u32 row = 0; row < rows_.shapeCount(); ++row) {
+        const i32 kind = rows_.kind[row];
+        const i32 body = rows_.shape_body[row];
+        if (kind == kind::sdf) {
+            continue;
+        }
+        const BodyPose pose = bodyPose(world, body);
+        const auto placed =
+            placedGeometry(pose, rows_.geometry.data() + (static_cast<usize>(row) * WorldRows::geometry_width));
+        const Eigen::Vector3d origin(placed[3], placed[4], placed[5]);
+        if (kind == kind::plane) {
+            // The deformables have one ground: the plane nearest the lowest point of their box along its normal.
+            const Eigen::Vector3d normal = rotationOf(placed.data() + 6).col(2);
+            const f64 offset = normal.dot(origin);
+            const f64 gap = std::abs(normal.dot(center) - normal.cwiseAbs().dot(half) - offset);
+            if (gap < ground_gap) {
+                ground_gap = gap;
+                coupled.ground = DeformableGround{normal, offset};
+            }
+            continue;
+        }
+        if (capacity.colliders == 0) {
+            continue;
+        }
+        if (kind != kind::mesh) {
+            const std::array<f64, box_width> box = staticBox(kind, placed.data());
+            f64 margin = 0.0;
+            if (body >= 0) {
+                // A moving shape sweeps at most its points' speed over the step.
+                const f64 *v = rows_.v.data() + (static_cast<usize>(body) * WorldRows::v_width);
+                const Eigen::Vector3d spin(v[0], v[1], v[2]);
+                const Eigen::Vector3d linear(v[3], v[4], v[5]);
+                const f64 arm =
+                    (origin - Eigen::Vector3d(pose[4], pose[5], pose[6])).norm() +
+                    (Eigen::Vector3d(box[3], box[4], box[5]) - Eigen::Vector3d(box[0], box[1], box[2])).norm();
+                margin = (linear.norm() + spin.norm() * arm) * time_step;
+            }
+            bool apart = false;
+            for (usize k = 0; k < 3; ++k) {
+                apart = apart || box[k] - margin > high[static_cast<Eigen::Index>(k)] ||
+                        box[3 + k] + margin < low[static_cast<Eigen::Index>(k)];
+            }
+            if (apart) {
+                continue;
+            }
+        }
+        const world::Entity entity = rows_.shapes[row];
+        const auto collider = world.get<Collider>(entity);
+        if (!collider) {
+            return Err("shape row " + std::to_string(row) + " has no collider");
+        }
+        auto cached = coupled.meshes.find(entity);
+        if (kind == kind::mesh) {
+            // A surface's mesh holds its triangles near the deformable, kept while the deformable stays in its region.
+            const auto [near_low, near_high] = boxInShape(placed.data(), low, high);
+            if (cached == coupled.meshes.end() || (near_low.array() < cached->second.low.array()).any() ||
+                (near_high.array() > cached->second.high.array()).any()) {
+                const Eigen::Vector3d grown = half.cwiseMax(reach);
+                const auto [region_low, region_high] = boxInShape(placed.data(), low - grown, high + grown);
+                auto mesh = colliderMesh(collider->get().shape, geometry::AxisAlignedBound3d(region_low, region_high));
+                if (!mesh) {
+                    return Err(std::move(mesh).unwrap_err());
+                }
+                cached = coupled.meshes
+                             .insert_or_assign(entity, Coupled::Mesh{std::move(mesh).unwrap(), region_low, region_high,
+                                                                     ++coupled.versions})
+                             .first;
+            }
+            if (cached->second.mesh.triangles.empty()) {
+                continue;
+            }
+        } else if (cached == coupled.meshes.end()) {
+            auto mesh = colliderMesh(collider->get().shape);
+            if (!mesh) {
+                return Err(std::move(mesh).unwrap_err());
+            }
+            cached = coupled.meshes.emplace(entity, Coupled::Mesh{std::move(mesh).unwrap(), {}, {}, ++coupled.versions})
+                         .first;
+        }
+        candidates.push_back(Candidate{(origin - center).squaredNorm(), row, body, &cached->second});
+    }
+    // The nearest colliders take the capacity; one that does not fit is left out.
+    std::sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b) {
+        return a.distance != b.distance ? a.distance < b.distance : a.row < b.row;
+    });
+    std::vector<Candidate> chosen;
+    std::vector<i32> responding;
+    usize vertices = 0;
+    usize triangles = 0;
+    for (const Candidate &candidate : candidates) {
+        if (chosen.size() == capacity.colliders) {
+            break;
+        }
+        const bool joins = step.reacting() && candidate.body >= 0 &&
+                           std::find(responding.begin(), responding.end(), candidate.body) == responding.end();
+        const ColliderMesh &mesh = candidate.mesh->mesh;
+        if ((joins && responding.size() == capacity.bodies) || vertices + mesh.vertices.size() > capacity.vertices ||
+            triangles + mesh.triangles.size() > capacity.triangles) {
+            continue;
+        }
+        if (joins) {
+            responding.push_back(candidate.body);
+        }
+        vertices += mesh.vertices.size();
+        triangles += mesh.triangles.size();
+        chosen.push_back(candidate);
+    }
+    std::sort(chosen.begin(), chosen.end(), [](const Candidate &a, const Candidate &b) { return a.row < b.row; });
+    std::vector<std::pair<u32, u64>> built;
+    for (const Candidate &candidate : chosen) {
+        built.emplace_back(candidate.row, candidate.mesh->version);
+    }
+    // A new deformable's cooked tables are empty, as an empty selection's are.
+    if (built == coupled.built) {
+        return Ok(unit);
+    }
+    std::vector<const ColliderMesh *> meshes;
+    std::vector<i32> body_rows;
+    coupled.shapes.clear();
+    coupled.bodies.clear();
+    for (u32 c = 0; c < chosen.size(); ++c) {
+        meshes.push_back(&chosen[c].mesh->mesh);
+        coupled.shapes.push_back(chosen[c].row);
+        if (!step.reacting() || chosen[c].body < 0) {
+            continue;
+        }
+        const auto at = std::find(body_rows.begin(), body_rows.end(), chosen[c].body);
+        if (at == body_rows.end()) {
+            body_rows.push_back(chosen[c].body);
+            coupled.bodies.push_back({c});
+        } else {
+            coupled.bodies[static_cast<usize>(at - body_rows.begin())].push_back(c);
+        }
+    }
+    auto tables = colliderTables(meshes, coupled.bodies, capacity);
+    if (!tables) {
+        return Err(std::move(tables).unwrap_err());
+    }
+    if (auto written = step.setColliders(tables.unwrap()); !written) {
+        return written;
+    }
+    coupled.built = std::move(built);
+    return Ok(unit);
+}
+
+PhysicsSystem::BodyPose PhysicsSystem::bodyPose(Context &world, i32 body) const {
+    if (body < 0) {
+        return {1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+    }
+    const usize row = static_cast<usize>(body);
+    BodyPose pose{};
+    std::copy_n(rows_.q.begin() + static_cast<std::ptrdiff_t>(row * WorldRows::q_width), WorldRows::q_width,
+                pose.begin());
+    if (rows_.link[2 * row] < 0) {
+        return pose;
+    }
+    // A link proxy's row holds where its link was a substep ago, so a link's pose comes from its articulation's state.
+    const world::Entity entity = rows_.bodies[row];
+    for (const auto &[root, tree] : trees_) {
+        for (u32 link = 0; link < tree.row.linkCount(); ++link) {
+            if (tree.row.entities[link] != entity) {
+                continue;
+            }
+            const Articulation &articulation = world.get<Articulation>(root)->get();
+            const Eigen::VectorXd q = tree.row.modelState(tree.q, tree.v, articulation.q).first;
+            const kinematics::JointPose placed =
+                tree.base * articulation.model->kinematicGraph().basePoses(q)[tree.row.links[link].bone];
+            const std::array<f64, 4> turn = quaternionOf(placed.linear());
+            std::copy(turn.begin(), turn.end(), pose.begin());
+            pose[4] = placed.translation().x();
+            pose[5] = placed.translation().y();
+            pose[6] = placed.translation().z();
+            return pose;
+        }
+    }
+    return pose;
+}
+
+std::vector<std::vector<PhysicsSystem::BodyPose>> PhysicsSystem::deformableStarts(Context &world) const {
+    std::vector<std::vector<BodyPose>> starts;
+    for (const std::unique_ptr<Coupled> &coupled : deformables_) {
+        std::vector<BodyPose> &poses = starts.emplace_back();
+        for (const u32 shape : coupled->shapes) {
+            poses.push_back(bodyPose(world, rows_.shape_body[shape]));
+        }
+    }
+    return starts;
+}
+
+Result<Unit, std::string> PhysicsSystem::stepDeformables(Context &world, f64 time_step,
+                                                         const std::vector<std::vector<BodyPose>> &starts) {
+    for (auto &[root, tree] : trees_) {
+        tree.wrench.clear();
+    }
+    for (usize d = 0; d < deformables_.size(); ++d) {
+        Coupled &coupled = *deformables_[d];
+        DeformableStep &step = *coupled.step;
+        const std::string described = "deformable " + world::describe(coupled.entity);
+        const auto geometry = [&](u32 collider) {
+            return rows_.geometry.data() + (static_cast<usize>(coupled.shapes[collider]) * WorldRows::geometry_width);
+        };
+        const auto body_of = [&](u32 collider) { return rows_.shape_body[coupled.shapes[collider]]; };
+        std::vector<BodyPose> ends;
+        std::vector<ColliderMotion> motion;
+        for (u32 c = 0; c < coupled.shapes.size(); ++c) {
+            ends.push_back(bodyPose(world, body_of(c)));
+            motion.push_back(motionBetween(starts[d][c], ends[c], geometry(c), time_step));
+        }
+        // Each responding body's row where the step starts (coupling.py `load_bodies`).
+        std::vector<RespondingBody> responding(coupled.bodies.size());
+        for (usize g = 0; g < responding.size(); ++g) {
+            const u32 first = coupled.bodies[g].front();
+            const i32 body = body_of(first);
+            if (body < 0) {
+                continue;
+            }
+            const usize b = static_cast<usize>(body);
+            const f64 *props = rows_.inertia.data() + (b * WorldRows::inertia_width);
+            const Eigen::Vector3d local_center(props[1], props[2], props[3]);
+            const Eigen::Matrix3d from = turnOf(starts[d][first].data()).toRotationMatrix();
+            const Eigen::Matrix3d to = turnOf(ends[first].data()).toRotationMatrix();
+            const BodyPose &start = starts[d][first];
+            const BodyPose &end = ends[first];
+            RespondingBody &row = responding[g];
+            row.center = Eigen::Vector3d(start[4], start[5], start[6]) + from * local_center;
+            const Eigen::Vector3d finish = Eigen::Vector3d(end[4], end[5], end[6]) + to * local_center;
+            row.linear = (finish - row.center) / time_step;
+            const i32 link = rows_.link[2 * b];
+            if (link < 0) {
+                row.inverse_mass = 1.0 / props[0];
+                if (link != particle_link) {
+                    row.inverse_inertia = (from * localInertia(props) * from.transpose()).inverse();
+                }
+            }
+        }
+        if (auto stepped = step.step(time_step, motion, responding, coupled.ground); !stepped) {
+            return Err(described + ": " + std::move(stepped).unwrap_err());
+        }
+        auto positions = step.positions();
+        auto velocities = step.velocities();
+        auto reactions = step.reactions();
+        auto responded = step.respondingBodies();
+        auto finals = step.ends();
+        if (!positions || !velocities || !reactions || !responded || !finals) {
+            return Err(described + ": cannot read its step back");
+        }
+        coupled.low = Eigen::Vector3d::Constant(std::numeric_limits<f64>::max());
+        coupled.high = -coupled.low;
+        coupled.speed = 0.0;
+        for (usize p = 0; p < positions.unwrap().size(); ++p) {
+            coupled.low = coupled.low.cwiseMin(positions.unwrap()[p]);
+            coupled.high = coupled.high.cwiseMax(positions.unwrap()[p]);
+            coupled.speed = std::max(coupled.speed, velocities.unwrap()[p].norm());
+        }
+        for (usize g = 0; g < responding.size(); ++g) {
+            const std::vector<u32> &members = coupled.bodies[g];
+            const i32 body = body_of(members.front());
+            if (body < 0) {
+                continue;
+            }
+            const usize b = static_cast<usize>(body);
+            const f64 *props = rows_.inertia.data() + (b * WorldRows::inertia_width);
+            const Eigen::Vector3d local_center(props[1], props[2], props[3]);
+            const i32 link = rows_.link[2 * b];
+            if (link >= 0) {
+                // A link takes its colliders' impulses about its center of mass where the step ends as its wrench
+                // over the next step, since its joints share them (coupling.py `apply_link_reactions`).
+                const BodyPose &end = ends[members.front()];
+                const Eigen::Vector3d center =
+                    Eigen::Vector3d(end[4], end[5], end[6]) + turnOf(end.data()).toRotationMatrix() * local_center;
+                Eigen::Matrix<f64, 6, 1> total = Eigen::Matrix<f64, 6, 1>::Zero();
+                for (const u32 member : members) {
+                    const Eigen::Matrix<f64, 6, 1> &impulse = reactions.unwrap()[member];
+                    const Eigen::Vector3d force = impulse.tail<3>();
+                    total.head<3>() += impulse.head<3>() + (finals.unwrap()[member].origin - center).cross(force);
+                    total.tail<3>() += force;
+                }
+                total /= time_step;
+                const world::Entity entity = rows_.bodies[b];
+                for (auto &[root, tree] : trees_) {
+                    for (u32 at = 0; at < tree.row.linkCount(); ++at) {
+                        if (tree.row.entities[at] != entity) {
+                            continue;
+                        }
+                        tree.wrench.resize(static_cast<usize>(tree.row.linkCount()) * 6, 0.0);
+                        for (Eigen::Index k = 0; k < 6; ++k) {
+                            tree.wrench[(at * 6) + static_cast<usize>(k)] += total[k];
+                        }
+                    }
+                }
+                continue;
+            }
+            // A free body takes the pose its first collider ended the step at and the change of velocity its row
+            // took up, and wakes while it took any (coupling.py `apply_reactions`).
+            const RespondingBody &row = responded.unwrap()[g];
+            const ColliderMotion &final_frame = finals.unwrap()[members.front()];
+            const f64 *shape = geometry(members.front());
+            f64 *q = rows_.q.data() + (b * WorldRows::q_width);
+            f64 *v = rows_.v.data() + (b * WorldRows::v_width);
+            const Eigen::Quaterniond was = turnOf(q);
+            Eigen::Quaterniond turned = was;
+            if (link != particle_link) {
+                const Eigen::Quaterniond undo(shape[6], -shape[7], -shape[8], -shape[9]);
+                turned = (Eigen::Quaterniond(final_frame.rotation) * undo).normalized();
+                if (turned.coeffs().dot(was.coeffs()) < 0.0) {
+                    turned.coeffs() = -turned.coeffs();
+                }
+            }
+            const Eigen::Matrix3d rotation = turned.toRotationMatrix();
+            const Eigen::Vector3d origin =
+                final_frame.origin - rotation * Eigen::Vector3d(shape[3], shape[4], shape[5]);
+            const Eigen::Vector3d arm = was.toRotationMatrix() * local_center;
+            const Eigen::Vector3d old_spin(v[0], v[1], v[2]);
+            const Eigen::Vector3d spin = old_spin + row.turned;
+            const Eigen::Vector3d linear = Eigen::Vector3d(v[3], v[4], v[5]) + old_spin.cross(arm) + row.pushed -
+                                           spin.cross(rotation * local_center);
+            const f64 placed[] = {turned.w(), turned.x(), turned.y(), turned.z(), origin.x(), origin.y(), origin.z()};
+            std::copy(std::begin(placed), std::end(placed), q);
+            const f64 moved[] = {spin.x(), spin.y(), spin.z(), linear.x(), linear.y(), linear.z()};
+            std::copy(std::begin(moved), std::end(moved), v);
+            if (row.pushed.squaredNorm() > 0.0) {
+                rows_.rest[b] = 0.0;
+                rows_.asleep[b] = 0;
+            }
+        }
+        std::vector<world::Entity> met;
+        for (const u32 shape : coupled.shapes) {
+            met.push_back(rows_.shapes[shape]);
+        }
+        DeformableState state{std::move(positions).unwrap(), std::move(velocities).unwrap(), std::move(met),
+                              std::move(reactions).unwrap(), step.render()};
+        if (auto written = world.set(coupled.entity, std::move(state)); !written) {
+            return written;
+        }
     }
     return Ok(unit);
 }
