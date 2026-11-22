@@ -157,6 +157,27 @@ TetLocation TetMesh::nearest(const Eigen::Vector3d &point) const {
     return TetLocation{best, weights(best, point)};
 }
 
+TetLocation TetMesh::enclosing(const Eigen::Vector3d &point) const {
+    TetLocation best;
+    f64 best_least = -std::numeric_limits<f64>::infinity();
+    const auto consider = [&](u32 tet) {
+        const Eigen::Vector4d w = weights(tet, point);
+        const f64 least = w.minCoeff();
+        if (least > best_least || (least == best_least && tet < best.tet)) {
+            best_least = least;
+            best = TetLocation{tet, w};
+        }
+    };
+    data_->tree.query(AxisAlignedBound3d(point, point), consider);
+    // A tet whose bound misses the point has a negative weight there, so it can only win when no tet holds the point.
+    if (!(best_least >= 0.0)) {
+        for (u32 tet = 0; tet < data_->tets.size(); ++tet) {
+            consider(tet);
+        }
+    }
+    return best;
+}
+
 Result<Unit, std::string> TetMesh::validate() const {
     const Data &d = *data_;
     if (d.neighbors.size() != d.tets.size()) {

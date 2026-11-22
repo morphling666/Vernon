@@ -1,32 +1,33 @@
 """Vertex Block Descent (Chen et al., SIGGRAPH 2024), the block descent solver family (architecture.md 7.2), over
-the particle DoF kind (`particles.py`) and the element kinds of `elements.py`.
+the particle DoF kind (`particles.py`) and the element kinds of `elements.py`, on the pooled deformables of every
+world (`deformable_pool.py`).
 
-A substep predicts, runs a fixed number of iterations, each one Gauss-Seidel sweep over the cooked colors with one
-invocation per vertex of the color, then takes velocities from the positions. A vertex lowers its local
-incremental potential `m / (2 h^2) |x - y|^2` plus its elements' energies and its contacts' (`deformable_contact.py`)
-with one backtracked Newton step on its own 3x3 system, kept within its displacement bound, so every sweep lowers
-the substep's potential and nothing passes through a collider. A color's vertices share no element, so they step
-independently and every sum is a gather over the vertex's cooked element list, with no float atomics.
+A substep predicts, runs a fixed number of iterations, each one Gauss-Seidel sweep over the colors with one
+invocation per vertex of the color in every world, then takes velocities from the positions. A vertex lowers its
+local incremental potential `m / (2 h^2) |x - y|^2` plus its elements' energies and its contacts'
+(`deformable_contact.py`) with one backtracked Newton step on its own 3x3 system, kept within its displacement
+bound, so every sweep lowers the substep's potential and nothing passes through a collider. A color's vertices share
+no element, so they step independently and every sum is a gather over the vertex's element list, with no float
+atomics.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Annotated, Sequence
+from typing import Annotated
 
 import numpy as np
 import vernon_dsl as vd
 
 from .deformable_contact import (
-    ATTACH_COLLIDER,
     ATTACH_FIELDS,
-    ATTACH_VERTEX,
     ATTACHMENT,
     BODY_CENTER,
     BODY_FIELDS,
-    BODY_INVERSE_INERTIA,
     BODY_INVERSE_MASS,
     BODY_LINEAR,
+    BODY_PUSHED,
+    BODY_TURNED,
     BOUND,
     BOUND_CARRIER,
     BOUND_CONTACTS,
@@ -34,52 +35,44 @@ from .deformable_contact import (
     BOUND_SELF,
     BOUND_SHARE,
     BOUND_SHIFT,
+    CONTACT_A,
+    CONTACT_B,
     CONTACT_COLLIDER,
-    CONTACT_FIELDS,
     CONTACT_KIND,
     CONTACT_LANES,
+    CONTACT_VELOCITY,
+    FEATURE_EDGE,
+    FEATURE_FACE,
+    FEATURE_POINT,
     NO_COLLIDERS,
+    POSE_ANGULAR,
+    POSE_LINEAR,
     REACTION_LANES,
     REACTION_LEVELS,
     SPAN_END,
     SPAN_FIELDS,
-    UNBOUNDED,
-    VERTEX_CONTACTS,
-    Attachment,
+    Carriers,
     ColliderCapacity,
-    ColliderMesh,
     ColliderRows,
     VertexContacts,
     advance_colliders,
-    attachment_row,
     bounded_step,
-    clear_reactions,
-    collider_tables,
+    carry_particles,
     detect_contacts,
     detect_surface_contacts,
     displacement,
+    end_frame,
     friction_change,
     friction_terms,
+    ignored,
     normal_force,
     offset_change,
     offset_terms,
-    pose_row,
-    respond_colliders,
     span_colliders,
     start_frame,
-    surface_primitives,
     to_local,
+    to_world,
     write_attachments,
-)
-from .deformable_cook import (
-    HINGES,
-    KINDS,
-    RODS,
-    SPRINGS,
-    TETS,
-    TRIANGLES,
-    CookedDeformables,
-    vertex_adjacency,
 )
 from .elements import (
     HINGE_DAMPING,
@@ -104,22 +97,18 @@ from .elements import (
     triangle_change,
     triangle_terms,
 )
-from .model import FLAT_GROUND, Plane
 from .particles import (
     PARTICLE_LANES,
     PARTICLE_SETTINGS,
     SET_CHEBYSHEV,
-    SET_CONTACT,
     SET_CONTACT_QUERY,
     SET_CONTACT_RADIUS,
     SET_CONTACT_STIFFNESS,
-    SET_DECAY,
     SET_FRICTION,
     SET_FRICTION_SPEED,
-    SET_GRAVITY,
-    SET_PLANE_NORMAL,
-    SET_PLANE_OFFSET,
     SET_STEP,
+    WORLD_CONTACT,
+    WORLD_FIELDS,
     ParticleModel,
     ParticleState,
     fixed,
@@ -127,13 +116,8 @@ from .particles import (
     predict_particles,
 )
 from .self_contact import (
-    EDGE_FIELDS,
-    FACE_FIELDS,
-    CookedSurface,
     SurfaceRows,
     attachment_pull,
-    contact_energies,
-    cook_surface,
     detect_self_surfaces,
     detect_self_vertices,
     refit_surface,
@@ -142,8 +126,22 @@ from .self_contact import (
     vertex_contact_terms,
     vertex_pair_shift,
 )
-from .spatial import REAL
-from .template import GRAVITY
+from .spatial import (
+    BODY_DOFS,
+    REAL,
+    add_frame_hessian,
+    axis_angle_matrix,
+    factor_system,
+    packed,
+    solve_system,
+)
+
+# The solve element kinds, in the order of each vertex's entries (`VertexElements`) and of a deformable's solve rows.
+SPRINGS = "springs"
+TRIANGLES = "triangles"
+HINGES = "hinges"
+TETS = "tets"
+RODS = "rods"
 
 VBD_LANES = 64
 # Lanes per vertex in the solve, a power of two up to `VBD_LANES` (`solve_team`). A lane walks its vertex's
@@ -173,18 +171,78 @@ ROW_KINDS = (*SOLVE_KINDS, SURFACE_FACES, SURFACE_EDGES)
 FACE_COLUMN = ROW_KINDS.index(SURFACE_FACES)
 ELEMENT_CORNERS = 4
 ENTRY_FIELDS = 2 + ELEMENT_CORNERS
-RECORD_FIELDS = max(
+RECORD_FIELDS = 13
+assert RECORD_FIELDS == max(
     SPRING_FIELDS, TRIANGLE_FIELDS, HINGE_FIELDS, TET_FIELDS, ROD_FIELDS
 )
-KIND_OFFSETS = len(ROW_KINDS) + 1
+KIND_OFFSETS = 8
+assert KIND_OFFSETS == len(ROW_KINDS) + 1
+
+# A responding frame's step in the sweeps (`solve_systems`): its turn and shift from where its colliders' motion
+# takes it at the substep's end, the last pass's turn and shift about `STEP_FROM`, its center where the steps take
+# it, the center before the last pass, the room its colliders' points may move, `BOUND_SHARE` of the nearest
+# contact's distance at the substep's start (`warm_systems`), and the farthest corner of its
+# colliders' root boxes from its center.
+STEP_TURN = 0
+STEP_SHIFT = 3
+STEP_LAST_TURN = 6
+STEP_LAST_SHIFT = 9
+STEP_PIVOT = 12
+STEP_FROM = 15
+STEP_ROOM = 18
+STEP_REACH = 19
+STEP_FIELDS = 20
+# A collider slot's share of its frame's terms at its contacts and carried particles: the gradient over (turn,
+# shift) about the frame's pivot, the Gauss-Newton Hessian's packed lower triangle, and the nearest contact's
+# distance at the substep's start.
+TERM_GRADIENT = 0
+TERM_HESSIAN = BODY_DOFS
+TERM_GAP = BODY_DOFS + BODY_DOFS * (BODY_DOFS + 1) // 2
+TERM_FIELDS = TERM_GAP + 1
+
+
+@vd.params
+class BodyRows:
+    """The responding frames' steps (`STEP_*`), and each slot's terms (`TERM_*`) and frame (-1 for none)."""
+
+    steps: vd.TensorView[REAL, (vd.dyn, STEP_FIELDS), vd.read_write]
+    terms: vd.TensorView[REAL, (vd.dyn, TERM_FIELDS), vd.read_write]
+    slots: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+
+
+@vd.params
+class SystemRows:
+    """The responding systems, a free body's or an articulation's, each the unknowns of one block in the sweeps
+    (`solve_systems`). Per system its dofs, its frames (rows of `bodies`) in `offsets` and `members`, its free
+    frame's row's mark (-1 for an articulation or an empty system), its inertia `A` and `L^-1` for `A = L L^T`
+    (packed lower triangles, entry (i, j <= i) at i (i + 1) / 2 + j; a free system's from its frame's row
+    (`deformable_contact.free_systems`), an articulation's its loader's (`coupling.load_articulations`)), its
+    dofs' displacement over the substep from its frames' given motion, the block's Hessian factored in place and
+    its gradient then step, the change of velocity it took over the step's substeps and the displacement that moved
+    it by, and the last substep's displacement it starts the next from (`warm_systems`); per frame the Jacobian
+    from its system's dofs to its spin and the push of its center."""
+
+    dofs: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    members: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    free: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    mass: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    inverse: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    jacobian: vd.TensorView[REAL, (vd.dyn, 6, vd.dyn), vd.read_write]
+    change: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    hessian: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    solution: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    taken: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    moved: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    warm: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
 
 
 @vd.params
 class ElementRows:
     """Every element's vertices (unused corners 0) and record (unused fields 0), each kind's a range of rows."""
 
-    vertices: vd.TensorView[vd.i32, (vd.dyn, ELEMENT_CORNERS), vd.read]
-    records: vd.TensorView[REAL, (vd.dyn, RECORD_FIELDS), vd.read]
+    vertices: vd.TensorView[vd.i32, (vd.dyn, ELEMENT_CORNERS), vd.read_write]
+    records: vd.TensorView[REAL, (vd.dyn, RECORD_FIELDS), vd.read_write]
 
 
 @vd.params
@@ -193,8 +251,17 @@ class VertexElements:
     entries of the `k`-th of `ROW_KINDS` are `entries[offsets[i, k]:offsets[i, k + 1]]`. An entry repeats its row's
     vertices so that the solve reads the corners' positions with the entry rather than after it."""
 
-    offsets: vd.TensorView[vd.i32, (vd.dyn, KIND_OFFSETS), vd.read]
-    entries: vd.TensorView[vd.i32, (vd.dyn, ENTRY_FIELDS), vd.read]
+    offsets: vd.TensorView[vd.i32, (vd.dyn, KIND_OFFSETS), vd.read_write]
+    entries: vd.TensorView[vd.i32, (vd.dyn, ENTRY_FIELDS), vd.read_write]
+
+
+@vd.params
+class ColorRows:
+    """The particles of every world sorted by color (`deformable_pool.sort_buckets`): color `c`'s are
+    `vertices[offsets[c]:offsets[c + 1]]`, ascending. A row no deformable holds has no color and is not listed."""
+
+    vertices: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
 
 
 @vd.func
@@ -531,15 +598,14 @@ def chebyshev_weight(rho, iteration):
 
 
 @vd.func
-def vertex_start(
-    state, model, adjacency, contacts, color_vertices, settings, first, count, k
-):
-    """The `k`-th vertex `i` of the color's `count` from `first`: whether it steps, its position, its position where
-    the substep started, its inertial target, its inertia `m / h^2` and its items (`item_count`)."""
-    live = k < vd.i32(count)
+def vertex_start(state, model, adjacency, contacts, colors, settings, color, k):
+    """The `k`-th vertex `i` of color `color` (`ColorRows`): whether it steps, its position, its position where the
+    substep started, its inertial target, its inertia `m / h^2` and its items (`item_count`)."""
+    first = colors.offsets[color]
+    live = k < colors.offsets[color + 1] - first
     i = 0
     if live:
-        i = color_vertices[vd.i32(first) + k]
+        i = colors.vertices[first + k]
         live = not fixed(model, i)
     h = settings[SET_STEP]
     inertia = h * 0.0
@@ -711,17 +777,16 @@ def solve_color(
     elements: ElementRows,
     adjacency: VertexElements,
     contacts: VertexContacts,
-    color_vertices: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    colors: ColorRows,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    first: vd.u32,
-    count: vd.u32,
+    color: vd.u32,
     shift: vd.i32,
     iteration: vd.i32,
     lid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
 ) -> None:
-    """One VBD step of each vertex of a color, the `count` vertices from `first` in `color_vertices`: a Newton step
-    on the vertex's local potential, cut to the vertex's displacement bound, then halved until the potential does
+    """One VBD step of each vertex of color `color` in every world; the launch covers the particles' capacity and
+    its teams past the color's count stay idle. A vertex takes a Newton step on its local potential, cut to the vertex's displacement bound, then halved until the potential does
     not increase (`LINE_SEARCH_STEPS` tries, else the vertex stays). The blocks are PSD, so with the inertia term
     the system is positive definite unless the vertex has no mass and the step is a descent direction. The bound's
     ball is convex and holds `x`, so every halving stays within it. A try sums its items' energy changes
@@ -748,10 +813,9 @@ def solve_color(
         model,
         adjacency,
         contacts,
-        color_vertices,
+        colors,
         settings,
-        first,
-        count,
+        color,
         k,
     )
     h = settings[SET_STEP]
@@ -861,10 +925,9 @@ def solve_color_alone(
     elements: ElementRows,
     adjacency: VertexElements,
     contacts: VertexContacts,
-    color_vertices: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    colors: ColorRows,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    first: vd.u32,
-    count: vd.u32,
+    color: vd.u32,
     shift: vd.i32,
     iteration: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
@@ -876,10 +939,9 @@ def solve_color_alone(
         model,
         adjacency,
         contacts,
-        color_vertices,
+        colors,
         settings,
-        first,
-        count,
+        color,
         vd.i32(gid[0]),
     )
     h = settings[SET_STEP]
@@ -964,27 +1026,32 @@ def damp_targets(
 def bound_vertices(
     x: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write],
     previous: vd.TensorView[REAL, (vd.dyn, 3), vd.read],
+    model: ParticleModel,
     adjacency: VertexElements,
     bounds: vd.TensorView[REAL, (vd.dyn, BOUND_FIELDS), vd.read_write],
-    spans: vd.TensorView[REAL, (vd.dyn, SPAN_FIELDS), vd.read],
-    roots: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
-    tree_bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
+    colliders: ColliderRows,
+    ignores: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    worlds: vd.TensorView[REAL, (vd.dyn, WORLD_FIELDS), vd.read],
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
     count: vd.u32,
-    collider_count: vd.u32,
+    per_world: vd.u32,
+    world_colliders: vd.u32,
+    world_blocks: vd.u32,
     shift: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Each vertex's displacement bound and its center, then its initial guess pulled back within it. The vertex's
-    carrier is the collider nearest the vertex or its surface faces and edges, at the least distance `d` the
-    detection wrote; the bound is centered where the carrier's motion takes the vertex's start, so a pushed vertex
-    keeps up. Every other collider whose root box lies within the query radius, and the ground when it collides,
-    moves relative to the carrier by up to `m` at the vertex, so the radius is `BOUND_SHARE d - m`: relative to each,
-    a vertex then moves at most `BOUND_SHARE d`, and its faces' and edges' points, which move by blends of their
-    vertices' motion, as much. The least self distance (`self_contact.py`) takes `d`'s place when it is less, with
-    the carrier's own motion in `m`, since the other side's vertices may have another carrier or none; they are
-    bounded alike, and with `BOUND_SHARE` below 1/2 the two sides do not close the gap. It writes only vertex rows,
-    so the face and edge rows it reads stay the detection's."""
+    """Each vertex's displacement bound and its center, then a free vertex's initial guess pulled back within it.
+    The vertex's carrier is the collider nearest the vertex or its surface faces and edges, at the least distance
+    `d` the detection wrote; the bound is centered where the carrier's motion takes the vertex's start, so a pushed
+    vertex keeps up. Every other collider of its world its deformable does not ignore whose root box lies within the
+    query radius, and its world's
+    ground when it collides, moves relative to the carrier by up to `m` at the vertex, so the radius is
+    `BOUND_SHARE d - m`: relative to each, a vertex then moves at most `BOUND_SHARE d`, and its faces' and edges'
+    points, which move by blends of their vertices' motion, as much. The least self distance (`self_contact.py`)
+    takes `d`'s place when it is less, with the carrier's own motion in `m`, since the other side's vertices may
+    have another carrier or none; they are bounded alike, and with `BOUND_SHARE` below 1/2 the two sides do not
+    close the gap. It writes only vertex rows, so the face and edge rows it reads stay the detection's. A fixed
+    vertex keeps the position its holder gives it."""
     i = gid[0]
     if i < count:
         nearest = bounds[i, BOUND]
@@ -1004,21 +1071,28 @@ def bound_vertices(
         query = settings[SET_CONTACT_QUERY]
         carried = p * 0.0
         if k >= 0:
-            carried = displacement(spans[k], p)
+            carried = displacement(colliders.spans[k], p)
+        w = i // per_world
         relative = query * 0.0
-        if settings[SET_CONTACT] > 0.0:
+        if worlds[w, WORLD_CONTACT] > 0.0:
             relative = vd.sqrt(vd.dot(carried, carried))
-        for c in range(vd.i32(collider_count)):
-            root = roots[c]
-            if c != k and root[0] < root[1]:
-                r0, r1, r2, origin = start_frame(spans[c])
+        first = vd.i32(w * world_colliders)
+        block = model.block[i]
+        for c in range(first, first + vd.i32(world_colliders)):
+            root = colliders.roots[c]
+            if (
+                c != k
+                and root[0] < root[1]
+                and not ignored(ignores, c, block, w, world_blocks)
+            ):
+                r0, r1, r2, origin = start_frame(colliders.spans[c])
                 local = to_local(r0, r1, r2, origin, p)
-                box = tree_bounds[root[0]]
+                box = colliders.bounds[root[0]]
                 low = vd.Vector([box[0], box[1], box[2]])
                 high = vd.Vector([box[3], box[4], box[5]])
                 outside = local - vd.clamp(local, low, high)
                 if vd.dot(outside, outside) <= query * query:
-                    apart = carried - displacement(spans[c], p)
+                    apart = carried - displacement(colliders.spans[c], p)
                     relative = vd.max(relative, vd.sqrt(vd.dot(apart, apart)))
         bound = vd.max(BOUND_SHARE * nearest - relative, 0.0)
         if closest < nearest:
@@ -1027,11 +1101,12 @@ def bound_vertices(
         bounds[i, BOUND] = bound
         for a in vd.static(range(3)):
             bounds[i, BOUND_SHIFT + a] = carried[a]
-        center = p + carried
-        moved = x[i] - center
-        length = vd.sqrt(vd.dot(moved, moved))
-        if length > bound:
-            x[i] = center + (bound / vd.max(length, 1.0e-30)) * moved
+        if not fixed(model, i):
+            center = p + carried
+            moved = x[i] - center
+            length = vd.sqrt(vd.dot(moved, moved))
+            if length > bound:
+                x[i] = center + (bound / vd.max(length, 1.0e-30)) * moved
 
 
 @vd.kernel(workgroup_size=(VBD_LANES, 1, 1))
@@ -1243,22 +1318,27 @@ def delivery_partials(
 @vd.kernel(workgroup_size=(REACTION_LANES, 1, 1))
 def delivery_factor(
     partials: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
-    factor: vd.TensorView[REAL, (1,), vd.read_write],
-    count: vd.u32,
+    factor: vd.TensorView[REAL, (vd.dyn,), vd.read_write],
+    per_world: vd.u32,
+    group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
         vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
     ],
 ) -> None:
-    """The share of the contact forces `R` that the substep delivered as momentum `D`, `D.R / |R|^2` in [0, 1]. The
-    sweeps stop before an impact's impulse spreads through a sheet, and the momentum it does not reach is lost from
-    the deformables, so the contact forces overstate their impulse, at a cloth's impact by a factor of 2; a collider
-    handed them gains energy. Both sums take every vertex, so the factor is one for all colliders; at rest it is 1."""
+    """Each world's share of the contact forces `R` that the substep delivered as momentum `D`, `D.R / |R|^2` in
+    [0, 1], over the world's `per_world` workgroup sums (`delivery_partials`). The sweeps stop before an impact's
+    impulse spreads through a sheet, and the momentum it does not reach is lost from the deformables, so the contact
+    forces overstate their impulse, at a cloth's impact by a factor of 2; a collider handed them gains energy. Both
+    sums take every vertex of the world, so the factor is one for all its colliders; at rest it is 1. A workgroup
+    per world."""
+    w = group[0]
     lane = local[0]
     partial = vd.workgroup_storage(REAL, shape=(REACTION_LANES, 6))
     total = partials[0] * 0.0
+    first = vd.i32(w * per_world)
     k = vd.i32(lane)
-    while k < vd.i32(count):
-        total = total + partials[k]
+    while k < vd.i32(per_world):
+        total = total + partials[first + k]
         k += REACTION_LANES
     partial[lane] = total
     vd.workgroup_barrier()
@@ -1275,7 +1355,19 @@ def delivery_factor(
         share = magnitude * 0.0 + 1.0
         if magnitude > 0.0:
             share = vd.clamp(vd.dot(delivered, contact) / magnitude, 0.0, 1.0)
-        vd.scatter(factor, (0,), share)
+        vd.scatter(factor, (w,), share)
+
+
+@vd.func
+def slot_origin(colliders, c):
+    """Collider slot `c`'s origin where the substep ends."""
+    return vd.Vector(
+        [
+            colliders.spans[c, SPAN_END + 9],
+            colliders.spans[c, SPAN_END + 10],
+            colliders.spans[c, SPAN_END + 11],
+        ]
+    )
 
 
 @vd.kernel(workgroup_size=(REACTION_LANES, 1, 1))
@@ -1284,44 +1376,54 @@ def collider_reactions(
     starts: vd.TensorView[REAL, (vd.dyn, 3), vd.read],
     corners: vd.TensorView[vd.i32, (vd.dyn, 4), vd.read],
     contacts: VertexContacts,
-    spans: vd.TensorView[REAL, (vd.dyn, SPAN_FIELDS), vd.read],
+    colliders: ColliderRows,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    factor: vd.TensorView[REAL, (1,), vd.read],
+    factor: vd.TensorView[REAL, (vd.dyn,), vd.read],
     impulses: vd.TensorView[REAL, (vd.dyn, 6), vd.write],
     reactions: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
     first_row: vd.u32,
     faces: vd.u32,
     particles: vd.u32,
-    rows: vd.u32,
+    per_world: vd.u32,
+    world_faces: vd.u32,
+    world_edges: vd.u32,
+    world_colliders: vd.u32,
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
         vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
     ],
 ) -> None:
-    """Each collider's impulse over the substep from the deformables' contacts with it, at `x` with friction from
-    the substep's `starts`, scaled by the delivered share (`delivery_factor`): the torque about its origin where the
-    substep ends, then the force, in `impulses` and added to `reactions`. A workgroup per collider; each lane sums
-    its rows in a fixed order and the lanes' sums reduce in a fixed tree, so the sum does not depend on
-    scheduling."""
+    """Each collider slot's impulse over the substep from its world's deformable contacts with it, at `x` with
+    friction from the substep's `starts`, scaled by its world's delivered share (`delivery_factor`): the torque
+    about its origin where the substep ends, then the force, in `impulses` and added to `reactions`. The `faces`
+    then the edges are the corner rows from `first_row`, `world_faces` and `world_edges` per world, and their contact
+    rows follow the `particles` vertices', `per_world` per world. A workgroup per slot, an empty slot's impulse
+    zero; each lane sums its rows in a fixed order and the lanes' sums reduce in a fixed tree, so the sum does not
+    depend on scheduling."""
     c = group[0]
     lane = local[0]
     partial = vd.workgroup_storage(REAL, shape=(REACTION_LANES, 6))
     h = settings[SET_STEP]
+    w = c // world_colliders
     source = REAL(c)
-    origin = vd.Vector(
-        [
-            spans[c, SPAN_END + 9],
-            spans[c, SPAN_END + 10],
-            spans[c, SPAN_END + 11],
-        ]
-    )
+    origin = slot_origin(colliders, c)
     torque = origin * 0.0
     force = origin * 0.0
     still = origin * 0.0
-    r = vd.i32(lane)
-    while r < vd.i32(rows):
+    rows = vd.i32(per_world + world_faces + world_edges)
+    if colliders.roots[c, 0] >= colliders.roots[c, 1]:
+        rows = 0
+    edge_base = vd.i32(faces + w * world_edges)
+    j = vd.i32(lane)
+    while j < rows:
+        r = vd.i32(w * per_world) + j
+        s = vd.i32(w * world_faces) + j - vd.i32(per_world)
+        if j >= vd.i32(per_world + world_faces):
+            s = edge_base + j - vd.i32(per_world + world_faces)
+        if j >= vd.i32(per_world):
+            r = vd.i32(particles) + s
         count = vd.i32(contacts.bounds[r, BOUND_CONTACTS])
-        if r < vd.i32(particles):
+        if j < vd.i32(per_world):
             p = x[r]
             for k in range(count):
                 record = contacts.records[r, k]
@@ -1345,22 +1447,24 @@ def collider_reactions(
                         push = -(f + slip_force)
                         force = force + push
                         torque = torque + vd.cross(p - d * n - origin, push)
-        else:
-            s = r - vd.i32(particles)
+        elif count > 0:
             row = vd.i32(first_row) + s
-            x0 = x[corners[row, 0]]
-            x1 = x[corners[row, 1]]
-            x2 = x[corners[row, 2]]
-            m0 = x0 - starts[corners[row, 0]]
-            m1 = x1 - starts[corners[row, 1]]
-            m2 = x2 - starts[corners[row, 2]]
+            i0 = corners[row, 0]
+            i1 = corners[row, 1]
+            i2 = corners[row, 2]
+            x0 = x[i0]
+            x1 = x[i1]
+            x2 = x[i2]
+            m0 = x0 - starts[i0]
+            m1 = x1 - starts[i1]
+            m2 = x2 - starts[i2]
             for k in range(count):
                 record = contacts.records[r, k]
                 if (
                     record[CONTACT_COLLIDER] > source - 0.5
                     and record[CONTACT_COLLIDER] < source + 0.5
                 ):
-                    d, n, w, _delta, moved = surface_pair_shift(
+                    d, n, wt, _delta, moved = surface_pair_shift(
                         record,
                         x,
                         starts,
@@ -1381,9 +1485,9 @@ def collider_reactions(
                     )
                     push = -(f + slip_force)
                     force = force + push
-                    point = w[0] * x0 + w[1] * x1 + w[2] * x2 - d * n
+                    point = wt[0] * x0 + wt[1] * x1 + wt[2] * x2 - d * n
                     torque = torque + vd.cross(point - origin, push)
-        r += REACTION_LANES
+        j += REACTION_LANES
     partial[lane] = vd.Vector([torque, force])
     vd.workgroup_barrier()
     for level in vd.static(range(REACTION_LEVELS)):
@@ -1392,10 +1496,768 @@ def collider_reactions(
             partial[lane] = partial[lane] + partial[lane + width]
         vd.workgroup_barrier()
     if lane == 0:
-        total = h * factor[0] * partial[0]
+        total = h * factor[w] * partial[0]
         for k in vd.static(range(6)):
             impulses[c, k] = total[k]
             reactions[c, k] = reactions[c, k] + total[k]
+
+
+@vd.kernel(workgroup_size=(REACTION_LANES, 1, 1))
+def carried_reactions(
+    state: ParticleState,
+    elements: ElementRows,
+    adjacency: VertexElements,
+    contacts: VertexContacts,
+    carriers: Carriers,
+    colliders: ColliderRows,
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    impulses: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
+    reactions: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
+    per_world: vd.u32,
+    world_colliders: vd.u32,
+    shift: vd.i32,
+    group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
+    local: Annotated[
+        vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
+    ],
+) -> None:
+    """Adds to each collider slot's impulse and reactions (after `collider_reactions`) the element and contact
+    forces on the particles it carries (`carry_particles`) where the substep ends, which it holds in place of their
+    inertia. They are what the carrier exerts, not momentum the sweeps may fail to deliver, so the delivered share
+    does not scale them. A workgroup per slot, summed as `collider_reactions` sums."""
+    c = group[0]
+    lane = local[0]
+    partial = vd.workgroup_storage(REAL, shape=(REACTION_LANES, 6))
+    h = settings[SET_STEP]
+    w = c // world_colliders
+    origin = slot_origin(colliders, c)
+    torque = origin * 0.0
+    force = origin * 0.0
+    rows = vd.i32(per_world)
+    if colliders.roots[c, 0] >= colliders.roots[c, 1]:
+        rows = 0
+    j = vd.i32(lane)
+    while j < rows:
+        i = vd.i32(w * per_world) + j
+        if carriers.collider[i] == vd.i32(c):
+            x = state.x[i]
+            for item in range(item_count(adjacency, contacts, i)):
+                f, _block = vertex_item(
+                    state.x,
+                    state.previous,
+                    elements,
+                    adjacency,
+                    contacts,
+                    settings,
+                    i,
+                    x,
+                    state.previous[i],
+                    h,
+                    shift,
+                    item,
+                )
+                force = force + f
+                torque = torque + vd.cross(x - origin, f)
+        j += REACTION_LANES
+    partial[lane] = vd.Vector([torque, force])
+    vd.workgroup_barrier()
+    for level in vd.static(range(REACTION_LEVELS)):
+        width = vd.u32((REACTION_LANES // 2) >> level)
+        if lane < width:
+            partial[lane] = partial[lane] + partial[lane + width]
+        vd.workgroup_barrier()
+    if lane == 0:
+        total = h * partial[0]
+        for k in vd.static(range(6)):
+            impulses[c, k] = impulses[c, k] + total[k]
+            reactions[c, k] = reactions[c, k] + total[k]
+
+
+@vd.func
+def row_point(row, start):
+    return vd.Vector([row[start], row[start + 1], row[start + 2]])
+
+
+@vd.func
+def body_point_terms(values, gradient, hessian, r):
+    """`values` (`TERM_*` without the gap) plus a point's terms at `r` from the body's pivot: `gradient` and
+    `hessian` the energy's over the point, which moves with the body as `[-[r]x, I]` its (turn, shift)."""
+    arm = vd.cross(r, gradient)
+    result = values
+    for k in vd.static(range(3)):
+        result = result.at[TERM_GRADIENT + k].add(arm[k])
+        result = result.at[TERM_GRADIENT + 3 + k].add(gradient[k])
+    return add_frame_hessian(result, TERM_HESSIAN, hessian, r)
+
+
+@vd.func
+def last_body_pass(steps, b):
+    """Frame `b`'s last pass (`solve_systems`): its rotation, the point it turned about and its shift."""
+    turn = row_point(steps[b], STEP_LAST_TURN)
+    angle = vd.sqrt(vd.dot(turn, turn))
+    rotation = scaled_identity(angle * 0.0 + 1.0)
+    if angle > 0.0:
+        rotation = axis_angle_matrix(turn / angle, angle)
+    return (
+        rotation,
+        row_point(steps[b], STEP_FROM),
+        row_point(steps[b], STEP_LAST_SHIFT),
+    )
+
+
+@vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
+def begin_body_steps(
+    bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
+    offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    body: BodyRows,
+    system: SystemRows,
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    count: vd.u32,
+    slots: vd.u32,
+    world_bodies: vd.u32,
+    world_colliders: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Each frame's step at zero, its pivot its center where its colliders' motion takes it at the substep's end,
+    each system's displacement at zero and the last kept to start from (systems are no more than frames), and each
+    slot's frame, -1 for none or a frame that holds to its motion (inverse mass 0)."""
+    g = gid[0]
+    if g < count:
+        for e in range(system.dofs[g]):
+            system.warm[g, e] = system.change[g, e]
+            system.change[g, e] = REAL(0.0)
+        h = settings[SET_STEP]
+        row = bodies[g]
+        center = row_point(row, BODY_CENTER) + h * (
+            row_point(row, BODY_LINEAR) + row_point(row, BODY_PUSHED)
+        )
+        for k in vd.static(range(STEP_FIELDS)):
+            body.steps[g, k] = REAL(0.0)
+        for k in vd.static(range(3)):
+            body.steps[g, STEP_PIVOT + k] = center[k]
+            body.steps[g, STEP_FROM + k] = center[k]
+    if g < slots:
+        w = g // world_colliders
+        found = vd.i32(-1)
+        first = vd.i32(w * world_bodies)
+        for b in range(first, first + vd.i32(world_bodies)):
+            if bodies[b, BODY_INVERSE_MASS] > 0.0:
+                for m in range(offsets[b], offsets[b + 1]):
+                    if members[m] == vd.i32(g):
+                        found = b
+        body.slots[g] = found
+
+
+@vd.kernel(workgroup_size=(REACTION_LANES, 1, 1))
+def body_contact_terms(
+    x: vd.TensorView[REAL, (vd.dyn, 3), vd.read],
+    starts: vd.TensorView[REAL, (vd.dyn, 3), vd.read],
+    corners: vd.TensorView[vd.i32, (vd.dyn, 4), vd.read],
+    contacts: VertexContacts,
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    body: BodyRows,
+    first_row: vd.u32,
+    faces: vd.u32,
+    particles: vd.u32,
+    per_world: vd.u32,
+    world_faces: vd.u32,
+    world_edges: vd.u32,
+    world_colliders: vd.u32,
+    group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
+    local: Annotated[
+        vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
+    ],
+) -> None:
+    """Each moving slot's terms (`TERM_*`) from its world's contacts and attachments with it at `x`, friction
+    lagged at `x` as the vertices' are, over the rows `collider_reactions` takes, and the nearest contact's
+    distance at the substep's start. A record's energy depends on the vertex's offset from the collider's point,
+    so its gradient over that point is the force on the vertex. A workgroup per slot, summed in a fixed tree."""
+    c = group[0]
+    lane = local[0]
+    partial = vd.workgroup_storage(REAL, shape=(REACTION_LANES, TERM_GAP))
+    nearest = vd.workgroup_storage(REAL, shape=(REACTION_LANES, 1))
+    w = c // world_colliders
+    source = REAL(c)
+    b = body.slots[c]
+    pivot = row_point(body.steps[vd.max(b, 0)], STEP_PIVOT)
+    still = pivot * 0.0
+    values = vd.tensor.zeros(REAL, (TERM_GAP,))
+    gap = settings[SET_CONTACT_QUERY]
+    rows = vd.i32(per_world + world_faces + world_edges)
+    if b < 0:
+        rows = 0
+    edge_base = vd.i32(faces + w * world_edges)
+    j = vd.i32(lane)
+    while j < rows:
+        r = vd.i32(w * per_world) + j
+        s = vd.i32(w * world_faces) + j - vd.i32(per_world)
+        if j >= vd.i32(per_world + world_faces):
+            s = edge_base + j - vd.i32(per_world + world_faces)
+        if j >= vd.i32(per_world):
+            r = vd.i32(particles) + s
+        count = vd.i32(contacts.bounds[r, BOUND_CONTACTS])
+        if j < vd.i32(per_world):
+            p = x[r]
+            p0 = starts[r]
+            for k in range(count):
+                record = contacts.records[r, k]
+                if (
+                    record[CONTACT_COLLIDER] > source - 0.5
+                    and record[CONTACT_COLLIDER] < source + 0.5
+                ):
+                    if record[CONTACT_KIND] > ATTACHMENT - 0.5:
+                        stiffness, offset = attachment_pull(record, p)
+                        values = body_point_terms(
+                            values,
+                            -stiffness * offset,
+                            scaled_identity(stiffness),
+                            p - offset - pivot,
+                        )
+                    else:
+                        d, n, _delta, moved = vertex_pair_shift(
+                            record, x, starts, settings, p, still, p0
+                        )
+                        _term, f, block = offset_terms(d, n, 1.0, settings)
+                        _slip, slip_force, slip_block = friction_terms(
+                            normal_force(d, settings), n, moved, 1.0, settings
+                        )
+                        values = body_point_terms(
+                            values,
+                            f + slip_force,
+                            block + slip_block,
+                            p - d * n - pivot,
+                        )
+                        d0, _n0, _delta0, _moved0 = vertex_pair_shift(
+                            record, starts, starts, settings, p0, still, p0
+                        )
+                        gap = vd.min(gap, d0)
+        elif count > 0:
+            row = vd.i32(first_row) + s
+            i0 = corners[row, 0]
+            i1 = corners[row, 1]
+            i2 = corners[row, 2]
+            x0 = x[i0]
+            x1 = x[i1]
+            x2 = x[i2]
+            face = s < vd.i32(faces)
+            for k in range(count):
+                record = contacts.records[r, k]
+                if (
+                    record[CONTACT_COLLIDER] > source - 0.5
+                    and record[CONTACT_COLLIDER] < source + 0.5
+                ):
+                    d, n, wt, _delta, moved = surface_pair_shift(
+                        record,
+                        x,
+                        starts,
+                        settings,
+                        x0,
+                        x1,
+                        x2,
+                        x0 - starts[i0],
+                        x1 - starts[i1],
+                        x2 - starts[i2],
+                        face,
+                        0,
+                        still,
+                    )
+                    _term, f, block = offset_terms(d, n, 1.0, settings)
+                    _slip, slip_force, slip_block = friction_terms(
+                        normal_force(d, settings), n, moved, 1.0, settings
+                    )
+                    point = wt[0] * x0 + wt[1] * x1 + wt[2] * x2 - d * n
+                    values = body_point_terms(
+                        values,
+                        f + slip_force,
+                        block + slip_block,
+                        point - pivot,
+                    )
+                    d0, _n0, _w0, _delta0, _moved0 = surface_pair_shift(
+                        record,
+                        starts,
+                        starts,
+                        settings,
+                        starts[i0],
+                        starts[i1],
+                        starts[i2],
+                        still,
+                        still,
+                        still,
+                        face,
+                        0,
+                        still,
+                    )
+                    gap = vd.min(gap, d0)
+        j += REACTION_LANES
+    partial[lane] = values
+    nearest[lane, 0] = gap
+    vd.workgroup_barrier()
+    for level in vd.static(range(REACTION_LEVELS)):
+        width = vd.u32((REACTION_LANES // 2) >> level)
+        if lane < width:
+            partial[lane] = partial[lane] + partial[lane + width]
+            nearest[lane, 0] = vd.min(
+                nearest[lane, 0], nearest[lane + width, 0]
+            )
+        vd.workgroup_barrier()
+    if lane == 0:
+        total = partial[0]
+        for k in vd.static(range(TERM_GAP)):
+            body.terms[c, k] = total[k]
+        body.terms[c, TERM_GAP] = nearest[0, 0]
+
+
+@vd.kernel(workgroup_size=(REACTION_LANES, 1, 1))
+def body_carried_terms(
+    state: ParticleState,
+    elements: ElementRows,
+    adjacency: VertexElements,
+    contacts: VertexContacts,
+    carriers: Carriers,
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    body: BodyRows,
+    per_world: vd.u32,
+    world_colliders: vd.u32,
+    shift: vd.i32,
+    group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
+    local: Annotated[
+        vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
+    ],
+) -> None:
+    """Adds to each moving slot's terms (after `body_contact_terms`) those of the particles it carries, which move
+    with it: their items' gradients and blocks at `x`. A workgroup per slot, summed in a fixed tree."""
+    c = group[0]
+    lane = local[0]
+    partial = vd.workgroup_storage(REAL, shape=(REACTION_LANES, TERM_GAP))
+    h = settings[SET_STEP]
+    w = c // world_colliders
+    b = body.slots[c]
+    pivot = row_point(body.steps[vd.max(b, 0)], STEP_PIVOT)
+    values = vd.tensor.zeros(REAL, (TERM_GAP,))
+    rows = vd.i32(per_world)
+    if b < 0:
+        rows = 0
+    j = vd.i32(lane)
+    while j < rows:
+        i = vd.i32(w * per_world) + j
+        if carriers.collider[i] == vd.i32(c):
+            p = state.x[i]
+            force = p * 0.0
+            hessian = scaled_identity(p[0] * 0.0)
+            for item in range(item_count(adjacency, contacts, i)):
+                f, block = vertex_item(
+                    state.x,
+                    state.previous,
+                    elements,
+                    adjacency,
+                    contacts,
+                    settings,
+                    i,
+                    p,
+                    state.previous[i],
+                    h,
+                    shift,
+                    item,
+                )
+                force = force + f
+                hessian = hessian + block
+            values = body_point_terms(values, -force, hessian, p - pivot)
+        j += REACTION_LANES
+    partial[lane] = values
+    vd.workgroup_barrier()
+    for level in vd.static(range(REACTION_LEVELS)):
+        width = vd.u32((REACTION_LANES // 2) >> level)
+        if lane < width:
+            partial[lane] = partial[lane] + partial[lane + width]
+        vd.workgroup_barrier()
+    if lane == 0:
+        total = partial[0]
+        for k in vd.static(range(TERM_GAP)):
+            body.terms[c, k] = body.terms[c, k] + total[k]
+
+
+@vd.func
+def frame_terms(body, colliders, offsets, members, f, pivot, query):
+    """Frame `f`'s slots' terms summed (`TERM_*` without the gap), its nearest contact's distance at the substep's
+    start (`query` for none), and the farthest corner of its slots' root boxes from `pivot`."""
+    values = vd.tensor.zeros(REAL, (TERM_GAP,))
+    gap = query
+    reach = query * 0.0
+    for m in range(offsets[f], offsets[f + 1]):
+        c = members[m]
+        for k in vd.static(range(TERM_GAP)):
+            values = values.at[k].add(body.terms[c, k])
+        gap = vd.min(gap, body.terms[c, TERM_GAP])
+        e0, e1, e2, origin = end_frame(colliders.spans[c])
+        root = colliders.roots[c, 0]
+        if root < colliders.roots[c, 1]:
+            box = colliders.bounds[root]
+            for corner in vd.static(range(8)):
+                point = vd.Vector(
+                    [
+                        box[3 * (corner & 1)],
+                        box[1 + 3 * ((corner >> 1) & 1)],
+                        box[2 + 3 * ((corner >> 2) & 1)],
+                    ]
+                )
+                arm = to_world(e0, e1, e2, point) + origin - pivot
+                reach = vd.max(reach, vd.sqrt(vd.dot(arm, arm)))
+    return values, gap, reach
+
+
+@vd.func
+def frame_motion(system, f, values, y, n, scale):
+    """Frame `f`'s spin and push of its center from system `y`'s `n` dof values `scale * values[y]`, by its
+    Jacobian."""
+    spin = vd.Vector([scale * 0.0, scale * 0.0, scale * 0.0])
+    push = spin
+    for e in range(n):
+        value = scale * values[y, e]
+        spin = spin + value * vd.Vector(
+            [
+                system.jacobian[f, 0, e],
+                system.jacobian[f, 1, e],
+                system.jacobian[f, 2, e],
+            ]
+        )
+        push = push + value * vd.Vector(
+            [
+                system.jacobian[f, 3, e],
+                system.jacobian[f, 4, e],
+                system.jacobian[f, 5, e],
+            ]
+        )
+    return spin, push
+
+
+@vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
+def solve_systems(
+    offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    colliders: ColliderRows,
+    body: BodyRows,
+    system: SystemRows,
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Each responding system's block step, a free body's or an articulation's: one Newton step on its dofs'
+    displacement `u` over the substep from where its colliders' motion takes it, on `A u / h^2` and `A / h^2` plus
+    each frame's slots' gradient `J^T g` and Gauss-Newton Hessian `J^T H J`, `A` the system's inertia (with an
+    articulation's drives and damping as the rigid step built it) and `J` a frame's Jacobian to its spin and push.
+    A rigid body is AVBD's block (Giles et al. 2025), an articulation the same block in its joints' coordinates,
+    so its joints hold exactly. Each frame's colliders' points move at most the frame's room over the substep, the
+    spin's share at the farthest point of their trees' root boxes; the contacts' vertices move at most
+    `BOUND_SHARE` of the same distances, so the two together cannot close a gap. The step moves each frame's
+    colliders where the substep ends."""
+    y = gid[0]
+    if y < count:
+        n = system.dofs[y]
+        first = system.offsets[y]
+        last = system.offsets[y + 1]
+        if n > 0 and first < last:
+            h = settings[SET_STEP]
+            scale = 1.0 / (h * h)
+            query = settings[SET_CONTACT_QUERY]
+            for i in range(n):
+                inertia = scale * 0.0
+                for j in range(n):
+                    inertia = (
+                        inertia
+                        + system.mass[y, packed(i, j)] * system.change[y, j]
+                    )
+                vd.scatter(system.solution, (y, i), scale * inertia)
+                for j in range(i + 1):
+                    entry = i * (i + 1) // 2 + j
+                    vd.scatter(
+                        system.hessian,
+                        (y, entry),
+                        scale * system.mass[y, entry],
+                    )
+            for m in range(first, last):
+                f = system.members[m]
+                pivot = row_point(body.steps[f], STEP_PIVOT)
+                values, gap, reach = frame_terms(
+                    body, colliders, offsets, members, f, pivot, query
+                )
+                vd.scatter(body.steps, (f, STEP_REACH), reach)
+                for i in range(n):
+                    pushed = scale * 0.0
+                    for a in vd.static(range(BODY_DOFS)):
+                        pushed = (
+                            pushed
+                            + system.jacobian[f, a, i]
+                            * values[TERM_GRADIENT + a]
+                        )
+                    vd.scatter(
+                        system.solution, (y, i), system.solution[y, i] + pushed
+                    )
+                    for j in range(i + 1):
+                        value = scale * 0.0
+                        for a in vd.static(range(BODY_DOFS)):
+                            column = scale * 0.0
+                            for b in vd.static(range(BODY_DOFS)):
+                                entry = (
+                                    TERM_HESSIAN
+                                    + max(a, b) * (max(a, b) + 1) // 2
+                                    + min(a, b)
+                                )
+                                column = (
+                                    column
+                                    + values[entry] * system.jacobian[f, b, j]
+                                )
+                            value = value + system.jacobian[f, a, i] * column
+                        entry = i * (i + 1) // 2 + j
+                        vd.scatter(
+                            system.hessian,
+                            (y, entry),
+                            system.hessian[y, entry] + value,
+                        )
+            factor_system(system.hessian, y, n)
+            solve_system(system.hessian, y, n, system.solution)
+            alpha = system_room(
+                system, body, y, n, system.solution, scale * 0.0 - 1.0
+            )
+            for e in range(n):
+                vd.scatter(
+                    system.change,
+                    (y, e),
+                    system.change[y, e] - alpha * system.solution[y, e],
+                )
+            for m in range(first, last):
+                f = system.members[m]
+                spin, push = frame_motion(
+                    system, f, system.solution, y, n, -alpha
+                )
+                move_frame(body, colliders, offsets, members, f, spin, push)
+
+
+@vd.func
+def system_room(system, body, y, n, values, scale):
+    """The share of system `y`'s step `scale * values[y]` its frames' rooms allow: each frame's colliders' points
+    move at most its room over the substep from where its given motion takes them, its turn's share at its
+    reach. A step that brings a frame back toward its given motion is not held to it."""
+    alpha = scale * 0.0 + 1.0
+    for m in range(system.offsets[y], system.offsets[y + 1]):
+        f = system.members[m]
+        step = body.steps[f]
+        spin, push = frame_motion(system, f, values, y, n, scale)
+        turn = row_point(step, STEP_TURN)
+        shift = row_point(step, STEP_SHIFT)
+        reach = step[STEP_REACH]
+        used = vd.sqrt(vd.dot(shift, shift)) + reach * vd.sqrt(
+            vd.dot(turn, turn)
+        )
+        turned = turn + spin
+        shifted = shift + push
+        total = vd.sqrt(vd.dot(shifted, shifted)) + reach * vd.sqrt(
+            vd.dot(turned, turned)
+        )
+        moving = vd.sqrt(vd.dot(push, push)) + reach * vd.sqrt(
+            vd.dot(spin, spin)
+        )
+        if total > step[STEP_ROOM] and total > used:
+            alpha = vd.min(alpha, vd.max(step[STEP_ROOM] - used, 0.0) / moving)
+    return alpha
+
+
+@vd.func
+def move_frame(body, colliders, offsets, members, f, spin, push):
+    """Frame `f`'s step on by `spin` about its pivot and `push`, its colliders' frames where the substep ends with
+    it."""
+    step = body.steps[f]
+    pivot = row_point(step, STEP_PIVOT)
+    turned = row_point(step, STEP_TURN) + spin
+    shifted = row_point(step, STEP_SHIFT) + push
+    center = pivot + push
+    for k in vd.static(range(3)):
+        vd.scatter(body.steps, (f, STEP_TURN + k), turned[k])
+        vd.scatter(body.steps, (f, STEP_SHIFT + k), shifted[k])
+        vd.scatter(body.steps, (f, STEP_LAST_TURN + k), spin[k])
+        vd.scatter(body.steps, (f, STEP_LAST_SHIFT + k), push[k])
+        vd.scatter(body.steps, (f, STEP_FROM + k), pivot[k])
+        vd.scatter(body.steps, (f, STEP_PIVOT + k), center[k])
+    rotation, _from, _shift = last_body_pass(body.steps, f)
+    for k in range(offsets[f], offsets[f + 1]):
+        c = members[k]
+        e0, e1, e2, origin = end_frame(colliders.spans[c])
+        frame = rotation @ vd.Matrix(
+            [
+                [e0[0], e0[1], e0[2]],
+                [e1[0], e1[1], e1[2]],
+                [e2[0], e2[1], e2[2]],
+            ]
+        )
+        placed = center + rotation @ (origin - pivot)
+        for a in vd.static(range(3)):
+            for b in vd.static(range(3)):
+                vd.scatter(
+                    colliders.spans, (c, SPAN_END + 3 * a + b), frame[a, b]
+                )
+            vd.scatter(colliders.spans, (c, SPAN_END + 9 + a), placed[a])
+
+
+@vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
+def warm_systems(
+    offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    colliders: ColliderRows,
+    body: BodyRows,
+    system: SystemRows,
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Each responding system's start before the sweeps: its frames' rooms and reaches at the substep's start, and
+    its displacement the last substep's as far as the rooms allow, so its contacts persist with the change they
+    made (VBD's initial guess from the last acceleration, Chen et al. 2024, for the blocks). The block step takes
+    the same Newton step from any start on its linearized terms; the warm start is for the sweeps' vertices,
+    which see it before their first sweep."""
+    y = gid[0]
+    if y < count:
+        n = system.dofs[y]
+        first = system.offsets[y]
+        last = system.offsets[y + 1]
+        if n > 0 and first < last:
+            query = settings[SET_CONTACT_QUERY]
+            for m in range(first, last):
+                f = system.members[m]
+                pivot = row_point(body.steps[f], STEP_PIVOT)
+                _values, gap, reach = frame_terms(
+                    body, colliders, offsets, members, f, pivot, query
+                )
+                vd.scatter(body.steps, (f, STEP_REACH), reach)
+                vd.scatter(body.steps, (f, STEP_ROOM), BOUND_SHARE * gap)
+            alpha = system_room(
+                system, body, y, n, system.warm, query * 0.0 + 1.0
+            )
+            for e in range(n):
+                vd.scatter(system.change, (y, e), alpha * system.warm[y, e])
+            for m in range(first, last):
+                f = system.members[m]
+                spin, push = frame_motion(system, f, system.warm, y, n, alpha)
+                move_frame(body, colliders, offsets, members, f, spin, push)
+
+
+@vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
+def take_systems(
+    system: SystemRows,
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Each system's displacement over the substep as its change of velocity, added to what it took over the step,
+    and the substep's displacement at all it took so far, as the frames' colliders move on (`take_body_steps`)."""
+    y = gid[0]
+    if y < count:
+        h = settings[SET_STEP]
+        for i in range(system.dofs[y]):
+            taken = system.taken[y, i] + system.change[y, i] / h
+            vd.scatter(system.taken, (y, i), taken)
+            vd.scatter(system.moved, (y, i), system.moved[y, i] + h * taken)
+
+
+@vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
+def move_body_records(
+    state: ParticleState,
+    carriers: Carriers,
+    contacts: VertexContacts,
+    spans: vd.TensorView[REAL, (vd.dyn, SPAN_FIELDS), vd.read],
+    body: BodyRows,
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    rows: vd.u32,
+    particles: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Moves each contact row's records of moving colliders with their bodies' last pass, the collider's velocity
+    at a contact by the point's move over `h`, and each particle a moving collider carries to its point in the
+    collider's frame where the substep now ends. A face's B is its normal, an edge's its other end, a point's and
+    an attachment's not a point."""
+    r = gid[0]
+    if r < rows:
+        h = settings[SET_STEP]
+        count = vd.i32(contacts.bounds[r, BOUND_CONTACTS])
+        for k in range(count):
+            record = contacts.records[r, k]
+            kind = record[CONTACT_KIND]
+            if record[CONTACT_COLLIDER] > -0.5 and (
+                kind < FEATURE_POINT + 0.5 or kind > ATTACHMENT - 0.5
+            ):
+                b = body.slots[vd.i32(record[CONTACT_COLLIDER])]
+                if b >= 0:
+                    rotation, origin, shift = last_body_pass(body.steps, b)
+                    a = row_point(record, CONTACT_A)
+                    placed = origin + shift + rotation @ (a - origin)
+                    for c in vd.static(range(3)):
+                        contacts.records[r, k, CONTACT_A + c] = placed[c]
+                    if kind < ATTACHMENT - 0.5:
+                        second = row_point(record, CONTACT_B)
+                        if kind < FEATURE_FACE + 0.5:
+                            second = rotation @ second
+                        elif kind < FEATURE_EDGE + 0.5:
+                            second = (
+                                origin + shift + rotation @ (second - origin)
+                            )
+                        velocity = (
+                            row_point(record, CONTACT_VELOCITY)
+                            + (placed - a) / h
+                        )
+                        for c in vd.static(range(3)):
+                            contacts.records[r, k, CONTACT_B + c] = second[c]
+                            contacts.records[r, k, CONTACT_VELOCITY + c] = (
+                                velocity[c]
+                            )
+        if r < particles:
+            carrier = carriers.collider[r]
+            if carrier >= 0:
+                if body.slots[carrier] >= 0:
+                    e0, e1, e2, end_origin = end_frame(spans[carrier])
+                    target = (
+                        to_world(e0, e1, e2, carriers.point[r]) + end_origin
+                    )
+                    state.x[r] = target
+                    state.inertial[r] = target
+
+
+@vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
+def take_body_steps(
+    colliders: ColliderRows,
+    offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read_write],
+    body: BodyRows,
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Each body's step over the substep as its change of velocity, added to its row and to its colliders'
+    velocities for the next substep; its center moves to where the substep ends."""
+    g = gid[0]
+    if g < count:
+        h = settings[SET_STEP]
+        step = body.steps[g]
+        spin = row_point(step, STEP_TURN) / h
+        push = row_point(step, STEP_SHIFT) / h
+        center = row_point(step, STEP_PIVOT)
+        for k in vd.static(range(3)):
+            bodies[g, BODY_CENTER + k] = center[k]
+            bodies[g, BODY_TURNED + k] = bodies[g, BODY_TURNED + k] + spin[k]
+            bodies[g, BODY_PUSHED + k] = bodies[g, BODY_PUSHED + k] + push[k]
+        for m in range(offsets[g], offsets[g + 1]):
+            c = members[m]
+            linear = push + vd.cross(spin, slot_origin(colliders, c) - center)
+            for k in vd.static(range(3)):
+                vd.scatter(
+                    colliders.motion,
+                    (c, POSE_LINEAR + k),
+                    colliders.motion[c, POSE_LINEAR + k] + linear[k],
+                )
+                vd.scatter(
+                    colliders.motion,
+                    (c, POSE_ANGULAR + k),
+                    colliders.motion[c, POSE_ANGULAR + k] + spin[k],
+                )
 
 
 def _groups(count: int, lanes: int) -> tuple[int, int, int]:
@@ -1409,43 +2271,275 @@ def solve_team() -> int:
     return 1 if session is not None and session.arch == vd.cpu else GPU_TEAM
 
 
+@dataclass(frozen=True)
+class DeformableTier:
+    """The capacities a pooled deformable substep cooks for. Every pool is `worlds` world-major slabs (world `w`
+    holds rows `[w n, (w + 1) n)` of a pool of `n` rows per world), so a world's rows are contiguous and its result
+    does not depend on the batch. Per world: `particles` (a multiple of `REACTION_LANES`, so a world's delivery sums
+    are whole workgroups), `rows` solve element rows of any kind, `faces` and `edges` of colliding surface, `entries`
+    per-vertex element entries (`VertexElements`), `neighbors` self-contact neighbor entries, `blocks` deformables,
+    `attachments` soft attachment rows and the `colliders` (`ColliderCapacity`). Over every world: `colors` and the
+    surface trees' `heights`. A world's surface trees have `2 faces` nodes.
+
+    The element table holds the solve rows, then the face rows, then the edge rows; the contact table the particle
+    rows, then the face rows, then the edge rows."""
+
+    worlds: int = 1
+    particles: int = 0
+    rows: int = 0
+    faces: int = 0
+    edges: int = 0
+    entries: int = 0
+    neighbors: int = 0
+    blocks: int = 0
+    attachments: int = 0
+    colliders: ColliderCapacity = NO_COLLIDERS
+    colors: int = 8
+    heights: int = 0
+
+    def __post_init__(self) -> None:
+        if self.particles % REACTION_LANES:
+            raise ValueError(
+                f"a world's particles are a multiple of {REACTION_LANES}, not {self.particles}"
+            )
+        if self.worlds < 1 or self.colors < 1:
+            raise ValueError("a tier has at least one world and one color")
+        if (self.neighbors > 0) != (self.heights > 0):
+            raise ValueError(
+                "self-contact needs both neighbor entries and tree heights"
+            )
+
+    @property
+    def nodes(self) -> int:
+        return 2 * self.faces
+
+    @property
+    def self_contact(self) -> bool:
+        return self.neighbors > 0
+
+    @property
+    def all_particles(self) -> int:
+        return self.worlds * self.particles
+
+    @property
+    def first_row(self) -> int:
+        """The element row of the first surface face."""
+        return self.worlds * self.rows
+
+    @property
+    def element_rows(self) -> int:
+        return self.worlds * (self.rows + self.faces + self.edges)
+
+    @property
+    def contact_rows(self) -> int:
+        return self.worlds * (self.particles + self.faces + self.edges)
+
+    @property
+    def shift(self) -> int:
+        """A surface element row's contact row less the row."""
+        return self.worlds * (self.particles - self.rows)
+
+    @property
+    def slots(self) -> int:
+        return self.worlds * self.colliders.colliders
+
+    @property
+    def pooled_colliders(self) -> ColliderCapacity:
+        """The collider tables' capacity over every world."""
+        c = self.colliders
+        w = self.worlds
+        return ColliderCapacity(
+            w * c.colliders,
+            w * c.vertices,
+            w * c.triangles,
+            w * c.bodies,
+            w * self.attachments,
+        )
+
+
+@dataclass(frozen=True)
+class VbdOptions:
+    """`substeps` per step and a fixed `iterations` per substep. The ground and the colliders hold a vertex with an
+    offset energy of stiffness `contact_stiffness` (N/m per contact) within `contact_radius`, and `friction`
+    smoothed below `friction_speed` (m/s). A vertex moves at most `BOUND_SHARE` of its distance to the nearest
+    surface within `contact_query` per substep, so no vertex moves faster than `BOUND_SHARE contact_query / h`.
+    `chebyshev` is the spectral radius estimate in [0, 1) of the sweeps' Chebyshev acceleration, 0 for none.
+    `reactions` sums each collider's impulse from the deformables over a step and lets responding bodies take them.
+    `team` is the solve's lanes per vertex, None for the device's (`solve_team`). Gravity and the ground are each
+    world's (`WORLD_*`), air drag each particle's."""
+
+    substeps: int = 10
+    iterations: int = 10
+    contact_stiffness: float = 1.0e4
+    contact_radius: float = 0.005
+    contact_query: float = 0.05
+    friction: float = 0.5
+    friction_speed: float = 0.01
+    chebyshev: float = 0.0
+    reactions: bool = False
+    team: int | None = None
+
+    def solve_team(self) -> int:
+        team = solve_team() if self.team is None else self.team
+        if team < 1 or team > VBD_LANES or team & (team - 1):
+            raise ValueError(
+                f"the solve's team is a power of two up to {VBD_LANES} lanes, not {team}"
+            )
+        return team
+
+    def settings_row(self, h: float) -> np.ndarray:
+        """The `settings` row (`SET_*`) for substeps of `h` seconds."""
+        values = np.zeros(PARTICLE_SETTINGS)
+        values[SET_STEP] = h
+        values[SET_CONTACT_STIFFNESS] = self.contact_stiffness
+        values[SET_CONTACT_RADIUS] = self.contact_radius
+        values[SET_CONTACT_QUERY] = self.contact_query
+        values[SET_FRICTION] = self.friction
+        values[SET_FRICTION_SPEED] = self.friction_speed
+        values[SET_CHEBYSHEV] = self.chebyshev
+        return values
+
+
+class BodyPass(vd.Module):
+    """The responding systems' pass of a sweep: each slot's terms at the sweep's vertices, each system's block
+    step, then the moved colliders' records and carried particles. A `warm` pass before the sweeps starts each
+    system where the last substep's displacement takes it instead (`warm_systems`)."""
+
+    def __init__(self, real, tier: DeformableTier, warm: bool = False) -> None:
+        super().__init__()
+        self.real = real
+        self.tier = tier
+        self.warm = bool(warm)
+
+    def forward(
+        self,
+        state: ParticleState,
+        carriers: Carriers,
+        elements: ElementRows,
+        adjacency: VertexElements,
+        contacts: VertexContacts,
+        colliders: ColliderRows,
+        settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+        body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        body: BodyRows,
+        system: SystemRows,
+    ) -> None:
+        tier = self.tier
+        w = tier.worlds
+        slots = tier.slots
+        count = w * tier.colliders.bodies
+        body_contact_terms(
+            state.x,
+            state.previous,
+            elements.vertices,
+            contacts,
+            settings,
+            body,
+            np.uint32(tier.first_row),
+            np.uint32(w * tier.faces),
+            np.uint32(tier.all_particles),
+            np.uint32(tier.particles),
+            np.uint32(tier.faces),
+            np.uint32(tier.edges),
+            np.uint32(tier.colliders.colliders),
+            grid=(slots, 1, 1),
+            specializations={REAL: self.real},
+        )
+        if self.warm:
+            warm_systems(
+                body_offsets,
+                body_members,
+                colliders,
+                body,
+                system,
+                settings,
+                np.uint32(count),
+                grid=_groups(count, CONTACT_LANES),
+                specializations={REAL: self.real},
+            )
+        else:
+            body_carried_terms(
+                state,
+                elements,
+                adjacency,
+                contacts,
+                carriers,
+                settings,
+                body,
+                np.uint32(tier.particles),
+                np.uint32(tier.colliders.colliders),
+                np.int32(tier.shift),
+                grid=(slots, 1, 1),
+                specializations={REAL: self.real},
+            )
+            solve_systems(
+                body_offsets,
+                body_members,
+                colliders,
+                body,
+                system,
+                settings,
+                np.uint32(count),
+                grid=_groups(count, CONTACT_LANES),
+                specializations={REAL: self.real},
+            )
+        move_body_records(
+            state,
+            carriers,
+            contacts,
+            colliders.spans,
+            body,
+            settings,
+            np.uint32(tier.contact_rows),
+            np.uint32(tier.all_particles),
+            grid=_groups(tier.contact_rows, CONTACT_LANES),
+            specializations={REAL: self.real},
+        )
+
+
 class VbdIterations(vd.Module):
-    """`iterations` sweeps over the colors, each color one launch over its vertices, `team` lanes per vertex."""
+    """`iterations` sweeps over the tier's colors, each color one launch over every world's particles, `team` lanes
+    per vertex; with `moving` systems each sweep ends with the systems' pass (`BodyPass`), which sees the sweep's
+    vertices and which the next sweep's vertices see."""
 
     def __init__(
         self,
         real,
-        color_offsets: np.ndarray,
+        tier: DeformableTier,
         iterations: int,
-        shift: int,
         team: int,
+        moving: bool,
     ) -> None:
         super().__init__()
         self.real = real
+        self.colors = tier.colors
         self.iterations = int(iterations)
-        self.shift = int(shift)
+        self.shift = int(tier.shift)
         self.team = int(team)
+        self.moving = bool(moving)
+        self.bodies = BodyPass(real, tier)
         lanes = LONE_LANES if self.team == 1 else VBD_LANES // self.team
-        self.colors = tuple(
-            (int(first), int(last - first), _groups(int(last - first), lanes))
-            for first, last in zip(
-                color_offsets[:-1], color_offsets[1:], strict=True
-            )
-            if last > first
-        )
+        self.grid = _groups(tier.all_particles, lanes)
 
     def forward(
         self,
         state: ParticleState,
         model: ParticleModel,
+        carriers: Carriers,
         elements: ElementRows,
         adjacency: VertexElements,
         contacts: VertexContacts,
-        color_vertices: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        colors: ColorRows,
+        colliders: ColliderRows,
         settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+        body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        body: BodyRows,
+        system: SystemRows,
     ) -> None:
         for iteration in range(self.iterations):
-            for first, count, grid in self.colors:
+            for color in range(self.colors):
                 if self.team == 1:
                     solve_color_alone(
                         state,
@@ -1453,13 +2547,12 @@ class VbdIterations(vd.Module):
                         elements,
                         adjacency,
                         contacts,
-                        color_vertices,
+                        colors,
                         settings,
-                        np.uint32(first),
-                        np.uint32(count),
+                        np.uint32(color),
                         np.int32(self.shift),
                         np.int32(iteration),
-                        grid=grid,
+                        grid=self.grid,
                         specializations={REAL: self.real},
                     )
                 else:
@@ -1469,193 +2562,41 @@ class VbdIterations(vd.Module):
                         elements,
                         adjacency,
                         contacts,
-                        color_vertices,
+                        colors,
                         settings,
-                        np.uint32(first),
-                        np.uint32(count),
+                        np.uint32(color),
                         np.int32(self.shift),
                         np.int32(iteration),
-                        grid=grid,
+                        grid=self.grid,
                         specializations={REAL: self.real, TEAM: self.team},
                     )
-
-
-@dataclass(frozen=True)
-class ContactLayout:
-    """The contact table's rows: `particles` vertices', then `faces` surface faces' and `edges` surface edges',
-    whose corners are the element rows from `first_row`; and the collider and attachment counts."""
-
-    particles: int
-    first_row: int
-    faces: int
-    edges: int
-    colliders: int
-    attachments: int
-
-    @property
-    def shift(self) -> int:
-        """A surface element row's contact row less the row."""
-        return self.particles - self.first_row
-
-    @property
-    def rows(self) -> int:
-        return self.particles + self.faces + self.edges
+            if self.moving:
+                self.bodies(
+                    state,
+                    carriers,
+                    elements,
+                    adjacency,
+                    contacts,
+                    colliders,
+                    settings,
+                    body_offsets,
+                    body_members,
+                    body,
+                    system,
+                )
 
 
 class ContactDetection(vd.Module):
     """The collider contacts and distances of the vertices, then of the surface faces and edges; with self-contact
-    the surface tree refit a depth at a time over `levels` (`CookedSurface`) and the self pairs and distances of
-    both; the attachments' records; then the vertices' bounds from them all, which also pull back predict's initial
-    guesses."""
+    the surface trees refit a height at a time and the self pairs and distances of both; the attachments' records;
+    then the vertices' bounds from them all, which also pull back predict's initial guesses."""
 
-    def __init__(
-        self, real, layout: ContactLayout, levels: np.ndarray | None
-    ) -> None:
+    def __init__(self, real, tier: DeformableTier) -> None:
         super().__init__()
         self.real = real
-        self.layout = layout
-        self.levels = None
-        if levels is not None:
-            self.levels = tuple(
-                (int(k), int(n))
-                for k, n in zip(levels[:-1], np.diff(levels), strict=True)
-            )
-
-    def forward(
-        self,
-        state: ParticleState,
-        elements: ElementRows,
-        adjacency: VertexElements,
-        colliders: ColliderRows,
-        surface: SurfaceRows,
-        contacts: VertexContacts,
-        settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-        attachments: vd.TensorView[REAL, (vd.dyn, ATTACH_FIELDS), vd.read],
-    ) -> None:
-        layout = self.layout
-        count = np.uint32(layout.particles)
-        detect_contacts(
-            state.previous,
-            colliders,
-            contacts,
-            settings,
-            count,
-            np.uint32(layout.colliders),
-            grid=_groups(layout.particles, CONTACT_LANES),
-            specializations={REAL: self.real},
-        )
-        if layout.faces + layout.edges:
-            detect_surface_contacts(
-                state.previous,
-                elements.vertices,
-                colliders,
-                contacts,
-                settings,
-                np.uint32(layout.first_row),
-                np.uint32(layout.faces),
-                np.uint32(layout.edges),
-                count,
-                np.uint32(layout.colliders),
-                grid=_groups(layout.faces + layout.edges, CONTACT_LANES),
-                specializations={REAL: self.real},
-            )
-        if self.levels is not None:
-            for first, size in self.levels:
-                refit_surface(
-                    state.previous,
-                    elements.vertices,
-                    surface,
-                    np.uint32(layout.first_row),
-                    np.uint32(first),
-                    np.uint32(size),
-                    grid=_groups(size, CONTACT_LANES),
-                    specializations={REAL: self.real},
-                )
-            detect_self_vertices(
-                state.previous,
-                elements.vertices,
-                surface,
-                contacts,
-                settings,
-                np.uint32(layout.first_row),
-                np.uint32(layout.faces),
-                count,
-                grid=_groups(layout.particles, CONTACT_LANES),
-                specializations={REAL: self.real},
-            )
-            detect_self_surfaces(
-                state.previous,
-                elements.vertices,
-                surface,
-                contacts,
-                settings,
-                np.uint32(layout.first_row),
-                np.uint32(layout.faces),
-                np.uint32(layout.edges),
-                count,
-                grid=_groups(layout.faces + layout.edges, CONTACT_LANES),
-                specializations={REAL: self.real},
-            )
-        if layout.attachments:
-            write_attachments(
-                attachments,
-                colliders.spans,
-                contacts,
-                np.uint32(layout.attachments),
-                grid=_groups(layout.attachments, CONTACT_LANES),
-                specializations={REAL: self.real},
-            )
-        bound_vertices(
-            state.x,
-            state.previous,
-            adjacency,
-            contacts.bounds,
-            colliders.spans,
-            colliders.roots,
-            colliders.bounds,
-            settings,
-            count,
-            np.uint32(layout.colliders),
-            np.int32(layout.shift),
-            grid=_groups(layout.particles, VBD_LANES),
-            specializations={REAL: self.real},
-        )
-
-
-class VbdSubstep(vd.Module):
-    """One substep: the colliders' frames over it, predict, damping's move of the inertial targets when an element
-    damps, the contact detection when anything collides, the sweeps, integrate, the colliders' reactions when
-    `reacting` and the `bodies` responding bodies' response to them, and the colliders moved on to where the next
-    substep starts. A Program unrolls its launches and its compile grows with them, so the host runs the substeps
-    rather than one Program unrolling them all. The detection reads the substep's start positions, which
-    predict writes, and pulls back predict's initial guess, so it runs between them."""
-
-    def __init__(
-        self,
-        real,
-        color_offsets: np.ndarray,
-        iterations: int,
-        layout: ContactLayout,
-        levels: np.ndarray | None,
-        colliding: bool,
-        damped: bool,
-        reacting: bool,
-        bodies: int,
-        team: int,
-    ) -> None:
-        super().__init__()
-        self.real = real
-        self.layout = layout
-        self.bodies = bodies
-        self.particles = layout.particles
-        self.collider_count = layout.colliders
-        self.colliding = bool(colliding)
-        self.damped = bool(damped)
-        self.reacting = bool(reacting) and layout.colliders > 0
-        self.detection = ContactDetection(real, layout, levels)
-        self.sweeps = VbdIterations(
-            real, color_offsets, iterations, layout.shift, team
-        )
+        self.tier = tier
+        self.world_faces = max(tier.faces, 1)
+        self.world_edges = max(tier.edges, 1)
 
     def forward(
         self,
@@ -1664,69 +2605,273 @@ class VbdSubstep(vd.Module):
         elements: ElementRows,
         adjacency: VertexElements,
         colliders: ColliderRows,
+        ignores: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         surface: SurfaceRows,
         contacts: VertexContacts,
-        color_vertices: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        worlds: vd.TensorView[REAL, (vd.dyn, WORLD_FIELDS), vd.read],
+        settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+        attachments: vd.TensorView[REAL, (vd.dyn, ATTACH_FIELDS), vd.read],
+    ) -> None:
+        tier = self.tier
+        w = tier.worlds
+        particles = np.uint32(tier.all_particles)
+        faces = np.uint32(w * tier.faces)
+        edges = np.uint32(w * tier.edges)
+        first_row = np.uint32(tier.first_row)
+        world_colliders = np.uint32(tier.colliders.colliders)
+        world_blocks = np.uint32(tier.blocks)
+        detect_contacts(
+            state.previous,
+            model.pinned,
+            model.block,
+            colliders,
+            ignores,
+            contacts,
+            worlds,
+            settings,
+            particles,
+            np.uint32(tier.particles),
+            world_colliders,
+            world_blocks,
+            grid=_groups(tier.all_particles, CONTACT_LANES),
+            specializations={REAL: self.real},
+        )
+        surfaces = w * (tier.faces + tier.edges)
+        if surfaces:
+            detect_surface_contacts(
+                state.previous,
+                elements.vertices,
+                model.block,
+                colliders,
+                ignores,
+                contacts,
+                settings,
+                first_row,
+                faces,
+                edges,
+                particles,
+                np.uint32(self.world_faces),
+                np.uint32(self.world_edges),
+                world_colliders,
+                world_blocks,
+                grid=_groups(surfaces, CONTACT_LANES),
+                specializations={REAL: self.real},
+            )
+        if tier.self_contact:
+            for height in range(tier.heights):
+                refit_surface(
+                    state.previous,
+                    elements.vertices,
+                    surface,
+                    first_row,
+                    np.uint32(height),
+                    grid=_groups(w * tier.nodes, CONTACT_LANES),
+                    specializations={REAL: self.real},
+                )
+            detect_self_vertices(
+                state.previous,
+                elements.vertices,
+                surface,
+                contacts,
+                settings,
+                first_row,
+                faces,
+                particles,
+                grid=_groups(tier.all_particles, CONTACT_LANES),
+                specializations={REAL: self.real},
+            )
+            detect_self_surfaces(
+                state.previous,
+                elements.vertices,
+                surface,
+                contacts,
+                settings,
+                first_row,
+                faces,
+                edges,
+                particles,
+                grid=_groups(surfaces, CONTACT_LANES),
+                specializations={REAL: self.real},
+            )
+        if tier.attachments:
+            write_attachments(
+                attachments,
+                colliders.spans,
+                contacts,
+                np.uint32(w * tier.attachments),
+                grid=_groups(w * tier.attachments, CONTACT_LANES),
+                specializations={REAL: self.real},
+            )
+        bound_vertices(
+            state.x,
+            state.previous,
+            model,
+            adjacency,
+            contacts.bounds,
+            colliders,
+            ignores,
+            worlds,
+            settings,
+            particles,
+            np.uint32(tier.particles),
+            world_colliders,
+            world_blocks,
+            np.int32(tier.shift),
+            grid=_groups(tier.all_particles, VBD_LANES),
+            specializations={REAL: self.real},
+        )
+
+
+class VbdSubstep(vd.Module):
+    """One substep of every world: the colliders' frames over it, predict, the carried particles moved with their
+    carriers, damping's move of the inertial targets, the contact detection, the sweeps, integrate, with
+    `options.reactions` the colliders' reactions, and the colliders moved on to where the next substep starts.
+    With reactions the responding systems start from the last substep's displacement after the detection, which
+    their rooms need, step in the sweeps (`VbdIterations`) and take their steps as velocity after them. A Program unrolls its launches and its compile grows with them, so the host runs the substeps
+    rather than one Program unrolling them all. The detection reads the substep's start positions, which predict
+    writes, and pulls back predict's initial guess, so it runs between them; the carried particles move before it,
+    so their surfaces are detected where their carriers take them."""
+
+    def __init__(self, real, tier: DeformableTier, options: VbdOptions) -> None:
+        super().__init__()
+        self.real = real
+        self.tier = tier
+        self.reacting = bool(options.reactions) and tier.colliders.colliders > 0
+        self.moving = self.reacting and tier.colliders.bodies > 0
+        self.body_grid = _groups(
+            max(tier.worlds * tier.colliders.bodies, tier.slots), CONTACT_LANES
+        )
+        self.detection = ContactDetection(real, tier)
+        self.warm = BodyPass(real, tier, warm=True)
+        self.sweeps = VbdIterations(
+            real, tier, options.iterations, options.solve_team(), self.moving
+        )
+
+    def forward(
+        self,
+        state: ParticleState,
+        model: ParticleModel,
+        carriers: Carriers,
+        elements: ElementRows,
+        adjacency: VertexElements,
+        colors: ColorRows,
+        colliders: ColliderRows,
+        ignores: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        surface: SurfaceRows,
+        contacts: VertexContacts,
+        worlds: vd.TensorView[REAL, (vd.dyn, WORLD_FIELDS), vd.read],
         settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
         attachments: vd.TensorView[REAL, (vd.dyn, ATTACH_FIELDS), vd.read],
         partials: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
-        factor: vd.TensorView[REAL, (1,), vd.read_write],
+        factor: vd.TensorView[REAL, (vd.dyn,), vd.read_write],
         impulses: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
         reactions: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
         body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read_write],
+        body: BodyRows,
+        system: SystemRows,
     ) -> None:
-        count = np.uint32(self.particles)
-        grid = _groups(self.particles, PARTICLE_LANES)
-        colliders_count = np.uint32(self.collider_count)
-        collider_grid = _groups(self.collider_count, CONTACT_LANES)
-        if self.collider_count:
+        tier = self.tier
+        w = tier.worlds
+        count = np.uint32(tier.all_particles)
+        grid = _groups(tier.all_particles, PARTICLE_LANES)
+        slots = tier.slots
+        slot_grid = _groups(slots, CONTACT_LANES)
+        bodies_count = w * tier.colliders.bodies
+        if slots:
             span_colliders(
                 colliders,
                 settings,
-                colliders_count,
-                grid=collider_grid,
+                np.uint32(slots),
+                grid=slot_grid,
+                specializations={REAL: self.real},
+            )
+        if self.moving:
+            begin_body_steps(
+                bodies,
+                body_offsets,
+                body_members,
+                body,
+                system,
+                settings,
+                np.uint32(bodies_count),
+                np.uint32(slots),
+                np.uint32(tier.colliders.bodies),
+                np.uint32(tier.colliders.colliders),
+                grid=self.body_grid,
                 specializations={REAL: self.real},
             )
         predict_particles(
             state,
             model,
+            worlds,
             settings,
             count,
+            np.uint32(tier.particles),
             grid=grid,
             specializations={REAL: self.real},
         )
-        if self.damped:
-            damp_targets(
+        if slots:
+            carry_particles(
                 state,
-                model,
-                elements,
-                adjacency,
-                settings,
+                carriers,
+                colliders.spans,
                 count,
-                grid=_groups(self.particles, VBD_LANES),
+                grid=_groups(tier.all_particles, CONTACT_LANES),
                 specializations={REAL: self.real},
             )
-        if self.colliding:
-            self.detection(
-                state,
-                elements,
-                adjacency,
-                colliders,
-                surface,
-                contacts,
-                settings,
-                attachments,
-            )
-        self.sweeps(
+        damp_targets(
             state,
             model,
             elements,
             adjacency,
-            contacts,
-            color_vertices,
             settings,
+            count,
+            grid=_groups(tier.all_particles, VBD_LANES),
+            specializations={REAL: self.real},
+        )
+        self.detection(
+            state,
+            model,
+            elements,
+            adjacency,
+            colliders,
+            ignores,
+            surface,
+            contacts,
+            worlds,
+            settings,
+            attachments,
+        )
+        if self.moving:
+            self.warm(
+                state,
+                carriers,
+                elements,
+                adjacency,
+                contacts,
+                colliders,
+                settings,
+                body_offsets,
+                body_members,
+                body,
+                system,
+            )
+        self.sweeps(
+            state,
+            model,
+            carriers,
+            elements,
+            adjacency,
+            contacts,
+            colors,
+            colliders,
+            settings,
+            body_offsets,
+            body_members,
+            body,
+            system,
         )
         integrate_particles(
             state,
@@ -1737,8 +2882,7 @@ class VbdSubstep(vd.Module):
             specializations={REAL: self.real},
         )
         if self.reacting:
-            layout = self.layout
-            groups = _groups(self.particles, REACTION_LANES)
+            groups = _groups(tier.all_particles, REACTION_LANES)
             delivery_partials(
                 state,
                 model,
@@ -1748,15 +2892,15 @@ class VbdSubstep(vd.Module):
                 settings,
                 partials,
                 count,
-                np.int32(layout.shift),
+                np.int32(tier.shift),
                 grid=groups,
                 specializations={REAL: self.real},
             )
             delivery_factor(
                 partials,
                 factor,
-                np.uint32(groups[0]),
-                grid=(1, 1, 1),
+                np.uint32(tier.particles // REACTION_LANES),
+                grid=(w, 1, 1),
                 specializations={REAL: self.real},
             )
             collider_reactions(
@@ -1764,734 +2908,60 @@ class VbdSubstep(vd.Module):
                 state.previous,
                 elements.vertices,
                 contacts,
-                colliders.spans,
+                colliders,
                 settings,
                 factor,
                 impulses,
                 reactions,
-                np.uint32(layout.first_row),
-                np.uint32(layout.faces),
+                np.uint32(tier.first_row),
+                np.uint32(w * tier.faces),
                 count,
-                np.uint32(layout.rows),
-                grid=(layout.colliders, 1, 1),
+                np.uint32(tier.particles),
+                np.uint32(tier.faces),
+                np.uint32(tier.edges),
+                np.uint32(tier.colliders.colliders),
+                grid=(slots, 1, 1),
                 specializations={REAL: self.real},
             )
-            if self.bodies:
-                respond_colliders(
-                    impulses,
+            carried_reactions(
+                state,
+                elements,
+                adjacency,
+                contacts,
+                carriers,
+                colliders,
+                settings,
+                impulses,
+                reactions,
+                np.uint32(tier.particles),
+                np.uint32(tier.colliders.colliders),
+                np.int32(tier.shift),
+                grid=(slots, 1, 1),
+                specializations={REAL: self.real},
+            )
+            if self.moving:
+                take_body_steps(
                     colliders,
                     body_offsets,
                     body_members,
                     bodies,
+                    body,
                     settings,
-                    np.uint32(self.bodies),
-                    grid=_groups(self.bodies, CONTACT_LANES),
+                    np.uint32(bodies_count),
+                    grid=_groups(bodies_count, CONTACT_LANES),
                     specializations={REAL: self.real},
                 )
-        if self.collider_count:
+                take_systems(
+                    system,
+                    settings,
+                    np.uint32(bodies_count),
+                    grid=_groups(bodies_count, CONTACT_LANES),
+                    specializations={REAL: self.real},
+                )
+        if slots:
             advance_colliders(
                 colliders,
-                colliders_count,
-                grid=collider_grid,
+                np.uint32(slots),
+                grid=slot_grid,
                 specializations={REAL: self.real},
             )
-
-
-@dataclass(frozen=True)
-class VbdOptions:
-    """`substeps` per step and a fixed `iterations` per substep. The ground is a plane (None for none); it and the
-    colliders hold a vertex with an offset energy of stiffness `contact_stiffness` (N/m per contact) within
-    `contact_radius`, and `friction` smoothed below `friction_speed` (m/s). A vertex moves at most `BOUND_SHARE` of
-    its distance to the nearest surface within `contact_query` per substep, so where anything collides no vertex
-    moves faster than `BOUND_SHARE contact_query / h`. `drag` (1/s) is air drag on every particle's velocity.
-    `chebyshev` is the spectral radius estimate in [0, 1) of the sweeps' Chebyshev acceleration, 0 for none.
-    `self_contact` makes the deformable surfaces collide with themselves and each other (`self_contact.py`), so
-    every surface vertex is bounded by its distance to its surface's other primitives, near or not to a collider.
-    `reactions` sums each collider's impulse from the deformables over a step (`DeformableWorld.reactions`). `team` is the solve's lanes per vertex, None for the device's (`solve_team`)."""
-
-    substeps: int = 10
-    iterations: int = 10
-    gravity: tuple[float, float, float] = (0.0, 0.0, -GRAVITY)
-    drag: float = 0.0
-    ground: Plane | None = FLAT_GROUND
-    contact_stiffness: float = 1.0e4
-    contact_radius: float = 0.005
-    contact_query: float = 0.05
-    friction: float = 0.5
-    friction_speed: float = 0.01
-    chebyshev: float = 0.0
-    self_contact: bool = False
-    reactions: bool = False
-    team: int | None = None
-
-
-_NUMPY = {vd.f64: np.float64, vd.f32: np.float32}
-
-
-def pack_elements(
-    cooked: CookedDeformables, faces: np.ndarray, edges: np.ndarray
-):
-    """The solve's tables (`ElementRows`, `VertexElements`) from the cooked per-kind ones and the colliding surface
-    `faces` and `edges`: the row vertices and records, each kind's first row, and the per-vertex CSR offsets and
-    entries."""
-    n = cooked.particles
-    corners = {
-        **{kind: cooked.elements[kind] for kind in SOLVE_KINDS},
-        SURFACE_FACES: faces,
-        SURFACE_EDGES: edges,
-    }
-    adjacency = {
-        **{kind: cooked.adjacency[kind] for kind in SOLVE_KINDS},
-        SURFACE_FACES: vertex_adjacency(faces, n),
-        SURFACE_EDGES: vertex_adjacency(edges, n),
-    }
-    counts = [corners[kind].shape[0] for kind in ROW_KINDS]
-    first_rows = dict(
-        zip(
-            ROW_KINDS,
-            np.concatenate([[0], np.cumsum(counts)[:-1]]).astype(int).tolist(),
-            strict=True,
-        )
-    )
-    vertices = np.zeros((sum(counts), ELEMENT_CORNERS), dtype=np.int32)
-    records = np.zeros((sum(counts), RECORD_FIELDS))
-    per_vertex = np.zeros((n, len(ROW_KINDS)), dtype=np.int64)
-    keys, rows = [], []
-    for k, kind in enumerate(ROW_KINDS):
-        first = first_rows[kind]
-        elements = corners[kind]
-        vertices[first : first + elements.shape[0], : elements.shape[1]] = (
-            elements
-        )
-        if kind in SOLVE_KINDS:
-            records[
-                first : first + elements.shape[0],
-                : cooked.records[kind].shape[1],
-            ] = cooked.records[kind]
-        offsets, entries = adjacency[kind]
-        per_vertex[:, k] = np.diff(offsets)
-        keys.append(
-            np.repeat(np.arange(n) * len(ROW_KINDS) + k, per_vertex[:, k])
-        )
-        rows.append(entries.reshape(-1, 2) + np.array([first, 0]))
-    order = np.argsort(np.concatenate(keys), kind="stable")
-    pairs = np.concatenate(rows).reshape(-1, 2)[order]
-    entries = np.concatenate([pairs, vertices[pairs[:, 0]]], axis=1)
-    ends = np.cumsum(per_vertex.ravel()).reshape(n, len(ROW_KINDS))
-    offsets = np.zeros((n, KIND_OFFSETS), dtype=np.int64)
-    offsets[:, :-1] = ends - per_vertex
-    offsets[:, -1] = ends[:, -1]
-    return vertices, records, first_rows, offsets, entries
-
-
-_DAMPING_COLUMNS = {
-    SPRINGS: SPRING_DAMPING,
-    TRIANGLES: TRI_DAMPING,
-    HINGES: HINGE_DAMPING,
-    TETS: TET_DAMPING,
-    RODS: ROD_DAMPING,
-}
-
-
-@dataclass(frozen=True)
-class DeformablePlan:
-    """A deformable world's element and surface tables and the specialization of its substep, all on the host, so a
-    Program cooks without a device or any collider (`substep`) and a world fills its storages from them."""
-
-    cooked: CookedDeformables
-    options: VbdOptions
-    capacity: ColliderCapacity
-    surface_cook: CookedSurface | None
-    first_rows: dict
-    layout: ContactLayout
-    vertices: np.ndarray
-    records: np.ndarray
-    offsets: np.ndarray
-    entries: np.ndarray
-    colliding: bool
-    damped: bool
-    team: int
-
-    @property
-    def body_count(self) -> int:
-        return self.capacity.bodies
-
-    def substep(self, real) -> "VbdSubstep":
-        s = self.surface_cook
-        return VbdSubstep(
-            real,
-            self.cooked.color_offsets,
-            self.options.iterations,
-            self.layout,
-            s.levels if s else None,
-            self.colliding,
-            self.damped,
-            self.options.reactions,
-            self.body_count,
-            self.team,
-        )
-
-
-def plan_deformables(
-    cooked: CookedDeformables,
-    options: VbdOptions,
-    capacity: ColliderCapacity = NO_COLLIDERS,
-) -> DeformablePlan:
-    """`DeformableWorld`'s plan for colliders, bodies and attachments up to `capacity`."""
-    n = cooked.particles
-    # Against the ground alone a face or an edge cannot meet the plane before one of its vertices does.
-    faces, edges = (
-        np.zeros((0, 3), dtype=np.int64),
-        np.zeros((0, 2), dtype=np.int64),
-    )
-    if capacity.colliders or options.self_contact:
-        faces, edges = surface_primitives(cooked)
-    s = None
-    if options.self_contact and faces.shape[0]:
-        s = cook_surface(
-            cooked.positions, faces, edges, cooked.elements[TRIANGLES].shape[0]
-        )
-    vertices, records, first_rows, offsets, entries = pack_elements(
-        cooked, faces, edges
-    )
-    layout = ContactLayout(
-        n,
-        first_rows[SURFACE_FACES],
-        faces.shape[0],
-        edges.shape[0],
-        capacity.colliders,
-        capacity.attachments,
-    )
-    team = solve_team() if options.team is None else options.team
-    if team < 1 or team > VBD_LANES or team & (team - 1):
-        raise ValueError(
-            f"the solve's team is a power of two up to {VBD_LANES} lanes, not {team}"
-        )
-    return DeformablePlan(
-        cooked=cooked,
-        options=options,
-        capacity=capacity,
-        surface_cook=s,
-        first_rows=first_rows,
-        layout=layout,
-        vertices=vertices,
-        records=records,
-        offsets=offsets,
-        entries=entries,
-        colliding=options.ground is not None
-        or capacity.colliders > 0
-        or s is not None,
-        damped=any(
-            np.any(cooked.records[kind][:, column] > 0.0)
-            for kind, column in _DAMPING_COLUMNS.items()
-        ),
-        team=team,
-    )
-
-
-def _check_attachments(
-    table: np.ndarray, particles: int, colliders: int
-) -> None:
-    held = table[table[:, ATTACH_COLLIDER] >= 0]
-    vertices = held[:, ATTACH_VERTEX].astype(np.int64)
-    if np.unique(vertices).size != vertices.size:
-        raise ValueError("a vertex has at most one attachment")
-    if np.any(vertices >= particles) or np.any(
-        held[:, ATTACH_COLLIDER] >= colliders
-    ):
-        raise ValueError(
-            "an attachment names a vertex or a collider that does not exist"
-        )
-
-
-def particle_settings(options: VbdOptions, h: float) -> np.ndarray:
-    """The `settings` row (`SET_*`) for substeps of `h` seconds."""
-    o = options
-    values = np.zeros(PARTICLE_SETTINGS)
-    values[SET_STEP] = h
-    values[SET_GRAVITY : SET_GRAVITY + 3] = o.gravity
-    if o.ground is not None:
-        normal = np.asarray(o.ground.normal, dtype=np.float64)
-        values[SET_PLANE_NORMAL : SET_PLANE_NORMAL + 3] = (
-            normal / np.linalg.norm(normal)
-        )
-        values[SET_PLANE_OFFSET] = o.ground.offset
-        values[SET_CONTACT] = 1.0
-    values[SET_CONTACT_STIFFNESS] = o.contact_stiffness
-    values[SET_CONTACT_RADIUS] = o.contact_radius
-    values[SET_CONTACT_QUERY] = o.contact_query
-    values[SET_FRICTION] = o.friction
-    values[SET_FRICTION_SPEED] = o.friction_speed
-    values[SET_DECAY] = np.exp(-o.drag * h)
-    values[SET_CHEBYSHEV] = o.chebyshev
-    return values
-
-
-class DeformableWorld:
-    """Cooked deformables on the device, the kinematic colliders they touch and their block descent step. A
-    collider's pose is its frame at the start of the next step; a step moves it on by its velocities. The
-    `attachments` are rows that `set_attachment` refills or empties. Each of `bodies` lists the colliders of one
-    responding body, whose velocities change by its impulses from the deformables each substep
-    (`respond_colliders`) when `options.reactions`; its row (`set_body`) holds what it took up since the row was
-    written. The tables hold up to `capacity`, by default what the given colliders, bodies and attachments need;
-    `set_colliders` replaces the colliders and bodies within it."""
-
-    def __init__(
-        self,
-        cooked: CookedDeformables,
-        real=vd.f64,
-        options: VbdOptions | None = None,
-        colliders: Sequence[ColliderMesh] = (),
-        attachments: Sequence[Attachment] = (),
-        bodies: Sequence[Sequence[int]] = (),
-        capacity: ColliderCapacity | None = None,
-    ) -> None:
-        self.cooked = cooked
-        self.real = real
-        self.options = VbdOptions() if options is None else options
-        dtype = _NUMPY[real]
-        n = cooked.particles
-
-        def reals(array) -> vd.storage.TensorStorage:
-            return vd.storage.from_numpy(
-                np.ascontiguousarray(array, dtype=dtype)
-            )
-
-        def ints(array) -> vd.storage.TensorStorage:
-            return vd.storage.from_numpy(
-                np.ascontiguousarray(array, dtype=np.int32)
-            )
-
-        # Storages hold at least one row; the counts and the CSR offsets keep the padding unread.
-        def rows(array: np.ndarray) -> np.ndarray:
-            return (
-                array
-                if array.shape[0]
-                else np.zeros((1, *array.shape[1:]), dtype=array.dtype)
-            )
-
-        self.state = ParticleState(
-            x=reals(cooked.positions),
-            v=reals(np.zeros((n, 3))),
-            previous=reals(cooked.positions),
-            inertial=reals(cooked.positions),
-            acceleration=reals(np.zeros((n, 3))),
-            lagged=reals(cooked.positions),
-        )
-        self.model = ParticleModel(
-            inverse_mass=reals(cooked.inverse_mass), pinned=ints(cooked.pinned)
-        )
-        if capacity is None:
-            capacity = ColliderCapacity.fitting(
-                colliders, bodies, len(attachments)
-            )
-        plan = plan_deformables(cooked, self.options, capacity)
-        self.plan = plan
-        self.capacity = capacity
-        self.surface_cook = plan.surface_cook
-        self.first_rows = plan.first_rows
-        self.layout = plan.layout
-        if len(attachments) > capacity.attachments:
-            raise ValueError(
-                f"{len(attachments)} attachments exceed the capacity of {capacity.attachments}"
-            )
-        table = np.array([attachment_row(None)] * capacity.attachments).reshape(
-            -1, ATTACH_FIELDS
-        )
-        table[: len(attachments)] = np.array(
-            [attachment_row(a) for a in attachments]
-        ).reshape(-1, ATTACH_FIELDS)
-        _check_attachments(table, n, len(colliders))
-        self.attachments = reals(rows(table))
-        self.elements = ElementRows(
-            vertices=ints(rows(plan.vertices)),
-            records=reals(rows(plan.records)),
-        )
-        self.adjacency = VertexElements(
-            offsets=ints(plan.offsets), entries=ints(rows(plan.entries))
-        )
-        self.color_vertices = ints(cooked.color_vertices)
-        self.settings = vd.storage.zeros(dtype=real, shape=(PARTICLE_SETTINGS,))
-        slots = max(capacity.colliders, 1)
-        tables = collider_tables(colliders, bodies, capacity)
-        self.colliders = ColliderRows(
-            vertices=reals(tables["vertices"]),
-            triangles=ints(tables["triangles"]),
-            sides=reals(tables["sides"]),
-            neighbor_offsets=ints(tables["neighbor_offsets"]),
-            neighbors=ints(tables["neighbors"]),
-            bounds=reals(tables["bounds"]),
-            links=ints(tables["links"]),
-            roots=ints(tables["roots"]),
-            spans=reals(np.zeros((slots, SPAN_FIELDS))),
-            motion=reals(
-                np.tile(pose_row(np.zeros(3), (1.0, 0.0, 0.0, 0.0)), (slots, 1))
-            ),
-        )
-        self.collider_count = len(colliders)
-        s = self.surface_cook
-        self.surface = SurfaceRows(
-            faces=ints(s.face_table if s else np.zeros((1, FACE_FIELDS))),
-            edges=ints(s.edge_table if s else np.zeros((1, EDGE_FIELDS))),
-            neighbor_offsets=ints(s.neighbor_offsets if s else np.zeros(n + 1)),
-            neighbors=ints(rows(s.neighbors) if s else np.zeros(1)),
-            bounds=reals(s.bounds if s else np.zeros((1, 6))),
-            links=ints(s.links if s else np.zeros((1, 2))),
-            refit=ints(s.refit if s else np.zeros(1)),
-        )
-        unbounded = np.zeros((self.layout.rows, BOUND_FIELDS))
-        unbounded[:, BOUND] = UNBOUNDED
-        unbounded[:, BOUND_SELF] = UNBOUNDED
-        self.contacts = VertexContacts(
-            records=reals(
-                np.zeros((self.layout.rows, VERTEX_CONTACTS, CONTACT_FIELDS))
-            ),
-            bounds=reals(unbounded),
-        )
-        self.colliding = plan.colliding
-        self.damped = plan.damped
-        team = plan.team
-        levels = s.levels if s else None
-        self.body_count = len(bodies)
-        self.body_offsets = ints(tables["body_offsets"])
-        self.body_members = ints(tables["body_members"])
-        self.bodies = reals(np.zeros((max(capacity.bodies, 1), BODY_FIELDS)))
-        self.substep_module = plan.substep(real)
-        # Each collider's impulse from the deformables over the last step: the torque about the collider's origin
-        # where each substep ends, then the force, in world axes; `impulses` over the last substep.
-        self.reactions = reals(np.zeros((slots, 6)))
-        self.impulses = reals(np.zeros((slots, 6)))
-        self.delivery_partials = reals(
-            np.zeros((_groups(n, REACTION_LANES)[0], 6))
-        )
-        self.delivery = reals(np.ones(1))
-        self.detection_module = ContactDetection(real, self.layout, levels)
-        self.sweep_module = VbdIterations(
-            real, cooked.color_offsets, 1, self.layout.shift, team
-        )
-        self.h = 0.0
-
-    def set_colliders(
-        self,
-        colliders: Sequence[ColliderMesh],
-        bodies: Sequence[Sequence[int]] = (),
-    ) -> None:
-        """Replaces the colliders and the responding bodies within the capacity; every collider starts at the
-        identity pose and every body's row is empty, so poses and bodies are set after. Attachments must name
-        colliders that remain."""
-        tables = collider_tables(colliders, bodies, self.capacity)
-        dtype = _NUMPY[self.real]
-        for field in ("vertices", "sides", "bounds"):
-            getattr(self.colliders, field)[0 : tables[field].shape[0]] = tables[
-                field
-            ].astype(dtype)
-        for field in (
-            "triangles",
-            "neighbor_offsets",
-            "neighbors",
-            "links",
-            "roots",
-        ):
-            getattr(self.colliders, field)[0 : tables[field].shape[0]] = tables[
-                field
-            ].astype(np.int32)
-        slots = max(self.capacity.colliders, 1)
-        self.colliders.motion[0:slots] = np.tile(
-            pose_row(np.zeros(3), (1.0, 0.0, 0.0, 0.0)), (slots, 1)
-        ).astype(dtype)
-        self.body_offsets[0 : tables["body_offsets"].shape[0]] = tables[
-            "body_offsets"
-        ]
-        self.body_members[0 : tables["body_members"].shape[0]] = tables[
-            "body_members"
-        ]
-        self.bodies[0 : max(self.capacity.bodies, 1)] = np.zeros(
-            (max(self.capacity.bodies, 1), BODY_FIELDS), dtype
-        )
-        self.collider_count = len(colliders)
-        self.body_count = len(bodies)
-        _check_attachments(
-            self.attachments.to_numpy()[: self.layout.attachments].astype(
-                np.float64
-            ),
-            self.cooked.particles,
-            self.collider_count,
-        )
-
-    def set_collider_pose(
-        self,
-        index: int,
-        position,
-        orientation=(1.0, 0.0, 0.0, 0.0),
-        linear=(0.0, 0.0, 0.0),
-        angular=(0.0, 0.0, 0.0),
-    ) -> None:
-        """Collider `index`'s frame, (w, x, y, z) orientation, and linear and angular velocity (world frame)."""
-        row = pose_row(position, orientation, linear, angular)
-        self.colliders.motion[index : index + 1] = row[None].astype(
-            _NUMPY[self.real]
-        )
-
-    def set_body(
-        self, index: int, mass: float, inertia, center, linear=(0.0, 0.0, 0.0)
-    ) -> None:
-        """Responding body `index`'s mass, rotational inertia (3x3, world axes) and center of mass where the next
-        step starts, and that center's velocity along its colliders' motion; its response starts at zero. A mass of
-        0 holds it to the motion."""
-        row = np.zeros(BODY_FIELDS)
-        if mass > 0.0:
-            row[BODY_INVERSE_MASS] = 1.0 / mass
-            i = np.linalg.inv(np.asarray(inertia, dtype=np.float64))
-            row[BODY_INVERSE_INERTIA : BODY_INVERSE_INERTIA + 6] = i[
-                [0, 1, 2, 0, 0, 1], [0, 1, 2, 1, 2, 2]
-            ]
-        row[BODY_CENTER : BODY_CENTER + 3] = center
-        row[BODY_LINEAR : BODY_LINEAR + 3] = linear
-        self.bodies[index : index + 1] = row[None].astype(_NUMPY[self.real])
-
-    @property
-    def body_rows(self) -> np.ndarray:
-        """Each responding body's row (`BODY_*`)."""
-        return self.bodies.to_numpy()[: self.body_count].astype(np.float64)
-
-    def set_attachment(self, index: int, attachment: Attachment | None) -> None:
-        """Refills attachment row `index`, or empties it for None."""
-        table = self.attachments.to_numpy()[: self.layout.attachments].astype(
-            np.float64
-        )
-        table[index] = attachment_row(attachment)
-        _check_attachments(table, self.cooked.particles, self.collider_count)
-        self.attachments[index : index + 1] = table[index][None].astype(
-            _NUMPY[self.real]
-        )
-
-    @property
-    def poses(self) -> np.ndarray:
-        """Each collider's motion row (`POSE_*`), where the next substep starts."""
-        return self.colliders.motion.to_numpy()[: self.collider_count].astype(
-            np.float64
-        )
-
-    def _span_colliders(self) -> None:
-        if self.layout.colliders:
-            span_colliders(
-                self.colliders,
-                self.settings,
-                np.uint32(self.layout.colliders),
-                grid=_groups(self.layout.colliders, CONTACT_LANES),
-                specializations={REAL: self.real},
-            )
-
-    def write_settings(self, h: float) -> None:
-        self.settings[0:PARTICLE_SETTINGS] = particle_settings(
-            self.options, h
-        ).astype(_NUMPY[self.real])
-        self.h = h
-
-    def substep_arguments(self) -> tuple:
-        """The substep Program's arguments, in `VbdSubstep.forward`'s order."""
-        return (
-            self.state,
-            self.model,
-            self.elements,
-            self.adjacency,
-            self.colliders,
-            self.surface,
-            self.contacts,
-            self.color_vertices,
-            self.settings,
-            self.attachments,
-            self.delivery_partials,
-            self.delivery,
-            self.impulses,
-            self.reactions,
-            self.body_offsets,
-            self.body_members,
-            self.bodies,
-        )
-
-    def step(self, dt: float) -> None:
-        """One step of `options.substeps` substeps, each with the colliders where they are at its start."""
-        h = dt / self.options.substeps
-        if h != self.h:
-            self.write_settings(h)
-        if self.substep_module.reacting:
-            clear_reactions(
-                self.reactions,
-                np.uint32(self.layout.colliders),
-                grid=_groups(self.layout.colliders, REACTION_LANES),
-                specializations={REAL: self.real},
-            )
-        arguments = self.substep_arguments()
-        for _ in range(self.options.substeps):
-            self.substep_module(*arguments)
-
-    # ---- one substep in parts, for tests and diagnostics -------------------------------------------------------------
-
-    def predict(self, h: float) -> None:
-        if h != self.h:
-            self.write_settings(h)
-        n = self.cooked.particles
-        predict_particles(
-            self.state,
-            self.model,
-            self.settings,
-            np.uint32(n),
-            grid=_groups(n, PARTICLE_LANES),
-            specializations={REAL: self.real},
-        )
-        if self.damped:
-            damp_targets(
-                self.state,
-                self.model,
-                self.elements,
-                self.adjacency,
-                self.settings,
-                np.uint32(n),
-                grid=_groups(n, VBD_LANES),
-                specializations={REAL: self.real},
-            )
-
-    def detect(self) -> None:
-        """The contacts and bounds at the substep's start positions, for the colliders' current poses."""
-        self._span_colliders()
-        self.detection_module(
-            self.state,
-            self.elements,
-            self.adjacency,
-            self.colliders,
-            self.surface,
-            self.contacts,
-            self.settings,
-            self.attachments,
-        )
-
-    def sweep(self) -> None:
-        self.sweep_module(
-            self.state,
-            self.model,
-            self.elements,
-            self.adjacency,
-            self.contacts,
-            self.color_vertices,
-            self.settings,
-        )
-
-    def integrate(self) -> None:
-        n = self.cooked.particles
-        integrate_particles(
-            self.state,
-            self.model,
-            self.settings,
-            np.uint32(n),
-            grid=_groups(n, PARTICLE_LANES),
-            specializations={REAL: self.real},
-        )
-
-    # ---- readbacks ---------------------------------------------------------------------------------------------------
-
-    @property
-    def positions(self) -> np.ndarray:
-        return self.state.x.to_numpy().astype(np.float64)
-
-    @positions.setter
-    def positions(self, value) -> None:
-        self.state.x[0 : self.cooked.particles] = np.asarray(
-            value, dtype=_NUMPY[self.real]
-        )
-
-    @property
-    def velocities(self) -> np.ndarray:
-        return self.state.v.to_numpy().astype(np.float64)
-
-    def element_terms(
-        self, kind: str, x=None
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Per element of `kind`, its energy and each corner's gradient and PSD block at `x` (default the current
-        positions), from the solve's own functions."""
-        count = self.cooked.elements[kind].shape[0]
-        corners = self.cooked.elements[kind].shape[1]
-        rows = max(count, 1)
-        energies = vd.storage.zeros(dtype=self.real, shape=(rows,))
-        gradients = vd.storage.zeros(dtype=self.real, shape=(rows, corners, 3))
-        blocks = vd.storage.zeros(dtype=self.real, shape=(rows, corners, 3, 3))
-        positions = self.state.x
-        if x is not None:
-            positions = vd.storage.from_numpy(
-                np.ascontiguousarray(x, dtype=_NUMPY[self.real])
-            )
-        if count:
-            ENERGY_KERNELS[kind](
-                positions,
-                self.elements,
-                energies,
-                gradients,
-                blocks,
-                np.uint32(self.first_rows[kind]),
-                np.uint32(count),
-                grid=_groups(count, VBD_LANES),
-                specializations={REAL: self.real},
-            )
-        return (
-            energies.to_numpy()[:count].astype(np.float64),
-            gradients.to_numpy()[:count].astype(np.float64),
-            blocks.to_numpy()[:count].astype(np.float64),
-        )
-
-    def contact_list(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Per contact row (`ContactLayout`), its listed records, its count and its distance, a vertex's replaced by
-        its displacement bound."""
-        records = self.contacts.records.to_numpy().astype(np.float64)
-        bounds = self.contacts.bounds.to_numpy().astype(np.float64)
-        return (
-            records,
-            bounds[:, BOUND_CONTACTS].astype(np.int64),
-            bounds[:, BOUND],
-        )
-
-    def contact_terms(self, x=None) -> tuple[np.ndarray, np.ndarray]:
-        """Per contact row, its contacts' energy at `x` (default the current positions), friction aside, and a vertex
-        row's gradient by its vertex, from the solve's own functions."""
-        layout = self.layout
-        energies = vd.storage.zeros(dtype=self.real, shape=(layout.rows,))
-        gradients = vd.storage.zeros(dtype=self.real, shape=(layout.rows, 3))
-        positions = self.state.x
-        if x is not None:
-            positions = vd.storage.from_numpy(
-                np.ascontiguousarray(x, dtype=_NUMPY[self.real])
-            )
-        contact_energies(
-            positions,
-            self.elements.vertices,
-            self.contacts,
-            self.settings,
-            energies,
-            gradients,
-            np.uint32(layout.first_row),
-            np.uint32(layout.faces),
-            np.uint32(layout.edges),
-            np.uint32(layout.particles),
-            grid=_groups(layout.rows, CONTACT_LANES),
-            specializations={REAL: self.real},
-        )
-        return energies.to_numpy().astype(
-            np.float64
-        ), gradients.to_numpy().astype(np.float64)
-
-    def potential(self, x=None) -> float:
-        """The substep's incremental potential at `x`: inertia about the inertial target of the last predict, the
-        elements' energies and the contacts' offset energies. Friction and the damping weight on the elements'
-        energies are not in it; damping's move of the inertial targets is."""
-        x = self.positions if x is None else np.asarray(x, dtype=np.float64)
-        inertial = self.state.inertial.to_numpy().astype(np.float64)
-        free = (self.cooked.pinned == 0) & (self.cooked.inverse_mass > 0.0)
-        mass = np.divide(
-            1.0, self.cooked.inverse_mass, out=np.zeros(x.shape[0]), where=free
-        )
-        total = 0.5 * np.sum(mass[:, None] * (x - inertial) ** 2) / self.h**2
-        for kind in KINDS:
-            total += float(self.element_terms(kind, x)[0].sum())
-        energies = self.contact_terms(x)[0]
-        return total + float(
-            energies[: x.shape[0]][free].sum() + energies[x.shape[0] :].sum()
-        )

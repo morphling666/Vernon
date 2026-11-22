@@ -49,6 +49,30 @@ bool isGraphicsTarget(VernonRuntimeBackend target) {
            target == VERNON_RUNTIME_DIRECTX12 || target == VERNON_RUNTIME_METAL;
 }
 
+bool runsOn(DeviceRole role, VernonRuntimeBackend target) {
+    switch (role) {
+    case DeviceRole::Host:
+        return target == VERNON_RUNTIME_CPU;
+    case DeviceRole::Graphics:
+        return target == VERNON_RUNTIME_CPU || isGraphicsTarget(target);
+    case DeviceRole::Compute:
+        return target == VERNON_RUNTIME_CUDA;
+    }
+    return false;
+}
+
+const char *roleName(DeviceRole role) {
+    switch (role) {
+    case DeviceRole::Host:
+        return "host";
+    case DeviceRole::Graphics:
+        return "graphics";
+    case DeviceRole::Compute:
+        return "compute";
+    }
+    return "unknown";
+}
+
 Option<std::string> copyId(const std::filesystem::path &root, const std::filesystem::path &manifest) {
     const std::filesystem::path directory = manifest.parent_path().lexically_relative(root);
     if (directory.empty() || directory == "." || *directory.begin() == ".." ||
@@ -144,12 +168,18 @@ Result<Unit, std::string> ProgramProvider::mount(const std::filesystem::path &as
 }
 
 Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(const asset::AssetId &asset_id) {
+    return load(asset_id, DeviceRole::Graphics);
+}
+
+Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(const asset::AssetId &asset_id,
+                                                                            DeviceRole role) {
     auto valid = asset_id.validate();
     if (!valid) {
         return Err(std::move(valid).unwrap_err());
     }
     const std::string &id = asset_id.string();
-    if (const auto cached = loaded_.find(id); cached != loaded_.end()) {
+    auto &loaded = loaded_[static_cast<usize>(role)];
+    if (const auto cached = loaded.find(id); cached != loaded.end()) {
         return Ok(asset::AssetHandle<ProgramAsset>(asset_id, cached->second));
     }
     const auto copies = copies_.find(id);
@@ -165,6 +195,9 @@ Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(cons
         VernonRuntimeBackend target{};
         if (vernonRuntimeProgramBundleInspectTarget(data.data(), data.size(), &target) != VERNON_STATUS_OK) {
             return Err("Failed to inspect Program bundle target: " + manifest.string());
+        }
+        if (!runsOn(role, target)) {
+            continue;
         }
         auto runtime = runtimeForTarget(target);
         if (!runtime) {
@@ -190,16 +223,19 @@ Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(cons
                        "', not its directory's '" + id + "'");
         }
         auto asset = std::make_shared<ProgramAsset>(id, runtime.unwrap(), bundle);
-        loaded_.emplace(id, asset);
+        loaded.emplace(id, asset);
         return Ok(asset::AssetHandle<ProgramAsset>(asset_id, std::move(asset)));
     }
-    return Err("No mounted copy of Program " + id + " is cooked for the device's graphics backend");
+    return Err("No mounted copy of Program " + id + " is cooked for the " + roleName(role) + " device");
 }
 
 Result<Unit, std::string> ProgramProvider::validate() const {
-    for (const auto &[id, asset] : loaded_) {
-        if (asset == nullptr || asset->id() != id || copies_.count(id) == 0) {
-            return Err("Program provider holds an invalid asset " + id);
+    for (usize role = 0; role < loaded_.size(); ++role) {
+        for (const auto &[id, asset] : loaded_[role]) {
+            if (asset == nullptr || asset->id() != id || copies_.count(id) == 0 ||
+                !runsOn(static_cast<DeviceRole>(role), asset->backend())) {
+                return Err("Program provider holds an invalid asset " + id);
+            }
         }
     }
     for (const auto &[id, copies] : copies_) {
@@ -210,7 +246,11 @@ Result<Unit, std::string> ProgramProvider::validate() const {
     return Ok(unit);
 }
 
-void ProgramProvider::clear() { loaded_.clear(); }
+void ProgramProvider::clear() {
+    for (auto &loaded : loaded_) {
+        loaded.clear();
+    }
+}
 
 void ProgramProvider::shutdown() {
     clear();

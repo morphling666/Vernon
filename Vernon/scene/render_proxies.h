@@ -25,7 +25,8 @@ struct DrawnProxy {
     /// Of the entity's `MeshInstances`, relative to `transform`; none without them.
     std::vector<render::ProxyTransform> instances;
     /// What the mesh's kind draws the renderer with: for a SkinnedMesh the `render::SkinPose` of its `Skin`, its bind
-    /// pose without one; for a DeformedMesh its `Deformation`'s pose; null for the kinds that take none. Replaced only
+    /// pose without one; for a DeformedMesh or a ParticleMesh its `Deformation`'s pose; null for the kinds that take
+    /// none. Replaced only
     /// when it changes, so unchanged kind data uploads nothing.
     std::shared_ptr<const render::GeometryKindData> kind_data;
     /// The kind's bounds of the mesh under the kind data (`render::GeometryKind::kindDataBounds`).

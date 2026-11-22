@@ -1,5 +1,5 @@
-"""Articulations of any template as rows of a scene's cap classes: each row steps as its template's own cooked batch
-does, a removed articulation's row takes the next one, and a template takes the smallest class with a free row."""
+"""Articulations of any template as rows of a scene's cap classes: each row steps as its template does alone in a
+scene, a removed articulation's row takes the next one, and a template takes the smallest class with a free row."""
 
 import numpy as np
 import pytest
@@ -30,7 +30,7 @@ def _chain(links: int, angle: float = 0.3):
     return builder.build()
 
 
-def _cooked(template, steps: int) -> np.ndarray:
+def _alone(template, steps: int) -> np.ndarray:
     runner = Runner(template, dt=0.01)
     runner.run(steps)
     return np.concatenate([runner.q[0], runner.v[0]])
@@ -44,7 +44,7 @@ def _run(scene: Scene, steps: int) -> None:
         step(*arguments)
 
 
-def test_rows_of_two_classes_step_as_their_templates_cooked_batches():
+def test_rows_of_two_classes_step_as_their_templates_alone():
     small, large = _chain(5), _chain(20, angle=0.1)
     scene = Scene(
         2,
@@ -61,7 +61,7 @@ def test_rows_of_two_classes_step_as_their_templates_cooked_batches():
     for handle, template in ((first, small), (second, large)):
         q, v = scene.articulation_state(handle)
         np.testing.assert_allclose(
-            np.concatenate([q, v]), _cooked(template, 40), atol=1e-9
+            np.concatenate([q, v]), _alone(template, 40), atol=1e-9
         )
 
 
@@ -83,7 +83,7 @@ def test_a_removed_articulations_row_takes_the_next_one():
     scene.validate(device=True)
     q, v = scene.articulation_state(second)
     np.testing.assert_allclose(
-        np.concatenate([q, v]), _cooked(template, 30), atol=1e-9
+        np.concatenate([q, v]), _alone(template, 30), atol=1e-9
     )
 
 

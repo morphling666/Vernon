@@ -2,12 +2,13 @@
 
 A scene steps its articulation rows (`tree_rows.py`) with its pools. Each link has a proxy row in the body pool
 (`bodies.Scene.add_articulation`) carrying the link's shapes, so the broadphase and the narrowphase take them as
-any body's; `pose_links` writes the proxies' poses and twists from the cooked kinematics each substep.
+any body's; `pose_links` writes the proxies' poses and twists from the rows' kinematics each substep.
 
 In the islands an articulation row is one member of its dofs, the node of its first link's proxy (`body_nodes`).
 A cone on a link has rows through the tree (`link_side`), which `islands.contact_rows` writes per slot side to a
-cache that the solve reads. An articulation alone keeps the cooked solve; one in an island with cones is solved
-there, its own cooked rows with them, and its row is marked coupled so the cooked solve only integrates it.
+cache that the solve reads. An articulation alone keeps its row's own solve (`kernels.solve`); one in an island with
+cones is solved there, its row's constraints with them, and its row is marked coupled so its own solve only
+integrates it.
 
 The island vectors hold a row's dofs past the bodies' 6 per member position, at `tree_base`, DOFS apart; the helpers
 here run over the row's dofs with runtime loops, which keeps the solve kernel small enough to compile quickly.
@@ -28,7 +29,6 @@ from .kernels import (
     pose_origin,
     pose_rotation,
     row_sizes,
-    tree_row,
 )
 from .spatial import DOFS, REAL, matrix_quaternion
 
@@ -53,19 +53,16 @@ def pose_links(
     if i < count:
         w = vd.i32(i) // LINKS
         link = vd.i32(i) % LINKS
-        t = tree_row(w)
-        links, dofs, unused_configs, unused_loops, unused_contacts = row_sizes(
-            topology, t
-        )
+        links, dofs, unused_configs, unused_loops = row_sizes(topology, w)
         if link < links:
             row = link_rows[w, link]
             origin = pose_origin(dynamics, link, w)
-            arm = origin - pose_origin(dynamics, topology.joints[t, link, 4], w)
+            arm = origin - pose_origin(dynamics, topology.joints[w, link, 4], w)
             spin = vd.tensor.zeros(REAL, (3,))
             moving = vd.tensor.zeros(REAL, (3,))
             for e in range(dofs):
-                moved = topology.dof_links[t, e]
-                if moved <= link and link < moved + topology.spans[t, moved]:
+                moved = topology.dof_links[w, e]
+                if moved <= link and link < moved + topology.spans[w, moved]:
                     column = dynamics.columns[w, e]
                     spin = spin + v[w, e] * column[0:3]
                     moving = moving + v[w, e] * column[3:6]
@@ -98,9 +95,7 @@ def body_nodes(
 @vd.func
 def tree_dofs(topology, w):
     """Row `w`'s dofs."""
-    unused_links, dofs, unused_configs, unused_loops, unused_contacts = (
-        row_sizes(topology, tree_row(w))
-    )
+    unused_links, dofs, unused_configs, unused_loops = row_sizes(topology, w)
     return dofs
 
 
@@ -112,7 +107,6 @@ def link_side(topology, dynamics, cache, slot, w, link, frame, side, size):
     side's `W` goes to `cache` and the solve takes its rows through the columns (`link_wrenches`). Returns
     `J A^-1 J^T`'s diagonal of the point rows, `|L^-1 J^T|^2` with predict's L^-1, and the normal row's free
     velocity."""
-    t = tree_row(w)
     dofs = tree_dofs(topology, w)
     point = frame[9:12]
     sign = REAL(1.0)
@@ -120,7 +114,7 @@ def link_side(topology, dynamics, cache, slot, w, link, frame, side, size):
         point = frame[12:15]
         sign = REAL(-1.0)
     # A point row `f . (v + omega x arm)` along axis `f` is `(arm x f, f)` against the column's (angular, linear).
-    arm = point - pose_origin(dynamics, topology.joints[t, link, 4], w)
+    arm = point - pose_origin(dynamics, topology.joints[w, link, 4], w)
     first_roll = 3
     if size == 4 or size == 6:
         first_roll = 4
@@ -146,14 +140,14 @@ def link_side(topology, dynamics, cache, slot, w, link, frame, side, size):
     masses = vd.tensor.zeros(REAL, (3,))
     for i in range(dofs):
         free_twist = free_twist + dynamics.free[w, i] * moving_column(
-            topology, dynamics.columns, t, w, i, link
+            topology, dynamics.columns, w, i, link
         )
         # Row i of L^-1 J^T for the point rows: W's point rows times the columns weighted by L^-1's row i.
         weighted = vd.tensor.zeros(REAL, (6,))
         for j in range(i + 1):
             weighted = weighted + dynamics.inverse[
                 w, i * (i + 1) // 2 + j
-            ] * moving_column(topology, dynamics.columns, t, w, j, link)
+            ] * moving_column(topology, dynamics.columns, w, j, link)
         product = vd.tensor.zeros(REAL, (3,))
         for k in vd.static(range(3)):
             value = REAL(0.0)
@@ -176,11 +170,11 @@ def tree_base(capacity, w):
 
 
 @vd.func
-def moving_column(topology, columns, t, w, e, link):
+def moving_column(topology, columns, w, e, link):
     """Dof `e`'s motion column (`Dynamics.columns`) when it moves `link`, else 0."""
     column = vd.tensor.zeros(REAL, (6,))
-    moved = topology.dof_links[t, e]
-    if moved <= link and link < moved + topology.spans[t, moved]:
+    moved = topology.dof_links[w, e]
+    if moved <= link and link < moved + topology.spans[w, moved]:
         column = columns[w, e]
     return column
 
@@ -201,11 +195,10 @@ def link_change(
 ):
     """A slot side's rows on articulation row `w`'s `link` times the row's entries of `vector` at `base`: `W` times
     the link's twist at them."""
-    t = tree_row(w)
     twist = vd.tensor.zeros(REAL, (6,))
     for e in range(dofs):
         twist = twist + vector[base + e] * moving_column(
-            topology, columns, t, w, e, link
+            topology, columns, w, e, link
         )
     return link_wrenches(cache, slot, side) @ twist
 
@@ -226,7 +219,6 @@ def add_link_transpose(
     dofs,
 ):
     """Adds `scale J^T values` of a slot side's rows to `target` at `base`: `W^T values` along each column."""
-    t = tree_row(w)
     wrenches = link_wrenches(cache, slot, side)
     wrench = vd.tensor.zeros(REAL, (6,))
     for a in vd.static(range(6)):
@@ -241,7 +233,7 @@ def add_link_transpose(
             entry,
             target[entry]
             + scale
-            * vd.dot(wrench, moving_column(topology, columns, t, w, e, link)),
+            * vd.dot(wrench, moving_column(topology, columns, w, e, link)),
         )
 
 
@@ -251,7 +243,6 @@ def add_link_block(
 ):
     """Adds the lower triangle of `J^T G J` of a slot side's rows to the packed block at `base`: `s_i^T W^T G W s_j`
     over the columns."""
-    t = tree_row(w)
     wrenches = link_wrenches(cache, slot, side)
     pulled = vd.tensor.zeros(REAL, (CONE_SIZE, 6))
     for k in vd.static(range(CONE_SIZE)):
@@ -268,37 +259,32 @@ def add_link_block(
                 total = total + wrenches[k, a] * pulled[k, b]
             weighted = weighted.at[a, b].set(total)
     for i in range(dofs):
-        pushed = weighted @ moving_column(topology, columns, t, w, i, link)
+        pushed = weighted @ moving_column(topology, columns, w, i, link)
         for j in range(i + 1):
             entry = base + i * (i + 1) // 2 + j
             vd.scatter(
                 blocks,
                 entry,
                 blocks[entry]
-                + vd.dot(
-                    pushed, moving_column(topology, columns, t, w, j, link)
-                ),
+                + vd.dot(pushed, moving_column(topology, columns, w, j, link)),
             )
 
 
-# ---- an articulation's cooked rows -----------------------------------------------------------------------------------
+# ---- an articulation's row constraints -------------------------------------------------------------------------------
 
 
 @vd.func
-def tree_coordinate(rows, w, c, contacts):
+def tree_coordinate(rows, w, c):
     """The dof of a coordinate constraint (a stop or dry friction), whose one row is `sign v[dof]`, else -1."""
-    coordinate = rows.constraints[w, c, 3]
-    if c < contacts:
-        coordinate = -1
-    return coordinate
+    return rows.constraints[w, c, 3]
 
 
 @vd.func
-def tree_change(rows, w, c, contacts, vector, base, dofs):
+def tree_change(rows, w, c, vector, base, dofs):
     """Constraint `c`'s rows times the articulation's entries of `vector` at `base`, padded to the cone size."""
     first = rows.constraints[w, c, 1]
     size = rows.constraints[w, c, 2]
-    coordinate = tree_coordinate(rows, w, c, contacts)
+    coordinate = tree_coordinate(rows, w, c)
     change = vd.tensor.zeros(REAL, (CONE_SIZE,))
     for a in vd.static(range(CONE_SIZE)):
         if a < size:
@@ -333,11 +319,11 @@ def tree_fields(rows, w, c):
 
 
 @vd.func
-def add_tree_transpose(rows, w, c, contacts, values, target, base, scale, dofs):
+def add_tree_transpose(rows, w, c, values, target, base, scale, dofs):
     """Adds `scale J^T values` of constraint `c`'s rows to `target` at `base`."""
     first = rows.constraints[w, c, 1]
     size = rows.constraints[w, c, 2]
-    coordinate = tree_coordinate(rows, w, c, contacts)
+    coordinate = tree_coordinate(rows, w, c)
     if coordinate >= 0:
         entry = base + coordinate
         vd.scatter(
@@ -355,11 +341,11 @@ def add_tree_transpose(rows, w, c, contacts, values, target, base, scale, dofs):
 
 
 @vd.func
-def add_tree_block(rows, w, c, contacts, g, blocks, base, dofs):
+def add_tree_block(rows, w, c, g, blocks, base, dofs):
     """Adds the lower triangle of `J^T G J` of constraint `c`'s rows to the packed block at `base`."""
     first = rows.constraints[w, c, 1]
     size = rows.constraints[w, c, 2]
-    coordinate = tree_coordinate(rows, w, c, contacts)
+    coordinate = tree_coordinate(rows, w, c)
     if coordinate >= 0:
         entry = base + coordinate * (coordinate + 3) // 2
         vd.scatter(blocks, entry, blocks[entry] + g[0, 0])

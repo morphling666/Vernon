@@ -14,6 +14,7 @@ Makefile
 .qmake*
 *.pro.user
 *log
+*.log.*
 *.vscode
 .qtc_clangd
 .cache
@@ -42,6 +43,7 @@ cmake-build-debug-visual-studio
 cmake-build-debug
 cmake-build-release
 screenshots/*
+scratch/
 applications/robot/terrain_data/*
 applications/robot/terrain_data_*/*
 applications/robot/terrain_data.*/

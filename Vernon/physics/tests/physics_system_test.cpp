@@ -1,5 +1,6 @@
 #include "asset/asset_service.h"
 #include "backends/runtime.h"
+#include "env.h"
 #include "geometry/algorithm/quick_hull.h"
 #include "geometry/surface_mesh/shapes.h"
 #include "physics/physics_system.h"
@@ -25,11 +26,11 @@ using world::Entity;
 using Rotation = utils::Rotation<f64, 3>;
 using Rigid = utils::RigidTransform<f64, 3>;
 
-/// Where a test steps: the CPU's f64 tiers or a GPU backend's f32 ones. `exact` bounds what both engines compute to
-/// rounding, which f32 widens.
+/// Where a test steps: the CPU's f64 tiers or a graphics or compute device's f32 ones. `exact` bounds what both engines
+/// compute to rounding, which f32 widens.
 struct TestDevice {
     std::string name;
-    PhysicsDevice device;
+    program::DeviceRole device;
     backend::DeviceBackend backend;
     std::string root;
     f64 exact;
@@ -38,12 +39,17 @@ struct TestDevice {
 void PrintTo(const TestDevice &device, std::ostream *out) { *out << device.name; }
 
 std::vector<TestDevice> testDevices() {
-    std::vector<TestDevice> devices{{"Cpu", PhysicsDevice::Cpu, backend::DeviceBackend::Cpu, "builtin", 1e-12}};
-#if defined(VERNON_HAS_VULKAN_RUNTIME)
-    devices.push_back({"Vulkan", PhysicsDevice::Gpu, backend::DeviceBackend::Vulkan, "vulkan/builtin", 2e-5});
+    std::vector<TestDevice> devices{{"Cpu", program::DeviceRole::Host, backend::DeviceBackend::Cpu, "builtin", 1e-12}};
+#if defined(VERNON_COOKS_VULKAN_PROGRAMS)
+    devices.push_back(
+        {"Vulkan", program::DeviceRole::Graphics, backend::DeviceBackend::Vulkan, "vulkan/builtin", 2e-5});
 #endif
-#if defined(VERNON_HAS_DIRECTX12_RUNTIME)
-    devices.push_back({"DirectX", PhysicsDevice::Gpu, backend::DeviceBackend::DirectX, "directx/builtin", 2e-5});
+#if defined(VERNON_COOKS_DIRECTX_PROGRAMS)
+    devices.push_back(
+        {"DirectX", program::DeviceRole::Graphics, backend::DeviceBackend::DirectX, "directx/builtin", 2e-5});
+#endif
+#if defined(VERNON_HAS_CUDA_RUNTIME)
+    devices.push_back({"Cuda", program::DeviceRole::Compute, backend::DeviceBackend::Cuda, "cuda/builtin", 2e-5});
 #endif
     return devices;
 }
@@ -54,23 +60,28 @@ protected:
 
     void SetUp() override {
         const TestDevice &device = GetParam();
-        if (device.device == PhysicsDevice::Gpu) {
+        if (device.device == program::DeviceRole::Graphics) {
             auto initialized = backend::Runtime::initialize(device.backend);
             ASSERT_TRUE(initialized) << initialized.unwrap_err();
         }
+        const std::filesystem::path cooked(VERNON_PHYSICS_COOKED_ASSETS);
         asset::AssetServiceConfig config;
         config.addProvider<program::ProgramProvider>([]() -> Result<program::SharedProgramRuntime, std::string> {
             return Ok(backend::Runtime::programRuntimeState());
         });
+        ASSERT_TRUE(addPhysicsAssetProviders(config));
+        config.mounts = {vernon_base_dir + "assets/builtin/", cooked / "builtin_models"};
         ASSERT_TRUE(asset::AssetService::init(std::move(config)));
         auto provider = asset::AssetService::provider<program::ProgramProvider>();
         ASSERT_TRUE(provider) << provider.unwrap_err();
-        const std::filesystem::path cooked(VERNON_PHYSICS_COOKED_ASSETS);
         ASSERT_TRUE(provider.unwrap().get().mount(cooked / device.root));
         PhysicsOptions options;
         options.device = device.device;
-        options.world_files = cooked / "builtin" / "physics" / "world";
-        options.deformable_files = cooked / "builtin" / "physics" / "deformables";
+        options.deformable_device = device.device;
+        options.tier_file = cooked / "builtin" / "physics" / "world_tiers.json";
+        options.deformable_tiers = cooked / "builtin" / "physics" / "deformables";
+        options.continuum_device = device.device;
+        options.continuum_tiers = cooked / "builtin" / "physics" / "continuum";
         auto added = schedule_->add<PhysicsSystem>(world_, options);
         ASSERT_TRUE(added) << added.unwrap_err();
         system_ = &added.unwrap().get();
@@ -163,8 +174,31 @@ protected:
 
     const Articulation &articulation(Entity root) const { return world_.get<Articulation>(root)->get(); }
 
+    /// The cooked deformable `part` of the prefab `prefab` (assets/builtin/physics/prefabs) of canvas, as the prefab's
+    /// spawn makes it, at the origin and held by `attachments`.
+    Entity deformable(const std::string &prefab, const std::string &part,
+                      std::vector<DeformableAttachment> attachments) {
+        const Entity entity = place(Eigen::Vector3d::Zero());
+        Deformable made;
+        made.derivation = asset::AssetId("physics/prefabs/" + prefab + "/derived/" + part);
+        made.material = asset::AssetId("physics/materials/canvas");
+        made.drag = 1.0;
+        EXPECT_TRUE(world_.emplace(entity, std::move(made)));
+        EXPECT_TRUE(world_.emplace(entity, DeformableAttachments{std::move(attachments)}));
+        return entity;
+    }
+
+    /// The hammock prefab's sheet held along its four edges.
+    Entity hammock() {
+        return deformable("hammock", "sheet",
+                          {{"west", {-0.3, -0.3, 0.0}, {-0.3, 0.3, 0.0}, {}, 0.0},
+                           {"east", {0.3, -0.3, 0.0}, {0.3, 0.3, 0.0}, {}, 0.0},
+                           {"south", {-0.3, -0.3, 0.0}, {0.3, -0.3, 0.0}, {}, 0.0},
+                           {"north", {-0.3, 0.3, 0.0}, {0.3, 0.3, 0.0}, {}, 0.0}});
+    }
+
     /// What has a closed form, the rows' step matches to its solver's tolerance.
-    f64 solved() const { return GetParam().device == PhysicsDevice::Cpu ? 1e-9 : 1e-4; }
+    f64 solved() const { return GetParam().device == program::DeviceRole::Host ? 1e-9 : 1e-4; }
 
     world::World world_{world::WorldOptions{1}};
     std::unique_ptr<world::Schedule> schedule_ = std::make_unique<world::Schedule>();
@@ -406,7 +440,7 @@ TEST_P(PhysicsSystemTest, ABodyAtRestSleepsUntilPushedOrHit) {
     };
 
     ASSERT_TRUE(sleepsWithin(100));
-    EXPECT_GE(world_.get<Rest>(box)->get().still_for, rest_time);
+    EXPECT_GE(world_.get<Rest>(box)->get().still_for, PhysicsSettings{}.rest_time);
     const Eigen::Vector3d asleep_at = pose(box).translation();
     for (int i = 0; i < 10; ++i) {
         step(0.01);
@@ -601,7 +635,7 @@ TEST_P(PhysicsSystemTest, RollingFrictionStopsARollingBallWhereItsWorkTakesItsEn
     for (int i = 0; i < 500; ++i) {
         step(0.01);
     }
-    EXPECT_LT(motion(ball).linear_velocity.norm(), still_speed);
+    EXPECT_LT(motion(ball).linear_velocity.norm(), PhysicsSettings{}.still_speed);
     // The rolling torque mu_r m g decelerates the rolling ball at mu_r g / (r (1 + 2/5)).
     const f64 deceleration = 0.02 * gravity_acc / (0.5 * 1.4);
     EXPECT_NEAR(pose(ball).translation().x(), 1.0 / (2.0 * deceleration), 0.15);
@@ -623,7 +657,7 @@ TEST_P(PhysicsSystemTest, TorsionalFrictionStopsASpinningBallAndNoneKeepsItSpinn
     for (int i = 0; i < 300; ++i) {
         step(0.01);
     }
-    EXPECT_LT(motion(braked).angular_velocity.norm(), still_spin);
+    EXPECT_LT(motion(braked).angular_velocity.norm(), PhysicsSettings{}.still_spin);
     EXPECT_NEAR(motion(free).angular_velocity.z(), 2.0, 0.02);
 }
 
@@ -832,9 +866,10 @@ TEST_P(ArticulationJointTest, AnActuatorDrivesItsJointThroughItsGear) {
     driver.control = 1.0;
     slide(JointDynamics{}, driver);
     push(1);
-    // The motor at 0 pushes 100 toward 1; the joint feels twice that.
+    // The motor at 0 pushes 100 toward 1; the joint feels twice that, and the servo is implicit: its stiffness
+    // h gear^2 (h kp + kv) adds to the unit mass.
     EXPECT_NEAR(world_.get<Actuator>(joint_)->get().force, 100.0, 100.0 * solved());
-    EXPECT_NEAR(v(), time_step * 200.0, solved());
+    EXPECT_NEAR(v(), time_step * 200.0 / (1.0 + time_step * 4.0 * (time_step * 100.0 + 20.0)), solved());
 
     push(300);
     EXPECT_NEAR(q(), 0.5, 1e-3);
@@ -990,8 +1025,8 @@ Eigen::Matrix3d boxInertia(f64 mass, const Eigen::Vector3d &half) {
     return (mass / 3.0 * Eigen::Vector3d(s.y() + s.z(), s.x() + s.z(), s.x() + s.y())).asDiagonal();
 }
 
-/// The cooked hammock and curtain are coupling.py's tests' scenes (test_coupling.py), so the System's coupling holds
-/// to what those check; f32 widens the momentum balances.
+/// The hammock and curtain prefabs' cloths are coupling.py's tests' scenes (test_coupling.py), so the System's
+/// coupling holds to what those check; f32 widens the momentum balances.
 TEST_P(PhysicsSystemTest, ABoxDroppedOnAHammockComesToRestOnIt) {
     const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.05);
     const f64 mass = 0.2;
@@ -999,14 +1034,13 @@ TEST_P(PhysicsSystemTest, ABoxDroppedOnAHammockComesToRestOnIt) {
     ASSERT_TRUE(world_.emplace(box, BodyInertia{mass, boxInertia(mass, half)}));
     ASSERT_TRUE(world_.emplace(box, RigidMotion{}));
     collide(box, geometry::Box3f((2.0 * half).cast<f32>()));
-    const Entity hammock = place(Eigen::Vector3d::Zero());
-    ASSERT_TRUE(world_.emplace(hammock, Deformable{"hammock"}));
+    const Entity hammock = this->hammock();
     const f64 dt = 1.0 / 60.0;
     f64 nearest = std::numeric_limits<f64>::infinity();
     std::vector<f64> heights;
     std::vector<f64> pushes;
     for (int i = 0; i < 200; ++i) {
-        step(dt);
+        ASSERT_NO_FATAL_FAILURE(step(dt));
         const DeformableState &state = world_.get<DeformableState>(hammock)->get();
         ASSERT_EQ(state.positions.size(), 17U * 17U);
         ASSERT_EQ(state.colliders, std::vector<Entity>{box});
@@ -1024,11 +1058,11 @@ TEST_P(PhysicsSystemTest, ABoxDroppedOnAHammockComesToRestOnIt) {
     EXPECT_LT(*high, 0.05);
     EXPECT_LT(*high - *low, 3e-3) << "the box settles";
     const f64 push = std::accumulate(pushes.end() - 50, pushes.end(), 0.0) / 50.0;
-    const f64 balance = GetParam().device == PhysicsDevice::Cpu ? 0.02 : 0.05;
+    const f64 balance = GetParam().device == program::DeviceRole::Host ? 0.02 : 0.05;
     EXPECT_NEAR(push, mass * gravity_acc, balance * mass * gravity_acc) << "the cloth bears the box's weight";
-    const DeformableRender &render = *world_.get<DeformableState>(hammock)->get().render;
-    EXPECT_EQ(render.triangles.size(), 2U * 3U * 2U * 16U * 16U) << "a cloth draws both sides";
-    EXPECT_EQ(render.embedding.particles, 17U * 17U);
+    const DeformablePools *pools = system_->deformablePools();
+    ASSERT_NE(pools, nullptr);
+    ASSERT_TRUE(pools->validate()) << pools->validate().unwrap_err();
 }
 
 TEST_P(PhysicsSystemTest, AHingedArmSweepingThroughACurtainLosesTheAngularMomentumTheClothTakes) {
@@ -1042,15 +1076,14 @@ TEST_P(PhysicsSystemTest, AHingedArmSweepingThroughACurtainLosesTheAngularMoment
     collide(bar, geometry::Box3f((2.0 * half).cast<f32>()));
     ASSERT_TRUE(articulate(world_, root, {arm}));
     world_.write<Articulation>(root)->get().v(0) = 2.0;
-    const Entity curtain = place(Eigen::Vector3d::Zero());
-    ASSERT_TRUE(world_.emplace(curtain, Deformable{"curtain"}));
+    const Entity curtain = deformable("curtain", "curtain", {{"top", {0.15, 0.25, 0.25}, {0.55, 0.25, 0.25}, {}, 0.0}});
     const f64 dt = 1.0 / 60.0;
     f64 nearest = std::numeric_limits<f64>::infinity();
     std::vector<f64> speeds;
     std::vector<f64> swings;
     bool met = false;
     for (int i = 0; i < 40; ++i) {
-        step(dt);
+        ASSERT_NO_FATAL_FAILURE(step(dt));
         const DeformableState &state = world_.get<DeformableState>(curtain)->get();
         // The bar starts clear of the curtain, which meets it once it sweeps near.
         ASSERT_LE(state.colliders.size(), 1U);
@@ -1085,7 +1118,7 @@ TEST_P(PhysicsSystemTest, AHingedArmSweepingThroughACurtainLosesTheAngularMoment
     // A link takes its reactions over the next step, so the last step's are not yet in its speed.
     const f64 moment = boxInertia(mass, half)(2, 2) + mass * 0.3 * 0.3;
     const f64 taken = std::accumulate(swings.begin(), swings.end() - 1, 0.0);
-    const f64 balance = GetParam().device == PhysicsDevice::Cpu ? 0.03 : 0.05;
+    const f64 balance = GetParam().device == program::DeviceRole::Host ? 0.03 : 0.05;
     EXPECT_NEAR(moment * (speeds.back() - 2.0), taken, balance * std::abs(taken));
 }
 
@@ -1097,12 +1130,11 @@ TEST_P(PhysicsSystemTest, ADeformableMeetsTheCollidersNearItAndRestsOnThePlaneBe
     const f64 floor = -0.03;
     collide(place(Eigen::Vector3d(0.0, 0.0, floor)),
             geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
-    const Entity hammock = place(Eigen::Vector3d::Zero());
-    ASSERT_TRUE(world_.emplace(hammock, Deformable{"hammock"}));
+    const Entity hammock = this->hammock();
     f64 lowest = std::numeric_limits<f64>::infinity();
     f64 nearest = std::numeric_limits<f64>::infinity();
     for (int i = 0; i < 120; ++i) {
-        step(1.0 / 60.0);
+        ASSERT_NO_FATAL_FAILURE(step(1.0 / 60.0));
         const DeformableState &state = world_.get<DeformableState>(hammock)->get();
         ASSERT_EQ(state.colliders, std::vector<Entity>{ball}) << "the far ball and the plane are no colliders";
         for (const Eigen::Vector3d &point : state.positions) {
@@ -1113,10 +1145,209 @@ TEST_P(PhysicsSystemTest, ADeformableMeetsTheCollidersNearItAndRestsOnThePlaneBe
     EXPECT_GT(lowest, floor - 1e-3) << "the cloth rests on the plane, its ground";
     EXPECT_GT(nearest, -1e-3) << "no particle enters the ball";
 
-    ASSERT_TRUE(world_.set(hammock, Deformable{"missing"}));
+    Deformable missing = world_.get<Deformable>(hammock)->get();
+    missing.derivation = asset::AssetId("physics/prefabs/missing/derived/sheet");
+    ASSERT_TRUE(world_.set(hammock, std::move(missing)));
     const auto failed = tryStep(1.0 / 60.0);
     ASSERT_TRUE(failed.is_err());
-    EXPECT_NE(failed.unwrap_err().find("missing_f"), std::string::npos) << failed.unwrap_err();
+    EXPECT_NE(failed.unwrap_err().find("missing"), std::string::npos) << failed.unwrap_err();
+}
+
+TEST_P(PhysicsSystemTest, ADeformableHeldToABodyFallsWithItWithoutMeetingItAndSpawnsAgainWhenItChanges) {
+    // The curtain's top edge (z = 0.25 at rest) lies within the falling beam's box, which carries it.
+    const Eigen::Vector3d half(0.3, 0.05, 0.05);
+    const Entity beam = rigidBody(Eigen::Vector3d(0.35, 0.25, 0.25), 1.0);
+    collide(beam, geometry::Box3f((2.0 * half).cast<f32>()));
+    const Entity curtain =
+        deformable("curtain", "curtain", {{"top", {0.15, 0.25, 0.25}, {0.55, 0.25, 0.25}, beam, 0.0}});
+    auto derived = asset::AssetService::load<DerivedDeformableAsset>(world_.get<Deformable>(curtain)->get().derivation);
+    ASSERT_TRUE(derived) << derived.unwrap_err();
+    const std::vector<Eigen::Vector3d> &rest = derived.unwrap()->rest;
+    std::vector<u32> top;
+    u32 bottom = 0;
+    for (u32 v = 0; v < rest.size(); ++v) {
+        if (std::abs(rest[v].z() - 0.25) < 1e-9) {
+            top.push_back(v);
+        }
+        bottom = rest[v].z() < rest[bottom].z() ? v : bottom;
+    }
+    ASSERT_EQ(top.size(), 13U);
+    const Rigid held_from = pose(beam);
+    const f64 dt = 1.0 / 60.0;
+    for (int i = 0; i < 30; ++i) {
+        ASSERT_NO_FATAL_FAILURE(step(dt));
+    }
+    const DeformableState &state = world_.get<DeformableState>(curtain)->get();
+    ASSERT_EQ(state.colliders, std::vector<Entity>{beam}) << "the held collider takes the first slot";
+    EXPECT_LT(pose(beam).translation().z(), 0.25 - 0.5) << "the beam falls";
+    const Rigid carried = pose(beam) * held_from.inverse();
+    for (const u32 v : top) {
+        EXPECT_LT((state.positions[v] - carried.mapPoint(rest[v])).norm(), std::max(1e-6, 100.0 * exact()))
+            << "held vertex " << v;
+    }
+    for (const Eigen::Vector3d &point : state.positions) {
+        ASSERT_TRUE(point.allFinite());
+    }
+    const DeformablePools *pools = system_->deformablePools();
+    ASSERT_NE(pools, nullptr);
+    ASSERT_TRUE(pools->validate()) << pools->validate().unwrap_err();
+
+    world_.write<Deformable>(curtain)->get().drag = 2.0;
+    ASSERT_NO_FATAL_FAILURE(step(dt));
+    const DeformableState &again = world_.get<DeformableState>(curtain)->get();
+    EXPECT_GT(again.positions[bottom].z(), rest[bottom].z() - 0.05) << "it spawns again at rest where it is placed";
+    ASSERT_TRUE(pools->validate()) << pools->validate().unwrap_err();
+}
+
+TEST_P(PhysicsSystemTest, ADeformableStepsOncePerCouplingIntervalAndStillBearsTheBoxOnIt) {
+    const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.05);
+    const f64 mass = 0.2;
+    const Entity box = place(Eigen::Vector3d(0.0, 0.0, 0.1));
+    ASSERT_TRUE(world_.emplace(box, BodyInertia{mass, boxInertia(mass, half)}));
+    ASSERT_TRUE(world_.emplace(box, RigidMotion{}));
+    collide(box, geometry::Box3f((2.0 * half).cast<f32>()));
+    const Entity hammock = this->hammock();
+    // Four rigid steps make up the default interval of 1/60 s.
+    const f64 dt = 1.0 / 240.0;
+    const f64 interval = 4.0 * dt;
+    std::vector<Eigen::Vector3d> last;
+    std::vector<f64> heights;
+    std::vector<f64> pushes;
+    for (int i = 0; i < 4 * 200; ++i) {
+        ASSERT_NO_FATAL_FAILURE(step(dt));
+        const bool closes = i % 4 == 3;
+        const auto state = world_.get<DeformableState>(hammock);
+        ASSERT_EQ(static_cast<bool>(state), i >= 3) << "the first interval closes on the fourth step";
+        if (!state) {
+            continue;
+        }
+        if (!closes) {
+            ASSERT_EQ(state->get().positions, last) << "the cloth holds still within an interval";
+            continue;
+        }
+        last = state->get().positions;
+        heights.push_back(pose(box).translation().z());
+        pushes.push_back(state->get().reactions[0][5] / interval);
+    }
+    const auto settled = heights.end() - 50;
+    const auto [low, high] = std::minmax_element(settled, heights.end());
+    EXPECT_GT(*low, -0.2);
+    EXPECT_LT(*high, 0.05);
+    EXPECT_LT(*high - *low, 3e-3) << "the box settles";
+    const f64 push = std::accumulate(pushes.end() - 50, pushes.end(), 0.0) / 50.0;
+    const f64 balance = GetParam().device == program::DeviceRole::Host ? 0.02 : 0.05;
+    EXPECT_NEAR(push, mass * gravity_acc, balance * mass * gravity_acc) << "the cloth bears the box's weight";
+}
+
+TEST_P(PhysicsSystemTest, ColliderThatComesOrGoesWithinACouplingIntervalLeavesTheDeformableStepping) {
+    const Entity ball = rigidBody(Eigen::Vector3d(0.1, 0.0, 0.08), 0.2);
+    collide(ball, geometry::Sphere3f(0.05f));
+    const Entity hammock = this->hammock();
+    const f64 dt = 1.0 / 240.0;
+    for (int i = 0; i < 4; ++i) {
+        ASSERT_NO_FATAL_FAILURE(step(dt));
+    }
+    ASSERT_EQ(world_.get<DeformableState>(hammock)->get().colliders, std::vector<Entity>{ball});
+    // Within the next interval the ball goes and another body comes, which packs the rows anew.
+    ASSERT_NO_FATAL_FAILURE(step(dt));
+    ASSERT_TRUE(world_.destroy(ball));
+    const Entity other = rigidBody(Eigen::Vector3d(-0.1, 0.0, 0.08), 0.2);
+    collide(other, geometry::Sphere3f(0.05f));
+    for (int i = 0; i < 3; ++i) {
+        ASSERT_NO_FATAL_FAILURE(step(dt));
+    }
+    const DeformableState &closed = world_.get<DeformableState>(hammock)->get();
+    EXPECT_EQ(closed.colliders, std::vector<Entity>{ball}) << "an interval meets the colliders it opened with";
+    for (const Eigen::Vector3d &point : closed.positions) {
+        ASSERT_TRUE(point.allFinite());
+    }
+    for (int i = 0; i < 4; ++i) {
+        ASSERT_NO_FATAL_FAILURE(step(dt));
+    }
+    EXPECT_EQ(world_.get<DeformableState>(hammock)->get().colliders, std::vector<Entity>{other});
+}
+
+/// A sand bed filling x in [-0.54, 0.54], y in [-0.3, 0.3] and z in [0, 0.12] on the default grid, its top points'
+/// centers 7.5 mm below its top. Its interval is the rigid step.
+constexpr f64 bed_top = 0.12;
+constexpr f64 sand_step = 0.005;
+
+Continuum sandBed() {
+    return Continuum{geometry::Box3f(Eigen::Vector3f(1.08f, 0.6f, 0.12f)), asset::AssetId("physics/materials/sand"),
+                     Eigen::Vector3d::Zero()};
+}
+
+TEST_P(PhysicsSystemTest, ABoxDroppedOnASandBedComesToRestOnIt) {
+    const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.06);
+    const f64 mass = 1.0;
+    const Entity box = place(Eigen::Vector3d(0.0, 0.0, bed_top + half.z() + 0.005));
+    ASSERT_TRUE(world_.emplace(box, BodyInertia{mass, boxInertia(mass, half)}));
+    ASSERT_TRUE(world_.emplace(box, RigidMotion{}));
+    collide(box, geometry::Box3f((2.0 * half).cast<f32>()));
+    collide(place(Eigen::Vector3d::Zero()),
+            geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+    const Entity bed = place(Eigen::Vector3d(0.0, 0.0, bed_top / 2.0));
+    ASSERT_TRUE(world_.emplace(bed, sandBed()));
+    std::vector<f64> heights;
+    std::vector<f64> pushes;
+    for (int i = 0; i < 60; ++i) {
+        step(sand_step);
+        const ContinuumState &state = world_.get<ContinuumState>(bed)->get();
+        ASSERT_EQ(state.kinds->size(), state.positions.size());
+        heights.push_back(pose(box).translation().z());
+        if (i >= 40) {
+            ASSERT_EQ(state.colliders, std::vector<Entity>{box}) << "the plane is the bed's ground, no collider";
+            pushes.push_back(state.reactions[0][5] / sand_step);
+        } else {
+            ASSERT_LE(state.colliders.size(), 1u) << "the box is a collider once within the sand's contact reach";
+        }
+    }
+    const auto settled = heights.end() - 20;
+    const auto [low, high] = std::minmax_element(settled, heights.end());
+    // It sinks about 2 cm, as the foot on a slider does.
+    EXPECT_GT(*low, bed_top + half.z() - 0.04) << "the sand holds the box up";
+    EXPECT_LT(*high, bed_top + half.z() - 0.01) << "the box sinks into the sand";
+    EXPECT_LT(*high - *low, 2e-3) << "the box settles";
+    EXPECT_LT((pose(box).linear() - Eigen::Matrix3d::Identity()).cwiseAbs().maxCoeff(), 2e-2);
+    const f64 push = std::accumulate(pushes.begin(), pushes.end(), 0.0) / 20.0;
+    EXPECT_NEAR(push, mass * gravity_acc, 0.03 * mass * gravity_acc) << "the sand bears the box's weight";
+}
+
+TEST_P(PhysicsSystemTest, AFootOnASliderSinksIntoASandBedUntilTheSandBearsIt) {
+    const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.06);
+    const f64 mass = 1.0;
+    const Entity root = place(Eigen::Vector3d::Zero());
+    const Entity slider = joint(root, "slider", kinematics::PrismaticJointParam(Eigen::Vector3f::UnitZ()), {},
+                                Eigen::Vector3d(0.0, 0.0, bed_top + half.z() + 0.005));
+    const Entity foot = link(slider, "foot", BodyInertia{mass, boxInertia(mass, half)});
+    const Entity sole = place(Eigen::Vector3d::Zero(), foot);
+    collide(sole, geometry::Box3f((2.0 * half).cast<f32>()));
+    ASSERT_TRUE(articulate(world_, root, {foot}));
+    collide(place(Eigen::Vector3d::Zero()),
+            geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+    const Entity bed = place(Eigen::Vector3d(0.0, 0.0, bed_top / 2.0));
+    ASSERT_TRUE(world_.emplace(bed, sandBed()));
+    std::vector<f64> depths;
+    std::vector<f64> pushes;
+    for (int i = 0; i < 60; ++i) {
+        step(sand_step);
+        const ContinuumState &state = world_.get<ContinuumState>(bed)->get();
+        depths.push_back(articulation(root).q(0));
+        if (i >= 40) {
+            ASSERT_EQ(state.colliders, std::vector<Entity>{sole});
+            pushes.push_back(state.reactions[0][5] / sand_step);
+        } else {
+            ASSERT_LE(state.colliders.size(), 1u);
+        }
+    }
+    const auto settled = depths.end() - 20;
+    const auto [low, high] = std::minmax_element(settled, depths.end());
+    EXPECT_GT(*low, -0.035) << "the sand holds the foot up";
+    EXPECT_LT(*high, -0.005 - 0.01) << "the foot sinks into the sand";
+    EXPECT_LT(*high - *low, 2e-3) << "the foot settles";
+    EXPECT_LT(std::abs(articulation(root).v(0)), 0.05);
+    const f64 push = std::accumulate(pushes.begin(), pushes.end(), 0.0) / 20.0;
+    EXPECT_NEAR(push, mass * gravity_acc, 0.03 * mass * gravity_acc) << "the sand bears the foot's weight";
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, PhysicsSystemTest, ::testing::ValuesIn(testDevices()),
@@ -1136,10 +1367,14 @@ TEST(StaticTreeTest, HoldsEveryLeafOnceUnderBoxesHoldingTheirChildren) {
         boxes.insert(boxes.end(), {x - 0.5, y - 0.25, -0.1, x + 0.5, y + 0.25, 0.1});
         leaves.push_back(i < 30 ? i : -2 - (i - 30));
     }
-    buildStaticTree(boxes, leaves, rows.tree_bounds, rows.tree_links);
-    rows.tree_root = {0, 2 * 37 - 1};
+    rows.tree_bounds.clear();
+    rows.tree_links.clear();
+    const std::array<i32, 2> root = buildStaticTree(boxes, leaves, rows.tree_bounds, rows.tree_links);
+    EXPECT_EQ(root, (std::array<i32, 2>{0, 2 * 37 - 1}));
+    rows.tree_roots = {root[0], root[1]};
     for (int i = 0; i < 30; ++i) {
         rows.shapes.push_back(Entity{static_cast<u32>(i), 1});
+        rows.shape_world.push_back(WorldRows::every_world);
         rows.shape_body.push_back(-1);
         rows.kind.push_back(0);
         rows.material.push_back(0);
@@ -1148,6 +1383,7 @@ TEST(StaticTreeTest, HoldsEveryLeafOnceUnderBoxesHoldingTheirChildren) {
         rows.sdf.push_back(-1);
     }
     rows.shapes.push_back(Entity{30, 1});
+    rows.shape_world.push_back(WorldRows::every_world);
     rows.shape_body.push_back(-1);
     rows.kind.push_back(5);
     rows.material.push_back(0);
@@ -1163,6 +1399,21 @@ TEST(StaticTreeTest, HoldsEveryLeafOnceUnderBoxesHoldingTheirChildren) {
     }
     const auto valid = rows.validate();
     EXPECT_TRUE(valid) << valid.unwrap_err();
+
+    // World 1's own leaf 0 does not belong in world 0, which shares the tree of every world's leaves.
+    rows.shape_world[0] = 1;
+    rows.tree_roots = {root[0], root[1], root[0], root[1]};
+    EXPECT_FALSE(rows.validate()) << "world 0's tree holds world 1's leaf";
+    std::vector<f64> shared_boxes(boxes.begin() + 6, boxes.end());
+    std::vector<i32> shared_leaves(leaves.begin() + 1, leaves.end());
+    rows.tree_bounds.clear();
+    rows.tree_links.clear();
+    const std::array<i32, 2> shared = buildStaticTree(shared_boxes, shared_leaves, rows.tree_bounds, rows.tree_links);
+    const std::array<i32, 2> own = buildStaticTree(boxes, leaves, rows.tree_bounds, rows.tree_links);
+    EXPECT_EQ(own, (std::array<i32, 2>{2 * 36 - 1, (2 * 36 - 1) + (2 * 37 - 1)})) << "a tree follows the one before";
+    rows.tree_roots = {shared[0], shared[1], own[0], own[1]};
+    const auto worlds = rows.validate();
+    EXPECT_TRUE(worlds) << worlds.unwrap_err();
 
     rows.tree_bounds[0] += 1.0;
     EXPECT_FALSE(rows.validate()) << "the root no longer holds its children";

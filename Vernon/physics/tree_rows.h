@@ -30,8 +30,7 @@ constexpr usize size_links = 0;
 constexpr usize size_dofs = 1;
 constexpr usize size_configs = 2;
 constexpr usize size_loops = 3;
-constexpr usize size_contacts = 4;
-constexpr usize size_fields = 5;
+constexpr usize size_fields = 4;
 
 constexpr usize joint_fields = 5;
 constexpr usize frame_fields = 10;

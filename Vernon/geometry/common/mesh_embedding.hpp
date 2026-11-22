@@ -12,7 +12,7 @@
 namespace vernon::geometry {
 
 /// \brief Points carried by particles, as a deformable's render mesh rides on its simulation mesh
-/// (frontend/python/engine/physics/deformable_sources.py `RenderMesh`). Point i lies at
+/// (physics/deformable_derivation.h `DerivedDeformableAsset::embeddings`). Point i lies at
 /// `sum_k weights[i][k] * x[corners[i][k]]` plus `offsets[i]` turned by the least rotation from `axes[i]` to
 /// `x[corners[i][2]] - x[corners[i][1]]`, unturned for a zero axis. `rings[i]` names four points (a, b, c, d) whose
 /// placed positions give point i's normal `cross(p_a - p_c, p_b - p_d)` and tangent `p_a - p_c`.

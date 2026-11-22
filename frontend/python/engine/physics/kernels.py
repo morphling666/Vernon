@@ -1,27 +1,25 @@
-"""The step's kernels: predict, constrain, solve (with integration) and sense, each with one workgroup per row,
-whose lanes split the row's links, dofs, rows or packed matrix entries.
+"""The articulation rows' kernels: predict, constrain, solve (with integration) and sense, each with one workgroup
+per row, whose lanes split the row's links, dofs, rows or packed matrix entries.
 
-A row is one cooked template (`template.py`): a forest of link trees whose dofs make one dense system, solved by
-SAP (Castro et al. 2022) with Newton's method and an exact line search. The rules of its rows (regularization,
-stabilization, restitution, material combination) are specs/physics/design.md's.
+A row is one articulation's template (`template.py`): a forest of link trees whose dofs make one dense system, solved
+by SAP (Castro et al. 2022) with Newton's method and an exact line search. The rules of its rows (regularization,
+stabilization) are specs/physics/design.md's. A row's links touch the world through their proxies' cones, which the
+scene's islands solve with the row's own constraints (`islands.py`).
 
-A batch's rows are a training batch's worlds, one template each, or a world's articulations, each its own template.
-The storages' per-row extents (LINKS, DOFS, ...) are a batch's; each row has its own topology and its counts within
-them. An exact batch (EXACT 1) is one template, whose counts are the extents: its kernels read the one topology row
-and every count is a constant. Otherwise a launch steps `count` rows from row `row_start`, each of at most DOF_CAP dofs
-and LANES links; the batch's rows of more dofs take another launch of more lanes, specialized on the same extents.
+The storages' per-row extents (LINKS, DOFS, ...) are the row layout's (`tree_rows.py`); each row has its own topology
+and its counts within them. A launch steps `count` rows from row `row_start`, each of at most DOF_CAP dofs and LANES
+links; the rows of more dofs take another launch of more lanes, specialized on the same extents.
 
 Scratch per row, written by one kernel and read by the next of the same substep. A workgroup keeps what its lanes
 share in workgroup storage; a store to the scratch at an index the lane did not get from its lane id is not provably
 its own, so such results are copied out a row per lane:
 
-- `Dynamics`: `A = M + diag(armature + h damping)` and `L^-1` for `A = L L^T`, packed lower triangles world first;
+- `Dynamics`: `A = M + diag(armature + h damping + drive stiffness)` and `L^-1` for `A = L L^T`, packed lower triangles world first;
   the free velocity `v*` and the actuators' applied forces; per link its pose at the substep's start (rotation rows,
   then origin) and its twist; and the motion subspace columns.
-- `Rows`: the substep's constraints. Contacts come first, in shape order, so constraint `c < counts[2]` is contact
-  `c`; then the loop closures, then the coordinate constraints. A constraint is `[set, first row, row count, aux]`,
-  `aux` its link for a contact, -1 for a loop closure's dense row, and its dof for a coordinate constraint (a joint
-  stop or dry friction, whose one row is `sign * v[dof]` and has no dense Jacobian row). Each row is
+- `Rows`: the substep's constraints, the loop closures first, then the coordinate constraints. A constraint is
+  `[set, first row, row count, aux]`, `aux` -1 for a loop closure's dense row and its dof for a coordinate constraint
+  (a joint stop or dry friction, whose one row is `sign * v[dof]` and has no dense Jacobian row). Each row is
   `[R, stabilization, sign]`; the dense Jacobian rows, the first ones, are world first.
 
 A lane's work over the dofs unrolls over constant indices up to DOF_CAP, so its vectors stay in registers; a dense
@@ -48,7 +46,6 @@ from .spatial import (
     quaternion_matrix,
     quaternion_product,
     shifted_inertia,
-    tangent_basis,
     transposed_times,
 )
 from .template import (
@@ -72,44 +69,25 @@ from .template import (
     DOF_SPRINGREF,
     DOF_STIFFNESS,
     DOF_UPPER,
-    MAT_DISSIPATION,
-    MAT_FIELDS,
-    MAT_FRICTION,
-    MAT_FRICTION_COMBINE,
-    MAT_RESTITUTION,
-    MAT_RESTITUTION_COMBINE,
-    MAT_ROLLING,
-    MAT_STIFFNESS,
-    MAT_TORSIONAL,
 )
 
 LINKS = vd.specialization("LINKS", vd.i32)
 CONFIGS = vd.specialization("CONFIGS", vd.i32)
-SHAPES = vd.specialization("SHAPES", vd.i32)
-LOOPS = vd.specialization("LOOPS", vd.i32)
-CONTACTS = vd.specialization("CONTACTS", vd.i32)
 CONSTRAINTS = vd.specialization("CONSTRAINTS", vd.i32)
 ROWS = vd.specialization("ROWS", vd.i32)
-# The rows with a dense Jacobian row, the contacts' and the loop closures', which come before the others.
+# The rows with a dense Jacobian row, the loop closures', which come before the others.
 DENSE_ROWS = vd.specialization("DENSE_ROWS", vd.i32)
 # DOFS (DOFS + 1) / 2, the entries of a packed lower triangle.
 TRIANGLE = vd.specialization("TRIANGLE", vd.i32)
 # The scratch's world extent is static so that, with the scratch contiguous, an unrolled access at constant indices
 # addresses an immediate offset from the world's base; with a runtime extent each one keeps its own address live.
 WORLDS = vd.specialization("WORLDS", vd.i32)
-# 0 for a plane, 1 for a heightmap.
-GROUND = vd.specialization("GROUND", vd.i32)
-IMUS = vd.specialization("IMUS", vd.i32)
-RAYS = vd.specialization("RAYS", vd.i32)
 
 # The invocations of one row's workgroup. Lane `i` owns link `i` and dof `i` wherever a kernel works by link or by
 # dof, so a row has at most LINK_CAP <= LANES links and DOF_CAP <= LANES dofs; the caps size workgroup storage.
 LANES = vd.specialization("LANES", vd.i32)
 LINK_CAP = vd.specialization("LINK_CAP", vd.i32)
 DOF_CAP = vd.specialization("DOF_CAP", vd.i32)
-EXACT = vd.specialization("EXACT", vd.i32)
-# An exact batch's lanes, unless its template has more links or dofs.
-SOLVE_LANES = 32
 FIXED = 0
 REVOLUTE = 1
 PRISMATIC = 2
@@ -170,15 +148,14 @@ SIZE_LINKS = 0
 SIZE_DOFS = 1
 SIZE_CONFIGS = 2
 SIZE_LOOPS = 3
-SIZE_CONTACTS = 4
-SIZE_FIELDS = 5
+SIZE_FIELDS = 4
 
 
 @vd.params
 class Topology:
-    """Per row (`tree_row`) its template's structure; links are in depth-first order (`template.py`)."""
+    """Per row its template's structure; links are in depth-first order (`template.py`)."""
 
-    # Links, dofs, configuration entries, loops and contact slots; an empty row has no links.
+    # Links, dofs, configuration entries and loops; an empty row has no links.
     sizes: vd.TensorView[vd.i32, (vd.dyn, SIZE_FIELDS), vd.read]
     # Per link: parent, joint type, first dof, first configuration entry, tree root.
     joints: vd.TensorView[vd.i32, (vd.dyn, LINKS, 5), vd.read]
@@ -188,12 +165,6 @@ class Topology:
     # exactly when `j <= i < j + spans[j]`.
     spans: vd.TensorView[vd.i32, (vd.dyn, LINKS), vd.read]
     dof_links: vd.TensorView[vd.i32, (vd.dyn, DOFS), vd.read]
-    # Per shape: link, kind, material.
-    shapes: vd.TensorView[vd.i32, (vd.dyn, vd.dyn, 3), vd.read]
-    # Per shape: size (3), position (3) and rotation (4) in its link's frame.
-    shape_geometry: vd.TensorView[REAL, (vd.dyn, vd.dyn, 10), vd.read]
-    # Per contact slot its shape and the shape's candidate point, shapes in order.
-    contact_slots: vd.TensorView[vd.i32, (vd.dyn, CONTACTS, 2), vd.read]
     # Per loop: kind, link a, link b (-1 for the world).
     loops: vd.TensorView[vd.i32, (vd.dyn, vd.dyn, 3), vd.read]
     # Per loop: frame a's position and rotation on link a, then frame b's on link b.
@@ -205,18 +176,7 @@ class Parameters:
     inertia: vd.TensorView[REAL, (vd.dyn, LINKS, 10), vd.read]
     dofs: vd.TensorView[REAL, (vd.dyn, DOFS, 8), vd.read]
     actuators: vd.TensorView[REAL, (vd.dyn, DOFS, 10), vd.read]
-    materials: vd.TensorView[REAL, (vd.dyn, vd.dyn, MAT_FIELDS), vd.read]
     gravity: vd.TensorView[REAL, (vd.dyn, 3), vd.read]
-    # A plane's unit normal and offset (n.x = d), then a heightmap's placement (its center's x, y and height).
-    ground: vd.TensorView[REAL, (vd.dyn, 8), vd.read]
-
-
-@vd.params
-class Terrain:
-    # Rows along y and columns along x, centered on the placement, as geometry::Heightmap.
-    heights: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read]
-    # Cell size along x and y, then the row and column counts.
-    grid: vd.TensorView[REAL, (4,), vd.read]
 
 
 @vd.params
@@ -254,24 +214,26 @@ class Rows:
     bounds: vd.TensorView[REAL, (WORLDS, CONSTRAINTS), vd.read_write]
     rows: vd.TensorView[REAL, (WORLDS, ROWS, 3), vd.read_write]
     jacobian: vd.TensorView[REAL, (WORLDS, DENSE_ROWS, DOFS), vd.read_write]
-    impulses: vd.TensorView[REAL, (WORLDS, ROWS), vd.read_write]
-    # Per contact its normal and tangents, along world axes, and its point.
-    contacts: vd.TensorView[REAL, (WORLDS, CONTACTS, 12), vd.read_write]
-    # Constraints, rows and contacts of the substep, then Newton iterations taken.
-    counts: vd.TensorView[vd.i32, (WORLDS, 4), vd.read_write]
-    # 1 when a scene's islands solved the world's velocity and row impulses this substep, with its rows and the
+    # Constraints and rows of the substep, then Newton iterations taken.
+    counts: vd.TensorView[vd.i32, (WORLDS, 3), vd.read_write]
+    # 1 when a scene's islands solved the row's velocity and row impulses this substep, with its rows and the
     # contacts its links make with the scene's pools (`articulated.py`); `solve` then only integrates.
     coupled: vd.TensorView[vd.i32, (WORLDS,), vd.read_write]
 
 
 @vd.params
 class SensorLayout:
-    # Per IMU its link, and its position and rotation in the link's frame.
-    imu_links: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
-    imu_frames: vd.TensorView[REAL, (vd.dyn, 7), vd.read]
-    # The link the height scan follows, then the scan's ray origins in the link's heading frame, cast down world z.
-    ray_link: vd.TensorView[vd.i32, (1,), vd.read]
-    rays: vd.TensorView[REAL, (vd.dyn, 3), vd.read]
+    """Per row its sensors."""
+
+    # Per row its IMUs and its rays, the first entries of the axes below.
+    counts: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
+    # Per row and IMU its link, and its position and rotation in the link's frame.
+    imu_links: vd.TensorView[vd.i32, (vd.dyn, vd.dyn), vd.read]
+    imu_frames: vd.TensorView[REAL, (vd.dyn, vd.dyn, 7), vd.read]
+    # Per row the link its height scan follows, then the scan's ray origins in that link's heading frame, cast down
+    # world z.
+    ray_links: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    rays: vd.TensorView[REAL, (vd.dyn, vd.dyn, 3), vd.read]
 
 
 @vd.params
@@ -293,29 +255,14 @@ class Sensors:
 
 
 @vd.func
-def tree_row(w):
-    """Row `w`'s topology row."""
-    t = vd.i32(w)
-    if EXACT == 1:
-        t = 0
-    return t
-
-
-@vd.func
-def row_sizes(topology, t):
-    """Topology row `t`'s links, dofs, configuration entries, loops and contact slots."""
-    links = LINKS
-    dofs = DOFS
-    configs = CONFIGS
-    loops = LOOPS
-    contacts = CONTACTS
-    if EXACT == 0:
-        links = topology.sizes[t, SIZE_LINKS]
-        dofs = topology.sizes[t, SIZE_DOFS]
-        configs = topology.sizes[t, SIZE_CONFIGS]
-        loops = topology.sizes[t, SIZE_LOOPS]
-        contacts = topology.sizes[t, SIZE_CONTACTS]
-    return links, dofs, configs, loops, contacts
+def row_sizes(topology, w):
+    """Row `w`'s links, dofs, configuration entries and loops."""
+    return (
+        topology.sizes[w, SIZE_LINKS],
+        topology.sizes[w, SIZE_DOFS],
+        topology.sizes[w, SIZE_CONFIGS],
+        topology.sizes[w, SIZE_LOOPS],
+    )
 
 
 @vd.func
@@ -324,28 +271,21 @@ def launch_links(topology, count, row_start, group):
     empty row whole: its lanes have no work, but its barriers would still cost, on the CPU most of the launch."""
     links = 0
     if group < count:
-        (
-            row_links,
-            unused_dofs,
-            unused_configs,
-            unused_loops,
-            unused_contacts,
-        ) = row_sizes(topology, tree_row(row_start + group))
-        links = row_links
+        links = topology.sizes[vd.i32(row_start + group), SIZE_LINKS]
     return links
 
 
 @vd.func
-def dof_paths(topology, t, dofs):
+def dof_paths(topology, w, dofs):
     """Per dof below DOF_CAP its link and the end of the link's subtree span: the dof moves link `i` exactly when
     `link <= i < end`, never for a dof past the row's."""
     links = vd.tensor.zeros(vd.i32, (DOF_CAP,))
     ends = vd.tensor.zeros(vd.i32, (DOF_CAP,))
     for e in vd.static(range(DOF_CAP)):
         if e < dofs:
-            link = topology.dof_links[t, e]
+            link = topology.dof_links[w, e]
             links = links.at[e].set(link)
-            ends = ends.at[e].set(link + topology.spans[t, link])
+            ends = ends.at[e].set(link + topology.spans[w, link])
     return links, ends
 
 
@@ -447,28 +387,38 @@ def motion_column(kind, k, rest, arm, axis):
 
 
 @vd.func
-def motor_force(actuator, command, position, velocity):
-    """An actuator's force before its gear, as articulation.cpp's motorForce."""
+def motor_drive(actuator, command, position, velocity, h):
+    """An actuator's force before its gear, as articulation.cpp's motorForce, and its drive's stiffness over a step
+    `h`: a position servo's error taken at the step's end, `position + h velocity`, with `h kp + kv` on the motor's
+    speed (`kv` for a velocity servo, 0 for torque or at a limit), so the dynamics put `h gear^2` times it on the
+    dof's diagonal and the drive is implicit in the velocity. Explicit, a drive is stable only while
+    `h gear^2 kv` is below about twice its dof's inertia: LittleDog's lower legs (4e-5 kg m^2) chattered at
+    +-7 rad/s under kv 0.5 at a 2.5 ms substep, bounded only by their effort limit."""
     flags = vd.i32(actuator[ACT_FLAGS] + 0.5)
     value = command
     if (flags & ACT_HAS_RANGE) != 0:
         value = vd.clamp(value, actuator[ACT_LOW], actuator[ACT_HIGH])
     gear = actuator[ACT_GEAR]
-    length = gear * position
     speed = gear * velocity
     mode = vd.i32(actuator[ACT_CONTROL] + 0.5)
     force = value
+    slope = REAL(0.0)
     if mode == POSITION_CONTROL:
+        length = gear * (position + h * velocity)
         force = actuator[ACT_KP] * (value - length) - actuator[ACT_KV] * speed
+        slope = h * actuator[ACT_KP] + actuator[ACT_KV]
     elif mode == VELOCITY_CONTROL:
         force = actuator[ACT_KV] * (value - speed)
+        slope = actuator[ACT_KV]
     upper = actuator[ACT_EFFORT]
     lower = -upper
     if (flags & ACT_HAS_DC) != 0:
         back = speed / actuator[ACT_VELOCITY_LIMIT]
         upper = vd.clamp(actuator[ACT_SATURATION] * (1.0 - back), 0.0, upper)
         lower = vd.clamp(actuator[ACT_SATURATION] * (-1.0 - back), lower, 0.0)
-    return vd.clamp(force, lower, upper)
+    if force <= lower or force >= upper:
+        slope = REAL(0.0)
+    return vd.clamp(force, lower, upper), h * gear * gear * slope
 
 
 @vd.kernel(workgroup_size=(LANES, 1, 1))
@@ -513,19 +463,18 @@ def predict(
         > 0
     ):
         w = row_start + group[0]
-        t = tree_row(w)
-        row_links, row_dofs, unused_configs, unused_loops, unused_contacts = (
-            row_sizes(topology, t)
+        row_links, row_dofs, unused_configs, unused_loops = row_sizes(
+            topology, w
         )
         links = vd.workgroup_uniform(row_links)
         dofs = vd.workgroup_uniform(row_dofs)
         triangle = dofs * (dofs + 1) // 2
         h = settings[SET_STEP]
-        dof_link, dof_end = dof_paths(topology, t, dofs)
+        dof_link, dof_end = dof_paths(topology, w, dofs)
         if lane < links:
-            joint = topology.joints[t, lane]
+            joint = topology.joints[w, lane]
             rotation, origin = joint_transform(
-                state, w, joint[1], joint[3], topology.frames[t, lane]
+                state, w, joint[1], joint[3], topology.frames[w, lane]
             )
             for r in vd.static(range(3)):
                 for k in vd.static(range(3)):
@@ -540,7 +489,7 @@ def predict(
             position = vd.tensor.zeros(REAL, (3,))
             parent_rotation = vd.tensor.eye(REAL, 3)
             for j in range(lane + 1):
-                if lane < j + topology.spans[t, j]:
+                if lane < j + topology.spans[w, j]:
                     parent_rotation = rotation
                     position = position + rotation @ vd.Vector(
                         [joints[j, 9], joints[j, 10], joints[j, 11]]
@@ -553,7 +502,7 @@ def predict(
                         ]
                     )
             rest = parent_rotation @ quaternion_matrix(
-                topology.frames[t, lane][6:10]
+                topology.frames[w, lane][6:10]
             )
             for r in vd.static(range(3)):
                 for k in vd.static(range(3)):
@@ -565,8 +514,8 @@ def predict(
         vd.workgroup_barrier()
 
         if lane < dofs:
-            link = topology.dof_links[t, lane]
-            joint = topology.joints[t, link]
+            link = topology.dof_links[w, lane]
+            joint = topology.joints[w, link]
             rest = vd.Matrix(
                 [
                     [rests[link, 0], rests[link, 1], rests[link, 2]],
@@ -587,7 +536,7 @@ def predict(
                 lane - joint[2],
                 rest,
                 arm,
-                topology.frames[t, link][0:3],
+                topology.frames[w, link][0:3],
             )
             for e in vd.static(range(6)):
                 columns[lane, e] = s[e]
@@ -621,7 +570,7 @@ def predict(
                     [poses[lane, 6], poses[lane, 7], poses[lane, 8]],
                 ]
             )
-            root = topology.joints[t, lane, 4]
+            root = topology.joints[w, lane, 4]
             arm = vd.Vector(
                 [
                     poses[lane, 9] - poses[root, 9],
@@ -653,7 +602,7 @@ def predict(
         # By link: the velocity product its joint adds, `v_parent x (v - v_parent)`, plus a free joint's
         # `omega x v` of its origin's velocity about the root.
         if lane < links:
-            joint = topology.joints[t, lane]
+            joint = topology.joints[w, lane]
             parent = joint[0]
             parent_twist = vd.tensor.zeros(REAL, (6,))
             if parent >= 0:
@@ -689,7 +638,7 @@ def predict(
                 [vd.tensor.zeros(REAL, (3,)), -parameters.gravity[w]]
             )
             for j in range(lane + 1):
-                if lane < j + topology.spans[t, j]:
+                if lane < j + topology.spans[w, j]:
                     acceleration = acceleration + vd.Vector(
                         [
                             terms[j, 0],
@@ -729,10 +678,10 @@ def predict(
         # By dof: its link's composite inertia times its column, and the right-hand side: joint damping (implicit),
         # springs and actuators less the subtree's bias force along the column.
         if lane < dofs:
-            link = topology.dof_links[t, lane]
+            link = topology.dof_links[w, lane]
             composite = vd.tensor.zeros(REAL, (10,))
             subtree_force = vd.tensor.zeros(REAL, (6,))
-            for j in range(link, link + topology.spans[t, link]):
+            for j in range(link, link + topology.spans[w, link]):
                 for e in vd.static(range(10)):
                     composite = composite.at[e].add(inertias[j, e])
                 for e in vd.static(range(6)):
@@ -759,11 +708,12 @@ def predict(
             )
             for e in vd.static(range(6)):
                 pushed[lane, e] = push[e]
-            joint = topology.joints[t, link]
+            joint = topology.joints[w, link]
             parameter = parameters.dofs[w, lane]
             velocity = vectors[0, lane]
             force = control.force[w, lane] - parameter[DOF_DAMPING] * velocity
             applied = REAL(0.0)
+            stiffness = REAL(0.0)
             if joint[1] == REVOLUTE or joint[1] == PRISMATIC:
                 position = state.q[w, joint[3]]
                 force = force - parameter[DOF_STIFFNESS] * (
@@ -771,16 +721,23 @@ def predict(
                 )
                 actuator = parameters.actuators[w, lane]
                 if actuator[ACT_CONTROL] > 0.5:
-                    applied = actuator[ACT_GEAR] * motor_force(
-                        actuator, control.command[w, lane], position, velocity
+                    motor, stiffness = motor_drive(
+                        actuator,
+                        control.command[w, lane],
+                        position,
+                        velocity,
+                        h,
                     )
+                    applied = actuator[ACT_GEAR] * motor
                     force = force + applied
             vectors[1, lane] = force - vd.dot(s, subtree_force)
+            # Free until L^-1 times the right-hand side; the CRBA reads the drive's stiffness from it.
+            vectors[2, lane] = stiffness
             dynamics.applied[w, lane] = applied
         vd.workgroup_barrier()
 
         # CRBA by the lane's packed entries: A[i, j] = s_j^T Ic s_i when dof j's link is on dof i's link's path, plus
-        # armature and implicit damping on the diagonal.
+        # armature, implicit damping and the drives' stiffness on the diagonal.
         entry_rows = vd.tensor.zeros(
             vd.i32, ((DOF_CAP * (DOF_CAP + 1) // 2 + LANES - 1) // LANES,)
         )
@@ -799,11 +756,11 @@ def predict(
             if k < triangle:
                 j = k - i * (i + 1) // 2
                 value = REAL(0.0)
-                link_i = topology.dof_links[t, i]
-                link_j = topology.dof_links[t, j]
+                link_i = topology.dof_links[w, i]
+                link_j = topology.dof_links[w, j]
                 if (
                     link_j <= link_i
-                    and link_i < link_j + topology.spans[t, link_j]
+                    and link_i < link_j + topology.spans[w, link_j]
                 ):
                     for e in vd.static(range(6)):
                         value = value + columns[j, e] * pushed[i, e]
@@ -812,6 +769,7 @@ def predict(
                         value
                         + parameters.dofs[w, i, DOF_ARMATURE]
                         + h * parameters.dofs[w, i, DOF_DAMPING]
+                        + vectors[2, i]
                     )
                 matrix[k] = value
         for k in range(lane, triangle, LANES):
@@ -900,149 +858,10 @@ def combined(a, b, mode_a, mode_b):
     return value
 
 
-@vd.func
-def heightmap_plane(terrain, ground, point):
-    """The upward unit normal and offset `n.x = d` of the heightmap triangle under world point `point`, the point
-    moved onto the grid's edge when it is off the grid; triangles as geometry::Heightmap splits its cells."""
-    cell_x = terrain.grid[0]
-    cell_y = terrain.grid[1]
-    rows = vd.i32(terrain.grid[2] + 0.5)
-    cols = vd.i32(terrain.grid[3] + 0.5)
-    half_x = 0.5 * cell_x * REAL(cols - 1)
-    half_y = 0.5 * cell_y * REAL(rows - 1)
-    gx = vd.clamp((point[0] - ground[4] + half_x) / cell_x, 0.0, REAL(cols - 1))
-    gy = vd.clamp((point[1] - ground[5] + half_y) / cell_y, 0.0, REAL(rows - 1))
-    col = vd.clamp(vd.i32(vd.floor(gx)), 0, cols - 2)
-    row = vd.clamp(vd.i32(vd.floor(gy)), 0, rows - 2)
-    u = gx - REAL(col)
-    t = gy - REAL(row)
-    x0 = REAL(col) * cell_x - half_x + ground[4]
-    y0 = REAL(row) * cell_y - half_y + ground[5]
-    base = ground[6]
-    h00 = terrain.heights[row, col] + base
-    h01 = terrain.heights[row, col + 1] + base
-    h10 = terrain.heights[row + 1, col] + base
-    h11 = terrain.heights[row + 1, col + 1] + base
-    corner = vd.Vector([x0, y0, h00])
-    edge_a = vd.Vector([cell_x, 0.0, h01 - h00])
-    edge_b = vd.Vector([0.0, cell_y, h10 - h00])
-    if u + t > 1.0:
-        corner = vd.Vector([x0 + cell_x, y0 + cell_y, h11])
-        edge_a = vd.Vector([-cell_x, 0.0, h10 - h11])
-        edge_b = vd.Vector([0.0, -cell_y, h01 - h11])
-    normal = vd.normalize(vd.cross(edge_a, edge_b))
-    return normal, vd.dot(normal, corner)
-
-
-@vd.func
-def ground_plane(terrain, ground, point):
-    normal = ground[0:3]
-    offset = ground[3]
-    if GROUND == 1:
-        normal, offset = heightmap_plane(terrain, ground, point)
-    return normal, offset
-
-
-@vd.func
-def contact_candidates(kind, size, rotation, center, up):
-    """The points of a shape that may touch a plane below it, along world axes, as plane_vs_convex.hpp and the
-    contact manifold pick them: the supporting face toward the plane, its points pushed out by the shape's margin."""
-    points = vd.tensor.zeros(REAL, (4, 3))
-    count = 1
-    local = transposed_times(rotation, -up)
-    if kind == 0:
-        points = points.at[0].set(center - size[0] * up)
-    elif kind == 1:
-        axis = column(rotation, 2)
-        along = local[2]
-        if vd.abs(along) <= 0.1:
-            points = points.at[0].set(center + size[1] * axis - size[0] * up)
-            points = points.at[1].set(center - size[1] * axis - size[0] * up)
-            count = 2
-        else:
-            side = REAL(1.0)
-            if along < 0.0:
-                side = REAL(-1.0)
-            points = points.at[0].set(
-                center + side * size[1] * axis - size[0] * up
-            )
-    elif kind == 2:
-        # The face whose axis best aligns with the direction toward the plane.
-        face = 0
-        if vd.abs(local[1]) > vd.abs(local[face]):
-            face = 1
-        if vd.abs(local[2]) > vd.abs(local[face]):
-            face = 2
-        sign = REAL(1.0)
-        if local[face] < 0.0:
-            sign = REAL(-1.0)
-        first = (face + 1) % 3
-        second = (face + 2) % 3
-        for k in vd.static(range(4)):
-            a = 1.0 if k == 0 or k == 3 else -1.0
-            b = 1.0 if k < 2 else -1.0
-            corner = vd.tensor.zeros(REAL, (3,))
-            corner = corner.at[face].set(sign * size[face])
-            corner = corner.at[first].set(a * size[first])
-            corner = corner.at[second].set(b * size[second])
-            points = points.at[k].set(center + rotation @ corner)
-        count = 4
-    else:
-        radius = size[0]
-        half = size[1]
-        cosine = local[2]
-        radial = vd.sqrt(local[0] * local[0] + local[1] * local[1])
-        side = REAL(1.0)
-        if cosine < 0.0:
-            side = REAL(-1.0)
-        across_x = REAL(1.0)
-        across_y = REAL(0.0)
-        if radial > 1e-9:
-            across_x = local[0] / radial
-            across_y = local[1] / radial
-        if vd.abs(cosine) >= 0.995:
-            # The cap's inscribed polygon reduced to four corners, the first under the tilt.
-            for k in vd.static(range(4)):
-                cx = across_x
-                cy = across_y
-                if k == 1:
-                    cx = -across_y
-                    cy = across_x
-                elif k == 2:
-                    cx = -across_x
-                    cy = -across_y
-                elif k == 3:
-                    cx = across_y
-                    cy = -across_x
-                points = points.at[k].set(
-                    center
-                    + rotation
-                    @ vd.Vector([radius * cx, radius * cy, side * half])
-                )
-            count = 4
-        elif vd.abs(cosine) <= 0.1:
-            rim = vd.Vector([radius * across_x, radius * across_y, 0.0])
-            points = points.at[0].set(
-                center + rotation @ (rim - vd.Vector([0.0, 0.0, half]))
-            )
-            points = points.at[1].set(
-                center + rotation @ (rim + vd.Vector([0.0, 0.0, half]))
-            )
-            count = 2
-        else:
-            points = points.at[0].set(
-                center
-                + rotation
-                @ vd.Vector([radius * across_x, radius * across_y, side * half])
-            )
-    return points, count
-
-
 @vd.kernel(workgroup_size=(LANES, 1, 1))
 def constrain(
     topology: Topology,
     parameters: Parameters,
-    terrain: Terrain,
     state: State,
     dynamics: Dynamics,
     rows: Rows,
@@ -1054,273 +873,54 @@ def constrain(
         vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
     ],
 ) -> None:
-    # The row's constraints are built in its workgroup's storage, a contact slot or a dof per lane, placed by the
-    # lanes' prefix sums, and copied out a row per lane: a store at a row a lane found by counting is not provably its
-    # own. With predict's L^-1, `row A^-1 row^T = |L^-1 row|^2` is a product rather than a chain of divisions.
+    # The row's constraints are built in its workgroup's storage, a dof per lane placed by the lanes' prefix sums,
+    # and copied out a row per lane: a store at a row a lane found by counting is not provably its own. With
+    # predict's L^-1, `row A^-1 row^T = |L^-1 row|^2` is a product rather than a chain of divisions.
     columns = vd.workgroup_storage(REAL, shape=(DOF_CAP, 6))
     inverse = vd.workgroup_storage(REAL, shape=(DOF_CAP * (DOF_CAP + 1) // 2,))
-    free = vd.workgroup_storage(REAL, shape=(DOF_CAP,))
     jacobian = vd.workgroup_storage(REAL, shape=(DENSE_ROWS, DOF_CAP))
     row_fields = vd.workgroup_storage(REAL, shape=(ROWS, 3))
     constraint_fields = vd.workgroup_storage(vd.i32, shape=(CONSTRAINTS, 4))
     bounds = vd.workgroup_storage(REAL, shape=(CONSTRAINTS,))
-    frames = vd.workgroup_storage(REAL, shape=(CONTACTS, 12))
-    # Per lane the constraints and rows it adds.
-    tallies = vd.workgroup_storage(vd.i32, shape=(2, LANES))
+    # Per lane the constraints it adds.
+    tallies = vd.workgroup_storage(vd.i32, shape=(LANES,))
     lane = vd.i32(local[0])
     if (
         vd.workgroup_uniform(launch_links(topology, count, row_start, group[0]))
         > 0
     ):
         w = row_start + group[0]
-        t = tree_row(w)
-        unused_links, row_dofs, unused_configs, row_loops, row_contacts = (
-            row_sizes(topology, t)
+        unused_links, row_dofs, unused_configs, row_loops = row_sizes(
+            topology, w
         )
         dofs = vd.workgroup_uniform(row_dofs)
         loops = vd.workgroup_uniform(row_loops)
-        contacts = vd.workgroup_uniform(row_contacts)
         h = settings[SET_STEP]
+        dissipation_rigid = h * INVERSE_PI
         for x in range(lane, dofs * 6, LANES):
             columns[x // 6, x % 6] = dynamics.columns[w, x // 6, x % 6]
-        dof_link, dof_end = dof_paths(topology, t, dofs)
-        if lane < dofs:
-            free[lane] = dynamics.free[w, lane]
+        dof_link, dof_end = dof_paths(topology, w, dofs)
         for k in range(lane, dofs * (dofs + 1) // 2, LANES):
             inverse[k] = dynamics.inverse[w, k]
         vd.workgroup_barrier()
-        ground = parameters.ground[w]
-        ground_material = parameters.materials[w, 0]
-        margin = MARGIN_SPEED * h
-        dissipation_rigid = h * INVERSE_PI
-
-        # Contacts, a slot per lane, in slot order.
-        contact_total = 0
-        row_total = 0
-        for base in range(0, contacts, LANES):
-            slot = base + lane
-            shape_index = -1
-            point_index = 0
-            if slot < contacts:
-                shape_index = topology.contact_slots[t, slot, 0]
-                point_index = topology.contact_slots[t, slot, 1]
-            active = False
-            size = 0
-            link = 0
-            friction = REAL(0.0)
-            frame = vd.tensor.zeros(REAL, (12,))
-            # The cone's rows, and each row's R and stabilization.
-            cone = vd.tensor.zeros(REAL, (CONE_SIZE, DOF_CAP))
-            fields = vd.tensor.zeros(REAL, (CONE_SIZE, 2))
-            if shape_index >= 0:
-                shape = topology.shapes[t, shape_index]
-                link = shape[0]
-                geometry = topology.shape_geometry[t, shape_index]
-                link_rotation = pose_rotation(dynamics, link, w)
-                root_position = pose_origin(
-                    dynamics, topology.joints[t, link, 4], w
-                )
-                rotation = link_rotation @ quaternion_matrix(geometry[6:10])
-                center = (
-                    pose_origin(dynamics, link, w)
-                    + link_rotation @ geometry[3:6]
-                )
-                up, _ = ground_plane(terrain, ground, center)
-                points, point_count = contact_candidates(
-                    shape[1], geometry[0:3], rotation, center, up
-                )
-                point = points[0]
-                for j in vd.static(range(1, 4)):
-                    if point_index == j:
-                        point = points[j]
-                normal, offset = ground_plane(terrain, ground, point)
-                distance = vd.dot(normal, point) - offset
-                if point_index < point_count and distance <= margin:
-                    active = True
-                    material = parameters.materials[w, shape[2]]
-                    friction_mode_a = material[MAT_FRICTION_COMBINE]
-                    friction_mode_b = ground_material[MAT_FRICTION_COMBINE]
-                    friction = combined(
-                        material[MAT_FRICTION],
-                        ground_material[MAT_FRICTION],
-                        friction_mode_a,
-                        friction_mode_b,
-                    )
-                    torsional = combined(
-                        material[MAT_TORSIONAL],
-                        ground_material[MAT_TORSIONAL],
-                        friction_mode_a,
-                        friction_mode_b,
-                    )
-                    rolling = combined(
-                        material[MAT_ROLLING],
-                        ground_material[MAT_ROLLING],
-                        friction_mode_a,
-                        friction_mode_b,
-                    )
-                    restitution = combined(
-                        material[MAT_RESTITUTION],
-                        ground_material[MAT_RESTITUTION],
-                        material[MAT_RESTITUTION_COMBINE],
-                        ground_material[MAT_RESTITUTION_COMBINE],
-                    )
-                    ka = material[MAT_STIFFNESS]
-                    kb = ground_material[MAT_STIFFNESS]
-                    stiffness = vd.max(ka, kb)
-                    if ka > 0.0 and kb > 0.0:
-                        stiffness = ka * kb / (ka + kb)
-                    compliance_time = (
-                        material[MAT_DISSIPATION]
-                        + ground_material[MAT_DISSIPATION]
-                    )
-                    spins = (
-                        friction > 0.0
-                        and torsional > 0.0
-                        and (CONE_SIZE == 4 or CONE_SIZE == 6)
-                    )
-                    rolls = friction > 0.0 and rolling > 0.0 and CONE_SIZE >= 5
-                    # The cone's rows past the tangents: torsion about the normal if it spins, then rolling about
-                    # the tangent and the bitangent if it rolls.
-                    size = 3
-                    first_roll = 3
-                    if spins:
-                        size = 4
-                        first_roll = 4
-                    if rolls:
-                        size = size + 2
-
-                    tangent, bitangent = tangent_basis(normal)
-                    arm = point - root_position
-                    for e in vd.static(range(DOF_CAP)):
-                        if moves(dof_link, dof_end, e, link):
-                            angular = vd.Vector(
-                                [columns[e, 0], columns[e, 1], columns[e, 2]]
-                            )
-                            moving = vd.Vector(
-                                [columns[e, 3], columns[e, 4], columns[e, 5]]
-                            ) + vd.cross(angular, arm)
-                            cone = cone.at[0, e].set(vd.dot(normal, moving))
-                            cone = cone.at[1, e].set(vd.dot(tangent, moving))
-                            cone = cone.at[2, e].set(vd.dot(bitangent, moving))
-                            for a in vd.static(range(3, CONE_SIZE)):
-                                axis = bitangent
-                                if a < first_roll:
-                                    axis = normal
-                                elif a == first_roll:
-                                    axis = tangent
-                                cone = cone.at[a, e].set(vd.dot(axis, angular))
-                    masses = vd.tensor.zeros(REAL, (3,))
-                    for i in vd.static(range(DOF_CAP)):
-                        if i < dofs:
-                            product = vd.tensor.zeros(REAL, (3,))
-                            for j in vd.static(range(i + 1)):
-                                product = product + inverse[
-                                    i * (i + 1) // 2 + j
-                                ] * vd.Vector(
-                                    [cone[0, j], cone[1, j], cone[2, j]]
-                                )
-                            masses = masses + product * product
-                    # No dof moves the point along the normal (a hinge about it): the
-                    # normal impulse would act on nothing and `R = s W` vanish.
-                    if masses[0] <= CONE_DELASSUS_FLOOR:
-                        active = False
-                        size = 0
-                    tangential = (
-                        FRICTION_REGULARIZATION * 0.5 * (masses[1] + masses[2])
-                    )
-                    regularization = NEAR_RIGID_SCALE * masses[0]
-                    dissipation = dissipation_rigid
-                    rigid = True
-                    if stiffness > 0.0:
-                        compliant = 1.0 / (
-                            h * stiffness * (h + compliance_time)
-                        )
-                        if compliant > regularization:
-                            regularization = compliant
-                            dissipation = compliance_time
-                            rigid = False
-                    stabilization = -distance / (h + dissipation)
-                    # A rigid contact closing faster than the bounce speed leaves at the restitution's share of
-                    # that speed; `R = s W` stops short of the target by s / (1 + s), which the target makes up.
-                    approach = REAL(0.0)
-                    for e in vd.static(range(DOF_CAP)):
-                        if e < dofs:
-                            approach = approach - cone[0, e] * free[e]
-                    if (
-                        rigid
-                        and restitution > 0.0
-                        and approach > BOUNCE_SPEED
-                        and distance < h * approach
-                    ):
-                        target = (
-                            1.0 + NEAR_RIGID_SCALE
-                        ) * restitution * approach + NEAR_RIGID_SCALE * approach
-                        stabilization = vd.max(stabilization, target)
-                    fields = fields.at[0, 0].set(regularization)
-                    fields = fields.at[0, 1].set(stabilization)
-                    for a in vd.static(range(1, CONE_SIZE)):
-                        share = tangential
-                        if a >= 3 and a < size:
-                            ratio = friction / rolling
-                            if a < first_roll:
-                                ratio = friction / torsional
-                            share = tangential * ratio * ratio
-                        fields = fields.at[a, 0].set(share)
-                    frame = vd.Vector([normal, tangent, bitangent, point])
-            added = 0
-            if active:
-                added = 1
-            tallies[0, lane] = added
-            tallies[1, lane] = size
-            vd.workgroup_barrier()
-            contacts_before = 0
-            rows_before = 0
-            chunk_contacts = 0
-            chunk_rows = 0
-            for other in vd.static(range(LANES)):
-                if other < lane:
-                    contacts_before = contacts_before + tallies[0, other]
-                    rows_before = rows_before + tallies[1, other]
-                chunk_contacts = chunk_contacts + tallies[0, other]
-                chunk_rows = chunk_rows + tallies[1, other]
-            if active:
-                c = contact_total + contacts_before
-                first = row_total + rows_before
-                for a in vd.static(range(CONE_SIZE)):
-                    if a < size:
-                        for e in vd.static(range(DOF_CAP)):
-                            jacobian[first + a, e] = cone[a, e]
-                        row_fields[first + a, 0] = fields[a, 0]
-                        row_fields[first + a, 1] = fields[a, 1]
-                        row_fields[first + a, 2] = 1.0
-                constraint_fields[c, 0] = CONE
-                constraint_fields[c, 1] = first
-                constraint_fields[c, 2] = size
-                constraint_fields[c, 3] = link
-                bounds[c] = friction
-                for e in vd.static(range(12)):
-                    frames[c, e] = frame[e]
-            contact_total = vd.workgroup_uniform(contact_total + chunk_contacts)
-            row_total = vd.workgroup_uniform(row_total + chunk_rows)
-            vd.workgroup_barrier()
-
-        # Loop closures, on lane 0: equality rows on the cut joint's relative motion, near-rigid.
+        # Loop closures, on lane 0: equality rows on the cut joint's relative motion, near-rigid; each row is its
+        # own constraint.
         loop_total = 0
         for k in range(loops):
             loop_rows = 3
-            if topology.loops[t, k, 0] == LOOP_REVOLUTE:
+            if topology.loops[w, k, 0] == LOOP_REVOLUTE:
                 loop_rows = 5
-            elif topology.loops[t, k, 0] == WELD:
+            elif topology.loops[w, k, 0] == WELD:
                 loop_rows = 6
             loop_total = loop_total + loop_rows
         loop_total = vd.workgroup_uniform(loop_total)
         if lane == 0:
             zero3 = vd.tensor.zeros(REAL, (3,))
             eye = vd.tensor.eye(REAL, 3)
-            r = row_total
+            r = 0
             for k in range(loops):
-                loop = topology.loops[t, k]
-                loop_frames = topology.loop_frames[t, k]
+                loop = topology.loops[w, k]
+                loop_frames = topology.loop_frames[w, k]
                 link_a = loop[1]
                 link_b = loop[2]
                 rotation_a = pose_rotation(
@@ -1331,7 +931,7 @@ def constrain(
                     + pose_rotation(dynamics, link_a, w) @ loop_frames[0:3]
                 )
                 arm_a = position_a - pose_origin(
-                    dynamics, topology.joints[t, link_a, 4], w
+                    dynamics, topology.joints[w, link_a, 4], w
                 )
                 rotation_b = quaternion_matrix(loop_frames[10:14])
                 position_b = loop_frames[7:10]
@@ -1343,7 +943,7 @@ def constrain(
                         + pose_rotation(dynamics, link_b, w) @ loop_frames[7:10]
                     )
                     arm_b = position_b - pose_origin(
-                        dynamics, topology.joints[t, link_b, 4], w
+                        dynamics, topology.joints[w, link_b, 4], w
                     )
                 errors = vd.tensor.zeros(REAL, (6,))
                 loop_rows = 3
@@ -1409,7 +1009,7 @@ def constrain(
                                         + inverse[i * (i + 1) // 2 + j] * row[j]
                                     )
                                 mass = mass + product * product
-                        c = contact_total + r - row_total
+                        c = r
                         row_fields[r, 0] = NEAR_RIGID_SCALE * vd.max(
                             mass, LOOP_DELASSUS_FLOOR
                         )
@@ -1421,8 +1021,8 @@ def constrain(
                         constraint_fields[c, 3] = -1
                         bounds[c] = 0.0
                         r = r + 1
-        constraint_total = contact_total + loop_total
-        row_total = row_total + loop_total
+        constraint_total = loop_total
+        row_total = loop_total
         dense_total = row_total
 
         # Joint stops on every finite side, and dry friction, a dof per lane, on its one coordinate each.
@@ -1433,14 +1033,14 @@ def constrain(
                 added = 2
             if parameter[DOF_FRICTIONLOSS] > 0.0:
                 added = added + 1
-        tallies[0, lane] = added
+        tallies[lane] = added
         vd.workgroup_barrier()
         before = 0
         coordinate_total = 0
         for other in vd.static(range(LANES)):
             if other < lane:
-                before = before + tallies[0, other]
-            coordinate_total = coordinate_total + tallies[0, other]
+                before = before + tallies[other]
+            coordinate_total = coordinate_total + tallies[other]
         if added > 0:
             parameter = parameters.dofs[w, lane]
             inverse_mass = REAL(0.0)
@@ -1455,7 +1055,7 @@ def constrain(
             r = row_total + before
             if parameter[DOF_LIMITED] > 0.5:
                 position = state.q[
-                    w, topology.joints[t, topology.dof_links[t, lane], 3]
+                    w, topology.joints[w, topology.dof_links[w, lane], 3]
                 ]
                 stop_r = NEAR_RIGID_SCALE * inverse_mass
                 gaps = vd.Vector(
@@ -1502,13 +1102,9 @@ def constrain(
             for f in vd.static(range(4)):
                 rows.constraints[w, c, f] = constraint_fields[c, f]
             rows.bounds[w, c] = bounds[c]
-        for c in range(lane, contact_total, LANES):
-            for e in vd.static(range(12)):
-                rows.contacts[w, c, e] = frames[c, e]
         if lane == 0:
             rows.counts[w, 0] = constraint_total
             rows.counts[w, 1] = row_total
-            rows.counts[w, 2] = contact_total
             rows.coupled[w] = 0
 
 
@@ -1674,18 +1270,14 @@ def solve(
 ) -> None:
     # The row's Newton system, shared by its lanes: the packed lower triangle of the Hessian, factored in place;
     # the dof vectors; per row its velocity, its change along the direction, its impulse and its fields;
-    # per constraint its G, a contact's whole and another's one entry; and the lanes' partial sums. A barrier
-    # separates every pass that writes one of them from the next that reads it.
+    # per constraint its G, of its one row; and the lanes' partial sums. A barrier separates every pass that writes
+    # one of them from the next that reads it.
     hessian = vd.workgroup_storage(REAL, shape=(DOF_CAP * (DOF_CAP + 1) // 2,))
     vectors = vd.workgroup_storage(REAL, shape=(6, DOF_CAP))
     row_values = vd.workgroup_storage(REAL, shape=(6, ROWS + 1))
-    cones = vd.workgroup_storage(
-        REAL, shape=(CONTACTS + 1, CONE_SIZE * CONE_SIZE)
-    )
     scalars = vd.workgroup_storage(REAL, shape=(CONSTRAINTS + 1,))
     partials = vd.workgroup_storage(REAL, shape=(3, LANES))
-    # The constraints' fields and bounds, and the count of dense rows that are not contacts followed by their
-    # constraints.
+    # The constraints' fields and bounds, and the count of dense rows followed by their constraints.
     info = vd.workgroup_storage(vd.i32, shape=(CONSTRAINTS + 1, 4))
     limits = vd.workgroup_storage(REAL, shape=(CONSTRAINTS + 1,))
     dense = vd.workgroup_storage(vd.i32, shape=(CONSTRAINTS + 2,))
@@ -1699,15 +1291,15 @@ def solve(
         > 0
     ):
         w = row_start + group[0]
-        t = tree_row(w)
-        row_links, row_dofs, row_configs, unused_loops, unused_contacts = (
-            row_sizes(topology, t)
-        )
+        row_links, row_dofs, row_configs, unused_loops = row_sizes(topology, w)
         links = vd.workgroup_uniform(row_links)
         dofs = vd.workgroup_uniform(row_dofs)
         configs = vd.workgroup_uniform(row_configs)
         triangle = dofs * (dofs + 1) // 2
         h = settings[SET_STEP]
+        # A coupled row's velocity, in `state.v` and so in V, is already solved and its impulses are written, so it
+        # stages no rows and only integrates.
+        coupled = vd.workgroup_uniform(rows.coupled[w]) != 0
         # The lane's packed triangle entries `lane + slot * LANES`, by row and column.
         entry_rows = vd.tensor.zeros(
             vd.i32, ((DOF_CAP * (DOF_CAP + 1) // 2 + LANES - 1) // LANES,)
@@ -1715,36 +1307,22 @@ def solve(
         entry_columns = vd.tensor.zeros(
             vd.i32, ((DOF_CAP * (DOF_CAP + 1) // 2 + LANES - 1) // LANES,)
         )
-        # The links whose contacts add to the entry, `low <= link < high`: a contact's rows are zero past its link's
-        # path, so it adds only when both the entry's dofs move its link, which is in both their links' subtrees.
-        entry_low = vd.tensor.zeros(
-            vd.i32, ((DOF_CAP * (DOF_CAP + 1) // 2 + LANES - 1) // LANES,)
-        )
-        entry_high = vd.tensor.zeros(
-            vd.i32, ((DOF_CAP * (DOF_CAP + 1) // 2 + LANES - 1) // LANES,)
-        )
         for slot in vd.static(
             range((DOF_CAP * (DOF_CAP + 1) // 2 + LANES - 1) // LANES)
         ):
-            k = lane + slot * LANES
-            i = 0
-            while (i + 1) * (i + 2) // 2 <= k:
-                i = i + 1
-            entry_rows = entry_rows.at[slot].set(i)
-            entry_columns = entry_columns.at[slot].set(k - i * (i + 1) // 2)
-            if k < triangle:
-                link_i = topology.dof_links[t, i]
-                link_j = topology.dof_links[t, k - i * (i + 1) // 2]
-                entry_low = entry_low.at[slot].set(vd.max(link_i, link_j))
-                entry_high = entry_high.at[slot].set(
-                    vd.min(
-                        link_i + topology.spans[t, link_i],
-                        link_j + topology.spans[t, link_j],
-                    )
-                )
-        constraint_count = vd.workgroup_uniform(rows.counts[w, 0])
-        contact_count = vd.workgroup_uniform(rows.counts[w, 2])
-        row_count = rows.counts[w, 1]
+            if not coupled:
+                k = lane + slot * LANES
+                i = 0
+                while (i + 1) * (i + 2) // 2 <= k:
+                    i = i + 1
+                entry_rows = entry_rows.at[slot].set(i)
+                entry_columns = entry_columns.at[slot].set(k - i * (i + 1) // 2)
+        constraint_count = 0
+        row_count = 0
+        if not coupled:
+            constraint_count = rows.counts[w, 0]
+            row_count = rows.counts[w, 1]
+        constraint_count = vd.workgroup_uniform(constraint_count)
         # The copies are unrolled so that their loads overlap. The dense rows come first, so those past them that
         # the jacobian's copy takes are never read.
         for x in vd.static(range((CONSTRAINTS + LANES - 1) // LANES)):
@@ -1776,7 +1354,7 @@ def solve(
         vd.workgroup_barrier()
         if lane == 0:
             dense_total = 0
-            for c in range(contact_count, constraint_count):
+            for c in range(constraint_count):
                 if info[c, 3] < 0:
                     dense[1 + dense_total] = c
                     dense_total = dense_total + 1
@@ -1786,7 +1364,7 @@ def solve(
         coordinate_signs = vd.tensor.zeros(REAL, (3,))
         coordinate_count = 0
         if lane < dofs:
-            for c in range(contact_count, constraint_count):
+            for c in range(constraint_count):
                 if info[c, 3] == lane:
                     for slot in vd.static(range(3)):
                         if coordinate_count == slot:
@@ -1797,8 +1375,6 @@ def solve(
                     coordinate_count = coordinate_count + 1
         vd.workgroup_barrier()
         dense_count = vd.workgroup_uniform(dense[0])
-        # A coupled world's velocity, in `state.v` and so in V, is already solved, and its impulses are written.
-        coupled = vd.workgroup_uniform(rows.coupled[w]) != 0
         iterations = 0
         if constraint_count > 0 and not coupled:
             relative_tolerance = settings[SET_RELATIVE_TOLERANCE]
@@ -1818,8 +1394,6 @@ def solve(
                 first = info[c, 1]
                 size = info[c, 2]
                 coordinate = info[c, 3]
-                if c < contact_count:
-                    coordinate = -1
                 for a in vd.static(range(CONE_SIZE)):
                     if a < size:
                         row = first + a
@@ -1878,12 +1452,7 @@ def solve(
                     for a in vd.static(range(CONE_SIZE)):
                         if a < size:
                             row_values[IMPULSE, first + a] = impulse[a]
-                    if c < contact_count:
-                        for a in vd.static(range(CONE_SIZE)):
-                            for b in vd.static(range(CONE_SIZE)):
-                                cones[c, a * CONE_SIZE + b] = g[a, b]
-                    else:
-                        scalars[c] = g[0, 0]
+                    scalars[c] = g[0, 0]
                 vd.workgroup_barrier()
 
                 # By dof: the gradient `M (v - v*) - J^T impulses`, the coordinate rows' share of the Hessian's
@@ -1894,18 +1463,6 @@ def solve(
                 if lane < dofs:
                     generalized = REAL(0.0)
                     diagonal = REAL(0.0)
-                    for c in range(contact_count):
-                        # A separating contact's impulse is zero, as its G is.
-                        if cones[c, 0] != 0.0:
-                            first = info[c, 1]
-                            size = info[c, 2]
-                            for a in vd.static(range(CONE_SIZE)):
-                                if a < size:
-                                    generalized = (
-                                        generalized
-                                        + jacobian[first + a, lane]
-                                        * row_values[IMPULSE, first + a]
-                                    )
                     for d in range(dense_count):
                         first = info[dense[1 + d], 1]
                         generalized = (
@@ -1950,7 +1507,7 @@ def solve(
                     break
                 iterations = iterations + 1
 
-                # By the lane's packed entries: the Hessian `M + J^T G J`, a contact at a time so its G is read once.
+                # By the lane's packed entries: the Hessian `M + J^T G J`.
                 values = vd.tensor.zeros(
                     REAL, ((DOF_CAP * (DOF_CAP + 1) // 2 + LANES - 1) // LANES,)
                 )
@@ -1965,44 +1522,6 @@ def solve(
                         if i == j:
                             value = value + vectors[COORDINATE_DIAGONAL, i]
                         values = values.at[slot].set(value)
-                for c in range(contact_count):
-                    # A contact off its cone's surface and inside its dual cone (separating) has G = 0, the only
-                    # case with G[0, 0] = 0.
-                    if cones[c, 0] != 0.0:
-                        first = info[c, 1]
-                        size = info[c, 2]
-                        link = info[c, 3]
-                        g = vd.tensor.zeros(REAL, (CONE_SIZE, CONE_SIZE))
-                        for a in vd.static(range(CONE_SIZE)):
-                            for b in vd.static(range(CONE_SIZE)):
-                                g = g.at[a, b].set(cones[c, a * CONE_SIZE + b])
-                        for slot in vd.static(
-                            range(
-                                (DOF_CAP * (DOF_CAP + 1) // 2 + LANES - 1)
-                                // LANES
-                            )
-                        ):
-                            if (
-                                entry_low[slot] <= link
-                                and link < entry_high[slot]
-                            ):
-                                column_i = vd.tensor.zeros(REAL, (CONE_SIZE,))
-                                column_j = vd.tensor.zeros(REAL, (CONE_SIZE,))
-                                for a in vd.static(range(CONE_SIZE)):
-                                    if a < size:
-                                        column_i = column_i.at[a].set(
-                                            jacobian[
-                                                first + a, entry_rows[slot]
-                                            ]
-                                        )
-                                        column_j = column_j.at[a].set(
-                                            jacobian[
-                                                first + a, entry_columns[slot]
-                                            ]
-                                        )
-                                values = values.at[slot].add(
-                                    vd.dot(column_i, g @ column_j)
-                                )
                 for d in range(dense_count):
                     c = dense[1 + d]
                     first = info[c, 1]
@@ -2101,8 +1620,6 @@ def solve(
                     first = info[c, 1]
                     size = info[c, 2]
                     coordinate = info[c, 3]
-                    if c < contact_count:
-                        coordinate = -1
                     for a in vd.static(range(CONE_SIZE)):
                         if a < size:
                             row = first + a
@@ -2240,55 +1757,21 @@ def solve(
                         row_values[VELOCITY, r] + step * row_values[CHANGE, r]
                     )
                 vd.workgroup_barrier()
-
-            # The impulses at the solved velocity, for the contact force sensors.
-            for c in range(lane, constraint_count, LANES):
-                first = info[c, 1]
-                size = info[c, 2]
-                velocities = vd.tensor.zeros(REAL, (CONE_SIZE,))
-                regularizations = vd.tensor.full(REAL, (CONE_SIZE,), 1.0)
-                stabilizations = vd.tensor.zeros(REAL, (CONE_SIZE,))
-                for a in vd.static(range(CONE_SIZE)):
-                    if a < size:
-                        row = first + a
-                        velocities = velocities.at[a].set(
-                            row_values[VELOCITY, row]
-                        )
-                        regularizations = regularizations.at[a].set(
-                            row_values[REGULARIZATION, row]
-                        )
-                        stabilizations = stabilizations.at[a].set(
-                            row_values[STABILIZATION, row]
-                        )
-                impulse, _ = constraint_terms(
-                    info[c, 0],
-                    size,
-                    limits[c],
-                    velocities,
-                    regularizations,
-                    stabilizations,
-                )
-                for a in vd.static(range(CONE_SIZE)):
-                    if a < size:
-                        row_values[IMPULSE, first + a] = impulse[a]
-            vd.workgroup_barrier()
         elif not coupled:
             # V holds the warm start; with nothing to solve the step is the free velocity.
             if lane < dofs:
                 vectors[V, lane] = vectors[FREE_VELOCITY, lane]
             vd.workgroup_barrier()
 
-        # The constraints' rows are the first `counts[1]`. A link's lane integrates its joint's configuration entries,
-        # which the topology picks, so they go through workgroup storage.
+        # A link's lane integrates its joint's configuration entries, which the topology picks, so they go through
+        # workgroup storage.
         if not coupled:
-            for r in range(lane, row_count, LANES):
-                rows.impulses[w, r] = row_values[IMPULSE, r]
             if lane < dofs:
                 state.v[w, lane] = vectors[V, lane]
             if lane == 0:
-                rows.counts[w, 3] = iterations
+                rows.counts[w, 2] = iterations
         if lane < links:
-            joint = topology.joints[t, lane]
+            joint = topology.joints[w, lane]
             kind = joint[1]
             d = joint[2]
             c = joint[3]
@@ -2327,9 +1810,7 @@ def solve(
 def sense(
     topology: Topology,
     parameters: Parameters,
-    terrain: Terrain,
     state: State,
-    rows: Rows,
     layout: SensorLayout,
     sensors: Sensors,
     settings: vd.TensorView[REAL, (SETTINGS,), vd.read],
@@ -2352,19 +1833,17 @@ def sense(
         > 0
     ):
         w = row_start + group[0]
-        t = tree_row(w)
-        row_links, row_dofs, unused_configs, unused_loops, unused_contacts = (
-            row_sizes(topology, t)
+        row_links, row_dofs, unused_configs, unused_loops = row_sizes(
+            topology, w
         )
         links = vd.workgroup_uniform(row_links)
         dofs = vd.workgroup_uniform(row_dofs)
-        h = settings[SET_STEP]
         frame_step = settings[SET_FRAME_STEP]
-        dof_link, dof_end = dof_paths(topology, t, dofs)
+        dof_link, dof_end = dof_paths(topology, w, dofs)
         if lane < links:
-            joint = topology.joints[t, lane]
+            joint = topology.joints[w, lane]
             rotation, origin = joint_transform(
-                state, w, joint[1], joint[3], topology.frames[t, lane]
+                state, w, joint[1], joint[3], topology.frames[w, lane]
             )
             for r in vd.static(range(3)):
                 for k in vd.static(range(3)):
@@ -2376,7 +1855,7 @@ def sense(
             position = vd.tensor.zeros(REAL, (3,))
             parent_rotation = vd.tensor.eye(REAL, 3)
             for j in range(lane + 1):
-                if lane < j + topology.spans[t, j]:
+                if lane < j + topology.spans[w, j]:
                     parent_rotation = rotation
                     position = position + rotation @ vd.Vector(
                         [joints[j, 9], joints[j, 10], joints[j, 11]]
@@ -2389,7 +1868,7 @@ def sense(
                         ]
                     )
             rest = parent_rotation @ quaternion_matrix(
-                topology.frames[t, lane][6:10]
+                topology.frames[w, lane][6:10]
             )
             for r in vd.static(range(3)):
                 for k in vd.static(range(3)):
@@ -2398,8 +1877,8 @@ def sense(
                 poses[lane, 9 + r] = position[r]
         vd.workgroup_barrier()
         if lane < dofs:
-            link = topology.dof_links[t, lane]
-            joint = topology.joints[t, link]
+            link = topology.dof_links[w, lane]
+            joint = topology.joints[w, link]
             rest = vd.Matrix(
                 [
                     [rests[link, 0], rests[link, 1], rests[link, 2]],
@@ -2420,13 +1899,13 @@ def sense(
                 lane - joint[2],
                 rest,
                 arm,
-                topology.frames[t, link][0:3],
+                topology.frames[w, link][0:3],
             )
             for e in vd.static(range(6)):
                 columns[lane, e] = s[e]
         vd.workgroup_barrier()
 
-        # By link: its twist, pose, velocity and the contact force on it.
+        # By link: its twist, pose and velocity.
         if lane < links:
             twist = vd.tensor.zeros(REAL, (6,))
             for e in vd.static(range(DOF_CAP)):
@@ -2443,7 +1922,7 @@ def sense(
                     )
             for e in vd.static(range(6)):
                 twists[lane, e] = twist[e]
-            root = topology.joints[t, lane, 4]
+            root = topology.joints[w, lane, 4]
             position = vd.Vector(
                 [poses[lane, 9], poses[lane, 10], poses[lane, 11]]
             )
@@ -2465,26 +1944,12 @@ def sense(
                 vd.scatter(sensors.link_poses, (w, lane, k), pose[k])
             for k in vd.static(range(6)):
                 vd.scatter(sensors.link_velocities, (w, lane, k), velocity[k])
-            force = vd.tensor.zeros(REAL, (3,))
-            for c in range(rows.counts[w, 2]):
-                if rows.constraints[w, c, 3] == lane:
-                    first = rows.constraints[w, c, 1]
-                    for e in vd.static(range(3)):
-                        force = force + rows.impulses[w, first + e] * vd.Vector(
-                            [
-                                rows.contacts[w, c, 3 * e],
-                                rows.contacts[w, c, 3 * e + 1],
-                                rows.contacts[w, c, 3 * e + 2],
-                            ]
-                        )
-            for k in vd.static(range(3)):
-                vd.scatter(sensors.contact_forces, (w, lane, k), force[k] / h)
         vd.workgroup_barrier()
 
         gravity = parameters.gravity[w]
-        for k in range(lane, IMUS, LANES):
-            link = layout.imu_links[k]
-            frame = layout.imu_frames[k]
+        for k in range(lane, layout.counts[w, 0], LANES):
+            link = layout.imu_links[w, k]
+            frame = layout.imu_frames[w, k]
             link_rotation = vd.Matrix(
                 [
                     [poses[link, 0], poses[link, 1], poses[link, 2]],
@@ -2492,7 +1957,7 @@ def sense(
                     [poses[link, 6], poses[link, 7], poses[link, 8]],
                 ]
             )
-            root = topology.joints[t, link, 4]
+            root = topology.joints[w, link, 4]
             arm = vd.Vector(
                 [
                     poses[link, 9] - poses[root, 9],
@@ -2521,27 +1986,3 @@ def sense(
                 vd.scatter(sensors.imu_velocity, (w, k, e), velocity[e])
             for e in vd.static(range(6)):
                 vd.scatter(sensors.imu, (w, k, e), reading[e])
-
-        ground = parameters.ground[w]
-        follow = layout.ray_link[0]
-        yaw = vd.atan2(poses[follow, 3], poses[follow, 0])
-        cosine = vd.cos(yaw)
-        sine = vd.sin(yaw)
-        follow_position = vd.Vector(
-            [poses[follow, 9], poses[follow, 10], poses[follow, 11]]
-        )
-        for k in range(lane, RAYS, LANES):
-            offset = layout.rays[k]
-            origin = follow_position + vd.Vector(
-                [
-                    cosine * offset[0] - sine * offset[1],
-                    sine * offset[0] + cosine * offset[1],
-                    offset[2],
-                ]
-            )
-            normal, plane = ground_plane(terrain, ground, origin)
-            # Where the downward ray from the origin meets the plane under it.
-            height = (
-                plane - normal[0] * origin[0] - normal[1] * origin[1]
-            ) / normal[2]
-            vd.scatter(sensors.heights, (w, k), height)

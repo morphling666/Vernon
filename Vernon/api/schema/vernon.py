@@ -901,6 +901,37 @@ class Landscape:
     """A tile has 2 to this power cells along each side."""
 
 
+@vd.struct(
+    shared=True,
+    c_type="VernonEnginePhysicsSettings",
+    meta=vd.meta(component="vernon:PhysicsSettings"),
+)
+class PhysicsSettings:
+    """How the physics steps every world; one entity has it, and the
+    defaults hold without one."""
+
+    gravity: Vector[f64, 3]
+    """In m/s^2, along world axes."""
+    still_speed: f64
+    """A free body is still while its speed stays under this, in m/s."""
+    still_spin: f64
+    """and its spin under this, in rad/s."""
+    rest_time: f64
+    """A group of touching bodies, each still this long in seconds, sleeps;
+    0 never sleeps."""
+    deformable_step: f64
+    """The deformables step once per this many seconds, and at least once
+    per physics step."""
+    continuum_step: f64
+    """The continua step once per this many seconds, and at least once per
+    physics step."""
+    continuum_spacing: f64
+    """The continua's grid spacing, in m."""
+    continuum_per_axis: u32
+    """A continuum spawns this many points per grid spacing along each
+    axis."""
+
+
 @vd.extern(
     effects="read",
     abi="status",

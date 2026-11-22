@@ -2,16 +2,17 @@
 particles as one island that keeps its shape in free fall, a squeeze that shortens it by the load over its stiffness,
 and a solid resting on the ground as linear elements predict, its contacts carrying its weight."""
 
+from dataclasses import dataclass
 from typing import Annotated
 
 import numpy as np
 import vernon_dsl as vd
+from deformable_harness import NO_GRAVITY, grid_solid, solid, spawned
 from engine.physics.bodies import Scene, SleepOptions
-from engine.physics.deformable_cook import (
-    TETS,
-    DeformableBuilder,
-    SolidMaterial,
-    grid_solid,
+from engine.physics.deformable_pool import (
+    DeformableBlock,
+    DeformableMaterial,
+    DeformablePool,
 )
 from engine.physics.elements import (
     TET_FIELDS,
@@ -29,6 +30,7 @@ from engine.physics.islands import (
     ContactStep,
 )
 from engine.physics.template import GRAVITY, Material, ShapeKind
+from engine.physics.vbd import TETS
 
 SIDE = 0.1
 RADIUS = 0.005
@@ -72,19 +74,43 @@ def _corner_jacobian(record):
     return np.einsum("ik,cj->ijck", np.eye(3), weights).reshape(9, 12)
 
 
-def _solid(cells=(2, 2, 2), material=None):
+@dataclass
+class _Spawned:
+    """A cube spawned into a pool to promote, with its rows as the pool derived them."""
+
+    pool: DeformablePool
+    handle: DeformableBlock
+    positions: np.ndarray
+    tets: np.ndarray
+    records: np.ndarray
+    inverse_mass: np.ndarray
+
+
+def _solid(cells=(2, 2, 2), material=None, position=(0.0, 0.0, 0.0)):
     positions, tets = grid_solid(
         (SIDE, SIDE, SIDE),
         cells,
         origin=(-0.5 * SIDE, -0.5 * SIDE, -0.5 * SIDE),
     )
-    builder = DeformableBuilder()
-    builder.add_solid(
+    spawn = solid(
         positions,
         tets,
-        material or SolidMaterial(density=1e3, young=1e4, poisson=0.3),
+        material or DeformableMaterial.solid(1e3, 1e4, 0.3),
+        position=position,
     )
-    return builder.build()
+    pool, (handle,) = spawned(spawn, gravity=NO_GRAVITY)
+    return _Spawned(
+        pool,
+        handle,
+        pool.positions(handle),
+        pool.corners(handle, TETS),
+        pool.records(handle, TETS)[:, :TET_FIELDS],
+        pool.inverse_masses(handle),
+    )
+
+
+def _promote(scene: Scene, cube: _Spawned, **kw):
+    return scene.promote_solid(0, cube.pool, cube.handle, radius=RADIUS, **kw)
 
 
 def _box_inertia(mass, half):
@@ -113,10 +139,10 @@ class _Runner:
 
 def test_the_tets_newton_terms_are_the_energys_derivative_and_gauss_newton_hessian():
     rng = np.random.default_rng(3)
-    cooked = _solid((1, 1, 1))
-    tet = cooked.elements[TETS][0]
-    record = cooked.records[TETS][0]
-    x = cooked.positions[tet] + 0.02 * rng.standard_normal((4, 3))
+    cube = _solid((1, 1, 1))
+    tet = cube.tets[0]
+    record = cube.records[0]
+    x = cube.positions[tet] + 0.02 * rng.standard_normal((4, 3))
     d = rng.standard_normal((4, 3))
     lines = vd.storage.zeros(dtype=vd.f64, shape=(2,))
     products = vd.storage.zeros(dtype=vd.f64, shape=(4, 3))
@@ -151,27 +177,23 @@ def test_the_tets_newton_terms_are_the_energys_derivative_and_gauss_newton_hessi
 
 
 def test_a_solid_in_free_fall_is_one_island_and_keeps_its_shape():
-    cooked = _solid()
+    cube = _solid(position=(0.0, 0.0, 1.0))
+    cube.pool.set_velocities(cube.handle, (0.3, 0.0, 0.0))
     scene = Scene(1, capacity=64, pair_capacity=64)
-    solid = scene.promote_solid(
-        0,
-        cooked,
-        radius=RADIUS,
-        offset=(0.0, 0.0, 1.0),
-        velocity=(0.3, 0.0, 0.0),
-    )
+    promoted = _promote(scene, cube)
+    cube.pool.validate()
     runner = _Runner(scene, 0.01, 2)
     steps = 20
     runner.run(steps)
     stats = scene.contact_stats.to_numpy()
-    assert stats[STAT_LARGEST] == cooked.particles
+    assert stats[STAT_LARGEST] == cube.positions.shape[0]
     assert stats[STAT_ITERATIVE] == 2
     # Semi-implicit Euler: after n substeps of h the fall is g h^2 n (n + 1) / 2.
     h = 0.005
     n = 2 * steps
-    moved = runner.positions(solid) - cooked.positions
+    moved = runner.positions(promoted) - cube.positions
     expected = np.array(
-        [0.3 * h * n, 0.0, 1.0 - GRAVITY * h * h * n * (n + 1) / 2.0]
+        [0.3 * h * n, 0.0, -GRAVITY * h * h * n * (n + 1) / 2.0]
     )
     np.testing.assert_allclose(
         moved, np.broadcast_to(expected, moved.shape), atol=1e-12
@@ -185,15 +207,11 @@ def test_a_squeezed_solid_shortens_by_the_load_over_its_stiffness():
     the second order in the strain. (Two pushed plates would not settle: forces fixed in the world turn the pressed
     pair further once it tilts.)"""
     young, force = 1e4, 1.0
-    cooked = _solid(
-        material=SolidMaterial(
-            density=1e3, young=young, poisson=0.3, damping=0.01
-        )
-    )
+    cube = _solid(material=DeformableMaterial.solid(1e3, young, 0.3, 0.01))
     scene = Scene(1, capacity=64, pair_capacity=128, gravity=(0.0, 0.0, 0.0))
     scene.sleep = SleepOptions(time=0.0)
     slick = scene.add_material(Material(friction=0.0))
-    solid = scene.promote_solid(0, cooked, radius=RADIUS, material=slick)
+    promoted = _promote(scene, cube, material=slick)
     half = (0.02, 0.1, 0.1)
     offset = 0.5 * SIDE + RADIUS + half[0]
     scene.attach_shape(
@@ -214,7 +232,7 @@ def test_a_squeezed_solid_shortens_by_the_load_over_its_stiffness():
     scene.set_wrench(plate, force=(-force, 0.0, 0.0))
     runner = _Runner(scene, 0.01, 4)
     runner.run(200)
-    x = runner.positions(solid)
+    x = runner.positions(promoted)
     expected = force / (young * SIDE * SIDE)
     np.testing.assert_allclose(
         1.0 - np.ptp(x[:, 0]) / SIDE, expected, rtol=0.02
@@ -230,7 +248,7 @@ def test_a_squeezed_solid_shortens_by_the_load_over_its_stiffness():
     scene.validate(device=True)
 
 
-def _linear_sag(cooked, young, poisson):
+def _linear_sag(cube: _Spawned, young, poisson):
     """The vertices' displacements under gravity on a frictionless floor by linear elements on the tets: the floor
     holds the bottom vertices' heights, and the bottom center's sideways motion and a bottom edge vertex's `y` hold
     the rigid motions, which the symmetric load leaves without reactions."""
@@ -238,12 +256,10 @@ def _linear_sag(cooked, young, poisson):
         young / (2.0 * (1.0 + poisson)),
         young * poisson / ((1.0 + poisson) * (1.0 - 2.0 * poisson)),
     )
-    n = cooked.particles
+    n = cube.positions.shape[0]
     stiffness = np.zeros((3 * n, 3 * n))
     transpose = np.eye(9).reshape(3, 3, 9).transpose(1, 0, 2).reshape(9, 9)
-    for tet, record in zip(
-        cooked.elements[TETS], cooked.records[TETS], strict=True
-    ):
+    for tet, record in zip(cube.tets, cube.records, strict=True):
         b = _corner_jacobian(record)
         trace = b.T @ np.eye(3).reshape(9)
         block = record[TET_VOLUME] * (
@@ -252,8 +268,8 @@ def _linear_sag(cooked, young, poisson):
         dofs = (3 * tet[:, None] + np.arange(3)).reshape(12)
         stiffness[np.ix_(dofs, dofs)] += block
     load = np.zeros((n, 3))
-    load[:, 2] = -GRAVITY / cooked.inverse_mass
-    x = cooked.positions
+    load[:, 2] = -GRAVITY / cube.inverse_mass
+    x = cube.positions
     bottom = np.flatnonzero(np.isclose(x[:, 2], x[:, 2].min()))
     center = bottom[np.argmin(np.linalg.norm(x[bottom, :2], axis=1))]
     edge = bottom[np.argmin(np.abs(x[bottom, 1]) - x[bottom, 0])]
@@ -273,26 +289,23 @@ def test_a_solid_rests_on_the_ground_as_linear_elements_predict_and_its_contacts
     shortening is taken between its top and bottom layers: the near-rigid contacts sink each bottom vertex by its
     load, a few percent of the sag."""
     young, poisson = 1e5, 0.3
-    cooked = _solid(
-        material=SolidMaterial(
-            density=1e3, young=young, poisson=poisson, damping=0.01
-        )
+    cube = _solid(
+        material=DeformableMaterial.solid(1e3, young, poisson, 0.01),
+        position=(0.0, 0.0, 0.5 * SIDE + RADIUS),
     )
     scene = Scene(1, capacity=64, pair_capacity=64)
     scene.sleep = SleepOptions(time=0.0)
     slick = scene.add_material(Material(friction=0.0))
     scene.attach_plane(0, material=slick)
-    lift = 0.5 * SIDE + RADIUS
-    solid = scene.promote_solid(
-        0, cooked, radius=RADIUS, material=slick, offset=(0.0, 0.0, lift)
-    )
+    promoted = _promote(scene, cube, material=slick)
     dt, substeps = 0.01, 4
     runner = _Runner(scene, dt, substeps)
     runner.run(150)
-    moved = runner.positions(solid)[:, 2] - cooked.positions[:, 2]
-    predicted = _linear_sag(cooked, young, poisson)[:, 2]
-    top = np.isclose(cooked.positions[:, 2], cooked.positions[:, 2].max())
-    bottom = np.isclose(cooked.positions[:, 2], cooked.positions[:, 2].min())
+    z = cube.positions[:, 2]
+    moved = runner.positions(promoted)[:, 2] - z
+    predicted = _linear_sag(cube, young, poisson)[:, 2]
+    top = np.isclose(z, z.max())
+    bottom = np.isclose(z, z.min())
     np.testing.assert_allclose(
         moved[top].mean() - moved[bottom].mean(),
         predicted[top].mean(),

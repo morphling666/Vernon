@@ -47,6 +47,9 @@ JOINT_CONFIG = {
     JointType.BALL: 4,
     JointType.FREE: 7,
 }
+# A particle's `link` articulation: a free body that keeps its rotation, its origin at its center of mass, so its
+# angular dofs decouple from its linear ones and stay at rest.
+PARTICLE = -2
 
 
 class ShapeKind(enum.IntEnum):
@@ -451,6 +454,54 @@ def material_rows(materials) -> np.ndarray:
             material.hydroelastic_dissipation,
         ]
     return result
+
+
+@dataclass(frozen=True)
+class SensorOptions:
+    # Per IMU its link name, and its position and rotation (w, x, y, z) in the link's frame.
+    imus: tuple[tuple[str, tuple[float, ...], tuple[float, ...]], ...] = ()
+    # The link a height scan follows, and the scan's ray origins in that link's heading frame.
+    ray_link: str | None = None
+    rays: np.ndarray = field(default_factory=lambda: np.zeros((0, 3)))
+
+    def ray_origins(self) -> np.ndarray:
+        return np.asarray(self.rays, dtype=np.float64).reshape(-1, 3)
+
+    def layout_row(
+        self, template: WorldTemplate, imus: int, rays: int
+    ) -> dict[str, np.ndarray]:
+        """One row of `kernels.SensorLayout` for `template`, padded to `imus` IMUs and `rays` rays."""
+        origins = self.ray_origins()
+        if len(self.imus) > imus or origins.shape[0] > rays:
+            raise ValueError(f"a row takes at most {imus} IMUs and {rays} rays")
+        imu_links = np.zeros(imus, dtype=np.int32)
+        imu_frames = np.zeros((imus, 7))
+        imu_frames[:, 3] = 1.0
+        for index, (name, position, rotation) in enumerate(self.imus):
+            imu_links[index] = template.link_index(name)
+            imu_frames[index, 0:3] = position
+            imu_frames[index, 3:7] = np.asarray(rotation) / np.linalg.norm(
+                rotation
+            )
+        padded = np.zeros((rays, 3))
+        padded[: origins.shape[0]] = origins
+        return {
+            "counts": np.array(
+                [len(self.imus), origins.shape[0]], dtype=np.int32
+            ),
+            "imu_links": imu_links,
+            "imu_frames": imu_frames,
+            "ray_links": np.array(
+                template.link_index(self.ray_link)
+                if self.ray_link is not None
+                else 0,
+                dtype=np.int32,
+            ),
+            "rays": padded,
+        }
+
+
+NO_SENSORS = SensorOptions()
 
 
 @dataclass

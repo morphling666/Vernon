@@ -14,13 +14,18 @@
 namespace vernon::backend {
 
 /// A device-local buffer, destroyed with its last owner. Bindings retain it, so it outlives the frames that read it.
+/// Without a device it is the graphics device's; a Program binds only buffers of the device it runs on.
 class DeviceBuffer {
 public:
     /// `usage` holds VernonHalBufferUsageBits.
     static Result<std::shared_ptr<DeviceBuffer>, std::string> upload(const void *data, usize byte_size,
                                                                      u32 usage = VERNON_HAL_BUFFER_STORAGE);
+    static Result<std::shared_ptr<DeviceBuffer>, std::string>
+    upload(VernonHalDevice *device, const void *data, usize byte_size, u32 usage = VERNON_HAL_BUFFER_STORAGE);
     /// A buffer whose contents are undefined until written.
     static Result<std::shared_ptr<DeviceBuffer>, std::string> create(usize byte_size,
+                                                                     u32 usage = VERNON_HAL_BUFFER_STORAGE);
+    static Result<std::shared_ptr<DeviceBuffer>, std::string> create(VernonHalDevice *device, usize byte_size,
                                                                      u32 usage = VERNON_HAL_BUFFER_STORAGE);
 
     DeviceBuffer(const DeviceBuffer &) = delete;

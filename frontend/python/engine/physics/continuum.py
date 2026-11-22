@@ -9,7 +9,9 @@ solves the nodes' velocities against the contacts (`continuum_contact.py`) and t
 The grid's nodes are `spacing` apart from `origin`. A node's shifted coordinate is its index plus `NODE_SHIFT` per
 axis, so every coordinate in use is nonnegative and a block's is the shifted coordinate over 4. A point's kernel is
 the quadratic B-spline on the 3 x 3 x 3 nodes from its base node `floor(x / spacing - 1/2)`, whose block and cell
-within the block are its sort keys. A block's key packs its three coordinates in 10 bits each.
+within the block are its sort keys. A block's key packs its three coordinates in `AXIS_BITS` each and its world
+above them, so the worlds of a pool share one grid build and no block holds two worlds' points; a world's points
+are the rows `[w per_world, (w + 1) per_world)`.
 """
 
 from __future__ import annotations
@@ -27,18 +29,24 @@ GRID_LANES = 64
 BLOCK_SIDE = 4
 BLOCK_NODES = BLOCK_SIDE**3
 assert BLOCK_NODES == GRID_LANES
-AXIS_BITS = 10
-KEY_BITS = 3 * AXIS_BITS
+AXIS_BITS = 8
+BLOCK_BITS = 3 * AXIS_BITS
+WORLD_BITS = 8
+KEY_BITS = BLOCK_BITS + WORLD_BITS
 CELL_BITS = 6
+# A pool's worlds: the top world byte stays free, so the two keys past every block's mark the points that hold none.
+MAX_WORLDS = 2**WORLD_BITS - 1
 # The block coordinate of the block holding the grid's origin, the middle of the key range.
 AXIS_CENTER = 2 ** (AXIS_BITS - 1)
 NODE_SHIFT = BLOCK_SIDE * AXIS_CENTER
 # A point's shifted base coordinate lies in [LOWEST_BASE, HIGHEST_BASE], so the blocks one below its own (which
-# gather from it) and one above (which its kernel reaches) have keys, and the all-ones key stays free for points out
-# of range. Device code folds these constants, which takes powers rather than shifts.
+# gather from it) and one above (which its kernel reaches) have keys that carry nothing into its world's bits. A
+# point out of that range is `LOST` and an empty row `EMPTY_ROW`, which sort after it. Device code folds these
+# constants, which takes powers rather than shifts.
 LOWEST_BASE = BLOCK_SIDE
 HIGHEST_BASE = BLOCK_SIDE * (2**AXIS_BITS - 2) - 3
-LOST = 2**KEY_BITS - 1
+EMPTY_ROW = 2**KEY_BITS - 1
+LOST = EMPTY_ROW - 1
 AXIS_MASK = 2**AXIS_BITS - 1
 # A block's 8 neighbors one step along each axis: those below it gather from its points, those above take its
 # points' kernels. Neighbor `t` is offset `(t & 1, (t >> 1) & 1, t >> 2)`.
@@ -105,10 +113,10 @@ class ContinuumState:
 
 @vd.params
 class ContinuumModel:
-    mass: vd.TensorView[REAL, (vd.dyn,), vd.read]
-    volume: vd.TensorView[REAL, (vd.dyn,), vd.read]
-    material: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
-    materials: vd.TensorView[REAL, (vd.dyn, MATERIAL_FIELDS), vd.read]
+    mass: vd.TensorView[REAL, (vd.dyn,), vd.read_write]
+    volume: vd.TensorView[REAL, (vd.dyn,), vd.read_write]
+    material: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    materials: vd.TensorView[REAL, (vd.dyn, MATERIAL_FIELDS), vd.read_write]
 
 
 @vd.params
@@ -169,6 +177,18 @@ def base_node(x, origin, spacing):
 
 
 @vd.func
+def cell_node(x, origin, spacing):
+    """The shifted coordinates of the lowest corner of the cell holding the point `x`, and its offset from it in
+    spacings, in [0, 1): a trilinear kernel's base node."""
+    scaled = (x - origin) / spacing
+    bx = vd.i32(vd.floor(scaled[0]))
+    by = vd.i32(vd.floor(scaled[1]))
+    bz = vd.i32(vd.floor(scaled[2]))
+    fraction = scaled - vd.Vector([REAL(bx), REAL(by), REAL(bz)])
+    return bx + NODE_SHIFT, by + NODE_SHIFT, bz + NODE_SHIFT, fraction
+
+
+@vd.func
 def in_range(sx, sy, sz):
     return (
         sx >= LOWEST_BASE
@@ -199,9 +219,10 @@ def key_block(key):
 
 @vd.func
 def neighbor_key(key, t, sign):
-    """The key of the neighbor `t` of the block `key`, above it for `sign` 1 and below for -1."""
+    """The key of the neighbor `t` of the block `key` in its world, above it for `sign` 1 and below for -1."""
     bx, by, bz = key_block(key)
-    return block_key(
+    world = (key >> BLOCK_BITS) << BLOCK_BITS
+    return world | block_key(
         bx + sign * (t & 1), by + sign * ((t >> 1) & 1), bz + sign * (t >> 2)
     )
 
@@ -248,27 +269,39 @@ def lane_node(lane):
 @vd.kernel(workgroup_size=(GRID_LANES, 1, 1))
 def point_keys(
     x: vd.TensorView[REAL, (vd.dyn, 3), vd.read],
+    material: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
     cell_keys: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
     block_keys: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
     ids: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
     point_block: vd.TensorView[vd.i32, (vd.dyn,), vd.write],
     count: vd.u32,
+    per_world: vd.u32,
+    trilinear: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Each point's base cell within its block and its block's key, `LOST` out of the key range; the grid build
-    later gives each point in a block it holds that block."""
+    """Each point's base cell within its block and its block's key in its world, `LOST` out of the key range and
+    `EMPTY_ROW` for a row without a material; the grid build later gives each point in a block it holds that block.
+    A `trilinear` grid's base is the cell holding the point (`cell_node`), the quadratic kernel's otherwise."""
     p = gid[0]
     if p < count:
         origin, spacing = grid_frame(settings)
-        sx, sy, sz, _ = base_node(x[p], origin, spacing)
-        key = vd.u32(LOST)
+        key = vd.u32(EMPTY_ROW)
         cell = vd.u32(0)
-        if in_range(sx, sy, sz):
-            key = block_key(sx >> 2, sy >> 2, sz >> 2)
-            cell = (
-                vd.u32(sx & 3) | (vd.u32(sy & 3) << 2) | (vd.u32(sz & 3) << 4)
-            )
+        if material[p] >= 0:
+            sx, sy, sz, _ = base_node(x[p], origin, spacing)
+            if trilinear != 0:
+                sx, sy, sz, _ = cell_node(x[p], origin, spacing)
+            key = vd.u32(LOST)
+            if in_range(sx, sy, sz):
+                key = ((p // per_world) << BLOCK_BITS) | block_key(
+                    sx >> 2, sy >> 2, sz >> 2
+                )
+                cell = (
+                    vd.u32(sx & 3)
+                    | (vd.u32(sy & 3) << 2)
+                    | (vd.u32(sz & 3) << 4)
+                )
         cell_keys[p] = cell
         block_keys[p] = key
         ids[p] = p
@@ -296,16 +329,16 @@ def block_heads(
     cell_keys: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
     flags: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
     sorted_cells: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
-    live: vd.TensorView[vd.u32, (1,), vd.write],
+    live: vd.TensorView[vd.u32, (2,), vd.write],
     count: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Flags the first point of each block in the sorted order, and writes the count of points in range: the last
-    of them writes it, or the first point when none is."""
+    """Flags the first point of each block in the sorted order, and writes the count of points in range and of
+    points with a material: the last of each writes it, or the first point when there is none."""
     j = gid[0]
     if j < count:
         key = sorted_keys[j]
-        held = key != vd.u32(LOST)
+        held = key < vd.u32(LOST)
         head = held
         if held and j > 0:
             head = sorted_keys[j - 1] != key
@@ -317,11 +350,19 @@ def block_heads(
         if held:
             last = j + 1 == count
             if not last:
-                last = sorted_keys[j + 1] == vd.u32(LOST)
+                last = sorted_keys[j + 1] >= vd.u32(LOST)
             if last:
                 vd.scatter(live, 0, j + 1)
         elif j == 0:
             vd.scatter(live, 0, vd.u32(0))
+        if key != vd.u32(EMPTY_ROW):
+            last = j + 1 == count
+            if not last:
+                last = sorted_keys[j + 1] == vd.u32(EMPTY_ROW)
+            if last:
+                vd.scatter(live, 1, j + 1)
+        elif j == 0:
+            vd.scatter(live, 1, vd.u32(0))
 
 
 @vd.kernel(workgroup_size=(GRID_LANES, 1, 1))
@@ -330,9 +371,8 @@ def block_table(
     sorted_cells: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
     heads: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
     head_count: vd.TensorView[vd.u32, (1,), vd.read],
-    live: vd.TensorView[vd.u32, (1,), vd.read],
+    live: vd.TensorView[vd.u32, (2,), vd.read],
     blocks: GridBlocks,
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     capacity: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
@@ -369,7 +409,6 @@ def reached_keys(
     keys: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
     values: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
     count: vd.TensorView[vd.u32, (1,), vd.write],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """The keys of the blocks each occupied block's kernels reach, itself and its upper neighbors."""
@@ -409,11 +448,9 @@ def active_table(
     sorted_keys: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
     heads: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
     head_count: vd.TensorView[vd.u32, (1,), vd.read],
-    live: vd.TensorView[vd.u32, (1,), vd.read],
+    live: vd.TensorView[vd.u32, (2,), vd.read],
     blocks: GridBlocks,
     stats: vd.TensorView[vd.u32, (STATS,), vd.read_write],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
-    points: vd.u32,
     capacity: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
@@ -424,7 +461,7 @@ def active_table(
     if a == 0:
         vd.scatter(blocks.counts, 1, held)
         vd.scatter(stats, STAT_BLOCKS, vd.max(stats[STAT_BLOCKS], total))
-        vd.scatter(stats, STAT_LOST, points - live[0])
+        vd.scatter(stats, STAT_LOST, live[1] - live[0])
     if a < held:
         blocks.active[a] = sorted_keys[heads[a]]
 
@@ -432,7 +469,6 @@ def active_table(
 @vd.kernel(workgroup_size=(GRID_LANES, 1, 1))
 def block_links(
     blocks: GridBlocks,
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """Each active block's occupied lower neighbors and each occupied block's active upper neighbors."""
@@ -454,12 +490,32 @@ def block_links(
 
 
 class BuildGrid(vd.Module):
-    """The substep's sparse grid (`GridBlocks`) for `points` points and at most `capacity` active blocks. A
-    `serial` build sorts in one invocation, for the CPU."""
+    """The substep's sparse grid (`GridBlocks`) for `points` points, `per_world` to a world (all of them by
+    default), and at most `capacity` active blocks, its points keyed by their quadratic kernels' base nodes or,
+    `trilinear`, by the cells holding them. A `serial` build sorts in one invocation, for the CPU."""
 
-    def __init__(self, real, points: int, capacity: int, serial: bool) -> None:
+    def __init__(
+        self,
+        real,
+        points: int,
+        capacity: int,
+        serial: bool,
+        trilinear: bool = False,
+        per_world: int | None = None,
+    ) -> None:
         super().__init__()
+        per_world = points if per_world is None else per_world
+        if (
+            per_world <= 0
+            or points % per_world != 0
+            or points // per_world > MAX_WORLDS
+        ):
+            raise ValueError(
+                f"{points} points are not at most {MAX_WORLDS} worlds of {per_world}"
+            )
         self.specializations = {REAL: real}
+        self.trilinear = np.int32(trilinear)
+        self.per_world = np.uint32(per_world)
         self.point_grid = (-(-points // GRID_LANES), 1, 1)
         self.reached_grid = (-(-NEIGHBORS * capacity // GRID_LANES), 1, 1)
         self.points = points
@@ -478,6 +534,7 @@ class BuildGrid(vd.Module):
     def forward(
         self,
         x: vd.TensorView[REAL, (vd.dyn, 3), vd.read],
+        material: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
         blocks: GridBlocks,
         stats: vd.TensorView[vd.u32, (STATS,), vd.read_write],
@@ -496,16 +553,19 @@ class BuildGrid(vd.Module):
         sorted_keys = vd.storage.zeros(dtype=vd.u32, shape=(n,))
         flags = vd.storage.zeros(dtype=vd.u32, shape=(n,))
         sorted_cells = vd.storage.zeros(dtype=vd.u32, shape=(n,))
-        live = vd.storage.zeros(dtype=vd.u32, shape=(1,))
+        live = vd.storage.zeros(dtype=vd.u32, shape=(2,))
         heads = vd.storage.zeros(dtype=vd.u32, shape=(n,))
         point_keys(
             x,
+            material,
             settings,
             cell_keys,
             block_keys,
             ids,
             blocks.point_block,
             count,
+            self.per_world,
+            self.trilinear,
             grid=point_grid,
             specializations=self.specializations,
         )
@@ -531,7 +591,6 @@ class BuildGrid(vd.Module):
             head_count,
             live,
             blocks,
-            groups,
             np.uint32(self.capacity),
             grid=groups,
         )
@@ -543,7 +602,7 @@ class BuildGrid(vd.Module):
         sorted_values = vd.storage.zeros(dtype=vd.u32, shape=(reached,))
         reached_flags = vd.storage.zeros(dtype=vd.u32, shape=(reached,))
         active_heads = vd.storage.zeros(dtype=vd.u32, shape=(reached,))
-        reached_keys(blocks, keys, values, reached_count, groups, grid=groups)
+        reached_keys(blocks, keys, values, reached_count, grid=groups)
         self.by_reached(
             keys, values, sorted_reached, sorted_values, reached_count
         )
@@ -563,12 +622,10 @@ class BuildGrid(vd.Module):
             live,
             blocks,
             stats,
-            active_groups,
-            count,
             np.uint32(self.capacity),
             grid=active_groups,
         )
-        block_links(blocks, active_groups, grid=active_groups)
+        block_links(blocks, grid=active_groups)
         return self.node_groups(active_count), head_count
 
 
@@ -855,7 +912,6 @@ def gather_nodes(
     blocks: GridBlocks,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
     nodes: GridNodes,
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
@@ -1042,7 +1098,6 @@ def node_volumes(
     blocks: GridBlocks,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
     volumes: vd.TensorView[REAL, (vd.dyn,), vd.write],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[

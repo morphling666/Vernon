@@ -28,20 +28,22 @@ import numpy as np
 import vernon_dsl as vd
 
 from .broadphase import build_static_tree, triangle_boxes, validate_static_tree
-from .deformable_cook import TETS, TRIANGLES, CookedDeformables
 from .elements import moved_corner, outer, scaled_identity
 from .particles import (
-    SET_CONTACT,
+    EMPTY,
     SET_CONTACT_QUERY,
     SET_CONTACT_RADIUS,
     SET_CONTACT_STIFFNESS,
     SET_FRICTION,
     SET_FRICTION_SPEED,
-    SET_PLANE_NORMAL,
-    SET_PLANE_OFFSET,
     SET_STEP,
+    WORLD_CONTACT,
+    WORLD_FIELDS,
+    WORLD_PLANE_NORMAL,
+    WORLD_PLANE_OFFSET,
+    ParticleState,
 )
-from .spatial import REAL, axis_angle_matrix
+from .spatial import BODY_DOFS, REAL, axis_angle_matrix, symmetric_inverse
 
 CONTACT_LANES = 64
 
@@ -108,7 +110,7 @@ TRI_FIELDS = 9
 REACTION_LANES = 64
 REACTION_LEVELS = 6
 assert REACTION_LANES == 1 << REACTION_LEVELS
-# A responding body's row (`respond_colliders`), shared by the families that take colliders' impulses: its inverse
+# A responding body's row (`vbd.take_body_steps`), shared by the families that take colliders' reactions: its inverse
 # mass and its inverse rotational inertia in world axes (xx, yy, zz, xy, xz, yz), its center of mass and that
 # center's velocity along its colliders' given motion, both where the substep starts, then the change of its angular
 # and its center's velocity the deformables made so far.
@@ -401,50 +403,14 @@ def cook_colliders(meshes: Sequence[ColliderMesh]) -> CookedColliders:
     )
 
 
-def surface_primitives(
-    cooked: CookedDeformables,
-) -> tuple[np.ndarray, np.ndarray]:
-    """The surface faces (cloth triangles and the tet faces on one tet only), and their edges and the rods'
-    segments, each once."""
-    tets = cooked.elements[TETS].astype(np.int64)
-    sides = np.concatenate(
-        [
-            tets[:, [1, 2, 3]],
-            tets[:, [0, 3, 2]],
-            tets[:, [0, 1, 3]],
-            tets[:, [0, 2, 1]],
-        ]
-    )
-    _, first, counts = np.unique(
-        np.sort(sides, axis=1), axis=0, return_index=True, return_counts=True
-    )
-    faces = np.concatenate(
-        [
-            cooked.elements[TRIANGLES].astype(np.int64).reshape(-1, 3),
-            sides[first[counts == 1]],
-        ]
-    )
-    edges = np.sort(
-        np.concatenate(
-            [
-                faces[:, [0, 1]],
-                faces[:, [1, 2]],
-                faces[:, [2, 0]],
-                cooked.segments.astype(np.int64).reshape(-1, 2),
-            ]
-        ),
-        axis=1,
-    )
-    return faces, np.unique(edges, axis=0).reshape(-1, 2)
-
-
 def pose_row(
     position, orientation, linear=(0.0, 0.0, 0.0), angular=(0.0, 0.0, 0.0)
 ) -> np.ndarray:
-    """A collider's pose row from its position, (w, x, y, z) orientation and velocities."""
-    w, x, y, z = np.asarray(orientation, dtype=np.float64) / np.linalg.norm(
-        orientation
-    )
+    """A collider's pose row from its position, (w, x, y, z) orientation and velocities. The engine writes the row
+    with the same scalar operations in the same order (`deformable_pools.cpp`), so both write the same bits."""
+    w, x, y, z = (float(v) for v in orientation)
+    length = np.sqrt(w * w + x * x + y * y + z * z)
+    w, x, y, z = w / length, x / length, y / length, z / length
     rotation = np.array(
         [
             [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
@@ -466,7 +432,7 @@ class ColliderRows:
     neighbors: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
     bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read]
     links: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
-    roots: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
+    roots: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
     spans: vd.TensorView[REAL, (vd.dyn, SPAN_FIELDS), vd.read_write]
     motion: vd.TensorView[REAL, (vd.dyn, POSE_FIELDS), vd.read_write]
 
@@ -538,22 +504,28 @@ def advance_colliders(
 
 @dataclass(frozen=True)
 class ColliderCapacity:
-    """The most colliders, collider mesh vertices and triangles, responding bodies and attachments a deformable
-    world's tables hold, mesh or continuum. The substep cooks for the capacity and the host fills the tables at run
-    time (`collider_tables`): a collider slot past the live ones holds an empty tree, which the detection, the bounds
-    and the reactions skip, a body slot an empty member range and an attachment slot no collider."""
+    """The most colliders, collider mesh vertices and triangles, responding bodies, attachments and an
+    articulation's dofs a deformable world's tables hold, mesh or continuum. The substep cooks for the capacity and
+    the host fills the tables at run time (`collider_tables`): a collider slot past the live ones holds an empty
+    tree, which the detection, the bounds and the reactions skip, a body slot an empty member range and an
+    attachment slot no collider. A system's width is the larger of a free body's 6 dofs and `dofs`. `library` is
+    the collider library's entries per world, as many again shared by every world
+    (`deformable_coupling.LibraryRows`)."""
 
     colliders: int = 0
     vertices: int = 0
     triangles: int = 0
     bodies: int = 0
     attachments: int = 0
+    dofs: int = 0
+    library: int = 0
 
     @staticmethod
     def fitting(
         colliders: Sequence[ColliderMesh],
         bodies: Sequence[Sequence[int]] = (),
         attachments: int = 0,
+        dofs: int = 0,
     ) -> "ColliderCapacity":
         return ColliderCapacity(
             len(colliders),
@@ -561,7 +533,12 @@ class ColliderCapacity:
             sum(len(mesh.triangles) for mesh in colliders),
             len(bodies),
             attachments,
+            dofs,
         )
+
+    @property
+    def width(self) -> int:
+        return max(BODY_DOFS, self.dofs)
 
     @property
     def nodes(self) -> int:
@@ -641,75 +618,112 @@ def clear_reactions(
 
 
 @vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
-def respond_colliders(
-    impulses: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
-    colliders: ColliderRows,
+def free_systems(
+    bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
+    free: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
-    bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read_write],
-    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    dofs: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write],
+    mass: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write],
+    inverse: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write],
+    jacobian: vd.TensorView[REAL, (vd.dyn, 6, vd.dyn), vd.read_write],
+    taken: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write],
+    moved: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write],
+    width: vd.i32,
     count: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Each responding body's change of velocity from its colliders' impulses over the substep, added to their
-    velocities for the next substep and to the body's row. The colliders keep their given motion plus the response,
-    so with no impulse they follow it exactly; a body whose response comes a step late gains energy from a stiff
-    deformable, and here it comes a substep late."""
-    g = gid[0]
-    if g < count:
-        h = settings[SET_STEP]
-        row = bodies[g]
-        center = row[BODY_CENTER : BODY_CENTER + 3] + h * (
-            row[BODY_LINEAR : BODY_LINEAR + 3]
-            + row[BODY_PUSHED : BODY_PUSHED + 3]
+    """Each system's tables (`free_system`)."""
+    y = gid[0]
+    if y < count:
+        free_system(
+            bodies,
+            free,
+            offsets,
+            members,
+            dofs,
+            mass,
+            inverse,
+            jacobian,
+            taken,
+            moved,
+            width,
+            y,
         )
-        torque = center * 0.0
-        force = center * 0.0
-        for m in range(offsets[g], offsets[g + 1]):
-            c = members[m]
-            impulse = impulses[c]
-            origin = vd.Vector(
-                [
-                    colliders.spans[c, SPAN_END + 9],
-                    colliders.spans[c, SPAN_END + 10],
-                    colliders.spans[c, SPAN_END + 11],
-                ]
-            )
-            torque = (
-                torque + impulse[0:3] + vd.cross(origin - center, impulse[3:6])
-            )
-            force = force + impulse[3:6]
+
+
+@vd.func
+def free_system(
+    bodies,
+    free,
+    offsets,
+    members,
+    dofs,
+    mass,
+    inverse,
+    jacobian,
+    taken,
+    moved,
+    width,
+    y,
+):
+    """System `y`'s tables from its frame's row if it is free, its world inertia about its center on the spin and
+    its mass on the push; a particle (no inverse inertia) has the push alone, and a frame that holds to its motion
+    (inverse mass 0) no dofs. Every system's `taken` and `moved` clear, an articulation's tables are its loader's
+    (`coupling.load_articulations`)."""
+    for e in range(width):
+        vd.scatter(taken, (y, e), REAL(0.0))
+        vd.scatter(moved, (y, e), REAL(0.0))
+    if free[y] >= 0 and bodies[members[offsets[y]], BODY_INVERSE_MASS] <= 0.0:
+        vd.scatter(dofs, y, 0)
+    elif free[y] >= 0:
+        f = members[offsets[y]]
+        row = bodies[f]
         i = row[BODY_INVERSE_INERTIA : BODY_INVERSE_INERTIA + 6]
-        inverse = vd.Matrix(
-            [[i[0], i[3], i[4]], [i[3], i[1], i[5]], [i[4], i[5], i[2]]]
-        )
-        spin = inverse @ torque
-        push = row[BODY_INVERSE_MASS] * force
+        turning = i[0] + i[1] + i[2] > 0.0
+        shift = 0
+        if turning:
+            shift = 3
+        for e in range(width):
+            for a in vd.static(range(6)):
+                value = REAL(0.0)
+                if a < 3:
+                    if turning and e == a:
+                        value = REAL(1.0)
+                elif e == a - 3 + shift:
+                    value = REAL(1.0)
+                vd.scatter(jacobian, (f, a, e), value)
+        for e in range(width * (width + 1) // 2):
+            vd.scatter(mass, (y, e), REAL(0.0))
+            vd.scatter(inverse, (y, e), REAL(0.0))
+        m = 1.0 / row[BODY_INVERSE_MASS]
+        root = 1.0 / vd.sqrt(m)
         for k in vd.static(range(3)):
-            bodies[g, BODY_CENTER + k] = center[k]
-            bodies[g, BODY_TURNED + k] = row[BODY_TURNED + k] + spin[k]
-            bodies[g, BODY_PUSHED + k] = row[BODY_PUSHED + k] + push[k]
-        for m in range(offsets[g], offsets[g + 1]):
-            c = members[m]
-            origin = vd.Vector(
-                [
-                    colliders.spans[c, SPAN_END + 9],
-                    colliders.spans[c, SPAN_END + 10],
-                    colliders.spans[c, SPAN_END + 11],
-                ]
-            )
-            linear = push + vd.cross(spin, origin - center)
-            for k in vd.static(range(3)):
-                vd.scatter(
-                    colliders.motion,
-                    (c, POSE_LINEAR + k),
-                    colliders.motion[c, POSE_LINEAR + k] + linear[k],
-                )
-                vd.scatter(
-                    colliders.motion,
-                    (c, POSE_ANGULAR + k),
-                    colliders.motion[c, POSE_ANGULAR + k] + spin[k],
-                )
+            diagonal = (k + shift) * (k + shift + 3) // 2
+            vd.scatter(mass, (y, diagonal), m)
+            vd.scatter(inverse, (y, diagonal), root)
+        if turning:
+            s = symmetric_inverse(i[0], i[1], i[2], i[3], i[4], i[5])
+            l00 = vd.sqrt(s[0])
+            l10 = s[3] / l00
+            l20 = s[4] / l00
+            l11 = vd.sqrt(s[1] - l10 * l10)
+            l21 = (s[5] - l20 * l10) / l11
+            l22 = vd.sqrt(s[2] - l20 * l20 - l21 * l21)
+            a00 = 1.0 / l00
+            a11 = 1.0 / l11
+            a22 = 1.0 / l22
+            a10 = -l10 * a00 * a11
+            a21 = -l21 * a11 * a22
+            a20 = -(l20 * a00 + l21 * a10) * a22
+            inertia = vd.Vector([s[0], s[3], s[1], s[4], s[5], s[2]])
+            factor = vd.Vector([a00, a10, a11, a20, a21, a22])
+            for k in vd.static(range(6)):
+                vd.scatter(mass, (y, k), inertia[k])
+                vd.scatter(inverse, (y, k), factor[k])
+            vd.scatter(dofs, y, 6)
+        else:
+            vd.scatter(dofs, y, 3)
 
 
 @vd.params
@@ -948,20 +962,64 @@ def write_attachments(
             vd.scatter(contacts.bounds, (i, BOUND_CONTACTS), REAL(slot + 1))
 
 
+@vd.params
+class Carriers:
+    """Per particle the collider slot that carries it, -1 for none, and its point in that collider's frame. A
+    carried particle has inverse mass 0: a hard attachment to a body (`deformable_pool.py`)."""
+
+    collider: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    point: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
+
+
+@vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
+def carry_particles(
+    state: ParticleState,
+    carriers: Carriers,
+    spans: vd.TensorView[REAL, (vd.dyn, SPAN_FIELDS), vd.read],
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Moves each carried particle and its inertial target to its point where its carrier is at the substep's end,
+    after predict, so the solve, which does not step it, sees it there."""
+    i = gid[0]
+    if i < count:
+        k = carriers.collider[i]
+        if k >= 0:
+            e0, e1, e2, end_origin = end_frame(spans[k])
+            target = to_world(e0, e1, e2, carriers.point[i]) + end_origin
+            state.x[i] = target
+            state.inertial[i] = target
+
+
+@vd.func
+def ignored(ignores, slot, block, world, world_blocks):
+    """Whether world `world`'s deformable `block` (a pool block) does not collide with collider `slot`: its bit
+    of the slot's ignores (`DeformablePool.ignores`)."""
+    local = block - vd.i32(world * world_blocks)
+    return ((ignores[slot] >> local) & 1) != 0
+
+
 @vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
 def detect_contacts(
     previous: vd.TensorView[REAL, (vd.dyn, 3), vd.read],
+    pinned: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    blocks: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     colliders: ColliderRows,
+    ignores: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     contacts: VertexContacts,
+    worlds: vd.TensorView[REAL, (vd.dyn, WORLD_FIELDS), vd.read],
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
     count: vd.u32,
-    collider_count: vd.u32,
+    per_world: vd.u32,
+    world_colliders: vd.u32,
+    world_blocks: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """Each vertex's contacts and its distance to the nearest collider surface and that surface's collider, at its
-    substep start `previous` with the colliders where they start. It lists at most `VERTEX_CONTACTS`, in traversal
-    order. A face is listed only with the vertex outside it, so a vertex already inside a collider is not held
-    there."""
+    substep start `previous` with the colliders where they start: its world's ground and its world's
+    `world_colliders` collider slots but those its deformable ignores, a slot of no collider an empty tree. It lists
+    at most `VERTEX_CONTACTS`, in traversal order. A face is listed only with the vertex outside it, so a vertex
+    already inside a collider is not held there. A row no deformable holds lists nothing."""
     i = gid[0]
     if i < count:
         p = previous[i]
@@ -972,15 +1030,17 @@ def detect_contacts(
         carrier = -1
         found = 0
         zero = p * 0.0
-        if settings[SET_CONTACT] > 0.0:
+        w = i // per_world
+        live = pinned[i] != EMPTY
+        if live and worlds[w, WORLD_CONTACT] > 0.0:
             n = vd.Vector(
                 [
-                    settings[SET_PLANE_NORMAL],
-                    settings[SET_PLANE_NORMAL + 1],
-                    settings[SET_PLANE_NORMAL + 2],
+                    worlds[w, WORLD_PLANE_NORMAL],
+                    worlds[w, WORLD_PLANE_NORMAL + 1],
+                    worlds[w, WORLD_PLANE_NORMAL + 2],
                 ]
             )
-            d = vd.dot(n, p) - settings[SET_PLANE_OFFSET]
+            d = vd.dot(n, p) - worlds[w, WORLD_PLANE_OFFSET]
             nearest = vd.min(nearest, vd.max(d, 0.0))
             if d > 0.0 and d < reach:
                 write_record(
@@ -994,13 +1054,20 @@ def detect_contacts(
                     -1,
                 )
                 found += 1
-        for c in range(vd.i32(collider_count)):
+        first = vd.i32(w * world_colliders)
+        last = first + vd.i32(world_colliders)
+        if not live:
+            last = first
+        block = blocks[i]
+        for c in range(first, last):
             span = colliders.spans[c]
             r0, r1, r2, origin = start_frame(span)
             e0, e1, e2, end_origin = end_frame(span)
             local = to_local(r0, r1, r2, origin, p)
             root = colliders.roots[c]
             node = root[0]
+            if ignored(ignores, c, block, w, world_blocks):
+                node = root[1]
             while node < root[1]:
                 link = colliders.links[node]
                 box = colliders.bounds[node]
@@ -1092,36 +1159,54 @@ def detect_contacts(
 def detect_surface_contacts(
     previous: vd.TensorView[REAL, (vd.dyn, 3), vd.read],
     corners: vd.TensorView[vd.i32, (vd.dyn, 4), vd.read],
+    blocks: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     colliders: ColliderRows,
+    ignores: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     contacts: VertexContacts,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
     first_row: vd.u32,
     faces: vd.u32,
     edges: vd.u32,
     particles: vd.u32,
-    collider_count: vd.u32,
+    world_faces: vd.u32,
+    world_edges: vd.u32,
+    world_colliders: vd.u32,
+    world_blocks: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """Each surface face's collider-vertex contacts and each surface edge's collider-edge contacts, and its distance
-    to the nearest of those and its collider, at the substep's start. The `faces` then the `edges` are the corner
-    rows from `first_row`, and their contact rows follow the `particles` vertices'."""
+    to the nearest of those and its collider, at the substep's start, against its world's collider slots but those
+    its deformable ignores (its first corner's block). The
+    `faces` then the `edges` are the corner rows from `first_row`, `world_faces` and `world_edges` of each world in
+    turn, and their contact rows follow the `particles` vertices'. A row no deformable holds (corner -1) lists
+    nothing."""
     s = gid[0]
     if s < faces + edges:
         row = first_row + s
         target = particles + s
         face = s < faces
+        w = s // world_faces
+        if not face:
+            w = (s - faces) // world_edges
         h = settings[SET_STEP]
         reach = settings[SET_CONTACT_RADIUS] / (1.0 - BOUND_SHARE)
         query = settings[SET_CONTACT_QUERY]
         nearest = query
         carrier = -1
         found = 0
-        x0 = previous[corners[row, 0]]
-        x1 = previous[corners[row, 1]]
+        live = corners[row, 0] >= 0
+        i0 = vd.max(corners[row, 0], 0)
+        x0 = previous[i0]
+        x1 = previous[vd.max(corners[row, 1], 0)]
         x2 = x1
         if face:
-            x2 = previous[corners[row, 2]]
-        for c in range(vd.i32(collider_count)):
+            x2 = previous[vd.max(corners[row, 2], 0)]
+        first = vd.i32(w * world_colliders)
+        last = first + vd.i32(world_colliders)
+        if not live:
+            last = first
+        block = blocks[i0]
+        for c in range(first, last):
             span = colliders.spans[c]
             r0, r1, r2, origin = start_frame(span)
             e0, e1, e2, end_origin = end_frame(span)
@@ -1132,6 +1217,8 @@ def detect_surface_contacts(
             high = vd.max(vd.max(l0, l1), l2) + query
             root = colliders.roots[c]
             node = root[0]
+            if ignored(ignores, c, block, w, world_blocks):
+                node = root[1]
             while node < root[1]:
                 link = colliders.links[node]
                 box = colliders.bounds[node]

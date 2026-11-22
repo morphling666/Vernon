@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "type": "physics_material",
+  "id": "physics/materials/strip",
+  "density": 300.0,
+  "elastic": {"young": 3000000.0, "poisson": 0.3, "damping": 0.002},
+  "shell": {"thickness": 0.001, "bending": 2e-05}
+}

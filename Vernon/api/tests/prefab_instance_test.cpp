@@ -1,10 +1,12 @@
 #include "api/c_values.h"
 #include "api/prefab_instance.h"
 #include "api/scene_file.h"
+#include "app/asset_bootstrap.h"
 #include "env.h"
 #include "model/import/imported_scene.h"
 #include "model/model_asset_providers.h"
 #include "physics/physics_assets.h"
+#include "physics/physics_components.h"
 #include "render/material/asset/material_provider.h"
 #include "scene/render_components.h"
 #include "world/name.h"
@@ -262,6 +264,50 @@ TEST_F(PrefabInstanceTest, ARobotInstanceSpawnsSimulatedWhereItsInstanceIs) {
     auto again = loaded(text);
     expectPlaced(*world, *again, parts);
     EXPECT_EQ(saved(*again), text);
+}
+
+TEST_F(PrefabInstanceTest, TheDemoScenesPlaceTheCookedBuiltinDeformablePrefabs) {
+    asset::AssetService::destroy();
+    asset::AssetServiceConfig config;
+    ASSERT_TRUE(render::material::addMaterialAssetProviders(config));
+    ASSERT_TRUE(addSceneAssetProviders(config));
+    ASSERT_TRUE(physics::addPhysicsAssetProviders(config));
+    config.mounts = engineBuiltinAssetRoots();
+    auto initialized = asset::AssetService::init(std::move(config));
+    ASSERT_TRUE(initialized) << initialized.unwrap_err();
+
+    using physics::SimulationMesh;
+    const std::filesystem::path scenes = std::filesystem::path(vernon_base_dir) / "assets/builtin/physics/scenes";
+    // Each demo's deformable kind and attachment count.
+    const std::map<std::string, std::pair<SimulationMesh, usize>> demos{
+        {"hammock", {SimulationMesh::Triangles, 4}},
+        {"strip_curtain", {SimulationMesh::Triangles, 1}},
+        {"jelly_cube", {SimulationMesh::Tets, 0}},
+        {"cable", {SimulationMesh::Polyline, 1}},
+        {"curtain", {SimulationMesh::Triangles, 1}}};
+    for (const auto &[demo, expected] : demos) {
+        auto world = newWorld();
+        auto read = readSceneFile(*world, scenes / (demo + ".scene.json"));
+        ASSERT_TRUE(read) << demo << ": " << read.unwrap_err();
+        std::vector<world::Entity> deformables;
+        world->each<physics::Deformable>([&](world::Entity entity, const physics::Deformable &deformable) {
+            EXPECT_EQ(deformable.kind, expected.first) << demo;
+            EXPECT_EQ(deformable.material.string().rfind("physics/materials/", 0), 0U) << demo;
+            deformables.push_back(entity);
+        });
+        ASSERT_EQ(deformables.size(), 1U) << demo;
+        auto held = world->get<physics::DeformableAttachments>(deformables[0]);
+        EXPECT_EQ(held ? held->get().attachments.size() : 0U, expected.second) << demo;
+    }
+
+    auto world = newWorld();
+    ASSERT_TRUE(readSceneFile(*world, scenes / "hammock.scene.json"));
+    std::map<std::string, f64> masses;
+    world->each<physics::BodyInertia, world::Name>([&](world::Entity, const physics::BodyInertia &body,
+                                                       const world::Name &name) { masses[name.value] = body.mass; });
+    ASSERT_EQ(masses.size(), 2U);
+    EXPECT_NEAR(masses.at("box"), 0.2, 1e-6);
+    EXPECT_NEAR(masses.at("ball"), 0.1, 1e-6);
 }
 
 } // namespace

@@ -1,5 +1,7 @@
 #include "physics_assets.h"
 
+#include "physics/deformable_derivation.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -10,6 +12,7 @@ namespace physics {
 namespace {
 
 constexpr i64 physics_document_version = 1;
+constexpr i64 physics_material_version = 2;
 
 constexpr std::array<std::pair<std::string_view, ContactMaterial::CombineMode>, 4> combine_names{{
     {"average", ContactMaterial::Average},
@@ -60,6 +63,32 @@ Result<Unit, std::string> takeName(const nlohmann::json &json, const char *key,
 }
 
 bool nonNegative(f64 value) { return std::isfinite(value) && value >= 0.0; }
+
+bool positive(f64 value) { return std::isfinite(value) && value > 0.0; }
+
+/// The object `json[key]` holding only `keys`, every one of `required` among them; none when `json` has no `key`.
+Result<Option<const nlohmann::json *>, std::string> takeSection(const nlohmann::json &json, const char *key,
+                                                                std::initializer_list<std::string_view> keys,
+                                                                std::initializer_list<std::string_view> required) {
+    const auto found = json.find(key);
+    if (found == json.end()) {
+        return Ok(Option<const nlohmann::json *>(none));
+    }
+    if (!found->is_object()) {
+        return Err(std::string(key) + " must be an object");
+    }
+    for (const auto &[name, value] : found->items()) {
+        if (std::find(keys.begin(), keys.end(), name) == keys.end()) {
+            return Err("unknown " + std::string(key) + " key '" + name + "'");
+        }
+    }
+    for (const std::string_view name : required) {
+        if (!found->contains(name)) {
+            return Err(std::string(key) + " needs its " + std::string(name));
+        }
+    }
+    return Ok(Option<const nlohmann::json *>(&*found));
+}
 
 bool positive(f32 value) { return std::isfinite(value) && value > 0.0F; }
 
@@ -206,9 +235,6 @@ Option<BodyInertia> shapeInertia(const ColliderShape &shape, f64 density) {
 
 /// Tags of `ColliderShape`, in its alternatives' order.
 enum class ShapeTag : u8 { Sphere, Box, Capsule, Cylinder, ConvexHull, Plane, TriangleMesh, Heightmap, Sdf };
-/// Tags of `BodyAsset::mass`, in its alternatives' order.
-enum class MassTag : u8 { Inertia, Density };
-
 void putMesh(BinarySerializer &out, const geometry::SurfaceMesh &mesh) {
     putCount(out, mesh.positions().size());
     for (const Eigen::Vector3f &position : mesh.positions()) {
@@ -412,6 +438,26 @@ kinematics::JointPose takePose(ArtifactDecoder &in) {
 } // namespace
 
 Result<Unit, std::string> PhysicsMaterialAsset::validate() const {
+    const ContactMaterial &material = contact;
+    if (density && !positive(*density)) {
+        return Err(std::string("a physics material's density must be finite and positive"));
+    }
+    if (elastic && (!positive(elastic->young) || !(elastic->poisson >= 0.0 && elastic->poisson < 0.5) ||
+                    !nonNegative(elastic->damping))) {
+        return Err(std::string("a physics material's Young's modulus must be finite and positive, its Poisson ratio "
+                               "in [0, 0.5) and its damping finite and not negative"));
+    }
+    if (shell && (!positive(shell->thickness) || !nonNegative(shell->bending))) {
+        return Err(std::string("a physics material's shell thickness must be finite and positive and its bending "
+                               "finite and not negative"));
+    }
+    if (rod && (!positive(rod->radius) || !nonNegative(rod->bending))) {
+        return Err(std::string("a physics material's rod radius must be finite and positive and its bending finite "
+                               "and not negative"));
+    }
+    if (granular && !(granular->friction_angle > 0.0 && granular->friction_angle < 90.0)) {
+        return Err(std::string("a physics material's granular friction angle must lie in (0, 90) degrees"));
+    }
     if (!nonNegative(material.static_friction) || !nonNegative(material.dynamic_friction) ||
         !nonNegative(material.rolling_friction) || !nonNegative(material.torsional_friction)) {
         return Err(std::string("a physics material's frictions must be finite and not negative"));
@@ -448,13 +494,6 @@ Result<Unit, std::string> ColliderAsset::validate() const {
 }
 
 Result<Unit, std::string> BodyAsset::validate() const {
-    if (const auto *density = std::get_if<Density>(&mass)) {
-        if (!std::isfinite(density->value) || density->value <= 0.0) {
-            return Err(std::string("a body's density must be finite and positive"));
-        }
-        return Ok(unit);
-    }
-    const auto &inertia = std::get<BodyInertia>(mass);
     if (!nonNegative(inertia.mass) || !inertia.rotational.allFinite() || !inertia.center.allFinite()) {
         return Err(std::string("a body's inertia must be finite with a mass that is not negative"));
     }
@@ -464,10 +503,10 @@ Result<Unit, std::string> BodyAsset::validate() const {
     return Ok(unit);
 }
 
-Result<BodyInertia, std::string> fillInertia(f64 density, const std::vector<ColliderAsset::Shape> &shapes) {
+Result<BodyInertia, std::string> fillInertia(const std::vector<FilledShape> &shapes) {
     std::vector<BodyInertia> placed;
     BodyInertia total;
-    for (const ColliderAsset::Shape &shape : shapes) {
+    for (const auto &[shape, density] : shapes) {
         Option<BodyInertia> filled = shapeInertia(shape.shape, density);
         if (!filled) {
             return Err(std::string("a density cannot fill a plane, triangle mesh or heightmap"));
@@ -512,39 +551,20 @@ void decode(ArtifactDecoder &in, ColliderAsset &collider) {
 }
 
 Result<Unit, std::string> encode(BinarySerializer &out, const BodyAsset &body) {
-    out << static_cast<u8>(body.mass.index());
-    if (const auto *density = std::get_if<BodyAsset::Density>(&body.mass)) {
-        out << density->value;
-    } else {
-        const auto &inertia = std::get<BodyInertia>(body.mass);
-        out << inertia.mass << inertia.rotational << inertia.center;
-    }
+    out << body.inertia.mass << body.inertia.rotational << body.inertia.center;
     return Ok(unit);
 }
 
 void decode(ArtifactDecoder &in, BodyAsset &body) {
-    const auto tag = static_cast<MassTag>(in.take<u8>());
-    if (tag == MassTag::Density) {
-        body.mass = BodyAsset::Density{in.take<f64>()};
-        return;
-    }
-    if (tag != MassTag::Inertia) {
-        in.fail("a body's mass is of no known kind");
-        return;
-    }
-    BodyInertia inertia;
-    inertia.mass = in.take<f64>();
-    inertia.rotational = in.take<Eigen::Matrix3d>();
-    inertia.center = in.take<Eigen::Vector3d>();
-    body.mass = inertia;
+    body.inertia.mass = in.take<f64>();
+    body.inertia.rotational = in.take<Eigen::Matrix3d>();
+    body.inertia.center = in.take<Eigen::Vector3d>();
 }
 
 Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysicsMaterial(const nlohmann::json &json) {
     if (auto header = asset::checkDocument(
-            json, "physics_material", physics_document_version,
-            {"schema_version", "type", "id", "static_friction", "dynamic_friction", "rolling_friction",
-             "torsional_friction", "restitution", "contact_stiffness", "contact_damping", "hydroelastic_modulus",
-             "hydroelastic_thickness", "hydroelastic_dissipation", "friction_combine", "restitution_combine"});
+            json, "physics_material", physics_material_version,
+            {"schema_version", "type", "id", "contact", "density", "elastic", "shell", "rod", "granular"});
         !header) {
         return Err(std::move(header).unwrap_err());
     }
@@ -553,22 +573,93 @@ Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysic
         return Err(std::move(id).unwrap_err());
     }
     PhysicsMaterialAsset asset;
-    ContactMaterial &material = asset.material;
-    for (auto taken : {takeNumber(json, "static_friction", material.static_friction),
-                       takeNumber(json, "dynamic_friction", material.dynamic_friction),
-                       takeNumber(json, "rolling_friction", material.rolling_friction),
-                       takeNumber(json, "torsional_friction", material.torsional_friction),
-                       takeNumber(json, "restitution", material.restitution),
-                       takeNumber(json, "contact_stiffness", material.contact_stiffness),
-                       takeNumber(json, "contact_damping", material.contact_damping),
-                       takeNumber(json, "hydroelastic_modulus", material.hydroelastic_modulus),
-                       takeNumber(json, "hydroelastic_thickness", material.hydroelastic_thickness),
-                       takeNumber(json, "hydroelastic_dissipation", material.hydroelastic_dissipation),
-                       takeName(json, "friction_combine", combine_names, material.friction_combine),
-                       takeName(json, "restitution_combine", combine_names, material.restitution_combine)}) {
-        if (!taken) {
-            return Err(std::move(taken).unwrap_err());
+    const auto failed = [](Result<Unit, std::string> taken) -> Option<std::string> {
+        return taken ? Option<std::string>(none) : Option<std::string>(std::move(taken).unwrap_err());
+    };
+
+    auto contact =
+        takeSection(json, "contact",
+                    {"static_friction", "dynamic_friction", "rolling_friction", "torsional_friction", "restitution",
+                     "contact_stiffness", "contact_damping", "hydroelastic_modulus", "hydroelastic_thickness",
+                     "hydroelastic_dissipation", "friction_combine", "restitution_combine"},
+                    {});
+    if (!contact) {
+        return Err(std::move(contact).unwrap_err());
+    }
+    if (const Option<const nlohmann::json *> &section = contact.unwrap()) {
+        const nlohmann::json &values = **section;
+        ContactMaterial &material = asset.contact;
+        for (auto taken : {takeNumber(values, "static_friction", material.static_friction),
+                           takeNumber(values, "dynamic_friction", material.dynamic_friction),
+                           takeNumber(values, "rolling_friction", material.rolling_friction),
+                           takeNumber(values, "torsional_friction", material.torsional_friction),
+                           takeNumber(values, "restitution", material.restitution),
+                           takeNumber(values, "contact_stiffness", material.contact_stiffness),
+                           takeNumber(values, "contact_damping", material.contact_damping),
+                           takeNumber(values, "hydroelastic_modulus", material.hydroelastic_modulus),
+                           takeNumber(values, "hydroelastic_thickness", material.hydroelastic_thickness),
+                           takeNumber(values, "hydroelastic_dissipation", material.hydroelastic_dissipation),
+                           takeName(values, "friction_combine", combine_names, material.friction_combine),
+                           takeName(values, "restitution_combine", combine_names, material.restitution_combine)}) {
+            if (auto error = failed(std::move(taken))) {
+                return Err(std::move(*error));
+            }
         }
+    }
+    if (json.contains("density")) {
+        f64 density{};
+        if (auto error = failed(takeNumber(json, "density", density))) {
+            return Err(std::move(*error));
+        }
+        asset.density = density;
+    }
+
+    auto elastic = takeSection(json, "elastic", {"young", "poisson", "damping"}, {"young", "poisson"});
+    auto shell = takeSection(json, "shell", {"thickness", "bending"}, {"thickness", "bending"});
+    auto rod = takeSection(json, "rod", {"radius", "bending"}, {"radius", "bending"});
+    auto granular = takeSection(json, "granular", {"friction_angle"}, {"friction_angle"});
+    for (const auto *section : {&elastic, &shell, &rod, &granular}) {
+        if (!*section) {
+            return Err(section->unwrap_err());
+        }
+    }
+    if (const Option<const nlohmann::json *> &section = elastic.unwrap()) {
+        ElasticSection values;
+        for (auto taken :
+             {takeNumber(**section, "young", values.young), takeNumber(**section, "poisson", values.poisson),
+              takeNumber(**section, "damping", values.damping)}) {
+            if (auto error = failed(std::move(taken))) {
+                return Err("elastic " + std::move(*error));
+            }
+        }
+        asset.elastic = values;
+    }
+    if (const Option<const nlohmann::json *> &section = shell.unwrap()) {
+        ShellSection values;
+        for (auto taken :
+             {takeNumber(**section, "thickness", values.thickness), takeNumber(**section, "bending", values.bending)}) {
+            if (auto error = failed(std::move(taken))) {
+                return Err("shell " + std::move(*error));
+            }
+        }
+        asset.shell = values;
+    }
+    if (const Option<const nlohmann::json *> &section = rod.unwrap()) {
+        RodSection values;
+        for (auto taken :
+             {takeNumber(**section, "radius", values.radius), takeNumber(**section, "bending", values.bending)}) {
+            if (auto error = failed(std::move(taken))) {
+                return Err("rod " + std::move(*error));
+            }
+        }
+        asset.rod = values;
+    }
+    if (const Option<const nlohmann::json *> &section = granular.unwrap()) {
+        GranularSection values;
+        if (auto error = failed(takeNumber(**section, "friction_angle", values.friction_angle))) {
+            return Err("granular " + std::move(*error));
+        }
+        asset.granular = values;
     }
     if (auto valid = asset.validate(); !valid) {
         return Err(std::move(valid).unwrap_err());
@@ -638,6 +729,7 @@ Result<Unit, std::string> addPhysicsAssetProviders(asset::AssetServiceConfig &co
     config.addProvider<MotorProvider>();
     config.addProvider<ColliderProvider>();
     config.addProvider<BodyProvider>();
+    config.addProvider<ArtifactAssetProvider<DerivedDeformableAsset>>();
     return Ok(unit);
 }
 

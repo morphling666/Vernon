@@ -3,8 +3,11 @@
 
 #include "animation/animation.h"
 #include "asset/asset_handle.h"
+#include "geometry/common/polyline.hpp"
+#include "geometry/volume_mesh/tet_mesh.h"
 #include "model/import/imported_scene.h"
 #include "physics/articulation.h"
+#include "physics/physics_components.h"
 #include "render/scene/geometry_table.h"
 #include "world/transform_hierarchy.h"
 
@@ -33,6 +36,22 @@ struct MeshAsset {
     std::map<u32, asset::AssetId> materials;
     /// Present exactly for a SkinnedMesh.
     Option<MeshSkin> skin;
+
+    Result<Unit, std::string> validate() const;
+};
+
+/// A tetrahedral mesh, a soft solid's simulation mesh, cooked as `.vtetmesh`. It is none only before decoding, which
+/// builds it through `geometry::TetMesh::create` and so holds it valid.
+struct TetMeshAsset {
+    Option<geometry::TetMesh> mesh;
+
+    Result<Unit, std::string> validate() const;
+};
+
+/// Strands of points, a rod's or a cable's simulation mesh, cooked as `.vpolyline`. It is none only before decoding,
+/// which builds it through `geometry::Polyline::create`.
+struct PolylineAsset {
+    Option<geometry::Polyline> line;
 
     Result<Unit, std::string> validate() const;
 };
@@ -137,11 +156,12 @@ struct PrefabAsset {
         Place at;
         asset::AssetId collider;
     };
-    /// Makes a place a dynamic rigid body with a body asset's mass. A bone's body is a link of its skeleton's
-    /// articulation; a node's body is free, so it leaves its parent for world space.
+    /// Makes a place a dynamic rigid body, of a body asset's explicit mass or else of its colliders filled with their
+    /// materials' densities. A bone's body is a link of its skeleton's articulation; a node's body is free, so it
+    /// leaves its parent for world space.
     struct Body {
         Place at;
-        asset::AssetId body;
+        Option<asset::AssetId> body;
     };
     /// A motor asset driving a revolute or prismatic joint of a skeleton through `gear`, as `physics::Actuator`
     /// describes.
@@ -154,6 +174,49 @@ struct PrefabAsset {
         f64 gear{1.0};
         Option<physics::Interval> control_range;
     };
+    /// Ids name no type, so the entry records its mesh's.
+    using SimulationMesh = physics::SimulationMesh;
+    /// A deformable simulated by block descent from its simulation mesh, placed in its node's space at rest. Its
+    /// material needs a density and an elastic section, and a cloth's a shell section and a rod's a rod section too
+    /// (checked when spawned). The node holds no collision and no body: the mesh is what collides.
+    struct Deformable {
+        std::string name;
+        usize node{0};
+        SimulationMesh kind{SimulationMesh::Triangles};
+        asset::AssetId mesh;
+        /// What block descent derives from the mesh and the node's renderers (`physics::DerivedDeformableAsset`),
+        /// cooked with them; the cook that writes the mesh or a renderer writes it again.
+        asset::AssetId derived;
+        asset::AssetId material;
+        /// A total mass replacing the material's density times the mesh's volume (a solid), area times thickness (a
+        /// cloth) or length times cross-section (a rod).
+        Option<f64> mass;
+        /// Air drag, the rate (1/s) at which a particle's velocity relaxes toward rest.
+        f64 drag{0.0};
+        /// Whether its surface collides with itself, which spawns it on a tier with self-contact tables.
+        bool self_contact{false};
+    };
+    /// Holds the vertices of a deformable lying in a box at rest, given in the deformable's node space, to a place, or
+    /// to the world for none, by springs of `stiffness` (N/m), 0 for a hard pin.
+    struct Attachment {
+        std::string name;
+        /// An index into `deformables`.
+        usize deformable{0};
+        Eigen::Vector3d low{Eigen::Vector3d::Zero()};
+        Eigen::Vector3d high{Eigen::Vector3d::Zero()};
+        Option<Place> to;
+        f64 stiffness{0.0};
+    };
+    /// Granular material points filling a region in its node's space and moving at `velocity` (world axes) when they
+    /// spawn, as `physics::Continuum` describes. Its material needs a density, an elastic and a granular section
+    /// (checked when spawned). The node holds no collision, body or deformable.
+    struct Continuum {
+        std::string name;
+        usize node{0};
+        physics::ContinuumRegion region{geometry::Box3f(Eigen::Vector3f::Ones())};
+        asset::AssetId material;
+        Eigen::Vector3d velocity{Eigen::Vector3d::Zero()};
+    };
 
     std::vector<Node> nodes;
     std::vector<Skeleton> skeletons;
@@ -162,10 +225,16 @@ struct PrefabAsset {
     std::vector<Collision> collisions;
     std::vector<Body> bodies;
     std::vector<Actuator> actuators;
+    std::vector<Deformable> deformables;
+    std::vector<Attachment> attachments;
+    std::vector<Continuum> continua;
 
     /// Indices are in range, every node follows what it is attached to, no two bodies share a place, and actuators
-    /// are uniquely named with one per joint, a finite nonzero gear and an ordered finite control range; bone and
-    /// joint names are checked when spawned.
+    /// are uniquely named with one per joint, a finite nonzero gear and an ordered finite control range; deformables
+    /// and attachments are uniquely named, one deformable per node and none where a collision or body is, with a
+    /// finite positive mass, finite non-negative drag and stiffness, and an ordered finite box held to another place;
+    /// continua are uniquely named, none where a collision, body or deformable is, each of a region of finite positive
+    /// extents and a finite velocity; bone and joint names are checked when spawned.
     Result<Unit, std::string> validate() const;
 };
 

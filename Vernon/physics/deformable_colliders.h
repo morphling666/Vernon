@@ -27,9 +27,9 @@ inline constexpr f64 rounded_sag = 0.02;
 
 /// `shape`'s contact mesh in its own frame. A box is its 12 triangles; a sphere, capsule or cylinder the hull of
 /// points on its surface whose faces lie inside it by at most `rounded_sag` of its radius; a hull its facets fanned.
-/// A triangle mesh or heightmap keeps the triangles whose bounds meet `region`, a box in the shape's frame, welded
-/// by their vertices. A plane has none, since the deformables meet it as their ground, and neither has a signed
-/// distance shape.
+/// A triangle mesh, heightmap or signed distance shape (its closed mesh) keeps the triangles whose bounds meet
+/// `region`, a box in the shape's frame, welded by their vertices; a signed distance shape keeps all of them for an
+/// empty region. A plane has none, since the deformables meet it as their ground.
 Result<ColliderMesh, std::string> colliderMesh(const ColliderShape &shape,
                                                const geometry::AxisAlignedBound3d &region = {});
 
@@ -79,6 +79,12 @@ struct ColliderTables {
 Result<ColliderTables, std::string> colliderTables(const std::vector<const ColliderMesh *> &meshes,
                                                    const std::vector<std::vector<u32>> &bodies,
                                                    const ColliderCapacity &capacity);
+
+/// Adds the pseudonormals of `meshes` (continuum_contact.py `pseudo_normals`) to `edges` and `corners`, laid out as
+/// the collider tables lay out their triangles and vertices: per triangle per edge `(k, k + 1)` the sum of its
+/// triangles' unit normals, an edge of one triangle alone taking that triangle's normal twice, and per vertex its
+/// triangles' unit normals weighted by their angles there. Both start zero and hold every mesh's rows.
+void pseudoNormals(const std::vector<const ColliderMesh *> &meshes, std::vector<f64> &edges, std::vector<f64> &corners);
 
 } // namespace vernon::physics
 

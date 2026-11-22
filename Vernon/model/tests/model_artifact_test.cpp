@@ -166,9 +166,18 @@ PrefabAsset simulatedLeg() {
                          {"crate", usize{1}, asset::AssetId("tests/crate")}};
     prefab.bodies = {{PrefabAsset::Bone{0, "base"}, asset::AssetId("tests/leg/base")},
                      {PrefabAsset::Bone{0, "thigh"}, asset::AssetId("tests/leg/thigh")},
-                     {usize{1}, asset::AssetId("tests/crate")}};
+                     {usize{1}, none}};
     prefab.actuators = {{"hip_servo", 0, "hip", asset::AssetId("tests/servo"), 10.0, physics::Interval{-1.0, 1.0}},
                         {"ankle_motor", 0, "ankle", asset::AssetId("tests/motor"), -2.0, none}};
+    prefab.nodes.push_back({"sheet", std::monostate{}, utils::RigidTransform<f64, 3>{}, {}});
+    prefab.nodes.push_back({"cable", usize{0}, utils::RigidTransform<f64, 3>{}, {}});
+    prefab.deformables = {{"sheet", 2, PrefabAsset::SimulationMesh::Triangles, asset::AssetId("tests/sheet"),
+                           asset::AssetId("tests/derived/sheet"), asset::AssetId("tests/canvas"), none, 1.0},
+                          {"cable", 3, PrefabAsset::SimulationMesh::Polyline, asset::AssetId("tests/cable"),
+                           asset::AssetId("tests/derived/cable"), asset::AssetId("tests/rubber"), 0.05, 0.5}};
+    prefab.attachments = {{"hem", 0, Eigen::Vector3d(-0.3, 0.3, 0.0), Eigen::Vector3d(0.3, 0.3, 0.0), none, 0.0},
+                          {"plug", 1, Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
+                           PrefabAsset::Place(PrefabAsset::Bone{0, "thigh"}), 2.0e4}};
     return prefab;
 }
 
@@ -251,7 +260,8 @@ void expectSame(const PrefabAsset &loaded, const PrefabAsset &original) {
     ASSERT_EQ(loaded.bodies.size(), original.bodies.size());
     for (usize index = 0; index < original.bodies.size(); ++index) {
         EXPECT_EQ(describe(loaded.bodies[index].at), describe(original.bodies[index].at));
-        EXPECT_TRUE(loaded.bodies[index].body == original.bodies[index].body);
+        const auto id = [](const Option<asset::AssetId> &body) { return body ? body->string() : std::string(); };
+        EXPECT_EQ(id(loaded.bodies[index].body), id(original.bodies[index].body));
     }
     ASSERT_EQ(loaded.actuators.size(), original.actuators.size());
     for (usize index = 0; index < original.actuators.size(); ++index) {
@@ -263,6 +273,30 @@ void expectSame(const PrefabAsset &loaded, const PrefabAsset &original) {
         EXPECT_TRUE(actuator.motor == source.motor);
         EXPECT_EQ(actuator.gear, source.gear);
         EXPECT_EQ(describe(actuator.control_range), describe(source.control_range));
+    }
+    ASSERT_EQ(loaded.deformables.size(), original.deformables.size());
+    for (usize index = 0; index < original.deformables.size(); ++index) {
+        const PrefabAsset::Deformable &deformable = loaded.deformables[index];
+        const PrefabAsset::Deformable &source = original.deformables[index];
+        EXPECT_EQ(deformable.name, source.name);
+        EXPECT_EQ(deformable.node, source.node);
+        EXPECT_EQ(deformable.kind, source.kind);
+        EXPECT_TRUE(deformable.mesh == source.mesh);
+        EXPECT_TRUE(deformable.derived == source.derived);
+        EXPECT_TRUE(deformable.material == source.material);
+        EXPECT_EQ(deformable.mass.value_or(-1.0), source.mass.value_or(-1.0));
+        EXPECT_EQ(deformable.drag, source.drag);
+    }
+    ASSERT_EQ(loaded.attachments.size(), original.attachments.size());
+    for (usize index = 0; index < original.attachments.size(); ++index) {
+        const PrefabAsset::Attachment &attachment = loaded.attachments[index];
+        const PrefabAsset::Attachment &source = original.attachments[index];
+        EXPECT_EQ(attachment.name, source.name);
+        EXPECT_EQ(attachment.deformable, source.deformable);
+        EXPECT_EQ(attachment.low, source.low);
+        EXPECT_EQ(attachment.high, source.high);
+        EXPECT_EQ(attachment.to ? describe(*attachment.to) : "world", source.to ? describe(*source.to) : "world");
+        EXPECT_EQ(attachment.stiffness, source.stiffness);
     }
 }
 
@@ -379,6 +413,41 @@ TEST_F(ModelArtifactTest, RejectsArtifactsOfOtherSourcesOrTypesAndEveryCutOne) {
     expectEveryCutRejected(assets.animations.front().second);
     expectEveryCutRejected(assets.prefab);
     expectEveryCutRejected(simulatedLeg());
+}
+
+TEST_F(ModelArtifactTest, SimulationMeshesKeepTheirPointsAndCellsAndLoadValid) {
+    // Two tets sharing the face (1, 2, 3).
+    auto tets = geometry::TetMesh::create({Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitX(), Eigen::Vector3d::UnitY(),
+                                           Eigen::Vector3d::UnitZ(), Eigen::Vector3d::Ones()},
+                                          {{0, 1, 2, 3}, {1, 2, 3, 4}});
+    ASSERT_TRUE(tets) << tets.unwrap_err();
+    const TetMeshAsset solid{tets.unwrap()};
+    ASSERT_TRUE(writeArtifact(solid, 7, artifact<TetMeshAsset>("solid")));
+    auto loaded_solid = readArtifact<TetMeshAsset>(artifact<TetMeshAsset>("solid"), 7);
+    ASSERT_TRUE(loaded_solid) << loaded_solid.unwrap_err();
+    ASSERT_TRUE(loaded_solid.unwrap().mesh);
+    EXPECT_EQ(loaded_solid.unwrap().mesh->positions(), solid.mesh->positions());
+    EXPECT_EQ(loaded_solid.unwrap().mesh->tets(), solid.mesh->tets());
+    EXPECT_EQ(loaded_solid.unwrap().mesh->neighbors(), solid.mesh->neighbors()) << "decoding rebuilds the adjacency";
+    EXPECT_TRUE(loaded_solid.unwrap().validate());
+    expectEveryCutRejected(solid);
+
+    auto strands =
+        geometry::Polyline::create({Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitX(), Eigen::Vector3d(2.0, 0.0, 0.0),
+                                    Eigen::Vector3d::UnitZ(), Eigen::Vector3d(0.0, 1.0, 1.0)},
+                                   {0, 3, 5});
+    ASSERT_TRUE(strands) << strands.unwrap_err();
+    const PolylineAsset rod{strands.unwrap()};
+    ASSERT_TRUE(writeArtifact(rod, 7, artifact<PolylineAsset>("rod")));
+    auto loaded_rod = readArtifact<PolylineAsset>(artifact<PolylineAsset>("rod"), 7);
+    ASSERT_TRUE(loaded_rod) << loaded_rod.unwrap_err();
+    ASSERT_TRUE(loaded_rod.unwrap().line);
+    EXPECT_EQ(loaded_rod.unwrap().line->positions(), rod.line->positions());
+    EXPECT_EQ(loaded_rod.unwrap().line->offsets(), rod.line->offsets());
+    expectEveryCutRejected(rod);
+
+    EXPECT_FALSE(writeArtifact(TetMeshAsset{}, 7, artifact<TetMeshAsset>("empty"))) << "an asset holds its mesh";
+    EXPECT_FALSE(writeArtifact(PolylineAsset{}, 7, artifact<PolylineAsset>("empty")));
 }
 
 } // namespace

@@ -155,7 +155,8 @@ Result<std::map<std::string, world::Entity>, std::string> spawnInstance(world::W
     const PrefabAsset &asset = *prefab.unwrap();
     const std::vector<world::Entity> &owned = world.sources<world::OwnedBy>(instance);
     const std::unordered_set<world::Entity> before(owned.begin(), owned.end());
-    const bool simulated = !asset.bodies.empty() || !asset.collisions.empty() || !asset.actuators.empty();
+    const bool simulated = !asset.bodies.empty() || !asset.collisions.empty() || !asset.actuators.empty() ||
+                           !asset.deformables.empty() || !asset.continua.empty();
     auto spawned = simulated ? physics::spawnSimulated(world, asset, instance) : spawn(world, asset, instance);
     if (!spawned) {
         return Err(utils::format("cannot spawn {}: {}", named, spawned.unwrap_err()));

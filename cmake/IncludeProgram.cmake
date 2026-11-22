@@ -6,13 +6,6 @@ if(NOT TARGET VCore)
     message(FATAL_ERROR "IncludeProgram.cmake must be included after creating VCore")
 endif()
 
-set(VERNON_ENABLE_CUDA_RUNTIME
-    ON
-    CACHE BOOL "Enable CUDA Program runtime")
-set(VERNON_ENABLE_VULKAN_RUNTIME
-    OFF
-    CACHE BOOL "Enable Vulkan Program runtime")
-
 find_program(VERNON_UV_EXECUTABLE uv REQUIRED)
 if(VERNON_DSL_SOURCE_DIR)
     if(NOT EXISTS "${VERNON_DSL_SOURCE_DIR}/source/lib/runtime/CMakeLists.txt")

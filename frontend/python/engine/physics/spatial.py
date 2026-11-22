@@ -10,6 +10,17 @@ import vernon_dsl as vd
 
 REAL = vd.specialization("REAL", vd.type)
 DOFS = vd.specialization("DOFS", vd.i32)
+# A rigid body's dofs, its spatial columns: angular, then linear.
+BODY_DOFS = 6
+
+
+def device_real(real=None):
+    """`real`, or the session's default precision when None: f64 on the CPU, f32 on a GPU, as the cooked Programs
+    are (`VernonPhysicsPrograms.cmake`)."""
+    if real is not None:
+        return real
+    session = vd.current_session()
+    return vd.f64 if session is None or session.arch == vd.cpu else vd.f32
 
 
 @vd.func
@@ -212,3 +223,159 @@ def tangent_basis(normal):
         t = vd.Vector([0.0, 1.0, 0.0])
     first = vd.normalize(t - vd.dot(t, normal) * normal)
     return first, vd.cross(normal, first)
+
+
+@vd.func
+def add_frame_hessian(values, start, world, r):
+    """`values` plus `A^T W A` packed from `start` (lower triangle over spin, then push), `W` a world Hessian at `r`
+    from the frame's center and `A = [-[r]x, I]` the frame's velocity there."""
+    zero = r[0] * 0.0
+    turn = vd.Matrix(
+        [[zero, r[2], -r[1]], [-r[2], zero, r[0]], [r[1], -r[0], zero]]
+    )
+    moved = world @ turn
+    spun = (
+        vd.Matrix(
+            [
+                [turn[0, 0], turn[1, 0], turn[2, 0]],
+                [turn[0, 1], turn[1, 1], turn[2, 1]],
+                [turn[0, 2], turn[1, 2], turn[2, 2]],
+            ]
+        )
+        @ moved
+    )
+    result = values
+    for i in vd.static(range(3)):
+        for j in vd.static(range(3)):
+            result = result.at[start + (i + 3) * (i + 4) // 2 + j].add(
+                moved[i, j]
+            )
+        for j in vd.static(range(i + 1)):
+            result = result.at[start + i * (i + 1) // 2 + j].add(spun[i, j])
+            result = result.at[start + (i + 3) * (i + 4) // 2 + j + 3].add(
+                world[i, j]
+            )
+    return result
+
+
+@vd.func
+def symmetric_inverse(xx, yy, zz, xy, xz, yz):
+    """The inverse of a symmetric positive definite 3x3 matrix by its adjugate, as (xx, yy, zz, xy, xz, yz).
+
+    The matrix is scaled to a unit mean diagonal first: a node at the material's edge weighs down to 1e-13 kg, and
+    in f32 its determinant, the cube of that, flushes to zero."""
+    scale = 3.0 / (xx + yy + zz)
+    xx = xx * scale
+    yy = yy * scale
+    zz = zz * scale
+    xy = xy * scale
+    xz = xz * scale
+    yz = yz * scale
+    c00 = yy * zz - yz * yz
+    c01 = xz * yz - xy * zz
+    c02 = xy * yz - xz * yy
+    det = xx * c00 + xy * c01 + xz * c02
+    return vd.Vector(
+        [
+            c00,
+            xx * zz - xz * xz,
+            xx * yy - xy * xy,
+            c01,
+            c02,
+            xy * xz - xx * yz,
+        ]
+    ) * (scale / det)
+
+
+@vd.func
+def packed(i, j):
+    """The entry of (i, j) in a packed symmetric triangle."""
+    upper = vd.max(i, j)
+    return upper * (upper + 1) // 2 + vd.min(i, j)
+
+
+@vd.func
+def factor_system(hessian, y, n):
+    """`H = L D L^T` in place in row `y`'s packed triangle over its first `n` dofs, column `col` keeping `D L`
+    below the pivot as `factor_block`."""
+    for col in range(n):
+        inverse_pivot = 1.0 / hessian[y, col * (col + 3) // 2]
+        for j in range(col + 1, n):
+            factor = hessian[y, j * (j + 1) // 2 + col] * inverse_pivot
+            for i in range(j, n):
+                entry = i * (i + 1) // 2 + j
+                vd.scatter(
+                    hessian,
+                    (y, entry),
+                    hessian[y, entry]
+                    - hessian[y, i * (i + 1) // 2 + col] * factor,
+                )
+
+
+@vd.func
+def solve_system(hessian, y, n, values):
+    """`values[y] <- H^-1 values[y]` over the first `n` dofs on `factor_system`'s factor."""
+    for col in range(n):
+        value = values[y, col] / hessian[y, col * (col + 3) // 2]
+        for j in range(col + 1, n):
+            vd.scatter(
+                values,
+                (y, j),
+                values[y, j] - hessian[y, j * (j + 1) // 2 + col] * value,
+            )
+    k = n - 1
+    while k >= 0:
+        value = values[y, k] / hessian[y, k * (k + 3) // 2]
+        vd.scatter(values, (y, k), value)
+        for i in range(k):
+            vd.scatter(
+                values,
+                (y, i),
+                values[y, i] - hessian[y, k * (k + 1) // 2 + i] * value,
+            )
+        k -= 1
+
+
+@vd.func
+def factor_block(blocks, m, width):
+    """`P = L D L^T` in place in row m's packed lower triangle of a `BODY_DOFS` block (entry `i (i + 1) / 2 + j`
+    for `i >= j`), over its last `width` dofs."""
+    lead = BODY_DOFS - width
+    for col in vd.static(range(BODY_DOFS)):
+        if col >= lead:
+            inverse = 1.0 / blocks[m, col * (col + 3) // 2]
+            for j in vd.static(range(col + 1, BODY_DOFS)):
+                factor = blocks[m, j * (j + 1) // 2 + col] * inverse
+                for i in vd.static(range(j, BODY_DOFS)):
+                    entry = i * (i + 1) // 2 + j
+                    vd.scatter(
+                        blocks,
+                        (m, entry),
+                        blocks[m, entry]
+                        - blocks[m, i * (i + 1) // 2 + col] * factor,
+                    )
+
+
+@vd.func
+def block_solve(blocks, m, rhs, width):
+    """`P^-1 rhs` from row m's factored block (`factor_block`), zero past its last `width` dofs."""
+    lead = BODY_DOFS - width
+    solved = rhs
+    for col in vd.static(range(BODY_DOFS)):
+        if col >= lead:
+            for j in vd.static(range(col + 1, BODY_DOFS)):
+                solved = solved.at[j].add(
+                    -blocks[m, j * (j + 1) // 2 + col]
+                    / blocks[m, col * (col + 3) // 2]
+                    * solved[col]
+                )
+    result = vd.tensor.zeros(REAL, (BODY_DOFS,))
+    for k in vd.static(range(BODY_DOFS - 1, -1, -1)):
+        if k >= lead:
+            value = solved[k] / blocks[m, k * (k + 3) // 2]
+            result = result.at[k].set(value)
+            for i in vd.static(range(k)):
+                solved = solved.at[i].add(
+                    -blocks[m, k * (k + 1) // 2 + i] * value
+                )
+    return result

@@ -213,12 +213,10 @@ private:
                     if (!inertia) {
                         return Err("link " + link.name + ": " + inertia.unwrap_err());
                     }
-                    body.mass = inertia.unwrap();
-                } else {
-                    body.mass = physics::BodyInertia{};
+                    body.inertia = inertia.unwrap();
                 }
                 const asset::AssetId body_id = part("bodies", body_leaves_.take(link.name, "body"));
-                robot_.prefab.bodies.push_back({place(link.name), body_id});
+                robot_.prefab.bodies.push_back({place(link.name), Option<asset::AssetId>(body_id)});
                 robot_.bodies.emplace_back(body_id, std::move(body));
             }
             for (usize index = 0; index < link.visuals.size(); ++index) {

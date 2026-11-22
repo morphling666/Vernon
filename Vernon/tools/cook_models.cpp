@@ -1,5 +1,7 @@
 #include "asset/asset_service.h"
+#include "model/model_asset_providers.h"
 #include "model/model_cook.h"
+#include "model/prefab_cook.h"
 #include "render/material/asset/material_provider.h"
 #include "robotics/robot_assets.h"
 
@@ -56,17 +58,21 @@ int main(int argc, char **argv) {
     }
     const CookerArguments &cook = arguments.unwrap();
     vernon::asset::AssetServiceConfig config;
-    if (auto providers = vernon::render::material::addMaterialAssetProviders(config); !providers) {
-        std::fprintf(stderr, "Model cook failed: %s\n", providers.unwrap_err().c_str());
-        return 1;
+    for (auto providers :
+         {vernon::render::material::addMaterialAssetProviders(config), vernon::addSceneAssetProviders(config)}) {
+        if (!providers) {
+            std::fprintf(stderr, "Model cook failed: %s\n", providers.unwrap_err().c_str());
+            return 1;
+        }
     }
     config.mounts = cook.material_roots;
     if (auto initialized = vernon::asset::AssetService::init(std::move(config)); !initialized) {
         std::fprintf(stderr, "Model cook failed: %s\n", initialized.unwrap_err().c_str());
         return 1;
     }
-    auto summary = vernon::cookAssets(cook.source_roots, cook.output,
-                                      {vernon::modelCookKind(), vernon::robotics::robotCookKind()});
+    auto summary =
+        vernon::cookAssets(cook.source_roots, cook.output,
+                           {vernon::modelCookKind(), vernon::robotics::robotCookKind(), vernon::prefabCookKind()});
     vernon::asset::AssetService::destroy();
     if (!summary) {
         std::fprintf(stderr, "Model cook failed: %s\n", summary.unwrap_err().c_str());

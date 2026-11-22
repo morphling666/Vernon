@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "physics/prefabs/strip_curtain",
+  "nodes": [
+    {"name": "strip_curtain"},
+    {
+      "name": "strips",
+      "parent": "strip_curtain",
+      "translation": [0.35, 0.0, 0.0],
+      "rotation": [0.7071067811865476, 0.0, 0.0, 0.7071067811865476]
+    },
+    {
+      "name": "rail",
+      "parent": "strip_curtain",
+      "translation": [0.35, 0.0, 0.46],
+      "rotation": [0.7071067811865476, -0.7071067811865476, 0.0, 0.0],
+      "renderers": [{"name": "rail", "mesh": {"capsule": {"length": 0.72, "radius": 0.012}}, "materials": {"0": "materials/demo/steel"}}]
+    },
+    {
+      "name": "post_0",
+      "parent": "strip_curtain",
+      "translation": [0.35, -0.36, 0.23],
+      "renderers": [{"name": "post", "mesh": {"capsule": {"length": 0.46, "radius": 0.015}}, "materials": {"0": "materials/demo/steel"}}]
+    },
+    {
+      "name": "post_1",
+      "parent": "strip_curtain",
+      "translation": [0.35, 0.36, 0.23],
+      "renderers": [{"name": "post", "mesh": {"capsule": {"length": 0.46, "radius": 0.015}}, "materials": {"0": "materials/demo/steel"}}]
+    }
+  ],
+  "deformables": [
+    {
+      "name": "strips",
+      "node": "strips",
+      "material": "physics/materials/strip",
+      "mesh": {
+        "grid": {
+          "size": [0.62, 0.4],
+          "cells": [24, 12],
+          "origin": [-0.31, 0.0, 0.05],
+          "axes": ["x", "z"],
+          "strips": 6,
+          "gap": 0.004
+        }
+      },
+      "drag": 1.0,
+      "surface": {"materials": {"0": "materials/demo/strip"}}
+    }
+  ],
+  "attachments": [{"name": "rail", "deformable": "strips", "low": [-0.31, 0.0, 0.45], "high": [0.31, 0.0, 0.45]}]
+}

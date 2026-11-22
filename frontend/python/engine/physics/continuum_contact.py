@@ -54,8 +54,6 @@ from .continuum import (
 from .deformable_contact import (
     BODY_CENTER,
     BODY_FIELDS,
-    BODY_INVERSE_INERTIA,
-    BODY_INVERSE_MASS,
     BODY_LINEAR,
     BODY_PUSHED,
     BODY_TURNED,
@@ -81,7 +79,15 @@ from .kernels import (
     project,
     search_advance,
 )
-from .spatial import REAL, tangent_basis
+from .spatial import (
+    REAL,
+    add_frame_hessian,
+    factor_system,
+    packed,
+    solve_system,
+    symmetric_inverse,
+    tangent_basis,
+)
 
 CONTACT_SLOTS = 2
 # A contact slot's record: its collider (-1 the ground), its nearest triangle (-1 the ground), the outward normal and
@@ -120,7 +126,7 @@ CG_CURVE = 2
 # A node's sums: for the convergence test `|g|^2 / m`, `m |v|^2` and `|J^T gamma|^2 / m`, then `m (v - v*) . d` and
 # `m |d|^2`.
 NODE_PARTIALS = 5
-# A frame's shares: its gradient (torque, then force), its packed Schur Hessian (`islands.factor_block`'s lower
+# A frame's shares: its gradient (torque, then force), its packed Schur Hessian (`spatial.factor_block`'s lower
 # triangle over spin, then push) and the coupling of its held nodes' preconditioned residual (`frame_coupling`).
 SHARE_HESSIAN = 6
 PACKED = 21
@@ -130,6 +136,8 @@ REDUCE_LEVELS = 6
 assert 1 << REDUCE_LEVELS == GRID_LANES
 # Larger than any distance in a scene; a nearest-feature search starts from it.
 FAR = 1.0e30
+# Nearer an edge or corner than this share of the margin, a point takes the feature's pseudo-normal.
+EDGE_GAP = 1.0e-2
 
 
 @vd.params
@@ -213,7 +221,7 @@ class BodySolve:
     direction: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write]
     mapped: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write]
     conjugate: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write]
-    owner: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    owner: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
     shares: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write]
     frame_shares: vd.TensorView[REAL, (vd.dyn, SHARE_FIELDS), vd.read_write]
 
@@ -229,12 +237,12 @@ class SystemSolve:
     the change it took over the step's substeps and the displacement that moved it by,
     as its frames moved; per frame the Jacobian from its system's velocities to its spin and push."""
 
-    dofs: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
-    offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
-    members: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
-    mass: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read]
-    inverse: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read]
-    jacobian: vd.TensorView[REAL, (vd.dyn, 6, vd.dyn), vd.read]
+    dofs: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    members: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    mass: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    inverse: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    jacobian: vd.TensorView[REAL, (vd.dyn, 6, vd.dyn), vd.read_write]
     change: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
     direction: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
     gradient: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
@@ -360,127 +368,26 @@ def detect_points(
         k = blocks.point_block[p]
         if k >= 0:
             xp = x[p]
-            h = settings[SET_STEP]
-            margin = settings[SET_MARGIN]
-            zero = xp * 0.0
-            grip = h * 0.0 + 1.0
+            grip = settings[SET_STEP] * 0.0 + 1.0
             if vd.i32(model.materials[model.material[p], MAT_KIND]) == LIQUID:
-                grip = h * 0.0
-            if settings[SET_GROUND] > 0.0:
-                n = vd.Vector(
-                    [
-                        settings[SET_PLANE_NORMAL],
-                        settings[SET_PLANE_NORMAL + 1],
-                        settings[SET_PLANE_NORMAL + 2],
-                    ]
-                )
-                d = vd.dot(n, xp) - settings[SET_PLANE_OFFSET]
-                if d < margin:
-                    write_slot(
-                        contacts,
-                        p,
-                        found,
-                        -1,
-                        -1,
-                        n,
-                        d,
-                        zero,
-                        zero,
-                        grip * settings[SET_GROUND_FRICTION],
-                    )
-                    found += 1
-            for c in range(vd.i32(collider_count)):
-                span = colliders.spans[c]
-                r0, r1, r2, origin = start_frame(span)
-                local = to_local(r0, r1, r2, origin, xp)
-                root = colliders.roots[c]
-                best = h * 0.0 + FAR
-                nearest = -1
-                closest = zero
-                feature = 0
-                if root[0] < root[1]:
-                    box = colliders.bounds[root[0]]
-                    outside = local - vd.clamp(
-                        local,
-                        vd.Vector([box[0], box[1], box[2]]),
-                        vd.Vector([box[3], box[4], box[5]]),
-                    )
-                    if vd.dot(outside, outside) > margin * margin:
-                        best = h * 0.0 - 1.0
-                node = root[0]
-                while node < root[1] and best >= 0.0:
-                    link = colliders.links[node]
-                    box = colliders.bounds[node]
-                    outside = local - vd.clamp(
-                        local,
-                        vd.Vector([box[0], box[1], box[2]]),
-                        vd.Vector([box[3], box[4], box[5]]),
-                    )
-                    if vd.dot(outside, outside) < best * best:
-                        if link[1] != -1:
-                            t = link[1]
-                            a = colliders.vertices[
-                                colliders.triangles[t, TRI_CORNERS]
-                            ]
-                            b = colliders.vertices[
-                                colliders.triangles[t, TRI_CORNERS + 1]
-                            ]
-                            e = colliders.vertices[
-                                colliders.triangles[t, TRI_CORNERS + 2]
-                            ]
-                            q, kind = closest_on_triangle(local, a, b, e)
-                            gap = local - q
-                            d = vd.sqrt(vd.dot(gap, gap))
-                            if d < best:
-                                best = d
-                                nearest = t
-                                closest = q
-                                feature = kind
-                        node += 1
-                    else:
-                        node = link[0]
-                if nearest >= 0:
-                    t = nearest
-                    a = colliders.vertices[colliders.triangles[t, TRI_CORNERS]]
-                    b = colliders.vertices[
-                        colliders.triangles[t, TRI_CORNERS + 1]
-                    ]
-                    e = colliders.vertices[
-                        colliders.triangles[t, TRI_CORNERS + 2]
-                    ]
-                    pseudo = vd.cross(b - a, e - a)
-                    if feature >= 4:
-                        pseudo = normals.corners[
-                            colliders.triangles[t, TRI_CORNERS + feature - 4]
-                        ]
-                    elif feature >= 1:
-                        pseudo = normals.edges[t, feature - 1]
-                    gap = local - closest
-                    side = vd.dot(gap, pseudo)
-                    depth = best
-                    if side < 0.0:
-                        depth = -best
-                    if depth < margin:
-                        outward = vd.normalize(pseudo)
-                        if best > 1.0e-6 * margin:
-                            outward = gap / depth
-                        slot = keep_slot(contacts, p, found, depth)
-                        if slot >= 0:
-                            point = to_world(r0, r1, r2, closest) + origin
-                            velocity = displacement(span, point) / h
-                            write_slot(
-                                contacts,
-                                p,
-                                slot,
-                                c,
-                                t,
-                                to_world(r0, r1, r2, outward),
-                                depth,
-                                velocity,
-                                triangle_weights(closest, a, b, e),
-                                grip * friction[c],
-                            )
-                        found = vd.min(found + 1, CONTACT_SLOTS)
+                grip = grip * 0.0
+            ground, normal, offset, ground_friction = settings_ground(settings)
+            found = point_slots(
+                xp,
+                p,
+                grip,
+                colliders,
+                normals,
+                friction,
+                settings,
+                contacts,
+                ground,
+                normal,
+                offset,
+                ground_friction,
+                0,
+                vd.i32(collider_count),
+            )
             if found > 0:
                 origin, spacing = grid_frame(settings)
                 sx, sy, sz, f = base_node(xp, origin, spacing)
@@ -499,6 +406,173 @@ def detect_points(
                                     delassus = delassus + w * w / m
         contacts.counts[p] = vd.u32(found)
         contacts.delassus[p] = delassus
+
+
+@vd.func
+def settings_ground(settings):
+    """The ground a lone continuum's settings hold: nonzero when it collides, its normal, offset and friction."""
+    normal = vd.Vector(
+        [
+            settings[SET_PLANE_NORMAL],
+            settings[SET_PLANE_NORMAL + 1],
+            settings[SET_PLANE_NORMAL + 2],
+        ]
+    )
+    return (
+        settings[SET_GROUND],
+        normal,
+        settings[SET_PLANE_OFFSET],
+        settings[SET_GROUND_FRICTION],
+    )
+
+
+@vd.func
+def point_slots(
+    xp,
+    p,
+    grip,
+    colliders,
+    normals,
+    friction,
+    settings,
+    contacts,
+    ground,
+    normal,
+    offset,
+    ground_friction,
+    first,
+    last,
+):
+    """The point `xp`'s (point `p`'s) contact slots where the substep starts with the ground (`normal . x <= offset`
+    solid, when `ground` is nonzero) and the colliders `[first, last)`, at most `CONTACT_SLOTS` keeping the deepest,
+    their friction times `grip`; returns how many it wrote."""
+    found = 0
+    h = settings[SET_STEP]
+    margin = settings[SET_MARGIN]
+    zero = xp * 0.0
+    if ground > 0.0:
+        d = vd.dot(normal, xp) - offset
+        if d < margin:
+            write_slot(
+                contacts,
+                p,
+                found,
+                -1,
+                -1,
+                normal,
+                d,
+                zero,
+                zero,
+                grip * ground_friction,
+            )
+            found += 1
+    for c in range(first, last):
+        span = colliders.spans[c]
+        r0, r1, r2, origin = start_frame(span)
+        local = to_local(r0, r1, r2, origin, xp)
+        t, closest, feature, best = nearest_triangle(
+            colliders, c, local, margin
+        )
+        if t >= 0:
+            a = colliders.vertices[colliders.triangles[t, TRI_CORNERS]]
+            b = colliders.vertices[colliders.triangles[t, TRI_CORNERS + 1]]
+            e = colliders.vertices[colliders.triangles[t, TRI_CORNERS + 2]]
+            depth, outward = signed_gap(
+                colliders, normals, t, local, closest, feature, best, margin
+            )
+            if depth < margin:
+                slot = keep_slot(contacts, p, found, depth)
+                if slot >= 0:
+                    point = to_world(r0, r1, r2, closest) + origin
+                    velocity = displacement(span, point) / h
+                    write_slot(
+                        contacts,
+                        p,
+                        slot,
+                        c,
+                        t,
+                        to_world(r0, r1, r2, outward),
+                        depth,
+                        velocity,
+                        triangle_weights(closest, a, b, e),
+                        grip * friction[c],
+                    )
+                found = vd.min(found + 1, CONTACT_SLOTS)
+    return found
+
+
+@vd.func
+def nearest_triangle(colliders, c, local, margin):
+    """Collider `c`'s triangle nearest the point `local` in its frame, by its tree, and the nearest point on it, its
+    feature (`closest_on_triangle`) and the distance; triangle -1 when the collider's bounds lie past `margin`."""
+    root = colliders.roots[c]
+    best = margin * 0.0 + FAR
+    nearest = -1
+    closest = local * 0.0
+    feature = 0
+    if root[0] < root[1]:
+        box = colliders.bounds[root[0]]
+        outside = local - vd.clamp(
+            local,
+            vd.Vector([box[0], box[1], box[2]]),
+            vd.Vector([box[3], box[4], box[5]]),
+        )
+        if vd.dot(outside, outside) > margin * margin:
+            best = margin * 0.0 - 1.0
+    node = root[0]
+    while node < root[1] and best >= 0.0:
+        link = colliders.links[node]
+        box = colliders.bounds[node]
+        outside = local - vd.clamp(
+            local,
+            vd.Vector([box[0], box[1], box[2]]),
+            vd.Vector([box[3], box[4], box[5]]),
+        )
+        if vd.dot(outside, outside) < best * best:
+            if link[1] != -1:
+                t = link[1]
+                a = colliders.vertices[colliders.triangles[t, TRI_CORNERS]]
+                b = colliders.vertices[colliders.triangles[t, TRI_CORNERS + 1]]
+                e = colliders.vertices[colliders.triangles[t, TRI_CORNERS + 2]]
+                q, kind = closest_on_triangle(local, a, b, e)
+                gap = local - q
+                d = vd.sqrt(vd.dot(gap, gap))
+                if d < best:
+                    best = d
+                    nearest = t
+                    closest = q
+                    feature = kind
+            node += 1
+        else:
+            node = link[0]
+    return nearest, closest, feature, best
+
+
+@vd.func
+def signed_gap(colliders, normals, t, local, closest, feature, best, margin):
+    """The signed distance of the point `local` from its nearest triangle `t`'s surface, by the nearest feature's
+    pseudonormal, and the outward normal there, in the collider's frame."""
+    a = colliders.vertices[colliders.triangles[t, TRI_CORNERS]]
+    b = colliders.vertices[colliders.triangles[t, TRI_CORNERS + 1]]
+    e = colliders.vertices[colliders.triangles[t, TRI_CORNERS + 2]]
+    pseudo = vd.cross(b - a, e - a)
+    if feature >= 4:
+        pseudo = normals.corners[
+            colliders.triangles[t, TRI_CORNERS + feature - 4]
+        ]
+    elif feature >= 1:
+        pseudo = normals.edges[t, feature - 1]
+    gap = local - closest
+    depth = best
+    if vd.dot(gap, pseudo) < 0.0:
+        depth = -best
+    # Off a face the gap's direction is the normal, but only once rounding cannot turn it: points rest tens of
+    # microns from a face, where an f32 gap points anywhere, and normals turned up to 90° made the sand resist a
+    # footing 15 to 50% more than in f64.
+    outward = vd.normalize(pseudo)
+    if feature >= 1 and best > EDGE_GAP * margin:
+        outward = gap / depth
+    return depth, outward
 
 
 @vd.kernel(workgroup_size=(GRID_LANES, 1, 1))
@@ -536,7 +610,6 @@ def contact_cells(
     blocks: GridBlocks,
     solve: ContactSolve,
     stats: vd.TensorView[vd.u32, (STATS,), vd.read_write],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """Each occupied block cell's first contact point."""
@@ -557,7 +630,6 @@ def contact_cells(
 def contact_points(
     order: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
     solve: ContactSolve,
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     q = gid[0]
@@ -730,7 +802,6 @@ def contact_terms(
     bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
     body: BodySolve,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     final: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
@@ -793,7 +864,6 @@ def node_newton(
     solve: ContactSolve,
     node: NodeSolve,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
@@ -917,28 +987,6 @@ def node_newton(
 
 
 @vd.func
-def symmetric_inverse(xx, yy, zz, xy, xz, yz):
-    """The inverse of a symmetric positive definite 3x3 matrix by its adjugate, as (xx, yy, zz, xy, xz, yz)."""
-    c00 = yy * zz - yz * yz
-    c01 = xz * yz - xy * zz
-    c02 = xy * yz - xz * yy
-    det = xx * c00 + xy * c01 + xz * c02
-    return (
-        vd.Vector(
-            [
-                c00,
-                xx * zz - xz * xz,
-                xx * yy - xy * xy,
-                c01,
-                c02,
-                xy * xz - xx * yz,
-            ]
-        )
-        / det
-    )
-
-
-@vd.func
 def apply_symmetric(s, b):
     return vd.Vector(
         [
@@ -972,7 +1020,6 @@ def node_follow(
     bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
     body: BodySolve,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
@@ -1019,7 +1066,6 @@ def node_precondition(
     blocks: GridBlocks,
     solve: ContactSolve,
     node: NodeSolve,
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     first: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
@@ -1062,7 +1108,6 @@ def contact_product(
     bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
     body: BodySolve,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """Each cone's `G u` in world axes, `u` the velocity at the point relative to its body's of the conjugate
@@ -1103,7 +1148,6 @@ def node_product(
     solve: ContactSolve,
     node: NodeSolve,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
@@ -1186,7 +1230,6 @@ def node_search_sums(
     solve: ContactSolve,
     node: NodeSolve,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
@@ -1393,39 +1436,6 @@ def frame_coupling(
             body.frame_shares[f, SHARE_COUPLED + k] = total[k]
 
 
-@vd.func
-def add_frame_hessian(values, start, world, r):
-    """`values` plus `A^T W A` packed from `start` (lower triangle over spin, then push), `W` a world Hessian at `r`
-    from the frame's center and `A = [-[r]x, I]` the frame's velocity there."""
-    zero = r[0] * 0.0
-    turn = vd.Matrix(
-        [[zero, r[2], -r[1]], [-r[2], zero, r[0]], [r[1], -r[0], zero]]
-    )
-    moved = world @ turn
-    spun = (
-        vd.Matrix(
-            [
-                [turn[0, 0], turn[1, 0], turn[2, 0]],
-                [turn[0, 1], turn[1, 1], turn[2, 1]],
-                [turn[0, 2], turn[1, 2], turn[2, 2]],
-            ]
-        )
-        @ moved
-    )
-    result = values
-    for i in vd.static(range(3)):
-        for j in vd.static(range(3)):
-            result = result.at[start + (i + 3) * (i + 4) // 2 + j].add(
-                moved[i, j]
-            )
-        for j in vd.static(range(i + 1)):
-            result = result.at[start + i * (i + 1) // 2 + j].add(spun[i, j])
-            result = result.at[start + (i + 3) * (i + 4) // 2 + j + 3].add(
-                world[i, j]
-            )
-    return result
-
-
 @vd.kernel(workgroup_size=(GRID_LANES, 1, 1))
 def frame_hessian(
     blocks: GridBlocks,
@@ -1475,55 +1485,6 @@ def frame_hessian(
             for k in vd.static(range(6)):
                 total = total.at[k].add(share[k])
         body.frame_shares[f] = total
-
-
-@vd.func
-def packed(i, j):
-    """The entry of (i, j) in a packed symmetric triangle."""
-    upper = vd.max(i, j)
-    return upper * (upper + 1) // 2 + vd.min(i, j)
-
-
-@vd.func
-def factor_system(hessian, y, n):
-    """`H = L D L^T` in place in row `y`'s packed triangle over its first `n` dofs, column `col` keeping `D L`
-    below the pivot as `islands.factor_block`."""
-    for col in range(n):
-        inverse_pivot = 1.0 / hessian[y, col * (col + 3) // 2]
-        for j in range(col + 1, n):
-            factor = hessian[y, j * (j + 1) // 2 + col] * inverse_pivot
-            for i in range(j, n):
-                entry = i * (i + 1) // 2 + j
-                vd.scatter(
-                    hessian,
-                    (y, entry),
-                    hessian[y, entry]
-                    - hessian[y, i * (i + 1) // 2 + col] * factor,
-                )
-
-
-@vd.func
-def solve_system(hessian, y, n, values):
-    """`values[y] <- H^-1 values[y]` over the first `n` dofs on `factor_system`'s factor."""
-    for col in range(n):
-        value = values[y, col] / hessian[y, col * (col + 3) // 2]
-        for j in range(col + 1, n):
-            vd.scatter(
-                values,
-                (y, j),
-                values[y, j] - hessian[y, j * (j + 1) // 2 + col] * value,
-            )
-    k = n - 1
-    while k >= 0:
-        value = values[y, k] / hessian[y, k * (k + 3) // 2]
-        vd.scatter(values, (y, k), value)
-        for i in range(k):
-            vd.scatter(
-                values,
-                (y, i),
-                values[y, i] - hessian[y, k * (k + 1) // 2 + i] * value,
-            )
-        k -= 1
 
 
 @vd.func
@@ -1807,80 +1768,6 @@ def system_take(
 
 
 @vd.kernel(workgroup_size=(GRID_LANES, 1, 1))
-def free_systems(
-    bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
-    free: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
-    offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
-    members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
-    dofs: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write],
-    mass: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write],
-    inverse: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write],
-    jacobian: vd.TensorView[REAL, (vd.dyn, 6, vd.dyn), vd.read_write],
-    taken: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write],
-    moved: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write],
-    width: vd.i32,
-    count: vd.u32,
-    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
-) -> None:
-    """Each free system's tables from its frame's row, its world inertia about its center on the spin and its mass
-    on the push; a particle (no inverse inertia) has the push alone. Every system's `taken` and `moved` clear, an
-    articulation's tables are its loader's."""
-    y = gid[0]
-    if y < count:
-        for e in range(width):
-            vd.scatter(taken, (y, e), REAL(0.0))
-            vd.scatter(moved, (y, e), REAL(0.0))
-        if free[y] >= 0:
-            f = members[offsets[y]]
-            row = bodies[f]
-            i = row[BODY_INVERSE_INERTIA : BODY_INVERSE_INERTIA + 6]
-            turning = i[0] + i[1] + i[2] > 0.0
-            shift = 0
-            if turning:
-                shift = 3
-            for e in range(width):
-                for a in vd.static(range(6)):
-                    value = REAL(0.0)
-                    if a < 3:
-                        if turning and e == a:
-                            value = REAL(1.0)
-                    elif e == a - 3 + shift:
-                        value = REAL(1.0)
-                    vd.scatter(jacobian, (f, a, e), value)
-            for e in range(width * (width + 1) // 2):
-                vd.scatter(mass, (y, e), REAL(0.0))
-                vd.scatter(inverse, (y, e), REAL(0.0))
-            m = 1.0 / row[BODY_INVERSE_MASS]
-            root = 1.0 / vd.sqrt(m)
-            for k in vd.static(range(3)):
-                diagonal = (k + shift) * (k + shift + 3) // 2
-                vd.scatter(mass, (y, diagonal), m)
-                vd.scatter(inverse, (y, diagonal), root)
-            if turning:
-                s = symmetric_inverse(i[0], i[1], i[2], i[3], i[4], i[5])
-                l00 = vd.sqrt(s[0])
-                l10 = s[3] / l00
-                l20 = s[4] / l00
-                l11 = vd.sqrt(s[1] - l10 * l10)
-                l21 = (s[5] - l20 * l10) / l11
-                l22 = vd.sqrt(s[2] - l20 * l20 - l21 * l21)
-                a00 = 1.0 / l00
-                a11 = 1.0 / l11
-                a22 = 1.0 / l22
-                a10 = -l10 * a00 * a11
-                a21 = -l21 * a11 * a22
-                a20 = -(l20 * a00 + l21 * a10) * a22
-                inertia = vd.Vector([s[0], s[3], s[1], s[4], s[5], s[2]])
-                factor = vd.Vector([a00, a10, a11, a20, a21, a22])
-                for k in vd.static(range(6)):
-                    vd.scatter(mass, (y, k), inertia[k])
-                    vd.scatter(inverse, (y, k), factor[k])
-                dofs[y] = 6
-            else:
-                dofs[y] = 3
-
-
-@vd.kernel(workgroup_size=(GRID_LANES, 1, 1))
 def respond_bodies(
     colliders: ColliderRows,
     offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
@@ -2064,7 +1951,6 @@ def contact_changes(
     bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
     body: BodySolve,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
@@ -2296,7 +2182,6 @@ def node_update(
     nodes: GridNodes,
     solve: ContactSolve,
     node: NodeSolve,
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
 ) -> None:
@@ -2363,7 +2248,6 @@ def node_balance(
     solve: ContactSolve,
     node: NodeSolve,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
@@ -2391,7 +2275,6 @@ def point_balance(
     solve: ContactSolve,
     node: NodeSolve,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    launch: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """Each contact point's share `sum w r` of its nodes' residuals (`node_balance`) in `solve.product`. Over the
@@ -2550,8 +2433,6 @@ class ContactSolver(vd.Module):
         body: BodySolve,
         system: SystemSolve,
     ) -> None:
-        real = self.real_specializations
-        cones = self.cone_specializations
         count = np.uint32(self.points)
         point_grid = self.point_grid
         detect_points(
@@ -2567,28 +2448,37 @@ class ContactSolver(vd.Module):
             count,
             np.uint32(self.colliders),
             grid=point_grid,
-            specializations=real,
+            specializations=self.real_specializations,
         )
         flags = vd.storage.zeros(dtype=vd.u32, shape=(self.points,))
         contact_flags(
             blocks.order, contacts.counts, flags, count, grid=point_grid
         )
         total = self.heads(flags, solve.slots)
-        copy_total(total, solve, grid=(1, 1, 1), specializations=real)
+        copy_total(
+            total,
+            solve,
+            grid=(1, 1, 1),
+            specializations=self.real_specializations,
+        )
         cell_groups = self.block_groups(occupied_count)
         contact_cells(
             blocks,
             solve,
             stats,
-            cell_groups,
             grid=cell_groups,
-            specializations=real,
+            specializations=self.real_specializations,
         )
         groups = self.contact_groups(total)
         contact_points(
-            blocks.order, solve, groups, grid=groups, specializations=real
+            blocks.order,
+            solve,
+            grid=groups,
+            specializations=self.real_specializations,
         )
-        solve_reset(solve, grid=(1, 1, 1), specializations=real)
+        solve_reset(
+            solve, grid=(1, 1, 1), specializations=self.real_specializations
+        )
         frame_count = np.uint32(self.frames)
         system_count = np.uint32(self.systems)
         if self.systems:
@@ -2597,7 +2487,7 @@ class ContactSolver(vd.Module):
                 system,
                 system_count,
                 grid=self.system_grid,
-                specializations=real,
+                specializations=self.real_specializations,
             )
         first = np.uint32(0)
         for _ in range(self.newton):
@@ -2610,10 +2500,9 @@ class ContactSolver(vd.Module):
                 bodies,
                 body,
                 settings,
-                groups,
                 first,
                 grid=groups,
-                specializations=cones,
+                specializations=self.cone_specializations,
             )
             node_newton(
                 x,
@@ -2622,9 +2511,8 @@ class ContactSolver(vd.Module):
                 solve,
                 node,
                 settings,
-                node_groups,
                 grid=node_groups,
-                specializations=real,
+                specializations=self.real_specializations,
             )
             if self.systems:
                 body_shares(
@@ -2635,7 +2523,7 @@ class ContactSolver(vd.Module):
                     body,
                     settings,
                     grid=self.reaction_grid,
-                    specializations=real,
+                    specializations=self.real_specializations,
                 )
                 frame_hessian(
                     blocks,
@@ -2647,7 +2535,7 @@ class ContactSolver(vd.Module):
                     body_members,
                     settings,
                     grid=self.frame_groups,
-                    specializations=real,
+                    specializations=self.real_specializations,
                 )
                 system_newton(
                     body,
@@ -2655,7 +2543,7 @@ class ContactSolver(vd.Module):
                     solve,
                     system_count,
                     grid=self.system_grid,
-                    specializations=real,
+                    specializations=self.real_specializations,
                 )
             newton_reduce(
                 blocks,
@@ -2666,7 +2554,7 @@ class ContactSolver(vd.Module):
                 stats,
                 system_count,
                 grid=(1, 1, 1),
-                specializations=real,
+                specializations=self.real_specializations,
             )
             for k in range(self.conjugate):
                 mode = np.uint32(CG_NEXT if k else CG_FIRST)
@@ -2690,7 +2578,7 @@ class ContactSolver(vd.Module):
                     system_count,
                     mode,
                     grid=(1, 1, 1),
-                    specializations=real,
+                    specializations=self.real_specializations,
                 )
                 contact_product(
                     x,
@@ -2701,9 +2589,8 @@ class ContactSolver(vd.Module):
                     bodies,
                     body,
                     settings,
-                    groups,
                     grid=groups,
-                    specializations=real,
+                    specializations=self.real_specializations,
                 )
                 if self.systems:
                     body_product(
@@ -2714,7 +2601,7 @@ class ContactSolver(vd.Module):
                         body,
                         settings,
                         grid=self.reaction_grid,
-                        specializations=real,
+                        specializations=self.real_specializations,
                     )
                     system_product(
                         body,
@@ -2724,7 +2611,7 @@ class ContactSolver(vd.Module):
                         body_members,
                         system_count,
                         grid=self.system_grid,
-                        specializations=real,
+                        specializations=self.real_specializations,
                     )
                 node_product(
                     x,
@@ -2733,9 +2620,8 @@ class ContactSolver(vd.Module):
                     solve,
                     node,
                     settings,
-                    node_groups,
                     grid=node_groups,
-                    specializations=real,
+                    specializations=self.real_specializations,
                 )
                 curve = np.uint32(CG_CURVE)
                 cg_reduce(
@@ -2746,7 +2632,7 @@ class ContactSolver(vd.Module):
                     system_count,
                     curve,
                     grid=(1, 1, 1),
-                    specializations=real,
+                    specializations=self.real_specializations,
                 )
             node_search_sums(
                 blocks,
@@ -2754,9 +2640,8 @@ class ContactSolver(vd.Module):
                 solve,
                 node,
                 settings,
-                node_groups,
                 grid=node_groups,
-                specializations=real,
+                specializations=self.real_specializations,
             )
             if self.systems:
                 system_search_sums(
@@ -2765,7 +2650,7 @@ class ContactSolver(vd.Module):
                     solve,
                     system_count,
                     grid=self.system_grid,
-                    specializations=real,
+                    specializations=self.real_specializations,
                 )
             contact_changes(
                 x,
@@ -2776,9 +2661,8 @@ class ContactSolver(vd.Module):
                 bodies,
                 body,
                 settings,
-                groups,
                 grid=groups,
-                specializations=real,
+                specializations=self.real_specializations,
             )
             line_search(
                 blocks.counts,
@@ -2795,16 +2679,15 @@ class ContactSolver(vd.Module):
                 system_count,
                 np.uint32(self.search),
                 grid=(1, 1, 1),
-                specializations=cones,
+                specializations=self.cone_specializations,
             )
             node_update(
                 blocks,
                 nodes,
                 solve,
                 node,
-                node_groups,
                 grid=node_groups,
-                specializations=real,
+                specializations=self.real_specializations,
             )
             if self.systems:
                 system_update(
@@ -2813,7 +2696,7 @@ class ContactSolver(vd.Module):
                     solve,
                     system_count,
                     grid=self.system_grid,
-                    specializations=real,
+                    specializations=self.real_specializations,
                 )
         last = np.uint32(1)
         contact_terms(
@@ -2825,10 +2708,9 @@ class ContactSolver(vd.Module):
             bodies,
             body,
             settings,
-            groups,
             last,
             grid=groups,
-            specializations=cones,
+            specializations=self.cone_specializations,
         )
         if self.colliders:
             node_balance(
@@ -2838,9 +2720,8 @@ class ContactSolver(vd.Module):
                 solve,
                 node,
                 settings,
-                node_groups,
                 grid=node_groups,
-                specializations=real,
+                specializations=self.real_specializations,
             )
             point_balance(
                 x,
@@ -2848,9 +2729,8 @@ class ContactSolver(vd.Module):
                 solve,
                 node,
                 settings,
-                groups,
                 grid=groups,
-                specializations=real,
+                specializations=self.real_specializations,
             )
             contact_reactions(
                 x,
@@ -2859,7 +2739,7 @@ class ContactSolver(vd.Module):
                 colliders.spans,
                 reactions,
                 grid=self.reaction_grid,
-                specializations=real,
+                specializations=self.real_specializations,
             )
         if self.systems:
             respond_bodies(
@@ -2871,14 +2751,14 @@ class ContactSolver(vd.Module):
                 settings,
                 frame_count,
                 grid=self.frame_grid,
-                specializations=real,
+                specializations=self.real_specializations,
             )
             system_take(
                 system,
                 settings,
                 system_count,
                 grid=self.system_grid,
-                specializations=real,
+                specializations=self.real_specializations,
             )
 
 
@@ -2906,15 +2786,13 @@ class Precondition(vd.Module):
         first: vd.u32,
     ) -> None:
         """After the last iteration's step unless `first`."""
-        real = self.real_specializations
         node_precondition(
             blocks,
             solve,
             node,
-            node_groups,
             first,
             grid=node_groups,
-            specializations=real,
+            specializations=self.real_specializations,
         )
         if self.systems:
             frame_coupling(
@@ -2925,7 +2803,7 @@ class Precondition(vd.Module):
                 body,
                 settings,
                 grid=self.frame_groups,
-                specializations=real,
+                specializations=self.real_specializations,
             )
             system_precondition(
                 body,
@@ -2934,7 +2812,7 @@ class Precondition(vd.Module):
                 np.uint32(self.systems),
                 first,
                 grid=self.system_grid,
-                specializations=real,
+                specializations=self.real_specializations,
             )
         node_follow(
             blocks,
@@ -2943,9 +2821,8 @@ class Precondition(vd.Module):
             bodies,
             body,
             settings,
-            node_groups,
             grid=node_groups,
-            specializations=real,
+            specializations=self.real_specializations,
         )
 
 

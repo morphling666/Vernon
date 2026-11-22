@@ -27,6 +27,11 @@ Result<render::Geometry, std::string> buildGeometry(geometry::SurfaceMesh mesh,
 Result<render::Geometry, std::string> buildDeformedGeometry(geometry::SurfaceMesh mesh,
                                                             geometry::MeshEmbedding embedding);
 
+/// `mesh`, its points' positions their offsets from their particles, built with `defaultMeshOperators()` into a
+/// ParticleMesh whose point i follows particle `owners[i]` of `particles`.
+Result<render::Geometry, std::string> buildParticleGeometry(geometry::SurfaceMesh mesh, std::vector<u32> owners,
+                                                            u32 particles);
+
 } // namespace vernon
 
 #endif

@@ -24,9 +24,9 @@ robot-specific; the same structure serves a ragdoll and a plain crate.
   rest pose (a URDF joint origin), with zero motion at rest.
 - **Colliders and bodies are assets the prefab places, not parts of the
   skeleton**, as renderers place meshes. A collider (`.vcollider`) is shapes,
-  each with a pose and an optional physics material id; a body (`.vbody`) is
-  an explicit inertia or a density filling the colliders at its place, so a
-  crate needs no hand-computed inertia. The prefab lists collisions, bodies
+  each with a pose and an optional physics material id; a body is an
+  explicit inertia (`.vbody`) or, without one, its colliders filled with
+  their materials' densities, so a crate needs no hand-computed inertia. The prefab lists collisions, bodies
   and actuators, each at a place: a node or a bone (skeleton index and bone
   name, bound strictly at spawn as skinned meshes are). A body means dynamic;
   colliders with no body at or above them are static; kinematic bodies wait
@@ -41,7 +41,8 @@ robot-specific; the same structure serves a ragdoll and a plain crate.
 - **Shared parameters are referenced assets**, authored as JSON documents
   (`*.physics_material.json`, `*.motor.json`) because they come from data
   sheets and are tuned by hand; colliders and bodies are cooked. A physics
-  material holds the contact material colliders bind. A motor holds the
+  material holds the contact response colliders bind and the density,
+  elastic, shell and rod sections the solvers read. A motor holds the
   control mode (torque, position with `kp` and `kv`, velocity with `kv`), an
   effort limit, an optional DC torque-speed saturation (Isaac Lab's
   `DCMotor`: saturation effort and velocity limit), and the rotor inertia.

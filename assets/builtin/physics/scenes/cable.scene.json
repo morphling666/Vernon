@@ -1,0 +1,30 @@
+{
+  "format": "vernon.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": 4611686018427387908,
+      "components": {
+        "vernon:Name": {
+          "value": "cable"
+        },
+        "vernon:ParentFromLocal": {
+          "parent": 0,
+          "transform": {
+            "kind": "rigid",
+            "rotation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            "uniform_scale": 0,
+            "scale": [0, 0, 0],
+            "linear": [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+            "translation": [0, 0, 0]
+          }
+        },
+        "vernon:PrefabInstance": {
+          "asset": "physics/prefabs/cable",
+          "path": "",
+          "fixed_base": false
+        }
+      }
+    }
+  ]
+}

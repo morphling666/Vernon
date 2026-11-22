@@ -1,11 +1,11 @@
-"""The pools' contact step against the cooked step: a free body on a plane follows the one-link world's trajectory
-to the solver's tolerance, since both solve the same SAP problem in the same coordinates; and stacks make islands
-whose cones hold their weight."""
+"""The pools' contact step: a free body on a plane follows a one-link free-joint articulation's trajectory to the
+solver's tolerance, since both pose the same SAP problem in the same coordinates; and stacks make islands whose cones
+hold their weight."""
 
 import numpy as np
 import pytest
 import vernon_dsl as vd
-from engine.physics.bodies import Scene, SleepOptions
+from engine.physics.bodies import Scene, SleepOptions, SolverOptions
 from engine.physics.islands import (
     STAT_CG_ITERATIONS,
     STAT_ISLANDS,
@@ -16,7 +16,6 @@ from engine.physics.islands import (
     STAT_UNMERGED,
     ContactStep,
 )
-from engine.physics.model import SolverOptions
 from engine.physics.template import (
     GRAVITY,
     JointType,
@@ -68,7 +67,7 @@ def _box_inertia(mass, half):
     return mass / 3.0 * np.array([y * y + z * z, x * x + z * z, x * x + y * y])
 
 
-def _cooked(kind, size, inertia, mass, position, material, ground):
+def _one_link(kind, size, inertia, mass, position, material, ground):
     builder = TemplateBuilder(ground_material=ground)
     link = builder.add_link(
         "body",
@@ -121,22 +120,20 @@ def _match(
     ground=None,
     velocity=(0.0,) * 6,
 ):
-    """Both steps' trajectories of one body on the plane, per step (q, v)."""
-    cooked = Runner(
-        _cooked(kind, size, inertia, mass, position, material, ground), dt=dt
+    """One body's trajectories on the plane as a one-link articulation and as a free body, per step (q, v)."""
+    link = Runner(
+        _one_link(kind, size, inertia, mass, position, material, ground), dt=dt
     )
-    cooked.set_state(v=np.asarray(velocity))
+    link.set_state(v=np.asarray(velocity))
     pool = PoolRunner(
         _pool(kind, size, inertia, mass, position, material, ground, velocity),
         dt,
     )
     expected = []
     found = []
-    cooked.run(
+    link.run(
         steps,
-        each=lambda _: expected.append(
-            np.concatenate([cooked.q[0], cooked.v[0]])
-        ),
+        each=lambda _: expected.append(np.concatenate([link.q[0], link.v[0]])),
     )
     pool.run(
         steps,
@@ -146,7 +143,7 @@ def _match(
     return np.array(expected), np.array(found), pool
 
 
-def test_ball_and_box_settle_as_the_cooked_step():
+def test_ball_and_box_settle_as_one_link_articulations():
     cases = (
         (ShapeKind.SPHERE, (0.1,), _ball_inertia(1.0, 0.1), (0.0, 0.0, 0.3)),
         (
@@ -167,7 +164,7 @@ def test_ball_and_box_settle_as_the_cooked_step():
         np.testing.assert_allclose(normal, GRAVITY * 0.01, rtol=1e-2)
 
 
-def test_sliding_box_matches_the_cooked_friction():
+def test_sliding_box_matches_the_articulations_friction():
     friction = Material(friction=0.4)
     half = (0.1, 0.1, 0.1)
     expected, found, _ = _match(
@@ -185,7 +182,7 @@ def test_sliding_box_matches_the_cooked_friction():
     np.testing.assert_allclose(found, expected, atol=1e-8)
 
 
-def test_bounce_matches_the_cooked_restitution():
+def test_bounce_matches_the_articulations_restitution():
     bouncy = Material(restitution=0.5)
     expected, found, _ = _match(
         ShapeKind.SPHERE,
@@ -210,7 +207,7 @@ def test_bounce_matches_the_cooked_restitution():
     ],
     ids=["torsional", "rolling"],
 )
-def test_spin_and_roll_friction_match_the_cooked_cone(material):
+def test_spin_and_roll_friction_match_the_articulations_cone(material):
     expected, found, _ = _match(
         ShapeKind.SPHERE,
         (0.1,),
@@ -599,8 +596,8 @@ def test_a_particle_matches_a_body_on_three_slide_joints():
         friction=0.4, torsional_friction=0.01, rolling_friction=0.002
     )
     dt = 0.005
-    cooked = Runner(_slide_joints(1.0, 0.1, (0.0, 0.0, 0.1), rough), dt=dt)
-    cooked.set_state(v=np.array([2.0, 0.0, 0.0]))
+    joints = Runner(_slide_joints(1.0, 0.1, (0.0, 0.0, 0.1), rough), dt=dt)
+    joints.set_state(v=np.array([2.0, 0.0, 0.0]))
     scene = Scene(1, capacity=8, pair_capacity=8)
     scene.sleep = SleepOptions(time=0.0)
     row = scene.add_material(rough)
@@ -617,10 +614,10 @@ def test_a_particle_matches_a_body_on_three_slide_joints():
     pool = PoolRunner(scene, dt)
     expected = []
     found = []
-    cooked.run(
+    joints.run(
         120,
         each=lambda _: expected.append(
-            np.concatenate([cooked.q[0], cooked.v[0]])
+            np.concatenate([joints.q[0], joints.v[0]])
         ),
     )
     pool.run(

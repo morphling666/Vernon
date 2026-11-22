@@ -1,4 +1,5 @@
-"""A model and its step driven from numpy, for the physics tests."""
+"""A template stepped as the one articulation of each world of a scene, on that world's ground, driven from numpy, for
+the physics tests."""
 
 from __future__ import annotations
 
@@ -6,75 +7,188 @@ from pathlib import Path
 
 import numpy as np
 import vernon_dsl as vd
-from engine.physics.model import Model, Step
+from engine.physics.bodies import Scene, SolverOptions
+from engine.physics.ground import FLAT_GROUND, Heightmap, Plane
+from engine.physics.islands import ContactStep
+from engine.physics.template import NO_SENSORS, SensorOptions, WorldTemplate
+from engine.physics.tree_rows import CLASS_LANES
 
 ASSETS = Path(__file__).resolve().parents[5] / "assets"
+# Pairs a world's link shapes may make with its ground; a heightmap's triangles under a shape each make one.
+PAIRS_PER_SHAPE = 32
 
 
 def unpack(packed: np.ndarray, size: int) -> np.ndarray:
     """The symmetric matrix of a packed lower triangle, row `i` holding entries `(i, 0..i)`."""
     matrix = np.zeros((size, size))
     rows, columns = np.tril_indices(size)
-    matrix[rows, columns] = packed
-    matrix[columns, rows] = packed
+    matrix[rows, columns] = packed[: rows.size]
+    matrix[columns, rows] = packed[: rows.size]
     return matrix
 
 
 class Runner:
+    """`worlds` copies of `template`, world `w`'s in articulation row `w`, each on its own `ground` (none for None)
+    made of the template's material 0, stepped by `islands.ContactStep`."""
+
     def __init__(
         self,
-        template,
+        template: WorldTemplate,
         worlds: int = 1,
         *,
         dt: float = 0.01,
         substeps: int = 1,
         real=vd.f64,
-        **options,
+        ground: Plane | Heightmap | None = FLAT_GROUND,
+        sensors: SensorOptions = NO_SENSORS,
+        solver: SolverOptions | None = None,
+        **step_options,
     ):
-        self.model = Model(template, worlds, real=real, **options)
-        self.model.write_settings(dt, substeps)
-        self.step = Step(self.model.shape, substeps)
+        widest = max(template.link_count, template.dof_count)
+        lanes = next(lane for lane in CLASS_LANES if lane >= widest)
+        shapes = max(len(template.shapes), 1)
+        self.scene = Scene(
+            worlds,
+            real=real,
+            capacity=(max(template.link_count, shapes) + 1) * worlds,
+            pair_capacity=PAIRS_PER_SHAPE * shapes * worlds,
+            gravity=tuple(template.gravity),
+            articulation_classes=((lanes, worlds),),
+            articulation_sensors=(
+                len(sensors.imus),
+                sensors.ray_origins().shape[0],
+            ),
+        )
+        if solver is not None:
+            self.scene.solver = solver
+        material = self.scene.material_row(template.materials[0])
+        # Per world its template shapes' handles, in the template's order.
+        self.shapes: list[list] = []
+        for world in range(worlds):
+            if isinstance(ground, Plane):
+                normal = np.asarray(ground.normal, dtype=np.float64)
+                normal = normal / np.linalg.norm(normal)
+                self.scene.attach_plane(
+                    world, normal, normal * ground.offset, material=material
+                )
+            elif isinstance(ground, Heightmap):
+                self.scene.attach_heightmap(
+                    world,
+                    ground.heights,
+                    ground.cell,
+                    position=ground.center,
+                    material=material,
+                )
+            before = set(self.scene.shapes.handles())
+            if (
+                self.scene.add_articulation(
+                    template, world, sensors=sensors
+                ).slot
+                != world
+            ):
+                raise AssertionError("world w's articulation is row w")
+            self.shapes.append(
+                sorted(
+                    set(self.scene.shapes.handles()) - before,
+                    key=lambda handle: handle.slot,
+                )
+            )
+        self.rows = self.scene.articulations
+        self.scene.write_settings(dt, substeps)
+        self.step = ContactStep.for_scene(self.scene, substeps, **step_options)
+        self.arguments = self.scene.step_arguments()
         self.template = template
+        self.worlds = worlds
+        self.dtype = self.scene.dtype
         self.dt = dt
         self.h = dt / substeps
 
+    # ---- reads -------------------------------------------------------------------------------------------------------
+
     @property
     def q(self) -> np.ndarray:
-        return self.model.state.q.to_numpy().astype(np.float64)
+        return self._read(self.rows.state.q, self.template.config_count)
 
     @property
     def v(self) -> np.ndarray:
-        return self.model.state.v.to_numpy().astype(np.float64)
+        return self._read(self.rows.state.v, self.template.dof_count)
+
+    @property
+    def cone_size(self) -> int:
+        return self.scene.cone_size
+
+    def _read(self, storage, *extents) -> np.ndarray:
+        """`storage`'s worlds trimmed from the rows' extents to the template's `extents` (a readback)."""
+        array = storage.to_numpy().astype(np.float64)
+        return array[(slice(0, self.worlds), *(slice(0, e) for e in extents))]
+
+    def sensor(self, name: str) -> np.ndarray:
+        """Per world the reading `name` (`kernels.Sensors`), its link axis trimmed to the template's links."""
+        storage = getattr(self.rows.sensors, name)
+        if name in ("link_poses", "link_velocities", "contact_forces"):
+            return self._read(storage, self.template.link_count)
+        return self._read(storage)
+
+    def dynamics(self, name: str) -> np.ndarray:
+        """Per world the last substep's `kernels.Dynamics` field `name`, trimmed to the template's dofs; the packed
+        mass matrices keep their rows' prefix, which is the template's triangle."""
+        dofs = self.template.dof_count
+        storage = getattr(self.rows.dynamics, name)
+        if name in ("mass", "inverse"):
+            return self._read(storage, dofs * (dofs + 1) // 2)
+        return self._read(storage, dofs)
+
+    def parameter(self, name: str) -> np.ndarray:
+        """Per world the `kernels.Parameters` field `name` trimmed to the template's dofs or links."""
+        extent = {
+            "inertia": self.template.link_count,
+            "dofs": self.template.dof_count,
+            "actuators": self.template.dof_count,
+        }[name]
+        return self._read(getattr(self.rows.parameters, name), extent)
+
+    def contacts(self) -> int:
+        """The cones the last substep filled across every world (a readback)."""
+        live = self.scene.live_slots()
+        return int((self.scene.cones.sizes.to_numpy()[:live] > 0).sum())
+
+    # ---- writes ------------------------------------------------------------------------------------------------------
 
     def _write(self, storage, array) -> None:
-        """`array` into a (worlds, n) storage, the same row in every world when it is one row."""
+        """`array` into the worlds' rows of a (rows, n, ...) storage, padded past the template; one world's array
+        goes to every world."""
+        values = storage.to_numpy()
         array = np.asarray(array, dtype=np.float64)
-        rows = np.broadcast_to(array, (self.model.worlds, array.shape[-1]))
-        storage.copy_from_numpy(
-            np.ascontiguousarray(rows, dtype=self.model.dtype)
-        )
+        given = values[: self.worlds][
+            (
+                slice(None),
+                *(slice(0, e) for e in array.shape[-(values.ndim - 1) :]),
+            )
+        ]
+        given[...] = np.broadcast_to(array, given.shape)
+        storage.copy_from_numpy(np.ascontiguousarray(values, dtype=self.dtype))
 
     def set_state(self, q=None, v=None) -> None:
         if q is not None:
-            self._write(self.model.state.q, q)
+            self._write(self.rows.state.q, q)
         if v is not None:
-            self._write(self.model.state.v, v)
+            self._write(self.rows.state.v, v)
 
     def set_command(self, command) -> None:
-        self._write(self.model.control.command, command)
+        self._write(self.rows.control.command, command)
 
     def set_force(self, force) -> None:
-        self._write(self.model.control.force, force)
+        self._write(self.rows.control.force, force)
 
-    def write_parameter(self, name: str, array: np.ndarray) -> None:
-        self.model.parameter_arrays[name] = array
-        getattr(self.model.parameters, name).copy_from_numpy(
-            np.ascontiguousarray(array, dtype=self.model.dtype)
-        )
+    def write_parameter(self, name: str, array) -> None:
+        self._write(getattr(self.rows.parameters, name), array)
+
+    # ---- stepping ----------------------------------------------------------------------------------------------------
 
     def run(self, steps: int = 1, each=None) -> None:
-        arguments = self.model.arguments()
         for index in range(steps):
-            self.step(*arguments)
+            self.step(*self.arguments)
+            if self.scene.grow_pairs():
+                raise AssertionError("a step overflowed the pair buffer")
             if each is not None:
                 each(index)

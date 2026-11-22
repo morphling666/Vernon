@@ -67,10 +67,19 @@ ColliderAsset crateCollider() {
     return {
         {{geometry::Box3f(Eigen::Vector3f(0.4F, 0.3F, 0.2F)),
           pose(0.1, Eigen::Vector3d::UnitY(), {0.05, 0.0, 0.0}) * pose(0.3, Eigen::Vector3d::UnitZ(), {0.0, 0.0, 0.1}),
-          none}}};
+          asset::AssetId("materials/wood")}}};
 }
 
 constexpr f64 crate_density = 500.0;
+
+/// `shapes` all filled with `density`.
+Result<BodyInertia, std::string> fillWith(f64 density, const std::vector<ColliderAsset::Shape> &shapes) {
+    std::vector<FilledShape> filled;
+    for (const ColliderAsset::Shape &shape : shapes) {
+        filled.push_back({shape, density});
+    }
+    return fillInertia(filled);
+}
 
 /// A leg articulated on node `robot`, a static `shelf`, and a free `crate` on it whose mass fills its collider.
 PrefabAsset simulated(const asset::AssetId &skeleton, bool on_node = true) {
@@ -86,7 +95,7 @@ PrefabAsset simulated(const asset::AssetId &skeleton, bool on_node = true) {
     prefab.bodies = {{PrefabAsset::Bone{0, "base"}, asset::AssetId("robots/leg/base")},
                      {PrefabAsset::Bone{0, "thigh"}, asset::AssetId("robots/leg/thigh")},
                      {PrefabAsset::Bone{0, "foot"}, asset::AssetId("robots/leg/foot")},
-                     {usize{2}, asset::AssetId("props/crate")}};
+                     {usize{2}, none}};
     prefab.actuators = {{"hip_servo", 0, "hip", asset::AssetId("motors/servo"), 10.0, Interval{-1.0, 1.0}}};
     return prefab;
 }
@@ -104,9 +113,25 @@ nlohmann::json servoJson() {
 }
 
 nlohmann::json rubberJson() {
-    return {{"schema_version", 1},        {"type", "physics_material"}, {"id", "materials/rubber"},
-            {"static_friction", 1.2},     {"dynamic_friction", 0.9},    {"restitution", 0.6},
-            {"torsional_friction", 0.01}, {"friction_combine", "max"},  {"restitution_combine", "min"}};
+    return {{"schema_version", 2},
+            {"type", "physics_material"},
+            {"id", "materials/rubber"},
+            {"contact",
+             {{"static_friction", 1.2},
+              {"dynamic_friction", 0.9},
+              {"restitution", 0.6},
+              {"torsional_friction", 0.01},
+              {"friction_combine", "max"},
+              {"restitution_combine", "min"}}},
+            {"density", 1100.0},
+            {"elastic", {{"young", 2e6}, {"poisson", 0.45}, {"damping", 0.01}}},
+            {"shell", {{"thickness", 0.002}, {"bending", 1e-4}}},
+            {"rod", {{"radius", 0.004}, {"bending", 5e-4}}}};
+}
+
+/// A material of density alone, filling the crate.
+nlohmann::json woodJson() {
+    return {{"schema_version", 2}, {"type", "physics_material"}, {"id", "materials/wood"}, {"density", crate_density}};
 }
 
 /// Each case changes a valid `json` so `parse` must fail with a message holding its text.
@@ -173,10 +198,11 @@ TEST(PhysicsDocumentTest, MotorsParseTheirControlGainsAndLimits) {
                     {[](nlohmann::json &json) { json["id"] = "/motors/servo"; }, "id must be an asset id"}});
 }
 
-TEST(PhysicsDocumentTest, PhysicsMaterialsParseTheirContactResponse) {
+TEST(PhysicsDocumentTest, PhysicsMaterialsParseTheirSections) {
     auto parsed = parsePhysicsMaterial(rubberJson());
     ASSERT_TRUE(parsed) << parsed.unwrap_err();
-    const ContactMaterial &material = parsed.unwrap().second.material;
+    const PhysicsMaterialAsset &rubber = parsed.unwrap().second;
+    const ContactMaterial &material = rubber.contact;
     EXPECT_EQ(material.static_friction, 1.2);
     EXPECT_EQ(material.dynamic_friction, 0.9);
     EXPECT_EQ(material.rolling_friction, ContactMaterial{}.rolling_friction);
@@ -185,26 +211,75 @@ TEST(PhysicsDocumentTest, PhysicsMaterialsParseTheirContactResponse) {
     EXPECT_EQ(material.friction_combine, ContactMaterial::Max);
     EXPECT_EQ(material.restitution_combine, ContactMaterial::Min);
     EXPECT_EQ(material.hydroelastic_modulus, ContactMaterial{}.hydroelastic_modulus);
+    ASSERT_TRUE(rubber.density);
+    EXPECT_EQ(*rubber.density, 1100.0);
+    ASSERT_TRUE(rubber.elastic);
+    EXPECT_EQ(rubber.elastic->young, 2e6);
+    EXPECT_EQ(rubber.elastic->poisson, 0.45);
+    EXPECT_EQ(rubber.elastic->damping, 0.01);
+    ASSERT_TRUE(rubber.shell);
+    EXPECT_EQ(rubber.shell->thickness, 0.002);
+    EXPECT_EQ(rubber.shell->bending, 1e-4);
+    ASSERT_TRUE(rubber.rod);
+    EXPECT_EQ(rubber.rod->radius, 0.004);
+    EXPECT_EQ(rubber.rod->bending, 5e-4);
 
     nlohmann::json hydro = rubberJson();
-    hydro["hydroelastic_modulus"] = 1e6;
-    hydro["hydroelastic_thickness"] = 0.02;
-    hydro["hydroelastic_dissipation"] = 0.1;
+    hydro["contact"]["hydroelastic_modulus"] = 1e6;
+    hydro["contact"]["hydroelastic_thickness"] = 0.02;
+    hydro["contact"]["hydroelastic_dissipation"] = 0.1;
+    hydro["elastic"].erase("damping");
     auto soft = parsePhysicsMaterial(hydro);
     ASSERT_TRUE(soft) << soft.unwrap_err();
-    EXPECT_EQ(soft.unwrap().second.material.hydroelastic_modulus, 1e6);
-    EXPECT_EQ(soft.unwrap().second.material.hydroelastic_thickness, 0.02);
-    EXPECT_EQ(soft.unwrap().second.material.hydroelastic_dissipation, 0.1);
+    EXPECT_EQ(soft.unwrap().second.contact.hydroelastic_modulus, 1e6);
+    EXPECT_EQ(soft.unwrap().second.contact.hydroelastic_thickness, 0.02);
+    EXPECT_EQ(soft.unwrap().second.contact.hydroelastic_dissipation, 0.1);
+    EXPECT_EQ(soft.unwrap().second.elastic->damping, 0.0) << "an elastic section's damping is optional";
 
-    expectRejected(rubberJson(), parsePhysicsMaterial,
-                   {{[](nlohmann::json &json) { json["restitution"] = 1.5; }, "restitution must lie in [0, 1]"},
-                    {[](nlohmann::json &json) { json["hydroelastic_thickness"] = 0.0; }, "thickness positive"},
-                    {[](nlohmann::json &json) { json["hydroelastic_modulus"] = -1.0; }, "hydroelastic modulus"},
-                    {[](nlohmann::json &json) { json["static_friction"] = -0.1; }, "frictions"},
-                    {[](nlohmann::json &json) { json["torsional_friction"] = -0.1; }, "frictions"},
-                    {[](nlohmann::json &json) { json["contact_damping"] = -1.0; }, "contact stiffness and damping"},
-                    {[](nlohmann::json &json) { json["friction_combine"] = "sum"; }, "friction_combine must be one of"},
-                    {[](nlohmann::json &json) { json["density"] = 1.0; }, "unknown physics_material key 'density'"}});
+    auto bare = parsePhysicsMaterial({{"schema_version", 2}, {"type", "physics_material"}, {"id", "materials/bare"}});
+    ASSERT_TRUE(bare) << bare.unwrap_err();
+    EXPECT_EQ(bare.unwrap().second.contact.static_friction, ContactMaterial{}.static_friction);
+    EXPECT_FALSE(bare.unwrap().second.density || bare.unwrap().second.elastic || bare.unwrap().second.shell ||
+                 bare.unwrap().second.rod || bare.unwrap().second.granular)
+        << "a section is present only where it is given";
+
+    nlohmann::json sand = rubberJson();
+    sand["granular"] = {{"friction_angle", 30.0}};
+    auto granular = parsePhysicsMaterial(sand);
+    ASSERT_TRUE(granular) << granular.unwrap_err();
+    ASSERT_TRUE(granular.unwrap().second.granular);
+    EXPECT_EQ(granular.unwrap().second.granular->friction_angle, 30.0);
+
+    const auto contact = [](const char *key, nlohmann::json value) {
+        return [key, value](nlohmann::json &json) { json["contact"][key] = value; };
+    };
+    expectRejected(
+        rubberJson(), parsePhysicsMaterial,
+        {{contact("restitution", 1.5), "restitution must lie in [0, 1]"},
+         {contact("hydroelastic_thickness", 0.0), "thickness positive"},
+         {contact("hydroelastic_modulus", -1.0), "hydroelastic modulus"},
+         {contact("static_friction", -0.1), "frictions"},
+         {contact("torsional_friction", -0.1), "frictions"},
+         {contact("contact_damping", -1.0), "contact stiffness and damping"},
+         {contact("friction_combine", "sum"), "friction_combine must be one of"},
+         {contact("density", 1.0), "unknown contact key 'density'"},
+         {[](nlohmann::json &json) { json["static_friction"] = 0.5; }, "unknown physics_material key"},
+         {[](nlohmann::json &json) { json["plastic"] = nlohmann::json::object(); }, "unknown physics_material key"},
+         {[](nlohmann::json &json) { json["granular"] = nlohmann::json::object(); },
+          "granular needs its friction_angle"},
+         {[](nlohmann::json &json) { json["granular"] = {{"friction_angle", 90.0}}; }, "friction angle must lie in"},
+         {[](nlohmann::json &json) { json["schema_version"] = 1; }, "schema_version must be 2"},
+         {[](nlohmann::json &json) { json["contact"] = 1.0; }, "contact must be an object"},
+         {[](nlohmann::json &json) { json["density"] = 0.0; }, "density must be finite and positive"},
+         {[](nlohmann::json &json) { json["density"] = "dense"; }, "density must be a number"},
+         {[](nlohmann::json &json) { json["elastic"].erase("young"); }, "elastic needs its young"},
+         {[](nlohmann::json &json) { json["elastic"]["poisson"] = 0.5; }, "Poisson ratio in [0, 0.5)"},
+         {[](nlohmann::json &json) { json["elastic"]["young"] = -1.0; }, "Young's modulus"},
+         {[](nlohmann::json &json) { json["elastic"]["shear"] = 1.0; }, "unknown elastic key 'shear'"},
+         {[](nlohmann::json &json) { json["shell"].erase("bending"); }, "shell needs its bending"},
+         {[](nlohmann::json &json) { json["shell"]["thickness"] = 0.0; }, "shell thickness"},
+         {[](nlohmann::json &json) { json["rod"]["radius"] = "thin"; }, "rod radius must be a number"},
+         {[](nlohmann::json &json) { json["rod"]["bending"] = -1.0; }, "rod radius must be finite"}});
 }
 
 TEST(PhysicsAssetValidateTest, CollidersAndBodiesRejectWhatNoSimulationCanUse) {
@@ -217,13 +292,10 @@ TEST(PhysicsAssetValidateTest, CollidersAndBodiesRejectWhatNoSimulationCanUse) {
           },
           "positive extents"},
          {[](ColliderAsset &collider) { collider.shapes[0].material = asset::AssetId("/rubber"); }, "Asset id"}});
-    expectInvalid<BodyAsset>(
-        {inertia(2.0)},
-        {{[](BodyAsset &body) { std::get<BodyInertia>(body.mass).mass = -1.0; }, "mass that is not negative"},
-         {[](BodyAsset &body) { std::get<BodyInertia>(body.mass).center.x() = NAN; }, "must be finite"},
-         {[](BodyAsset &body) { std::get<BodyInertia>(body.mass).rotational(0, 1) = 0.5; }, "not symmetric"},
-         {[](BodyAsset &body) { body.mass = BodyAsset::Density{0.0}; }, "density must be finite and positive"},
-         {[](BodyAsset &body) { body.mass = BodyAsset::Density{INFINITY}; }, "density must be finite and positive"}});
+    expectInvalid<BodyAsset>({inertia(2.0)},
+                             {{[](BodyAsset &body) { body.inertia.mass = -1.0; }, "mass that is not negative"},
+                              {[](BodyAsset &body) { body.inertia.center.x() = NAN; }, "must be finite"},
+                              {[](BodyAsset &body) { body.inertia.rotational(0, 1) = 0.5; }, "not symmetric"}});
 }
 
 TEST(PhysicsAssetValidateTest, PrefabsRejectPhysicsAtNothingOrDrivingAJointTwice) {
@@ -245,6 +317,36 @@ TEST(PhysicsAssetValidateTest, PrefabsRejectPhysicsAtNothingOrDrivingAJointTwice
               prefab.actuators[1].name = "hip_servo_2";
           },
           "which another drives"}});
+}
+
+TEST(PhysicsAssetValidateTest, PrefabsRejectDeformablesThatCannotSpawnOrHoldNothing) {
+    PrefabAsset hammock;
+    hammock.nodes.push_back({"sheet", std::monostate{}, utils::RigidTransform<f64, 3>{}, {}});
+    hammock.nodes.push_back({"post", std::monostate{}, utils::RigidTransform<f64, 3>{}, {}});
+    hammock.collisions = {{"post", usize{1}, asset::AssetId("props/post")}};
+    hammock.deformables = {{"sheet", 0, PrefabAsset::SimulationMesh::Triangles, asset::AssetId("hammock/meshes/sheet"),
+                            asset::AssetId("hammock/derived/sheet"), asset::AssetId("materials/canvas"), none, 1.0}};
+    hammock.attachments = {{"hem", 0, Eigen::Vector3d(-0.3, -0.3, 0.0), Eigen::Vector3d(0.3, -0.3, 0.0),
+                            PrefabAsset::Place(usize{1}), 0.0}};
+    ASSERT_TRUE(hammock.validate());
+    expectInvalid<PrefabAsset>(
+        hammock,
+        {{[](PrefabAsset &prefab) { prefab.deformables.push_back(prefab.deformables[0]); }, "named as another"},
+         {[](PrefabAsset &prefab) {
+              prefab.deformables.push_back(prefab.deformables[0]);
+              prefab.deformables[1].name = "second";
+          },
+          "shares its node"},
+         {[](PrefabAsset &prefab) { prefab.deformables[0].node = 1; }, "with a collision or a body"},
+         {[](PrefabAsset &prefab) { prefab.deformables[0].node = 2; }, "does not exist"},
+         {[](PrefabAsset &prefab) { prefab.deformables[0].material = asset::AssetId("/canvas"); }, "Asset id"},
+         {[](PrefabAsset &prefab) { prefab.deformables[0].mass = 0.0; }, "finite positive mass"},
+         {[](PrefabAsset &prefab) { prefab.deformables[0].drag = -1.0; }, "drag that is not negative"},
+         {[](PrefabAsset &prefab) { prefab.attachments[0].deformable = 1; }, "deformable that does not exist"},
+         {[](PrefabAsset &prefab) { prefab.attachments[0].high.x() = -0.4; }, "low <= high"},
+         {[](PrefabAsset &prefab) { prefab.attachments[0].to = PrefabAsset::Place(usize{0}); }, "its own node"},
+         {[](PrefabAsset &prefab) { prefab.attachments[0].stiffness = NAN; }, "stiffness that is not negative"},
+         {[](PrefabAsset &prefab) { prefab.attachments.push_back(prefab.attachments[0]); }, "named as another"}});
 }
 
 bool inside(const Shape &shape, const Eigen::Vector3d &world_point) {
@@ -310,7 +412,7 @@ TEST(FillInertiaTest, DensityFillsEachShapeWherePosesPutThem) {
         }
     }
 
-    const BodyInertia filled = fillInertia(800.0, shapes).unwrap();
+    const BodyInertia filled = fillWith(800.0, shapes).unwrap();
     const BodyInertia voxels = voxelInertia(800.0, shapes, 0.5, 200);
     EXPECT_NEAR(filled.mass, voxels.mass, 0.01 * voxels.mass);
     EXPECT_LT((filled.center - voxels.center).norm(), 2e-3);
@@ -318,7 +420,7 @@ TEST(FillInertiaTest, DensityFillsEachShapeWherePosesPutThem) {
         << filled.rotational << "\n\n"
         << voxels.rotational;
     for (const Shape &shape : shapes) {
-        const BodyInertia one = fillInertia(800.0, {shape}).unwrap();
+        const BodyInertia one = fillWith(800.0, {shape}).unwrap();
         const BodyInertia expected = voxelInertia(800.0, {shape}, 0.5, 200);
         EXPECT_NEAR(one.mass, expected.mass, 0.01 * expected.mass) << "shape " << shape.shape.index();
         EXPECT_LT((one.rotational - expected.rotational).norm(), 0.02 * expected.rotational.norm())
@@ -326,7 +428,7 @@ TEST(FillInertiaTest, DensityFillsEachShapeWherePosesPutThem) {
             << one.rotational << "\n\n"
             << expected.rotational;
     }
-    EXPECT_EQ(fillInertia(800.0, {}).unwrap().mass, 0.0);
+    EXPECT_EQ(fillWith(800.0, {}).unwrap().mass, 0.0);
 }
 
 geometry::ConvexHullf boxHull(const Eigen::Vector3d &size) {
@@ -340,9 +442,9 @@ geometry::ConvexHullf boxHull(const Eigen::Vector3d &size) {
 
 TEST(FillInertiaTest, AHullOfABoxWeighsAsTheBoxAndSurfacesHoldNoDensity) {
     const Rigid placed = pose(0.4, Eigen::Vector3d(1.0, 2.0, 3.0).normalized(), {0.1, -0.2, 0.3});
-    const BodyInertia hull = fillInertia(700.0, {{boxHull({0.3, 0.2, 0.1}), placed, none}}).unwrap();
+    const BodyInertia hull = fillWith(700.0, {{boxHull({0.3, 0.2, 0.1}), placed, none}}).unwrap();
     const BodyInertia box =
-        fillInertia(700.0, {{geometry::Box3f(Eigen::Vector3f(0.3F, 0.2F, 0.1F)), placed, none}}).unwrap();
+        fillWith(700.0, {{geometry::Box3f(Eigen::Vector3f(0.3F, 0.2F, 0.1F)), placed, none}}).unwrap();
     EXPECT_NEAR(hull.mass, box.mass, 1e-6 * box.mass);
     EXPECT_LT((hull.center - box.center).norm(), 1e-6);
     EXPECT_LT((hull.rotational - box.rotational).norm(), 1e-5 * box.rotational.norm());
@@ -351,7 +453,7 @@ TEST(FillInertiaTest, AHullOfABoxWeighsAsTheBoxAndSurfacesHoldNoDensity) {
         geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()),
         geometry::Heightmapf(Eigen::MatrixXf::Zero(2, 2), Eigen::Vector2f::Ones())};
     for (const ColliderShape &surface : surfaces) {
-        const auto filled = fillInertia(700.0, {{surface, Rigid{}, none}});
+        const auto filled = fillWith(700.0, {{surface, Rigid{}, none}});
         ASSERT_TRUE(filled.is_err());
         EXPECT_NE(filled.unwrap_err().find("cannot fill"), std::string::npos);
     }
@@ -427,9 +529,9 @@ TEST(PhysicsAssetValidateTest, EveryShapeKindRoundTripsThroughItsArtifact) {
 TEST(FillInertiaTest, AnSdfShapeWeighsAsItsMesh) {
     const Rigid placed = pose(0.4, Eigen::Vector3d(1.0, 2.0, 3.0).normalized(), {0.1, -0.2, 0.3});
     const auto field = geometry::SdfShape::cook(geometry::boxMesh(Eigen::Vector3f(0.3F, 0.2F, 0.1F)), 16).unwrap();
-    const BodyInertia filled = fillInertia(700.0, {{field, placed, none}}).unwrap();
+    const BodyInertia filled = fillWith(700.0, {{field, placed, none}}).unwrap();
     const BodyInertia box =
-        fillInertia(700.0, {{geometry::Box3f(Eigen::Vector3f(0.3F, 0.2F, 0.1F)), placed, none}}).unwrap();
+        fillWith(700.0, {{geometry::Box3f(Eigen::Vector3f(0.3F, 0.2F, 0.1F)), placed, none}}).unwrap();
     EXPECT_NEAR(filled.mass, box.mass, 1e-6 * box.mass);
     EXPECT_LT((filled.center - box.center).norm(), 1e-6);
     EXPECT_LT((filled.rotational - box.rotational).norm(), 1e-5 * box.rotational.norm());
@@ -451,13 +553,16 @@ protected:
     void SetUp() override {
         write("motors/servo.motor.json", servoJson());
         write("rubber.physics_material.json", rubberJson());
+        write("wood.physics_material.json", woodJson());
         artifact(thighCollider(), "robots/leg/thigh.vcollider");
         artifact(footCollider(), "robots/leg/foot.vcollider");
         artifact(crateCollider(), "props/crate.vcollider");
+        ColliderAsset plain = crateCollider();
+        plain.shapes[0].material = none;
+        artifact(plain, "props/plain_crate.vcollider");
         artifact(BodyAsset{inertia(4.0)}, "robots/leg/base.vbody");
         artifact(BodyAsset{inertia(2.0)}, "robots/leg/thigh.vbody");
         artifact(BodyAsset{inertia(0.5)}, "robots/leg/foot.vbody");
-        artifact(BodyAsset{BodyAsset::Density{crate_density}}, "props/crate.vbody");
         artifact(BodyAsset{inertia(0.0)}, "props/massless.vbody");
     }
     void TearDown() override { asset::AssetService::destroy(); }
@@ -535,13 +640,16 @@ TEST_F(PhysicsAssetsTest, ProvidersServeMountedDocumentsAndArtifacts) {
     EXPECT_EQ(motor.unwrap()->kp, 20.0);
     auto material = asset::AssetService::load<PhysicsMaterialAsset>(asset::AssetId("materials/rubber"));
     ASSERT_TRUE(material) << material.unwrap_err();
-    EXPECT_EQ(material.unwrap()->material.static_friction, 1.2);
+    EXPECT_EQ(material.unwrap()->contact.static_friction, 1.2);
+    auto wood = asset::AssetService::load<PhysicsMaterialAsset>(asset::AssetId("materials/wood"));
+    ASSERT_TRUE(wood) << wood.unwrap_err();
+    EXPECT_EQ(wood.unwrap()->density.value_or(0.0), crate_density);
     auto collider = asset::AssetService::load<ColliderAsset>(asset::AssetId("robots/leg/thigh"));
     ASSERT_TRUE(collider) << collider.unwrap_err();
     EXPECT_EQ(collider.unwrap()->shapes.size(), 2U);
-    auto body = asset::AssetService::load<BodyAsset>(asset::AssetId("props/crate"));
+    auto body = asset::AssetService::load<BodyAsset>(asset::AssetId("robots/leg/base"));
     ASSERT_TRUE(body) << body.unwrap_err();
-    EXPECT_EQ(std::get<BodyAsset::Density>(body.unwrap()->mass).value, crate_density);
+    EXPECT_EQ(body.unwrap()->inertia.mass, 4.0);
     EXPECT_FALSE(asset::AssetService::load<MotorAsset>(asset::AssetId("motors/missing")));
     asset::AssetService::destroy();
 
@@ -584,13 +692,10 @@ TEST_F(PhysicsAssetsTest, ArtifactsKeepEveryShapeAndMass) {
 
     auto thigh = readArtifact<BodyAsset>(root_ / "robots/leg/thigh.vbody");
     ASSERT_TRUE(thigh) << thigh.unwrap_err();
-    const BodyInertia &mass = std::get<BodyInertia>(thigh.unwrap().mass);
+    const BodyInertia &mass = thigh.unwrap().inertia;
     EXPECT_EQ(mass.mass, inertia(2.0).mass);
     EXPECT_EQ(mass.rotational, inertia(2.0).rotational);
     EXPECT_EQ(mass.center, inertia(2.0).center);
-    auto dense = readArtifact<BodyAsset>(root_ / "props/crate.vbody");
-    ASSERT_TRUE(dense) << dense.unwrap_err();
-    EXPECT_EQ(std::get<BodyAsset::Density>(dense.unwrap().mass).value, crate_density);
 }
 
 TEST_F(PhysicsAssetsTest, EveryCutArtifactIsRejected) {
@@ -611,7 +716,6 @@ TEST_F(PhysicsAssetsTest, EveryCutArtifactIsRejected) {
     };
     cuts("robots/leg/thigh.vcollider", [](const auto &path) { return readArtifact<ColliderAsset>(path); });
     cuts("robots/leg/thigh.vbody", [](const auto &path) { return readArtifact<BodyAsset>(path); });
-    cuts("props/crate.vbody", [](const auto &path) { return readArtifact<BodyAsset>(path); });
 }
 
 TEST_F(PhysicsAssetsTest, BoneBodiesBecomeAnArticulationOfTheirSkeleton) {
@@ -725,7 +829,7 @@ TEST_F(PhysicsAssetsTest, NodeBodiesLeaveTheirParentsAsFreeBodiesAndCollidersAlo
     auto free_body = FreeBody::cast(world_, crate);
     ASSERT_TRUE(free_body) << free_body.unwrap_err();
     EXPECT_TRUE(free_body.unwrap().rigid());
-    const BodyInertia filled = fillInertia(crate_density, crateCollider().shapes).unwrap();
+    const BodyInertia filled = fillWith(crate_density, crateCollider().shapes).unwrap();
     EXPECT_GT(filled.mass, 0.0);
     EXPECT_EQ(free_body.unwrap().inertia().mass, filled.mass);
     EXPECT_EQ(free_body.unwrap().inertia().rotational, filled.rotational);
@@ -757,7 +861,9 @@ TEST_F(PhysicsAssetsTest, FailingToSimulateChangesNothing) {
         {changed([](PrefabAsset &prefab) { prefab.bodies[0].body = asset::AssetId("props/absent"); }),
          "the body at bone base of skeleton"},
         {changed([](PrefabAsset &prefab) { prefab.collisions.pop_back(); }),
-         "the body at node crate: its density fills no collider"},
+         "the body at node crate: a body without a .vbody has no collider to fill"},
+        {changed([](PrefabAsset &prefab) { prefab.collisions[3].collider = asset::AssetId("props/plain_crate"); }),
+         "the body at node crate: a body without a .vbody has a collider whose material gives no density"},
         {changed([](PrefabAsset &prefab) { prefab.bodies[3].body = asset::AssetId("props/massless"); }),
          "a free body needs a positive mass"},
         {changed([](PrefabAsset &prefab) {

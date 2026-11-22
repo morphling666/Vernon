@@ -416,6 +416,21 @@ class Landscape:
     @overload
     def __init__(self, length: float, lod_count: int, resolution_power: int) -> None: ...
 
+class PhysicsSettings:
+    gravity: list[float]
+    still_speed: float
+    still_spin: float
+    rest_time: float
+    deformable_step: float
+    continuum_step: float
+    continuum_spacing: float
+    continuum_per_axis: int
+    vh_type: int
+    @overload
+    def __init__(self) -> None: ...
+    @overload
+    def __init__(self, gravity: list[float], still_speed: float, still_spin: float, rest_time: float, deformable_step: float, continuum_step: float, continuum_spacing: float, continuum_per_axis: int) -> None: ...
+
 def name_get_value(access: Access, entity: Entity) -> str: ...
 def name_set_value(access: Access, entity: Entity, value: str) -> None: ...
 def mesh_renderer_get_materials(access: Access, entity: Entity) -> dict[int, Entity]: ...

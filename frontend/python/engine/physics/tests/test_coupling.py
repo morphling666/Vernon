@@ -4,15 +4,11 @@ from __future__ import annotations
 
 import numpy as np
 import vernon_dsl as vd
+from deformable_harness import cloth, grid_cloth
 from engine.physics.bodies import Scene
-from engine.physics.coupling import MeshDeformables, ModelCoupling, PoolCoupling
+from engine.physics.coupling import MeshDeformables, PoolCoupling
 from engine.physics.deformable_contact import pose_row
-from engine.physics.deformable_cook import (
-    ClothMaterial,
-    DeformableBuilder,
-    grid_cloth,
-)
-from engine.physics.model import Model, Step
+from engine.physics.deformable_pool import DeformableMaterial
 from engine.physics.template import (
     GRAVITY,
     JointType,
@@ -33,16 +29,14 @@ def _box_distance(points: np.ndarray, pose: np.ndarray, half) -> np.ndarray:
     )
 
 
-def _hammock(size: float, cells: int, material: ClothMaterial):
+def _hammock(size: float, cells: int, material: DeformableMaterial):
     positions, triangles = grid_cloth(
         (size, size), (cells, cells), (-0.5 * size, -0.5 * size, 0.0)
     )
     edge = np.isclose(np.abs(positions[:, :2]), 0.5 * size).any(axis=1)
-    builder = DeformableBuilder()
-    builder.add_cloth(
-        positions, triangles, material, pinned=np.flatnonzero(edge)
+    return cloth(
+        positions, triangles, material, pinned=np.flatnonzero(edge), drag=1.0
     )
-    return builder.build()
 
 
 def _box_inertia(mass, half):
@@ -50,16 +44,14 @@ def _box_inertia(mass, half):
     return mass / 3.0 * np.array([y * y + z * z, x * x + z * z, x * x + y * y])
 
 
-def _curtain(origin, size, cells, material: ClothMaterial):
+def _curtain(origin, size, cells, material: DeformableMaterial):
     """A sheet in the xz plane at `origin`, pinned along its top edge."""
     positions, triangles = grid_cloth(size, cells)
     positions = np.asarray(origin) + positions[:, [0, 2, 1]]
     top = np.isclose(positions[:, 2], origin[2] + size[1])
-    builder = DeformableBuilder()
-    builder.add_cloth(
-        positions, triangles, material, pinned=np.flatnonzero(top)
+    return cloth(
+        positions, triangles, material, pinned=np.flatnonzero(top), drag=1.0
     )
-    return builder.build()
 
 
 def test_a_box_dropped_on_a_hammock_comes_to_rest_on_it():
@@ -67,14 +59,19 @@ def test_a_box_dropped_on_a_hammock_comes_to_rest_on_it():
     its weight on average, which a step-late response could not hold: the box would bounce higher each time."""
     half = (0.05, 0.05, 0.05)
     mass = 0.2
-    cooked = _hammock(0.6, 16, ClothMaterial(stretch=5e3, damping=2e-3))
+    hammock = _hammock(
+        0.6, 16, DeformableMaterial.cloth(stretch=5e3, damping=2e-3)
+    )
     scene = Scene(1, real=vd.f64, capacity=8, pair_capacity=8)
     body = scene.spawn_body(
         0, mass=mass, inertia=_box_inertia(mass, half), position=(0.0, 0.0, 0.1)
     )
     shape = scene.attach_shape(body, ShapeKind.BOX, half)
-    options = VbdOptions(substeps=10, iterations=10, ground=None, drag=1.0)
-    coupling = PoolCoupling(scene, [shape], MeshDeformables(cooked, options))
+    options = VbdOptions(substeps=10, iterations=10)
+    coupling = PoolCoupling(
+        scene, [shape], MeshDeformables([hammock], options, ground=None)
+    )
+    pool, (handle,) = coupling.solver, coupling.handles
     nearest = np.inf
     heights, pushes = [], []
     for _ in range(200):
@@ -85,10 +82,10 @@ def test_a_box_dropped_on_a_hammock_comes_to_rest_on_it():
             .astype(np.float64)
         )
         nearest = min(
-            nearest, _box_distance(coupling.solver.positions, pose, half).min()
+            nearest, _box_distance(pool.positions(handle), pose, half).min()
         )
         heights.append(pose[6])
-        pushes.append(coupling.solver.reactions.to_numpy()[0, 5] / DT)
+        pushes.append(pool.collider_reactions(0)[0, 5] / DT)
     assert nearest > 0.0
     assert np.abs(pose[0:4] - [1.0, 0.0, 0.0, 0.0]).max() < 1e-3
     settled = np.array(heights[-50:])
@@ -119,75 +116,59 @@ def _arm():
     return builder.build()
 
 
-def _sweep(stack: str):
-    """The arm swinging at 2 rad/s through a curtain for 40 steps, on the pools or a cooked model: per step the
-    hinge's speed, the reactions' angular impulse about the hinge's axis, and the least distance from the cloth to
-    the bar; and the cloth's mean y before and after."""
-    cooked = _curtain(
+def _sweep():
+    """The arm swinging at 2 rad/s through a curtain for 40 steps: per step the hinge's speed, the reactions'
+    angular impulse about the hinge's axis, and the least distance from the cloth to the bar; and the cloth's mean y
+    before and after."""
+    curtain = _curtain(
         (0.15, 0.25, -0.05),
         (0.4, 0.3),
         (12, 9),
-        ClothMaterial(stretch=5e3, damping=2e-3),
+        DeformableMaterial.cloth(stretch=5e3, damping=2e-3),
     )
-    options = VbdOptions(substeps=10, iterations=10, ground=None, drag=1.0)
-    if stack == "pools":
-        scene = Scene(
-            1,
-            real=vd.f64,
-            capacity=16,
-            pair_capacity=16,
-            articulation_classes=((16, 1),),
-        )
-        articulation = scene.add_articulation(_arm(), 0, v=[2.0])
-        (shape,) = scene.shapes.handles()
-        coupling = PoolCoupling(
-            scene, [shape], MeshDeformables(cooked, options)
-        )
-
-        def speed():
-            return scene.articulation_state(articulation)[1][0]
-    else:
-        model = Model(_arm(), 1, real=vd.f64)
-        model.state.v.copy_from_numpy(np.array([[2.0]]))
-        coupling = ModelCoupling(
-            model, Step(model.shape, 1), [0], MeshDeformables(cooked, options)
-        )
-
-        def speed():
-            return model.state.v.to_numpy()[0, 0]
-
+    options = VbdOptions(substeps=10, iterations=10)
+    scene = Scene(
+        1,
+        real=vd.f64,
+        capacity=16,
+        pair_capacity=16,
+        articulation_classes=((16, 1),),
+    )
+    articulation = scene.add_articulation(_arm(), 0, v=[2.0])
+    (shape,) = scene.shapes.handles()
+    coupling = PoolCoupling(
+        scene, [shape], MeshDeformables([curtain], options, ground=None)
+    )
+    pool, (handle,) = coupling.solver, coupling.handles
     rows = []
     for _ in range(40):
         coupling.step(DT)
-        frame = coupling.solver.poses[0]
+        frame = pool.poses(0)[0]
         rotation, origin = frame[0:9].reshape(3, 3), frame[9:12]
-        local = (
-            np.abs((coupling.solver.positions - origin) @ rotation) - BAR_HALF
-        )
+        local = np.abs((pool.positions(handle) - origin) @ rotation) - BAR_HALF
         distance = np.linalg.norm(np.maximum(local, 0.0), axis=1) + np.minimum(
             local.max(axis=1), 0.0
         )
-        impulse = coupling.solver.reactions.to_numpy()[0].astype(np.float64)
+        impulse = pool.collider_reactions(0)[0]
         rows.append(
             (
-                speed(),
+                scene.articulation_state(articulation)[1][0],
                 impulse[2] + np.cross(origin - HINGE, impulse[3:6])[2],
                 distance.min(),
             )
         )
     return (
         np.array(rows),
-        cooked.positions[:, 1].mean(),
-        coupling.solver.positions[:, 1].mean(),
+        curtain.rest[:, 1].mean(),
+        pool.positions(handle)[:, 1].mean(),
     )
 
 
 def test_a_hinged_arm_sweeping_through_a_curtain_loses_the_angular_momentum_the_cloth_takes():
     """An articulation's link pushes a curtain aside without a vertex entering it, and the link takes the
-    reactions as its wrench over the next step: the hinge loses the angular impulse they have about its axis. A
-    cooked model's link does the same as the pools' link proxy."""
-    pools, start, end = _sweep("pools")
-    speeds, swings, distances = pools.T
+    reactions as its wrench over the next step: the hinge loses the angular impulse they have about its axis."""
+    rows, start, end = _sweep()
+    speeds, swings, distances = rows.T
     assert distances.min() > 0.0
     assert end > start + 0.02
     assert speeds[-1] < 1.9
@@ -195,6 +176,3 @@ def test_a_hinged_arm_sweeping_through_a_curtain_loses_the_angular_momentum_the_
     np.testing.assert_allclose(
         moment * (speeds[-1] - 2.0), swings[:-1].sum(), rtol=0.03
     )
-    cooked, _, cooked_end = _sweep("cooked")
-    np.testing.assert_allclose(cooked, pools, rtol=1e-6, atol=1e-9)
-    np.testing.assert_allclose(cooked_end, end, atol=1e-9)

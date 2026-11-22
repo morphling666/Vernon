@@ -134,6 +134,23 @@ def test_position_actuator_settles_on_its_command():
     assert abs(runner.q[0, 0] - 0.2) < 1e-4
 
 
+def test_stiff_drive_on_a_light_link_is_implicit_and_does_not_chatter():
+    # h kv / m = 100 and h^2 kp / m = 400: an explicit drive diverges within a few steps.
+    mass, kp, kv = 1e-3, 4000.0, 10.0
+    motor = Motor(control=MotorControl.POSITION, kp=kp, kv=kv)
+    runner = Runner(_slider(mass, actuator=Actuator(motor)), dt=0.01)
+    runner.set_command([0.2])
+    q, v = [], []
+    runner.run(
+        50, each=lambda _: (q.append(runner.q[0, 0]), v.append(runner.v[0, 0]))
+    )
+    q, v = np.array(q), np.array(v)
+    # Backward Euler of m v' = kp (c - q') - kv v': each step's velocity is its position's change.
+    np.testing.assert_allclose(v[1:], np.diff(q) / runner.h, atol=1e-9)
+    assert np.all(np.diff(q) >= -1e-12) and q.max() < 0.2 + 1e-9
+    assert abs(q[-1] - 0.2) < 1e-6
+
+
 def test_actuator_force_is_clamped_by_its_range_and_effort_limit():
     motor = Motor(control=MotorControl.POSITION, kp=1000.0, effort_limit=5.0)
     runner = Runner(
@@ -145,9 +162,7 @@ def test_actuator_force_is_clamped_by_its_range_and_effort_limit():
     runner.set_command([1.0])
     runner.run()
     # Through a gear of 2, the effort limit is the motor's, and the joint sees twice it.
-    np.testing.assert_allclose(
-        runner.model.dynamics.applied.to_numpy()[0, 0], 10.0
-    )
+    np.testing.assert_allclose(runner.dynamics("applied")[0, 0], 10.0)
 
     weak = Motor(control=MotorControl.POSITION, kp=10.0, effort_limit=5.0)
     runner = Runner(
@@ -156,9 +171,7 @@ def test_actuator_force_is_clamped_by_its_range_and_effort_limit():
     )
     runner.set_command([1.0])
     runner.run()
-    np.testing.assert_allclose(
-        runner.model.dynamics.applied.to_numpy()[0, 0], 10.0 * 0.1
-    )
+    np.testing.assert_allclose(runner.dynamics("applied")[0, 0], 10.0 * 0.1)
 
 
 def test_dc_motor_loses_torque_with_speed():
@@ -173,6 +186,6 @@ def test_dc_motor_loses_torque_with_speed():
     runner.set_command([10.0])
     runner.run()
     np.testing.assert_allclose(
-        runner.model.dynamics.applied.to_numpy()[0, 0],
+        runner.dynamics("applied")[0, 0],
         8.0 * (1.0 - 10.0 / 20.0),
     )

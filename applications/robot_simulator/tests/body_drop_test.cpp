@@ -197,7 +197,7 @@ TEST_F(BodyDropTest, EveryKindOfBodyLandsOnThePlaneAndStaysThere) {
     std::string awake;
     for (const world::Entity body : bodies) {
         const auto rest = world_.get<physics::Rest>(body);
-        if (!rest || rest->get().still_for < physics::rest_time) {
+        if (!rest || rest->get().still_for < physics::PhysicsSettings{}.rest_time) {
             awake += " " + world_.get<world::Name>(body)->get().value;
         }
     }

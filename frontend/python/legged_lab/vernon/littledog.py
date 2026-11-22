@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from engine.physics.cook import add_robot
-from engine.physics.programs import LITTLEDOG
+from engine.physics.cook import LITTLEDOG, add_robot
 from engine.physics.template import TemplateBuilder, WorldTemplate
 
 from legged_lab.vernon.vec_env import LocomotionCfg

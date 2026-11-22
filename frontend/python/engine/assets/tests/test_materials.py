@@ -16,6 +16,7 @@ GEOMETRY_DATA = {
     f"{LIBRARY}.geometry:StaticMesh": MESH_DATA,
     f"{LIBRARY}.geometry:SkinnedMesh": MESH_DATA,
     f"{LIBRARY}.geometry:DeformedMesh": MESH_DATA,
+    f"{LIBRARY}.geometry:ParticleMesh": MESH_DATA,
     f"{LIBRARY}.geometry:Terrain": f"{LIBRARY}.geometry:TerrainSurfaceData",
 }
 GEOMETRY_KINDS = set(GEOMETRY_DATA)

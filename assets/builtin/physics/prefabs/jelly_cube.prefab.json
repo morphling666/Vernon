@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "physics/prefabs/jelly_cube",
+  "nodes": [
+    {"name": "jelly_cube"},
+    {
+      "name": "jelly",
+      "parent": "jelly_cube",
+      "translation": [0.0, 0.0, 0.45],
+      "rotation": [0.955336489125606, 0.2697718056450069, 0.10790872225800276, 0.05395436112900138]
+    },
+    {
+      "name": "ledge",
+      "parent": "jelly_cube",
+      "translation": [0.17, 0.0, 0.05],
+      "renderers": [{"name": "ledge", "mesh": {"box": {"size": [0.3, 0.4, 0.1]}}, "materials": {"0": "materials/demo/steel"}}]
+    }
+  ],
+  "collisions": [
+    {"name": "ledge", "node": "ledge", "collider": {"shapes": [{"box": {"size": [0.3, 0.4, 0.1]}, "material": "physics/materials/wood"}]}}
+  ],
+  "deformables": [
+    {
+      "name": "jelly",
+      "node": "jelly",
+      "material": "physics/materials/jelly",
+      "mesh": {"box": {"size": [0.2, 0.2, 0.2], "cells": [5, 5, 5], "origin": [-0.1, -0.1, 0.0]}},
+      "drag": 0.5,
+      "surface": {"materials": {"0": "materials/demo/jelly"}}
+    }
+  ]
+}

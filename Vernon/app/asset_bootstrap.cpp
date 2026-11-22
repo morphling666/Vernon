@@ -14,14 +14,17 @@ std::vector<std::filesystem::path> engineBuiltinAssetRoots() {
         vernon_base_dir + "assets/builtin/",
         std::string(VERNON_COOKED_ASSET_DIR) + "builtin/",
         std::string(VERNON_COOKED_ASSET_DIR) + "builtin_models/",
-#if defined(VERNON_HAS_VULKAN_RUNTIME)
+#if defined(VERNON_COOKS_VULKAN_PROGRAMS)
         std::string(VERNON_COOKED_ASSET_DIR) + "vulkan/builtin/",
 #endif
-#if defined(VERNON_HAS_DIRECTX12_RUNTIME)
+#if defined(VERNON_COOKS_DIRECTX_PROGRAMS)
         std::string(VERNON_COOKED_ASSET_DIR) + "directx/builtin/",
 #endif
-#if defined(VERNON_HAS_METAL_RUNTIME)
+#if defined(VERNON_COOKS_METAL_PROGRAMS)
         std::string(VERNON_COOKED_ASSET_DIR) + "metal/builtin/",
+#endif
+#if defined(VERNON_HAS_CUDA_RUNTIME)
+        std::string(VERNON_COOKED_ASSET_DIR) + "cuda/builtin/",
 #endif
     };
 }

@@ -314,5 +314,32 @@ TEST_F(SceneFrameTest, ADeformedMeshDrawsWhereItsParticlesCarryIt) {
     EXPECT_GT(carried[1], 100) << "the quad draws where its particles are: " << carried;
 }
 
+TEST_F(SceneFrameTest, AParticleMeshDrawsEachPointOffsetFromItsParticle) {
+    using geometry::PointIndex;
+    // The quad's points are its offsets from particle 0; particle 1 owns none of them.
+    auto mesh = geometry::SurfaceMesh::fromPolygons(
+        {{-1, 0, 0}, {1, 0, 0}, {1, 2, 0}, {-1, 2, 0}}, {3, 3},
+        {PointIndex(0), PointIndex(1), PointIndex(2), PointIndex(0), PointIndex(2), PointIndex(3)});
+    ASSERT_TRUE(mesh) << mesh.unwrap_err();
+    auto geometry = buildParticleGeometry(std::move(mesh).unwrap(), {0, 0, 0, 0}, 2);
+    ASSERT_TRUE(geometry) << geometry.unwrap_err();
+    const world::Entity cloud = world_.create();
+    ASSERT_TRUE(world_.set(cloud, ParentFromLocal{}));
+    auto record = Mesh::spawn(world_, "particle quad", cloud, std::move(geometry).unwrap());
+    ASSERT_TRUE(record) << record.unwrap_err();
+    ASSERT_TRUE(world_.set(cloud, MeshRenderer{record.unwrap().entity(), {}}));
+    ASSERT_TRUE(world_.set(cloud, Deformation{std::make_shared<const render::DeformedPose>(std::vector<Eigen::Vector3f>{
+                                      Eigen::Vector3f(2.5F, 0.0F, 0.0F), Eigen::Vector3f(-40.0F, 0.0F, 0.0F)})}));
+
+    const cv::Mat captured = render({}, Eigen::Vector3f::Ones());
+    ASSERT_FALSE(captured.empty());
+    const int row = static_cast<int>(extent[1] / 2);
+    const int center = static_cast<int>(extent[0] / 2);
+    const cv::Vec4b rest = captured.at<cv::Vec4b>(row, center);
+    const cv::Vec4b carried = captured.at<cv::Vec4b>(row, center + 170);
+    EXPECT_LT(rest[1], 10) << "nothing draws where the quad rests: " << rest;
+    EXPECT_GT(carried[1], 100) << "the quad draws about its particle: " << carried;
+}
+
 } // namespace
 } // namespace vernon

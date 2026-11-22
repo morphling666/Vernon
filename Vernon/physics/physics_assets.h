@@ -17,9 +17,46 @@
 namespace vernon {
 namespace physics {
 
-/// A surface's contact response, authored as a `*.physics_material.json` document.
+/// A material's elastic response: Young's modulus (Pa), Poisson ratio and a Rayleigh stiffness time (s), each
+/// element's force gaining `-(damping / h)` times its gradient's change over a substep.
+struct ElasticSection {
+    f64 young{};
+    f64 poisson{};
+    f64 damping{};
+};
+
+/// A sheet of the material: its thickness (m) and its bending stiffness over an interior edge (N m), given rather
+/// than derived, as a cloth's bending owes more to its weave than to its modulus.
+struct ShellSection {
+    f64 thickness{};
+    f64 bending{};
+};
+
+/// A rod of the material: its round section's radius (m) and its bending stiffness (N m^2), given rather than derived,
+/// as a cable's strands bend far more easily than a solid section of its modulus.
+struct RodSection {
+    f64 radius{};
+    f64 bending{};
+};
+
+/// A granular material's internal friction angle (degrees), at which cohesionless Mohr-Coulomb sand on its elastic
+/// section yields and flows.
+struct GranularSection {
+    f64 friction_angle{};
+};
+
+/// A material, authored as a `*.physics_material.json` document: its contact response and the sections the solvers
+/// that simulate it read, each present only where it is given. An entry using the material checks it has the sections
+/// its kind needs.
 struct PhysicsMaterialAsset {
-    ContactMaterial material;
+    /// The defaults where the document gives no contact section.
+    ContactMaterial contact;
+    /// Mass per cubic meter, which fills a rigid body without a `.vbody` and gives a deformable its mass.
+    Option<f64> density;
+    Option<ElasticSection> elastic;
+    Option<ShellSection> shell;
+    Option<RodSection> rod;
+    Option<GranularSection> granular;
 
     Result<Unit, std::string> validate() const;
 };
@@ -38,32 +75,36 @@ struct ColliderAsset {
     Result<Unit, std::string> validate() const;
 };
 
-/// A rigid body's mass, cooked as `.vbody`: its inertia in the space of the node or bone a prefab puts it at, or a
-/// density filling the colliders the prefab puts there.
+/// A rigid body's explicit mass, cooked as `.vbody`: its inertia in the space of the node or bone a prefab puts it at.
+/// It overrides the densities of the colliders' materials, as USD's `MassAPI` does.
 struct BodyAsset {
-    /// Mass per cubic meter.
-    struct Density {
-        f64 value{0.0};
-    };
-    std::variant<BodyInertia, Density> mass;
+    BodyInertia inertia;
 
-    /// The inertia is finite and symmetric with a mass that is not negative, or the density is finite and positive.
+    /// The inertia is finite and symmetric with a mass that is not negative.
     Result<Unit, std::string> validate() const;
 };
 
-/// The inertia of `density` filling `shapes`, each where its pose puts it; where shapes overlap, both count. A shape
-/// that bounds no volume is an error.
-Result<BodyInertia, std::string> fillInertia(f64 density, const std::vector<ColliderAsset::Shape> &shapes);
+/// A collider shape filled with matter of `density` (kg/m^3).
+struct FilledShape {
+    ColliderAsset::Shape shape;
+    f64 density{};
+};
 
-inline constexpr u16 physics_artifact_version = 3;
+/// The inertia of `shapes` filled each with its density, where its pose puts it; where shapes overlap, both count. A
+/// shape that bounds no volume is an error.
+Result<BodyInertia, std::string> fillInertia(const std::vector<FilledShape> &shapes);
+
+inline constexpr u16 physics_artifact_version = 4;
 
 Result<Unit, std::string> encode(BinarySerializer &out, const ColliderAsset &collider);
 void decode(ArtifactDecoder &in, ColliderAsset &collider);
 Result<Unit, std::string> encode(BinarySerializer &out, const BodyAsset &body);
 void decode(ArtifactDecoder &in, BodyAsset &body);
 
-/// `{schema_version, type: "physics_material", id}` with any of `ContactMaterial`'s fields, the combine modes named
-/// "average", "min", "max" or "multiply"; absent fields keep their defaults.
+/// `{schema_version, type: "physics_material", id}` with any of the sections `contact` (any of `ContactMaterial`'s
+/// fields, the combine modes named "average", "min", "max" or "multiply", absent fields keeping their defaults),
+/// `density`, `elastic: {young, poisson, damping}` (damping optional), `shell: {thickness, bending}`,
+/// `rod: {radius, bending}` and `granular: {friction_angle}`.
 Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysicsMaterial(const nlohmann::json &json);
 /// `{schema_version, type: "motor", id, control: "torque" | "position" | "velocity"}` with any of `kp`, `kv`,
 /// `effort_limit`, `rotor_inertia`, and `dc: {saturation_effort, velocity_limit}`.

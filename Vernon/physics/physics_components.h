@@ -1,13 +1,13 @@
 #ifndef VERNON_PHYSICS_COMPONENTS_H
 #define VERNON_PHYSICS_COMPONENTS_H
 
+#include "asset/asset_handle.h"
 #include "body_inertia.h"
 #include "geometry/common/box.hpp"
 #include "geometry/common/capsule.hpp"
 #include "geometry/common/convex_hull.hpp"
 #include "geometry/common/cylinder.hpp"
 #include "geometry/common/heightmap.hpp"
-#include "geometry/common/mesh_embedding.hpp"
 #include "geometry/common/plane.hpp"
 #include "geometry/common/sdf_shape.h"
 #include "geometry/common/sphere.hpp"
@@ -19,6 +19,7 @@
 #include <Eigen/Eigen>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -63,34 +64,108 @@ struct Rest {
     f64 still_for{0.0};
 };
 
-/// Cooked deformables (frontend/python/engine/physics/deformable_assets.py) the physics System steps with the bodies.
-/// `asset` names the cooked asset, whose world file lies under `PhysicsOptions::deformable_files`. The entity's world
-/// pose places the asset's rest mesh at its first step and nothing after. Each step the particles meet the colliders
-/// near them, as many as the asset's capacity holds, nearest first, and the plane nearest them as their ground; a
-/// collider on a free body takes the particles' reactions within the step, one on a link as its wrench over the next
-/// step. Signed distance shapes are not met.
+/// The physics world an entity and its spatial descendants belong to, which the System steps apart from every other
+/// world, all of them in one step; the nearest ancestor's, itself included, holds. A body, an articulation, a
+/// deformable or a continuum without one is in world 0, a static collider without one in every world. A world's bodies
+/// meet only its own colliders and those of every world. The System sets it where it spawns a world's entities, so a
+/// scene does not save it.
+struct PhysicsWorld {
+    u32 index{};
+};
+
+/// How the physics System steps every world, read off the one entity that has it; the defaults without one. A free
+/// body is still while its speed stays under `still_speed` and its spin under `still_spin`, and a group of touching
+/// bodies, each still for `rest_time`, sleeps (Box2D's thresholds); a `rest_time` of 0 never sleeps, and an
+/// articulation never sleeps. The deformables step once per `deformable_step`, the continua once per `continuum_step`,
+/// and each at least once per physics step: within the interval a body they hold up moves without their support, and
+/// they take the bodies' motion over it at constant velocities, so a legged robot's continuum interval is short (at
+/// 10 ms LittleDog tips over on sand). The continua's grid has `continuum_spacing` (m) about the world origin, and a
+/// continuum spawns `continuum_per_axis` points per spacing along each axis; a change respawns every continuum.
+struct PhysicsSettings {
+    static constexpr std::string_view type_name = "vernon:PhysicsSettings";
+
+    Eigen::Vector3d gravity{0.0, 0.0, -9.80665};
+    f64 still_speed{0.01};
+    f64 still_spin{0.035};
+    f64 rest_time{0.5};
+    f64 deformable_step{1.0 / 60.0};
+    f64 continuum_step{0.005};
+    f64 continuum_spacing{0.03};
+    u32 continuum_per_axis{2};
+};
+
+/// The asset type of a deformable's simulation mesh, which is its model (world.md 2): a `.vmesh` is a cloth, a
+/// `.vtetmesh` a soft solid and a `.vpolyline` a rod.
+enum class SimulationMesh : u8 { Triangles, Tets, Polyline };
+
+/// A deformable simulated by block descent, as `spawnPhysics` makes it from a prefab's entry at its node's entity,
+/// whose world pose places the simulation mesh at rest when it spawns and nothing after. `derivation` names its
+/// `DerivedDeformableAsset`, whose embeddings carry the entity's renderers in order; a member named `derived` would
+/// mark the component derived (`world/type.h`). Its material has a density and
+/// an elastic section, a cloth's a shell section too and a rod's a rod section; `mass` replaces the density's, and
+/// `drag` (1/s) relaxes each particle's velocity toward rest. With `self_contact` its surface collides with itself.
 struct Deformable {
-    std::string asset;
+    SimulationMesh kind{SimulationMesh::Triangles};
+    asset::AssetId mesh;
+    asset::AssetId derivation;
+    asset::AssetId material;
+    Option<f64> mass;
+    f64 drag{0.0};
+    bool self_contact{false};
 };
 
-/// A cooked deformable's render mesh: per point its position in the rest mesh's world placement and its uv, triangles
-/// over the points wound outward, three indices each, and how the particles carry the points.
-struct DeformableRender {
-    std::vector<Eigen::Vector3f> positions;
-    std::vector<Eigen::Vector2f> uvs;
-    std::vector<u32> triangles;
-    geometry::MeshEmbedding embedding;
+/// Holds the vertices of the entity's `Deformable` lying in the box from `low` to `high` at rest, in the entity's
+/// space, to the entity `to`, or to the world where `to` is invalid, by springs of `stiffness` (N/m), 0 for a hard
+/// pin. The deformable does not collide with the colliders moving with `to`.
+struct DeformableAttachment {
+    std::string name;
+    Eigen::Vector3d low{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d high{Eigen::Vector3d::Zero()};
+    world::Entity to;
+    f64 stiffness{0.0};
 };
 
-/// What the physics System last stepped a `Deformable` to, in the world: per particle its position and velocity, per
-/// collider it met its entity and its impulse from the particles over the step (the torque about the collider's
-/// origin where the step ends, then the force), and the asset's render mesh.
+/// The attachments holding the entity's `Deformable`, in the prefab's order.
+struct DeformableAttachments {
+    std::vector<DeformableAttachment> attachments;
+};
+
+/// What the physics System last stepped a `Deformable` to, in the world: per particle its position and velocity, and
+/// per collider slot of its world its collider, invalid for an empty slot, and its impulse from the world's
+/// deformables over the step (the torque about the collider's origin where the step ends, then the force).
 struct DeformableState {
     std::vector<Eigen::Vector3d> positions;
     std::vector<Eigen::Vector3d> velocities;
     std::vector<world::Entity> colliders;
     std::vector<Eigen::Matrix<f64, 6, 1>> reactions;
-    std::shared_ptr<const DeformableRender> render;
+};
+
+/// The region a continuum fills in its entity's space: a box, a sphere, or a capsule along its local z.
+using ContinuumRegion = std::variant<geometry::Box3f, geometry::Sphere3f, geometry::Capsule3f>;
+
+/// Granular material points filling `region`, as `spawnPhysics` makes it from a prefab's entry at its node's entity,
+/// which the physics System steps with the bodies by Mixed MPM (frontend/python/engine/physics/continuum_pool.py). Its
+/// `material` has a density, an elastic section and a granular section. The points fill the region on a lattice of
+/// `PhysicsSettings::continuum_per_axis` points per grid spacing, each of the lattice cell's volume and mass, placed
+/// by the entity's world pose when it spawns and moving at `velocity` (world axes) then; nothing after. A change
+/// respawns it. Each step the points meet the colliders near them, as many as their pool's tier holds, nearest first,
+/// and the plane nearest them as their ground, each with its material's friction; the contact solve takes a free
+/// body's and an articulation's change of velocity as unknowns, which they take within the step.
+struct Continuum {
+    ContinuumRegion region{geometry::Box3f(Eigen::Vector3f::Ones())};
+    asset::AssetId material;
+    Eigen::Vector3d velocity{Eigen::Vector3d::Zero()};
+};
+
+/// What the physics System last stepped a `Continuum` to, in the world: per point its position, velocity and its
+/// material's kind (continuum.py `ELASTIC` ... `CLAY`), and per collider it met its entity and its impulse from the
+/// points over the step (the torque about the collider's origin where the step ends, then the force).
+struct ContinuumState {
+    std::vector<Eigen::Vector3d> positions;
+    std::vector<Eigen::Vector3d> velocities;
+    std::shared_ptr<const std::vector<i32>> kinds;
+    std::vector<world::Entity> colliders;
+    std::vector<Eigen::Matrix<f64, 6, 1>> reactions;
 };
 
 } // namespace physics

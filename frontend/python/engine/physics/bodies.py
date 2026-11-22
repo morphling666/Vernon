@@ -8,8 +8,8 @@ A shape is attached to a body by the body's row, or to its world when the row is
 current when the bodies compact.
 
 A scene's articulations (`Scene.add_articulation`) each take a row of its articulation rows (`tree_rows.py`) and a
-proxy row per link in the body pool, which carries the link's shapes: the cooked step's kinematics poses it each
-substep (`articulated.pose_links`), and the free body kernels pass over it.
+proxy row per link in the body pool, which carries the link's shapes: the rows' kinematics poses it each substep
+(`articulated.pose_links`), and the free body kernels pass over it.
 """
 
 from __future__ import annotations
@@ -31,7 +31,8 @@ from .broadphase import (
     triangle_boxes,
     triangle_leaf,
 )
-from .deformable_cook import TETS
+from .deformable_pool import DeformableBlock, DeformablePool
+from .elements import TET_FIELDS
 from .hulls import Hull, cook_hull
 from .kernels import (
     SET_ABSOLUTE_TOLERANCE,
@@ -46,7 +47,6 @@ from .kernels import (
     SET_STEP,
     SETTINGS,
 )
-from .model import SolverOptions
 from .narrowphase import (
     FACE,
     MANIFOLD_POINTS,
@@ -70,7 +70,13 @@ from .solids import (
     solid_table,
     surface_vertices,
 )
-from .spatial import REAL, congruent, quaternion_matrix, quaternion_product
+from .spatial import (
+    REAL,
+    congruent,
+    device_real,
+    quaternion_matrix,
+    quaternion_product,
+)
 from .surfaces import (
     heightmap_triangles,
     mesh_triangles,
@@ -81,21 +87,22 @@ from .surfaces import (
 from .template import (
     GRAVITY,
     IDENTITY_ROTATION,
+    NO_SENSORS,
+    PARTICLE,
     Material,
+    SensorOptions,
     ShapeKind,
     WorldTemplate,
     material_rows,
 )
 from .tree_rows import ArticulationRows, RowLayout, placeholder
+from .vbd import TETS
 
 BODY_LANES = 64
 STATIC = -1
 # Links' shapes are in this group alone and their masks exclude it: a tree's links touch each other only through
-# its cooked rows.
+# its row's constraints.
 LINK_GROUP = 1 << 30
-# A particle's `link` articulation: a free body that keeps its rotation, its origin at its center of mass, so its
-# angular dofs decouple from its linear ones and stay at rest.
-PARTICLE = -2
 # The SDF pairs the contact buffer makes room for when the first SDF shape is attached; `grow_sdf_pairs` grows it.
 SDF_PAIR_CAPACITY = 16
 
@@ -119,6 +126,29 @@ class SleepOptions:
     time: float = 0.5
     speed: float = 0.05
     spin: float = 0.05
+
+
+@dataclass(frozen=True)
+class SolverOptions:
+    """The SAP solves' Newton iterations and convergence tolerances, and their line searches'."""
+
+    newton_iterations: int = 100
+    relative_tolerance: float = 1e-6
+    absolute_tolerance: float = 1e-14
+    search_iterations: int = 100
+    search_tolerance: float = 1e-8
+
+    @staticmethod
+    def for_real(real) -> SolverOptions:
+        if real is vd.f64:
+            return SolverOptions()
+        return SolverOptions(
+            newton_iterations=20,
+            relative_tolerance=1e-4,
+            absolute_tolerance=1e-7,
+            search_iterations=30,
+            search_tolerance=1e-4,
+        )
 
 
 @vd.params
@@ -283,19 +313,22 @@ class Scene:
     """Free bodies, shapes and articulations of `worlds` worlds in pools, stepped by `FreeMotion` or, with contact,
     by `islands.ContactStep`. The contact buffer holds `sdf_pair_capacity` SDF pairs, `SDF_PAIR_CAPACITY` from the
     first SDF shape when 0. `articulation_classes` are the articulation rows' classes as (lanes, rows)
-    (`tree_rows.RowLayout`); none for a scene without articulations."""
+    (`tree_rows.RowLayout`); none for a scene without articulations. `articulation_sensors` are the IMUs and the
+    height rays a row takes at most."""
 
     def __init__(
         self,
         worlds: int,
         *,
-        real=vd.f64,
+        real=None,
         capacity: int = 64,
         pair_capacity: int = 256,
         sdf_pair_capacity: int = 0,
         gravity=(0.0, 0.0, -GRAVITY),
         articulation_classes: tuple[tuple[int, int], ...] = (),
+        articulation_sensors: tuple[int, int] = (0, 0),
     ) -> None:
+        real = device_real(real)
         if worlds < 1:
             raise ValueError("a scene has at least one world")
         self.worlds = int(worlds)
@@ -347,8 +380,11 @@ class Scene:
         # when they change.
         self.articulations: ArticulationRows | None = None
         if articulation_classes:
+            imus, rays = articulation_sensors
             self.articulations = ArticulationRows(
-                RowLayout(real, tuple(articulation_classes))
+                RowLayout(
+                    real, tuple(articulation_classes), imus=imus, rays=rays
+                )
             )
         self._links: dict[int, list[Handle]] = {}
         self._link_rows: vd.storage.TensorStorage | None = None
@@ -438,36 +474,34 @@ class Scene:
     def promote_solid(
         self,
         world: int,
-        cooked,
+        pool: DeformablePool,
+        handle: DeformableBlock,
         *,
         radius: float,
         material: int = 0,
-        offset=(0.0, 0.0, 0.0),
-        velocity=(0.0, 0.0, 0.0),
     ) -> Solid:
-        """The tet mesh of `cooked` (`deformable_cook.DeformableBuilder`) as a soft solid the islands solve
-        (`solids.py`): a particle per vertex with its lumped mass, at its rest position moved by `offset`, and a
-        sphere of `radius` on each surface vertex."""
-        check_promotable(cooked)
+        """The tet deformable of `handle` in `pool` as a soft solid the islands solve (`solids.py`): a particle per
+        deformable particle with its lumped mass, position and velocity, and a sphere of `radius` on each surface
+        vertex. It leaves the pool."""
+        check_promotable(pool, handle)
         if not radius > 0.0:
             raise ValueError(
                 "a promoted solid's spheres have a positive radius"
             )
-        if np.any(cooked.inverse_mass <= 0.0):
-            raise ValueError("every vertex of a promoted solid is in a tet")
-        tets = cooked.elements[TETS].astype(np.int64)
-        positions = cooked.positions + np.asarray(offset, dtype=np.float64)
+        tets = pool.corners(handle, TETS)
+        records = pool.records(handle, TETS)[:, :TET_FIELDS]
         particles = tuple(
             self.spawn_particle(
-                world,
-                mass=1.0 / inverse,
-                position=position,
-                velocity=velocity,
+                world, mass=1.0 / inverse, position=position, velocity=velocity
             )
-            for position, inverse in zip(
-                positions, cooked.inverse_mass, strict=True
+            for position, velocity, inverse in zip(
+                pool.positions(handle),
+                pool.velocities(handle),
+                pool.inverse_masses(handle),
+                strict=True,
             )
         )
+        pool.despawn(handle)
         for vertex in surface_vertices(tets):
             self.attach_shape(
                 particles[vertex],
@@ -477,7 +511,7 @@ class Scene:
                 group=SOLID_GROUP,
                 mask=~SOLID_GROUP,
             )
-        solid = Solid(particles, tets, cooked.records[TETS].copy())
+        solid = Solid(particles, tets, records)
         self._solids.append(solid)
         self._solid_table = None
         return solid
@@ -512,20 +546,27 @@ class Scene:
         )
 
     def add_articulation(
-        self, template: WorldTemplate, world: int, *, q=None, v=None
+        self,
+        template: WorldTemplate,
+        world: int,
+        *,
+        q=None,
+        v=None,
+        sensors: SensorOptions = NO_SENSORS,
     ) -> Handle:
         """An articulation of `template` in `world` at configuration `q` and velocity `v` (its rest configuration
-        and 0 by default): a row of the articulation rows, and a proxy body per link carrying the template's shapes,
-        which touch the pools' shapes. Its own ground is not stepped; the scene's shapes are its ground."""
+        and 0 by default) with `sensors`: a row of the articulation rows, and a proxy body per link carrying the
+        template's shapes, which touch the pools' shapes. Its own ground is not stepped; the scene's shapes are its
+        ground."""
         self._check_world(world)
         if self.articulations is None:
             raise ValueError("the scene was made without articulation classes")
         handle = self.articulations.add(
-            template, self._gravity_rows[world], q=q, v=v
+            template, self._gravity_rows[world], q=q, v=v, sensors=sensors
         )
         row = handle.slot
         materials = [
-            self._material_row(material) for material in template.materials
+            self.material_row(material) for material in template.materials
         ]
         links = self.bodies.spawn_many(
             np.full(template.link_count, world),
@@ -585,7 +626,8 @@ class Scene:
         v = self.articulations.state.v.to_numpy()[row, : template.dof_count]
         return q.astype(np.float64), v.astype(np.float64)
 
-    def _material_row(self, material: Material) -> int:
+    def material_row(self, material: Material) -> int:
+        """The row of `material`, added if the scene has no equal one."""
         if material in self._materials:
             return self._materials.index(material)
         return self.add_material(material)
@@ -658,7 +700,7 @@ class Scene:
 
     @property
     def cone_size(self) -> int:
-        """The rows of the largest contact cone the materials make, as `model.batch_shape`'s."""
+        """The rows of the largest contact cone the materials make (`kernels.CONE_SIZE`)."""
         rows = 3
         if any(
             material.torsional_friction > 0.0 for material in self._materials
@@ -1446,13 +1488,14 @@ class Scene:
             self.contact_stats,
             trees.topology,
             trees.parameters,
-            trees.terrain,
             trees.state,
             trees.control,
             trees.dynamics,
             trees.rows,
             self.link_rows(),
             self.link_cones,
+            trees.sensor_layout,
+            trees.sensors,
             np.uint32(rows),
             broadphase[-1],
             np.uint32(max(-(-rows // BODY_LANES), 1)),

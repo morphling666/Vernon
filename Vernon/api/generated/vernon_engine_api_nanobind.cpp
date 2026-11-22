@@ -741,6 +741,35 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
         .def_rw("length", &VernonEngineLandscape::length)
         .def_rw("lod_count", &VernonEngineLandscape::lod_count)
         .def_rw("resolution_power", &VernonEngineLandscape::resolution_power);
+    nb::class_<VernonEnginePhysicsSettings>(m, "PhysicsSettings")
+        .def(nb::init<>())
+        .def("__init__", [](VernonEnginePhysicsSettings *self, const std::array<double, 3> &gravity, double still_speed, double still_spin, double rest_time, double deformable_step, double continuum_step, double continuum_spacing, uint32_t continuum_per_axis) {
+            new (self) VernonEnginePhysicsSettings{};
+            std::memcpy(self->gravity, gravity.data(), sizeof(self->gravity));
+            self->still_speed = still_speed;
+            self->still_spin = still_spin;
+            self->rest_time = rest_time;
+            self->deformable_step = deformable_step;
+            self->continuum_step = continuum_step;
+            self->continuum_spacing = continuum_spacing;
+            self->continuum_per_axis = continuum_per_axis;
+        }, "gravity"_a, "still_speed"_a, "still_spin"_a, "rest_time"_a, "deformable_step"_a, "continuum_step"_a, "continuum_spacing"_a, "continuum_per_axis"_a)
+        .def_prop_rw("gravity",
+            [](const VernonEnginePhysicsSettings &self) {
+                std::array<double, 3> value;
+                std::memcpy(value.data(), self.gravity, sizeof(value));
+                return value;
+            },
+            [](VernonEnginePhysicsSettings &self, const std::array<double, 3> &value) {
+                std::memcpy(self.gravity, value.data(), sizeof(value));
+            })
+        .def_rw("still_speed", &VernonEnginePhysicsSettings::still_speed)
+        .def_rw("still_spin", &VernonEnginePhysicsSettings::still_spin)
+        .def_rw("rest_time", &VernonEnginePhysicsSettings::rest_time)
+        .def_rw("deformable_step", &VernonEnginePhysicsSettings::deformable_step)
+        .def_rw("continuum_step", &VernonEnginePhysicsSettings::continuum_step)
+        .def_rw("continuum_spacing", &VernonEnginePhysicsSettings::continuum_spacing)
+        .def_rw("continuum_per_axis", &VernonEnginePhysicsSettings::continuum_per_axis);
     // A Struct class's descriptor, which generic functions pass for it.
     uint32_t type_count = 0;
     const VhType *const *types = vernon_engine_v0_types(&type_count);

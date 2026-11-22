@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "api/prefab_instance.h"
 #include "api/scene_file.h"
+#include "backends/runtime.h"
 #include "demo_scenes.h"
 #include "editor/editor_camera.h"
 #include "editor/selection.h"
@@ -11,6 +12,7 @@
 #include "model/mesh_build.h"
 #include "model/model.h"
 #include "physics/physics_components.h"
+#include "program/core/program_runtime.h"
 #include "robotics/locomotion/quadruped.h"
 #include "robotics/robot.h"
 #include "scene/camera.h"
@@ -245,22 +247,31 @@ Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Cl
             .expect("the demo camera looks down at the drop");
     });
     world.events(deformable_demos_, [&](const OpenDeformableDemo &opened) {
+        // Opening a scene clears the editor's, so it precedes the transient ground and dog.
+        open(world, demoScene(opened.demo).generic_string());
         spawnGround(world, 0.0);
         if (opened.demo == DeformableDemo::StripCurtain) {
             spawnDemoDog(world, [](const Eigen::Vector2d &) { return 0.0; }, nullptr);
+        } else if (opened.demo == DeformableDemo::SandBed) {
+            addDemoDog(world, spawnSandDog(world), nullptr);
         }
-        const DeformableScene scene = spawnDeformableDemo(world, opened.demo);
-        undrawn_.insert(undrawn_.end(), scene.deformables.begin(), scene.deformables.end());
+        std::vector<world::Entity> continua;
+        world.each<physics::Continuum>(
+            [&](world::Entity entity, const physics::Continuum &) { continua.push_back(entity); });
+        for (const world::Entity continuum : continua) {
+            undrawn_continua_.emplace_back(continuum, paintContinuumKinds(world, continuum));
+        }
+        const DemoView view = demoView(opened.demo);
         EditorCamera::cast(world, camera_)
             .expect("the editor camera stays one")
-            .look(scene.eye, scene.focus)
+            .look(view.eye, view.focus)
             .expect("the demo camera looks down at the deformable");
         world::TimeControl time = world.get<world::TimeControl>(editor_).expect("the editor keeps the time").get();
         time.paused = false;
         world.set(editor_, time).expect("the editor is alive");
     });
     standOnPlanet(world);
-    drawDeformables(world);
+    drawContinua(world);
     world.events(selections_, [&](const SelectEntity &selected) { select(world, {selected.entity}); });
     world.events(gizmos_, [&](const SetGizmo &gizmo) {
         EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
@@ -292,8 +303,14 @@ void EditorSystem::follow(world::World &world) {
 
 void EditorSystem::spawnDemoDog(world::World &world, robotics::GroundHeight ground,
                                 std::unique_ptr<physics::GroundPatch> patch) {
-    auto dog =
-        robotics::Quadruped::spawn(world, robotics::littleDog(), Eigen::Vector2d::Zero(), 0.0, std::move(ground));
+    addDemoDog(
+        world,
+        robotics::Quadruped::spawn(world, robotics::littleDog(), Eigen::Vector2d::Zero(), 0.0, std::move(ground)),
+        std::move(patch));
+}
+
+void EditorSystem::addDemoDog(world::World &world, Result<std::unique_ptr<robotics::Quadruped>, std::string> dog,
+                              std::unique_ptr<physics::GroundPatch> patch) {
     if (!dog) {
         VLogging.getLogger("Editor").VError("cannot open the demo: {}", dog.unwrap_err());
         return;
@@ -339,19 +356,19 @@ void EditorSystem::standOnPlanet(world::World &world) {
         world, [ground](const Eigen::Vector2d &point) { return ground->height(point); }, std::move(patch).unwrap());
 }
 
-void EditorSystem::drawDeformables(world::World &world) {
-    std::vector<std::pair<world::Entity, world::Entity>> waiting;
-    for (const auto &[deformable, material] : undrawn_) {
-        if (!world.alive(deformable)) {
+void EditorSystem::drawContinua(world::World &world) {
+    std::vector<std::pair<world::Entity, std::map<u32, world::Entity>>> waiting_continua;
+    for (auto &[continuum, materials] : undrawn_continua_) {
+        if (!world.alive(continuum)) {
             continue;
         }
-        if (!world.has<physics::DeformableState>(deformable)) {
-            waiting.emplace_back(deformable, material);
-        } else if (auto mesh = drawDeformable(world, deformable, material); !mesh) {
-            VLogging.getLogger("Editor").VError("cannot draw the deformable: {}", mesh.unwrap_err());
+        if (!world.has<physics::ContinuumState>(continuum)) {
+            waiting_continua.emplace_back(continuum, std::move(materials));
+        } else if (auto mesh = drawContinuum(world, continuum, sand_point_radius, materials); !mesh) {
+            VLogging.getLogger("Editor").VError("cannot draw the continuum: {}", mesh.unwrap_err());
         }
     }
-    undrawn_ = std::move(waiting);
+    undrawn_continua_ = std::move(waiting_continua);
 }
 
 void EditorSystem::open(world::World &world, const std::string &path) {
@@ -558,8 +575,9 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
                     for (const auto &[label, demo] :
                          {std::pair{"Hammock", DeformableDemo::Hammock},
                           std::pair{"LittleDog through a strip curtain", DeformableDemo::StripCurtain},
-                          std::pair{"Jelly cube", DeformableDemo::JellyCube},
-                          std::pair{"Cable", DeformableDemo::Cable}}) {
+                          std::pair{"Jelly cube", DeformableDemo::JellyCube}, std::pair{"Cable", DeformableDemo::Cable},
+                          std::pair{"Curtain", DeformableDemo::Curtain},
+                          std::pair{"LittleDog on sand", DeformableDemo::SandBed}}) {
                         ui.menuItem(label, "", ui::Message(OpenDeformableDemo{demo}));
                     }
                 }
@@ -697,8 +715,18 @@ RobotSim::RobotSim(bool vsync)
                                           .expect("the editor viewport reads views the world has")
                                           .get()
                                           .viewport();
+    physics::PhysicsOptions physics_options;
+    // The deformables are cooked for these graphics backends alone.
+    const program::SharedProgramRuntime graphics =
+        backend::Runtime::initialized() ? backend::Runtime::programRuntimeState() : nullptr;
+    if (graphics != nullptr &&
+        (graphics->backend() == VERNON_RUNTIME_VULKAN || graphics->backend() == VERNON_RUNTIME_DIRECTX12 ||
+         graphics->backend() == VERNON_RUNTIME_METAL)) {
+        physics_options.deformable_device = program::DeviceRole::Graphics;
+        physics_options.continuum_device = program::DeviceRole::Graphics;
+    }
     schedule()
-        .add<physics::PhysicsSystem>(world_, physics::PhysicsOptions{}, Duration{RobotControlSystem::step})
+        .add<physics::PhysicsSystem>(world_, std::move(physics_options), Duration{RobotControlSystem::step})
         .expect("the physics writes what nothing else does");
     schedule().add<DeformablePoses>(world_).expect("the deformables' poses write what nothing else does");
     RobotControlSystem &control = schedule().add<RobotControlSystem>(world_).expect("the robots' control is a barrier");

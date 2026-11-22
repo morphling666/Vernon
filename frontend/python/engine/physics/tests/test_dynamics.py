@@ -101,8 +101,8 @@ def test_mass_matrix_and_free_velocity_match_reference(seed):
     )
     runner.run()
 
-    packed = runner.model.dynamics.mass.to_numpy()
-    free = runner.model.dynamics.free.to_numpy()
+    packed = runner.dynamics("mass")
+    free = runner.dynamics("free")
     q_after, v_after = runner.q, runner.v
     for world, (q, v) in enumerate(states):
         mass, expected_free = _free_velocity(template, q, v, runner.h)

@@ -14,8 +14,8 @@ Every substep, after the narrowphase:
 A cone's rows are about each body's origin, along world axes: a point row is `d . v` at the point, an angular row
 `axis . w`, A's rows signed +1 and B's -1, so a cone's velocity is A's relative to B.
 
-A scene's articulations join the islands as one member per world, solved with their cooked rows in the iterative
-class (`articulated.py`, design.md "Articulations in islands").
+A scene's articulations join the islands as one member per row, solved with their rows' constraints in the
+iterative class (`articulated.py`, design.md "Articulations in islands").
 """
 
 from __future__ import annotations
@@ -67,15 +67,11 @@ from .kernels import (
     CONE,
     CONE_DELASSUS_FLOOR,
     CONE_SIZE,
-    CONFIGS,
     CONSTRAINTS,
-    CONTACTS,
     DENSE_ROWS,
-    EXACT,
     FRICTION_REGULARIZATION,
     INVERSE_PI,
     LINKS,
-    LOOPS,
     NEAR_RIGID_SCALE,
     ROWS,
     SEARCH_MAX_STEP,
@@ -96,13 +92,14 @@ from .kernels import (
     Dynamics,
     Parameters,
     Rows,
-    Terrain,
+    SensorLayout,
+    Sensors,
     Topology,
     combined,
     constraint_terms,
     row_sizes,
     search_advance,
-    tree_row,
+    sense,
 )
 from .kernels import State as TreeState
 from .kernels import constrain as constrain_trees
@@ -121,11 +118,15 @@ from .narrowphase import (
     lower_bound,
     slot_count,
 )
+from .sensing import cast_rays, link_contact_forces
 from .solids import SolidElements, element_corner, incident_elements
 from .spatial import (
+    BODY_DOFS,
     DOFS,
     REAL,
+    block_solve,
     congruent,
+    factor_block,
     inertia_times,
     quaternion_matrix,
     shifted_inertia,
@@ -163,18 +164,17 @@ def _group_storage(dofs: int, real) -> int:
     return (dofs * (dofs + 1) // 2 + 3 * dofs) * (8 if real == vd.f64 else 4)
 
 
-# A pool member's dofs: a free body's six, a particle's three (its linear ones). Its spatial columns (angular, then
-# linear) from `6 - width` are its dofs, at its offset in the island's vectors.
-BODY_DOFS = 6
+# A pool member's dofs: a free body's `BODY_DOFS`, a particle's three (its linear ones). Its spatial columns
+# (angular, then linear) from `6 - width` are its dofs, at its offset in the island's vectors.
 PARTICLE_DOFS = 3
 # The class of the islands past the bounded classes, solved by conjugate gradients, one past theirs, which also takes
 # every island with an articulation and cones that no workgroup class admits; the class of the sleeping islands, which
-# nothing solves; the class of an articulation with no cones, which the cooked step solves; then the sort key past
+# nothing solves; the class of an articulation with no cones, which its row's own solve takes; then the sort key past
 # every island.
 ITERATIVE_CLASS = 5
 RESTING_CLASS = ITERATIVE_CLASS + 1
-COOKED_CLASS = RESTING_CLASS + 1
-CLASSES = COOKED_CLASS + 1
+ROW_CLASS = RESTING_CLASS + 1
+CLASSES = ROW_CLASS + 1
 CLASS_BITS = 4
 NO_CLASS = (1 << CLASS_BITS) - 1
 # Normal, tangent, bitangent, the witness on A, the witness on B, then which sides turn: 1 for A plus 2 for B. A
@@ -377,7 +377,6 @@ def contact_rows(
     dynamics: Dynamics,
     links: vd.TensorView[REAL, (vd.dyn, 2, CONE_SIZE, 6), vd.read_write],
     live: LiveSlots,
-    groups: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """Live slot `c`'s cone, of the contact point the slot holds, or an empty slot; its impulse is zero until the
@@ -596,7 +595,6 @@ def hook_edges(
     labels: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     hooks: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write],
     live: LiveSlots,
-    groups: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """Hooks the larger of a cone's two nodes' trees onto the smaller's root. Every label names a root after
@@ -655,7 +653,6 @@ def count_unmerged(
     labels: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     stats: vd.TensorView[vd.i32, (STATS,), vd.read_write],
     live: LiveSlots,
-    groups: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     c = gid[0]
@@ -697,7 +694,6 @@ def slot_keys(
     keys: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
     values: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
     live: LiveSlots,
-    groups: vd.TensorView[vd.u32, (3,), vd.read],
     sentinel: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
@@ -754,7 +750,7 @@ def island_table(
     group_class: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Island `j`'s row of `islands` and its class: with an articulation the cooked class without cones, else the
+    """Island `j`'s row of `islands` and its class: with an articulation `ROW_CLASS` without cones, else the
     first workgroup class (from `group_class`) whose most dofs admit its pool and articulation dofs, else the
     iterative class; without one the resting class when all its bodies sleep, else the first size class whose most
     dofs `class_dofs` admits it, else the iterative class; and the iterative class whenever it holds a tet, unless it
@@ -819,7 +815,7 @@ def island_table(
                     ):
                         size_class = vd.u32(bound)
                 if last == first:
-                    size_class = vd.u32(COOKED_CLASS)
+                    size_class = vd.u32(ROW_CLASS)
             if elastic != 0 and size_class != vd.u32(RESTING_CLASS):
                 size_class = vd.u32(ITERATIVE_CLASS)
             vd.atomic_max(stats, STAT_LARGEST, count)
@@ -929,7 +925,6 @@ def resting_impulses(
     class_keys: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
     impulses: vd.TensorView[REAL, (vd.dyn, CONE_SIZE), vd.write],
     live: LiveSlots,
-    groups: vd.TensorView[vd.u32, (3,), vd.read],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """A sleeping island's cones carry the impulses its rest takes, those at zero velocity, so its contact forces still
@@ -951,7 +946,6 @@ def incidence_keys(
     keys: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
     values: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
     live: LiveSlots,
-    groups: vd.TensorView[vd.u32, (3,), vd.read],
     sentinel: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
@@ -1370,11 +1364,10 @@ def solve_islands(
     impulses: vd.TensorView[REAL, (vd.dyn, CONE_SIZE), vd.write],
     system: vd.TensorView[REAL, (vd.dyn,), vd.read_write],
     stats: vd.TensorView[vd.i32, (STATS,), vd.read_write],
-    groups: vd.TensorView[vd.u32, (3,), vd.read],
     size_class: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """An island of class `size_class`, at most CLASS_DOFS dofs, per invocation; `groups` is the launch's grid.
+    """An island of class `size_class`, at most CLASS_DOFS dofs, per invocation.
     Entries past the island's dofs stay zero."""
     # The Hessian's packed triangle lives in `system`, a slice per invocation, rather than in private memory: each
     # functional update of a private array copies it, and at 24 dofs D3D12 keeps the copies, a few hundred kilobytes
@@ -1700,7 +1693,6 @@ def island_side_column(
             pulled = moving_column(
                 topology,
                 columns,
-                tree_row(row_tree),
                 row_tree,
                 e,
                 model.link[body, 1],
@@ -1754,14 +1746,13 @@ def add_island_side(
                 for k in vd.static(range(CONE_SIZE)):
                     value = value + weights[k] * wrenches[k, a]
                 pulled = pulled.at[a].set(value)
-            t = tree_row(tree)
             link = model.link[body, 1]
             for e in range(tree_dofs(topology, tree)):
                 column = offset + e
                 if column <= row:
                     hessian[base + column] = hessian[base + column] + vd.dot(
                         pulled,
-                        moving_column(topology, columns, t, tree, e, link),
+                        moving_column(topology, columns, tree, e, link),
                     )
         else:
             jacobian = side_rows(rows, q, slot, side, rows.sizes[slot])
@@ -1777,11 +1768,11 @@ def add_island_side(
 
 
 @vd.func
-def tree_row_column(tree_rows, w, c, contacts, e):
+def tree_row_column(tree_rows, w, c, e):
     """Cooked constraint `c`'s rows on dof `e`, padded to the cone size."""
     first = tree_rows.constraints[w, c, 1]
     size = tree_rows.constraints[w, c, 2]
-    coordinate = tree_coordinate(tree_rows, w, c, contacts)
+    coordinate = tree_coordinate(tree_rows, w, c)
     column = vd.tensor.zeros(REAL, (CONE_SIZE,))
     for a in vd.static(range(CONE_SIZE)):
         if a < size:
@@ -1796,17 +1787,15 @@ def tree_row_column(tree_rows, w, c, contacts, e):
 
 
 @vd.func
-def add_tree_row(
-    hessian, row, weights, tree_rows, w, c, contacts, offset, dofs
-):
-    """Adds `weights^T J` of cooked constraint `c`'s rows at its articulation's entries of the Hessian's row `row`,
+def add_tree_row(hessian, row, weights, tree_rows, w, c, offset, dofs):
+    """Adds `weights^T J` of row constraint `c`'s rows at its articulation's entries of the Hessian's row `row`,
     within its packed lower triangle."""
     base = row * (row + 1) // 2
     for e in range(dofs):
         column = offset + e
         if column <= row:
             hessian[base + column] = hessian[base + column] + vd.dot(
-                weights, tree_row_column(tree_rows, w, c, contacts, e)
+                weights, tree_row_column(tree_rows, w, c, e)
             )
 
 
@@ -1836,7 +1825,6 @@ def solve_island_groups(
     velocity: vd.TensorView[REAL, (vd.dyn, 6), vd.write],
     impulses: vd.TensorView[REAL, (vd.dyn, CONE_SIZE), vd.write],
     stats: vd.TensorView[vd.i32, (STATS,), vd.read_write],
-    groups: vd.TensorView[vd.u32, (3,), vd.read],
     tree_mass: vd.TensorView[REAL, (WORLDS, TRIANGLE), vd.read],
     tree_free: vd.TensorView[REAL, (WORLDS, DOFS), vd.read],
     tree_columns: vd.TensorView[REAL, (WORLDS, DOFS, 6), vd.read],
@@ -1852,12 +1840,11 @@ def solve_island_groups(
 ) -> None:
     """An island of class `size_class`, at most CLASS_DOFS dofs, per workgroup of CLASS_DOFS lanes: the dense class's
     Newton iteration with lane `r` owning row `r` of the Hessian and of every vector, and the cones' sums spread over
-    the lanes; `groups` is the launch's grid.
+    the lanes.
 
     The rows are the pool members' dofs at their offsets, then each articulation member's (`island_tree_offset`). An
-    articulation's row has `A`'s row for its mass row, and its cooked rows and its links' cones besides; its velocity
-    and its cooked rows' impulses go to the cooked step, which then only integrates the world, as from the iterative
-    class."""
+    articulation's row has `A`'s row for its mass row, and its row's constraints and its links' cones besides; its velocity
+    goes to its row, whose own solve then only integrates it, as from the iterative class."""
     # Lane r assembles its row from the cones on its member, forming a cone's rows and G in each lane its members own:
     # staged one cone at a time in workgroup storage, every lane would walk every cone of the island in lockstep, which
     # costs more in a large island than it saves. Each Newton step, cone `c`'s keeper, lane `c % CLASS_DOFS`, keeps
@@ -1902,7 +1889,6 @@ def solve_island_groups(
         tree_offset = pool
         tree_width = 0
         e = 0
-        contacts = 0
         tree_target = REAL(0.0)
         if pool_row:
             for b in range(count):
@@ -1924,7 +1910,6 @@ def solve_island_groups(
                         w = candidate
             tree_width = tree_dofs(topology, w)
             e = row - tree_offset
-            contacts = tree_rows.counts[w, 2]
         lead = BODY_DOFS - width
         # The row's spatial column on its member.
         p = 0
@@ -2026,13 +2011,12 @@ def solve_island_groups(
                                 tree_rows,
                                 w,
                                 c,
-                                contacts,
                                 xs,
                                 tree_offset,
                                 tree_width,
                             ),
                         )
-                        column = tree_row_column(tree_rows, w, c, contacts, e)
+                        column = tree_row_column(tree_rows, w, c, e)
                         generalized = generalized + vd.dot(column, impulse)
                         if g[0, 0] != 0.0:
                             add_tree_row(
@@ -2042,7 +2026,6 @@ def solve_island_groups(
                                 tree_rows,
                                 w,
                                 c,
-                                contacts,
                                 tree_offset,
                                 tree_width,
                             )
@@ -2242,7 +2225,6 @@ def solve_island_groups(
                                     member,
                                 )
                                 span = tree_dofs(topology, member)
-                                member_contacts = tree_rows.counts[member, 2]
                                 for c in range(
                                     lane,
                                     tree_rows.counts[member, 0],
@@ -2252,7 +2234,6 @@ def solve_island_groups(
                                         tree_rows,
                                         member,
                                         c,
-                                        member_contacts,
                                         xs,
                                         member_offset,
                                         span,
@@ -2261,7 +2242,6 @@ def solve_island_groups(
                                         tree_rows,
                                         member,
                                         c,
-                                        member_contacts,
                                         solved,
                                         member_offset,
                                         span,
@@ -2327,39 +2307,6 @@ def solve_island_groups(
                 )
                 for k in vd.static(range(CONE_SIZE)):
                     vd.scatter(impulses, (slot, k), impulse[k])
-            for b in range(count):
-                member = member_tree(model, vd.i32(members[start + b]))
-                if member >= 0:
-                    member_offset = island_tree_offset(
-                        model, topology, members, start, count, pool, member
-                    )
-                    span = tree_dofs(topology, member)
-                    member_contacts = tree_rows.counts[member, 2]
-                    for c in range(
-                        lane, tree_rows.counts[member, 0], CLASS_DOFS
-                    ):
-                        impulse, unused_g = tree_terms(
-                            tree_rows,
-                            member,
-                            c,
-                            tree_change(
-                                tree_rows,
-                                member,
-                                c,
-                                member_contacts,
-                                xs,
-                                member_offset,
-                                span,
-                            ),
-                        )
-                        first_row = tree_rows.constraints[member, c, 1]
-                        for a in vd.static(range(CONE_SIZE)):
-                            if a < tree_rows.constraints[member, c, 2]:
-                                vd.scatter(
-                                    tree_rows.impulses,
-                                    (member, first_row + a),
-                                    impulse[a],
-                                )
         elif owner:
             # With nothing to solve the step is the free velocity.
             xs[row] = own_target
@@ -2368,7 +2315,7 @@ def solve_island_groups(
         if w >= 0:
             vd.scatter(tree_v, (w, e), xs[row])
             if e == 0:
-                vd.scatter(tree_rows.counts, (w, 3), iterations)
+                vd.scatter(tree_rows.counts, (w, 2), iterations)
                 vd.scatter(tree_rows.coupled, (w,), 1)
         if pool_row:
             vd.scatter(velocity, (body, p), xs[row])
@@ -2401,7 +2348,7 @@ class IslandScratch:
     forces: vd.TensorView[REAL, (vd.dyn, CONE_SIZE), vd.read_write]
     hessians: vd.TensorView[REAL, (vd.dyn, CONE_SIZE, CONE_SIZE), vd.read_write]
     weighted: vd.TensorView[REAL, (vd.dyn, CONE_SIZE), vd.read_write]
-    # Per world its articulation's packed preconditioner block, factored, its cooked rows' impulses (by row) and their
+    # Per world its articulation's packed preconditioner block, factored, its row constraints' impulses (by row) and their
     # G (by constraint, a cone's whole), at the Newton iterate.
     tree_blocks: vd.TensorView[REAL, (vd.dyn,), vd.read_write]
     tree_forces: vd.TensorView[REAL, (vd.dyn,), vd.read_write]
@@ -2442,51 +2389,6 @@ def incident_side(rows, q, incidence, entry):
     code = vd.i32(incidence[entry])
     slot = code // 2
     return slot, side_rows(rows, q, slot, code % 2, rows.sizes[slot])
-
-
-@vd.func
-def factor_block(blocks, m, width):
-    """`P = L D L^T` in place in member m's packed triangle, over its dofs' corner, as `newton_step` factors the
-    dense Hessian."""
-    lead = BODY_DOFS - width
-    for col in vd.static(range(BODY_DOFS)):
-        if col >= lead:
-            inverse = 1.0 / blocks[m, col * (col + 3) // 2]
-            for j in vd.static(range(col + 1, BODY_DOFS)):
-                factor = blocks[m, j * (j + 1) // 2 + col] * inverse
-                for i in vd.static(range(j, BODY_DOFS)):
-                    entry = i * (i + 1) // 2 + j
-                    vd.scatter(
-                        blocks,
-                        (m, entry),
-                        blocks[m, entry]
-                        - blocks[m, i * (i + 1) // 2 + col] * factor,
-                    )
-
-
-@vd.func
-def block_solve(blocks, m, rhs, width):
-    """`P^-1 rhs` from member m's factored block, zero past its dofs."""
-    lead = BODY_DOFS - width
-    solved = rhs
-    for col in vd.static(range(BODY_DOFS)):
-        if col >= lead:
-            for j in vd.static(range(col + 1, BODY_DOFS)):
-                solved = solved.at[j].add(
-                    -blocks[m, j * (j + 1) // 2 + col]
-                    / blocks[m, col * (col + 3) // 2]
-                    * solved[col]
-                )
-    result = vd.tensor.zeros(REAL, (BODY_DOFS,))
-    for k in vd.static(range(BODY_DOFS - 1, -1, -1)):
-        if k >= lead:
-            value = solved[k] / blocks[m, k * (k + 3) // 2]
-            result = result.at[k].set(value)
-            for i in vd.static(range(k)):
-                solved = solved.at[i].add(
-                    -blocks[m, k * (k + 1) // 2 + i] * value
-                )
-    return result
 
 
 @vd.func
@@ -2796,22 +2698,17 @@ def tree_gradient(
     w,
     base,
 ):
-    """At the iterate, an articulation's cooked rows' impulses and G; its gradient `A (v - v*) - J^T impulses` over
+    """At the iterate, an articulation's row constraints' impulses and G; its gradient `A (v - v*) - J^T impulses` over
     them and its links' cones, into `gradient`; its preconditioner block `A + J^T G J`, factored; and its shares of
     the convergence norms."""
-    row_links, dofs, unused_configs, unused_loops, unused_contacts = row_sizes(
-        topology, tree_row(w)
-    )
+    row_links, dofs, unused_configs, unused_loops = row_sizes(topology, w)
     block_base = w * TRIANGLE
     for e in range(dofs * (dofs + 1) // 2):
         vd.scatter(scratch.tree_blocks, block_base + e, mass[w, e])
     for e in range(dofs):
         vd.scatter(scratch.gradient, base + e, REAL(0.0))
-    contacts = tree_rows.counts[w, 2]
     for c in range(tree_rows.counts[w, 0]):
-        velocities = tree_change(
-            tree_rows, w, c, contacts, scratch.velocity, base, dofs
-        )
+        velocities = tree_change(tree_rows, w, c, scratch.velocity, base, dofs)
         impulse, g = tree_terms(tree_rows, w, c, velocities)
         first = tree_rows.constraints[w, c, 1]
         size = tree_rows.constraints[w, c, 2]
@@ -2831,7 +2728,6 @@ def tree_gradient(
             tree_rows,
             w,
             c,
-            contacts,
             impulse,
             scratch.gradient,
             base,
@@ -2844,7 +2740,6 @@ def tree_gradient(
                 tree_rows,
                 w,
                 c,
-                contacts,
                 g,
                 scratch.tree_blocks,
                 block_base,
@@ -2895,7 +2790,7 @@ def tree_gradient(
             - generalized
         )
         vd.scatter(scratch.gradient, base + i, gradient)
-        # D = 1 / diag(A), as the cooked solve's norms.
+        # D = 1 / diag(A), as the row's own solve's norms.
         scale = 1.0 / mass[w, i * (i + 3) // 2]
         norms = norms + scale * vd.Vector(
             [
@@ -2922,29 +2817,23 @@ def tree_hessian_times(
     w,
     base,
 ):
-    """An articulation's `H p` into `gradient`, from its cooked rows' G and its links' cones' `G J p`, and its share
+    """An articulation's `H p` into `gradient`, from its row constraints' G and its links' cones' `G J p`, and its share
     of `p^T H p`."""
-    row_links, dofs, unused_configs, unused_loops, unused_contacts = row_sizes(
-        topology, tree_row(w)
-    )
+    row_links, dofs, unused_configs, unused_loops = row_sizes(topology, w)
     for i in range(dofs):
         vd.scatter(
             scratch.gradient,
             base + i,
             tree_mass_times(mass, w, scratch.search, base, i, dofs),
         )
-    contacts = tree_rows.counts[w, 2]
     for c in range(tree_rows.counts[w, 0]):
         g = tree_hessian(scratch, w, c)
         if g[0, 0] != 0.0:
-            change = tree_change(
-                tree_rows, w, c, contacts, scratch.search, base, dofs
-            )
+            change = tree_change(tree_rows, w, c, scratch.search, base, dofs)
             add_tree_transpose(
                 tree_rows,
                 w,
                 c,
-                contacts,
                 g @ change,
                 scratch.gradient,
                 base,
@@ -2994,9 +2883,7 @@ def tree_line_terms(
 ):
     """An articulation's shares of the line search's `d^T A d`, `(v - v*)^T A d` and slope `g . d`, the gradient's
     impulses those of the iterate."""
-    row_links, dofs, unused_configs, unused_loops, unused_contacts = row_sizes(
-        topology, tree_row(w)
-    )
+    row_links, dofs, unused_configs, unused_loops = row_sizes(topology, w)
     curvature = REAL(0.0)
     offset = REAL(0.0)
     slope = REAL(0.0)
@@ -3009,11 +2896,8 @@ def tree_line_terms(
             + (scratch.velocity[base + i] - scratch.target[base + i]) * pushed
         )
     slope = offset
-    contacts = tree_rows.counts[w, 2]
     for c in range(tree_rows.counts[w, 0]):
-        change = tree_change(
-            tree_rows, w, c, contacts, scratch.direction, base, dofs
-        )
+        change = tree_change(tree_rows, w, c, scratch.direction, base, dofs)
         slope = slope - vd.dot(tree_impulse(scratch, tree_rows, w, c), change)
     for link in range(row_links):
         begin, end = incident_range(incidence_keys, entries, link_rows[w, link])
@@ -3037,19 +2921,14 @@ def tree_line_terms(
 
 @vd.func
 def tree_trial(scratch, tree_rows, topology, w, base, trial):
-    """An articulation's cooked rows' shares of the cost's first and second derivatives at `trial` along the
+    """An articulation's row constraints' shares of the cost's first and second derivatives at `trial` along the
     direction."""
     dofs = tree_dofs(topology, w)
     first_part = REAL(0.0)
     second_part = REAL(0.0)
-    contacts = tree_rows.counts[w, 2]
     for c in range(tree_rows.counts[w, 0]):
-        velocities = tree_change(
-            tree_rows, w, c, contacts, scratch.velocity, base, dofs
-        )
-        changes = tree_change(
-            tree_rows, w, c, contacts, scratch.direction, base, dofs
-        )
+        velocities = tree_change(tree_rows, w, c, scratch.velocity, base, dofs)
+        changes = tree_change(tree_rows, w, c, scratch.direction, base, dofs)
         impulse, g = tree_terms(tree_rows, w, c, velocities + trial * changes)
         first_part = first_part - vd.dot(impulse, changes)
         second_part = second_part + vd.dot(changes, g @ changes)
@@ -3058,22 +2937,11 @@ def tree_trial(scratch, tree_rows, topology, w, base, trial):
 
 @vd.func
 def write_tree(scratch, tree_rows, tree_v, topology, w, base, iterations):
-    """An articulation's solved velocity and its cooked rows' impulses at it, and its row marked coupled, so the
-    cooked solve only integrates it."""
+    """An articulation's solved velocity, and its row marked coupled, so its row's own solve only integrates it."""
     dofs = tree_dofs(topology, w)
     for e in range(dofs):
         vd.scatter(tree_v, (w, e), scratch.velocity[base + e])
-    contacts = tree_rows.counts[w, 2]
-    for c in range(tree_rows.counts[w, 0]):
-        velocities = tree_change(
-            tree_rows, w, c, contacts, scratch.velocity, base, dofs
-        )
-        impulse, unused_g = tree_terms(tree_rows, w, c, velocities)
-        first = tree_rows.constraints[w, c, 1]
-        for a in vd.static(range(CONE_SIZE)):
-            if a < tree_rows.constraints[w, c, 2]:
-                vd.scatter(tree_rows.impulses, (w, first + a), impulse[a])
-    vd.scatter(tree_rows.counts, (w, 3), iterations)
+    vd.scatter(tree_rows.counts, (w, 2), iterations)
     vd.scatter(tree_rows.coupled, (w,), 1)
 
 
@@ -3122,7 +2990,6 @@ def solve_island_iterations(
     impulses: vd.TensorView[REAL, (vd.dyn, CONE_SIZE), vd.write],
     scratch: IslandScratch,
     stats: vd.TensorView[vd.i32, (STATS,), vd.read_write],
-    groups: vd.TensorView[vd.u32, (3,), vd.read],
     tree_mass: vd.TensorView[REAL, (WORLDS, TRIANGLE), vd.read],
     tree_free: vd.TensorView[REAL, (WORLDS, DOFS), vd.read],
     tree_columns: vd.TensorView[REAL, (WORLDS, DOFS, 6), vd.read],
@@ -3139,7 +3006,7 @@ def solve_island_iterations(
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
 ) -> None:
     """An island of the iterative class per workgroup: the dense classes' Newton iteration and line search, each step
-    solved by conjugate gradients preconditioned by each member's block of the Hessian; `groups` is the launch's grid.
+    solved by conjugate gradients preconditioned by each member's block of the Hessian.
 
     A lane owns the members `start + lane + k ISLAND_LANES` and the cones at the same strides of the island's sorted
     slots. The Hessian is never assembled: its product with the search direction is `M p` per member plus each cone's
@@ -3148,9 +3015,9 @@ def solve_island_iterations(
     island's dofs. A phase reading what other lanes wrote to device scratch starts with a `storage_barrier()`, which
     synchronizes the workgroup and makes those writes visible.
 
-    An articulation member (`articulated.py`) has `A` for its mass block and its world's cooked rows besides its links'
-    cones, which its lane takes in each phase; its block is `A + J^T G J` over both. Its velocity and its rows'
-    impulses go to the cooked step, which then only integrates the world.
+    An articulation member (`articulated.py`) has `A` for its mass block and its row's constraints besides its links'
+    cones, which its lane takes in each phase; its block is `A + J^T G J` over both. Its velocity goes to its row,
+    whose own solve then only integrates it.
 
     A promoted solid's tets (`solids.py`) add `E(x + h v)` to the cost: each particle gathers its tets' gradient,
     3x3 block and Hessian product from the incidence as it gathers its cones', and the line search takes each tet's
@@ -3975,12 +3842,8 @@ class IslandSolve(vd.Module):
                     REAL,
                     LINKS,
                     DOFS,
-                    CONFIGS,
-                    LOOPS,
                     WORLDS,
-                    CONTACTS,
                     TRIANGLE,
-                    EXACT,
                 )
             },
             CONE_SIZE: int(cone_size),
@@ -3988,7 +3851,7 @@ class IslandSolve(vd.Module):
         }
         self.table_specializations = {
             name: self.link_specializations[name]
-            for name in (REAL, LINKS, DOFS, CONFIGS, LOOPS, CONTACTS, EXACT)
+            for name in (REAL, LINKS, DOFS)
         } | {ARTICULATED: int(self.articulated)}
         self.tree_specializations = {
             **self.link_specializations,
@@ -4118,10 +3981,14 @@ class IslandSolve(vd.Module):
         live: LiveSlots,
         slot_groups: vd.TensorView[vd.u32, (3,), vd.read],
         entry_groups: vd.TensorView[vd.u32, (3,), vd.read],
+        incidence_order: vd.TensorView[vd.u32, (vd.dyn,), vd.read_write],
+        incidence: vd.TensorView[vd.u32, (vd.dyn,), vd.read_write],
         count: vd.u32,
         solids: SolidElements,
         tet_groups: vd.u32,
     ) -> None:
+        """Solves the substep's islands; `incidence_order` and `incidence` (`entries` each) end as the live cone
+        sides sorted by body (`incidence_keys`), for `incident_range`."""
         capacity = self.capacity
         nodes = vd.storage.zeros(dtype=vd.i32, shape=(capacity,))
         body_nodes(model.link, link_rows, nodes, count, grid=self.body_grid)
@@ -4157,7 +4024,6 @@ class IslandSolve(vd.Module):
                 labels,
                 hooks,
                 live,
-                slot_groups,
                 grid=slot_groups,
             )
             hook_elements(
@@ -4175,7 +4041,6 @@ class IslandSolve(vd.Module):
             labels,
             stats,
             live,
-            slot_groups,
             grid=slot_groups,
         )
         body_keys(
@@ -4196,7 +4061,6 @@ class IslandSolve(vd.Module):
             slot_keys_,
             slot_values,
             live,
-            slot_groups,
             self.sentinel,
             grid=slot_groups,
         )
@@ -4259,7 +4123,6 @@ class IslandSolve(vd.Module):
                 impulses,
                 system,
                 stats,
-                groups,
                 size_class,
                 grid=groups,
                 specializations={
@@ -4293,7 +4156,6 @@ class IslandSolve(vd.Module):
                 velocity,
                 impulses,
                 stats,
-                groups,
                 dynamics.mass,
                 dynamics.free,
                 dynamics.columns,
@@ -4309,14 +4171,11 @@ class IslandSolve(vd.Module):
             )
         entry_keys = vd.storage.zeros(dtype=vd.u32, shape=(self.entries,))
         entry_values = vd.storage.zeros(dtype=vd.u32, shape=(self.entries,))
-        incidence_order = vd.storage.zeros(dtype=vd.u32, shape=(self.entries,))
-        incidence = vd.storage.zeros(dtype=vd.u32, shape=(self.entries,))
         incidence_keys(
             rows.bodies,
             entry_keys,
             entry_values,
             live,
-            entry_groups,
             self.sentinel,
             grid=entry_groups,
         )
@@ -4326,33 +4185,35 @@ class IslandSolve(vd.Module):
         sizes = self.tree_sizes
         trees = self.tree_worlds
         flat = (6 * capacity + sizes["dofs"] * trees,)
+        # Uncleared: an iterative island writes its members', cones' and tree's entries before it reads them, and
+        # reads no other island's.
         scratch = IslandScratch(
-            velocity=vd.storage.zeros(dtype=self.real, shape=flat),
-            target=vd.storage.zeros(dtype=self.real, shape=flat),
-            gradient=vd.storage.zeros(dtype=self.real, shape=flat),
-            direction=vd.storage.zeros(dtype=self.real, shape=flat),
-            residual=vd.storage.zeros(dtype=self.real, shape=flat),
-            search=vd.storage.zeros(dtype=self.real, shape=flat),
-            preconditioned=vd.storage.zeros(dtype=self.real, shape=flat),
-            blocks=vd.storage.zeros(dtype=self.real, shape=(capacity, BLOCK)),
-            forces=vd.storage.zeros(
+            velocity=vd.storage.empty(dtype=self.real, shape=flat),
+            target=vd.storage.empty(dtype=self.real, shape=flat),
+            gradient=vd.storage.empty(dtype=self.real, shape=flat),
+            direction=vd.storage.empty(dtype=self.real, shape=flat),
+            residual=vd.storage.empty(dtype=self.real, shape=flat),
+            search=vd.storage.empty(dtype=self.real, shape=flat),
+            preconditioned=vd.storage.empty(dtype=self.real, shape=flat),
+            blocks=vd.storage.empty(dtype=self.real, shape=(capacity, BLOCK)),
+            forces=vd.storage.empty(
                 dtype=self.real, shape=(self.slots, self.cone_size)
             ),
-            hessians=vd.storage.zeros(
+            hessians=vd.storage.empty(
                 dtype=self.real,
                 shape=(self.slots, self.cone_size, self.cone_size),
             ),
-            weighted=vd.storage.zeros(
+            weighted=vd.storage.empty(
                 dtype=self.real, shape=(self.slots, self.cone_size)
             ),
-            tree_blocks=vd.storage.zeros(
+            tree_blocks=vd.storage.empty(
                 dtype=self.real,
                 shape=(trees * sizes["dofs"] * (sizes["dofs"] + 1) // 2,),
             ),
-            tree_forces=vd.storage.zeros(
+            tree_forces=vd.storage.empty(
                 dtype=self.real, shape=(trees * sizes["rows"],)
             ),
-            tree_hessians=vd.storage.zeros(
+            tree_hessians=vd.storage.empty(
                 dtype=self.real,
                 shape=(
                     trees
@@ -4390,7 +4251,6 @@ class IslandSolve(vd.Module):
             impulses,
             scratch,
             stats,
-            groups,
             dynamics.mass,
             dynamics.free,
             dynamics.columns,
@@ -4434,7 +4294,6 @@ class IslandSolve(vd.Module):
             class_keys,
             impulses,
             live,
-            slot_groups,
             grid=slot_groups,
             specializations={REAL: self.real, CONE_SIZE: self.cone_size},
         )
@@ -4442,9 +4301,10 @@ class IslandSolve(vd.Module):
 
 class ContactStep(vd.Module):
     """`substeps` substeps of a scene's free bodies and articulations with contact: per substep the articulations'
-    predict and cooked rows and their links' proxies posed, the broadphase once over the step at the first substep's
+    predict and constraints and their links' proxies posed, the broadphase once over the step at the first substep's
     poses, the free bodies' free motion, the narrowphase at the substep's poses, the cones, the islands' solve, the
-    articulations' cooked solve and the integration. The articulations' kernels launch once per row class. A `serial`
+    articulations' own solve and the integration; then the articulations' sensors (`sensing.py`). The
+    articulations' kernels launch once per row class. A `serial`
     step, for the CPU, solves the workgroup classes' islands as dense ones, gives the workgroups that only stride their
     work (an iterative island's, a world's refit) one lane and sorts in one invocation."""
 
@@ -4504,16 +4364,19 @@ class ContactStep(vd.Module):
                 REAL,
                 LINKS,
                 DOFS,
-                CONFIGS,
-                LOOPS,
                 WORLDS,
-                CONTACTS,
                 TRIANGLE,
-                EXACT,
             )
         }
         self.tree_links = trees.worlds * trees.sizes["links"]
         self.link_grid = _groups(self.tree_links)
+        self.ray_capacity = trees.sizes["rays"]
+        self.ray_count = trees.worlds * self.ray_capacity
+        self.ray_specializations = {REAL: real, LINKS: trees.sizes["links"]}
+        self.force_specializations = {
+            **self.ray_specializations,
+            CONE_SIZE: self.cone_size,
+        }
 
     @staticmethod
     def for_scene(
@@ -4573,13 +4436,14 @@ class ContactStep(vd.Module):
         stats: vd.TensorView[vd.i32, (STATS,), vd.read_write],
         topology: Topology,
         parameters: Parameters,
-        terrain: Terrain,
         tree_state: TreeState,
         control: Control,
         dynamics: Dynamics,
         tree_rows: Rows,
         link_rows: vd.TensorView[vd.i32, (vd.dyn, LINKS), vd.read],
         links: vd.TensorView[REAL, (vd.dyn, 2, CONE_SIZE, 6), vd.read_write],
+        sensor_layout: SensorLayout,
+        sensors: Sensors,
         body_rows: vd.u32,
         shape_rows: vd.u32,
         body_groups: vd.u32,
@@ -4592,7 +4456,7 @@ class ContactStep(vd.Module):
         clear_stats(stats, grid=(1, 1, 1))
         for substep in self.substeps:
             if self.articulated:
-                for start, count, cooked in self.launches:
+                for start, count, specialized in self.launches:
                     predict_trees(
                         topology,
                         parameters,
@@ -4603,12 +4467,11 @@ class ContactStep(vd.Module):
                         count,
                         start,
                         grid=(count, 1, 1),
-                        specializations=cooked,
+                        specializations=specialized,
                     )
                     constrain_trees(
                         topology,
                         parameters,
-                        terrain,
                         tree_state,
                         dynamics,
                         tree_rows,
@@ -4616,7 +4479,7 @@ class ContactStep(vd.Module):
                         count,
                         start,
                         grid=(count, 1, 1),
-                        specializations=cooked,
+                        specializations=specialized,
                     )
                 pose_links(
                     topology,
@@ -4682,6 +4545,12 @@ class ContactStep(vd.Module):
                 self.sdf_capacity,
                 grid=(1, 1, 1),
             )
+            incidence_order = vd.storage.zeros(
+                dtype=vd.u32, shape=(self.islands.entries,)
+            )
+            incidence = vd.storage.zeros(
+                dtype=vd.u32, shape=(self.islands.entries,)
+            )
             contact_rows(
                 shapes,
                 tree.owners,
@@ -4700,7 +4569,6 @@ class ContactStep(vd.Module):
                 dynamics,
                 links,
                 live,
-                slot_groups,
                 grid=slot_groups,
                 specializations=self.islands.link_specializations,
             )
@@ -4725,12 +4593,14 @@ class ContactStep(vd.Module):
                 live,
                 slot_groups,
                 entry_groups,
+                incidence_order,
+                incidence,
                 body_rows,
                 solids,
                 tet_groups,
             )
             if self.articulated:
-                for start, count, cooked in self.launches:
+                for start, count, specialized in self.launches:
                     solve_trees(
                         topology,
                         tree_state,
@@ -4740,7 +4610,7 @@ class ContactStep(vd.Module):
                         count,
                         start,
                         grid=(count, 1, 1),
-                        specializations=cooked,
+                        specializations=specialized,
                     )
             integrate_bodies(
                 state,
@@ -4750,4 +4620,45 @@ class ContactStep(vd.Module):
                 body_rows,
                 grid=(body_groups, 1, 1),
                 specializations={REAL: self.real},
+            )
+        if self.articulated:
+            # The rays read the link poses `sense` writes, and the forces the last substep's cones and incidence.
+            for start, count, specialized in self.launches:
+                sense(
+                    topology,
+                    parameters,
+                    tree_state,
+                    sensor_layout,
+                    sensors,
+                    settings,
+                    count,
+                    start,
+                    grid=(count, 1, 1),
+                    specializations=specialized,
+                )
+            link_contact_forces(
+                link_rows,
+                rows.frames,
+                impulses,
+                incidence_order,
+                incidence,
+                live.entries,
+                settings,
+                sensors,
+                self.tree_links,
+                grid=self.link_grid,
+                specializations=self.force_specializations,
+            )
+            cast_rays(
+                sensor_layout,
+                sensors,
+                model.world,
+                link_rows,
+                shapes,
+                surfaces,
+                tree,
+                self.ray_capacity,
+                self.ray_count,
+                grid=_groups(self.ray_count),
+                specializations=self.ray_specializations,
             )

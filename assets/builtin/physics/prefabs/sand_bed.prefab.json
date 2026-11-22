@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "physics/prefabs/sand_bed",
+  "nodes": [
+    {"name": "sand_bed"},
+    {"name": "sand", "parent": "sand_bed", "translation": [0.15, 0.0, 0.06]}
+  ],
+  "continua": [
+    {"name": "sand", "node": "sand", "material": "physics/materials/sand", "box": {"size": [1.08, 0.6, 0.12]}}
+  ]
+}

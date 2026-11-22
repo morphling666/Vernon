@@ -1,6 +1,7 @@
 #include "physics/deformable_colliders.h"
 
 #include "geometry/algorithm/quick_hull.h"
+#include "geometry/common/sparse_sdf.h"
 #include "physics/physics_system.h"
 
 #include <algorithm>
@@ -188,6 +189,35 @@ ColliderMesh surfaceMesh(const Surface &surface, const geometry::AxisAlignedBoun
     return mesh;
 }
 
+/// A signed distance shape's closed mesh, the triangles whose bounds meet `region` when it is valid, welded by its
+/// points. Its winding is the field's, outward.
+ColliderMesh closedMesh(const geometry::SdfShape &shape, const geometry::AxisAlignedBound3d &region) {
+    const auto [points, faces] = geometry::splitTriangles(shape.mesh());
+    ColliderMesh mesh;
+    std::vector<i64> slot(points.size(), -1);
+    for (const std::array<u32, 3> &face : faces) {
+        if (region.valid()) {
+            geometry::AxisAlignedBound3d bound;
+            for (const u32 point : face) {
+                bound.Union(points[point]);
+            }
+            if (!bound.boundIntersection(region)) {
+                continue;
+            }
+        }
+        std::array<u32, 3> corners{};
+        for (usize k = 0; k < 3; ++k) {
+            if (slot[face[k]] < 0) {
+                slot[face[k]] = static_cast<i64>(mesh.vertices.size());
+                mesh.vertices.push_back(points[face[k]]);
+            }
+            corners[k] = static_cast<u32>(slot[face[k]]);
+        }
+        mesh.triangles.push_back(corners);
+    }
+    return mesh;
+}
+
 void putPoint(std::vector<f64> &column, usize row, const Eigen::Vector3d &value) {
     column[3 * row] = value.x();
     column[(3 * row) + 1] = value.y();
@@ -234,7 +264,7 @@ Result<ColliderMesh, std::string> colliderMesh(const ColliderShape &shape, const
                 return Err(std::string("a plane meets the deformables as their ground, not as a collider mesh"));
             } else {
                 static_assert(std::is_same_v<Shape, geometry::SdfShape>);
-                return Err(std::string("the deformables do not collide with a signed distance shape"));
+                return Ok(closedMesh(value, region));
             }
         },
         shape);
@@ -571,6 +601,52 @@ Result<Unit, std::string> ColliderTables::validate() const {
         }
     }
     return Ok(unit);
+}
+
+void pseudoNormals(const std::vector<const ColliderMesh *> &meshes, std::vector<f64> &edges,
+                   std::vector<f64> &corners) {
+    const auto add = [](std::vector<f64> &values, usize at, const Eigen::Vector3d &value) {
+        values[at] += value.x();
+        values[at + 1] += value.y();
+        values[at + 2] += value.z();
+    };
+    usize vertex_base = 0;
+    usize triangle_base = 0;
+    for (const ColliderMesh *mesh : meshes) {
+        const usize count = mesh->triangles.size();
+        std::vector<Eigen::Vector3d> normals(count);
+        std::map<std::pair<u32, u32>, Eigen::Vector3d> sums;
+        std::map<std::pair<u32, u32>, u32> shared;
+        for (usize t = 0; t < count; ++t) {
+            const std::array<u32, 3> &corner = mesh->triangles[t];
+            const Eigen::Vector3d &a = mesh->vertices[corner[0]];
+            const Eigen::Vector3d normal = (mesh->vertices[corner[1]] - a).cross(mesh->vertices[corner[2]] - a);
+            const f64 length = normal.norm();
+            normals[t] = length > 0.0 ? Eigen::Vector3d(normal / length) : Eigen::Vector3d::Zero();
+            for (usize k = 0; k < 3; ++k) {
+                const auto key = std::minmax(corner[k], corner[(k + 1) % 3]);
+                auto [sum, added] = sums.try_emplace(key, Eigen::Vector3d::Zero());
+                sum->second += normals[t];
+                ++shared[key];
+            }
+        }
+        for (usize t = 0; t < count; ++t) {
+            const std::array<u32, 3> &corner = mesh->triangles[t];
+            for (usize k = 0; k < 3; ++k) {
+                const auto key = std::minmax(corner[k], corner[(k + 1) % 3]);
+                const Eigen::Vector3d edge = shared.at(key) == 1 ? Eigen::Vector3d(2.0 * normals[t]) : sums.at(key);
+                add(edges, (9 * (triangle_base + t)) + (3 * k), edge);
+                const Eigen::Vector3d &at = mesh->vertices[corner[k]];
+                const Eigen::Vector3d u = mesh->vertices[corner[(k + 1) % 3]] - at;
+                const Eigen::Vector3d v = mesh->vertices[corner[(k + 2) % 3]] - at;
+                const f64 cosine = u.dot(v) / std::max(u.norm() * v.norm(), 1e-300);
+                const f64 angle = std::acos(std::clamp(cosine, -1.0, 1.0));
+                add(corners, 3 * (vertex_base + corner[k]), angle * normals[t]);
+            }
+        }
+        vertex_base += mesh->vertices.size();
+        triangle_base += count;
+    }
 }
 
 } // namespace vernon::physics

@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "type": "physics_material",
+  "id": "physics/materials/cable",
+  "density": 397.8873577297383,
+  "elastic": {"young": 9947183.943243459, "poisson": 0.3, "damping": 0.002},
+  "rod": {"radius": 0.008, "bending": 0.0005}
+}

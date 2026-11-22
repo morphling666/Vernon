@@ -30,6 +30,15 @@ from .template import (
 )
 
 WORLD_LINK = "world"
+LITTLEDOG = (
+    Path(__file__).resolve().parents[4]
+    / "assets"
+    / "builtin"
+    / "robotics"
+    / "urdf"
+    / "littledog"
+    / "littledog.robot.json"
+)
 
 
 @dataclass

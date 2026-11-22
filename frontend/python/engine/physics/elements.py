@@ -2,10 +2,12 @@
 that vertex's positive semidefinite 3x3 Hessian block, as block descent solves per vertex (`vbd.py`), and the
 energy's change as that vertex alone moves.
 
-The per-corner functions take the element's corner positions and its cooked record (`deformable_cook.py`):
+The per-corner functions take the element's corner positions and its record (`deformable_pool.spawn_records`):
 `*_terms` return `(energy, gradient, hessian)` for corner `corner`, and `*_change` the energy change as corner
 `corner` moves by `s`, in a form that keeps a short move's change where the difference of two energies loses it to
-the cancellation of the strain near rest. They are generic over the positions' element type.
+the cancellation of the strain near rest. The tets also give their Gauss-Newton Hessian along a move of every corner
+(`tet_directional`, `tet_hessian_times`), as the islands' solids take them. They are generic over the positions'
+element type.
 """
 
 from __future__ import annotations

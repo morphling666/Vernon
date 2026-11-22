@@ -15,7 +15,9 @@ namespace physics {
 /// and stays owned as it was. The bodies on a skeleton's bones become the links of one articulation, rooted at what the
 /// skeleton is attached to, so a body's bone must hang from a root or from another body's bone; the joint entity moving
 /// it gets its `Joint`, and an `Actuator` when one drives it, whose rotor inertia adds to the joint's armature. A
-/// density body's inertia fills the colliders at its place. Nothing changes when this fails.
+/// density body's inertia fills the colliders at its place. A deformable's node gets its `Deformable` once its
+/// material has the sections the mesh's kind needs and its derived data matches the mesh and embeds each renderer at
+/// the node, and its `DeformableAttachments`. Nothing changes when this fails.
 Result<Unit, std::string> spawnPhysics(world::World &world, const PrefabAsset &prefab, const SpawnedPrefab &spawned);
 
 /// Places `prefab` with records of its own, owned by `parent` (unowned for none), and simulates it (`spawnPhysics`);

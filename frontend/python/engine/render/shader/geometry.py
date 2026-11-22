@@ -268,6 +268,45 @@ class DeformedMesh:
 
 
 @vd.params
+class ParticleMesh:
+    # One small shape per particle (mesh_geometry.h `particleMesh`): each
+    # corner names its particle, and the mesh's positions are the corners'
+    # offsets from it, which translate with it unturned.
+    mesh: StaticMesh
+    owner: Annotated[vd.i32, vd.attribute()]
+    # As `DeformedMesh.particles`.
+    particles: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=2),
+    ]
+    previous_particles: Annotated[
+        vd.Texture["2d", vd.f32],  # noqa: F722
+        vd.resource(set=2),
+    ]
+
+    @vd.func
+    def fetch(self) -> VertexInputs:
+        rest = self.mesh.fetch()
+        return VertexInputs(
+            particle(self.particles, self.owner) + rest.position,
+            rest.normal,
+            rest.tangent,
+            rest.uv,
+            rest.color,
+        )
+
+    @vd.func
+    def fetch_previous_position(self) -> vd.Vector[vd.f32, 3]:
+        return (
+            particle(self.previous_particles, self.owner) + self.mesh.position
+        )
+
+    @vd.func
+    def deforms(self) -> bool:
+        return True
+
+
+@vd.params
 class MeshSurfaceData:
     # A mesh is one layer and tiles it over its own uv.
     @vd.func
@@ -479,5 +518,6 @@ GEOMETRY_KINDS = (
     GeometryKind(StaticMesh, MeshSurfaceData),
     GeometryKind(SkinnedMesh, MeshSurfaceData),
     GeometryKind(DeformedMesh, MeshSurfaceData),
+    GeometryKind(ParticleMesh, MeshSurfaceData),
     GeometryKind(Terrain, TerrainSurfaceData),
 )

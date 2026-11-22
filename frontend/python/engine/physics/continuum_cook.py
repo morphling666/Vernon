@@ -190,14 +190,17 @@ def mesh_points(
 ) -> np.ndarray:
     """The lattice points of `box_points` over a closed mesh's bounds that lie inside it (winding number above
     1/2)."""
-    from .deformable_sources import winding_numbers
+    from .. import libvcore
 
     vertices = np.asarray(vertices, dtype=np.float64)
     triangles = np.asarray(triangles, dtype=np.int64)
     candidates = box_points(
         vertices.min(axis=0), vertices.max(axis=0), spacing, per_axis
     )
-    return candidates[winding_numbers(candidates, vertices, triangles) > 0.5]
+    winding = libvcore.deformables.winding_numbers(
+        candidates, vertices, triangles
+    )
+    return candidates[winding > 0.5]
 
 
 def cook_continuum(

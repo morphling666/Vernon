@@ -31,8 +31,8 @@ Result<Unit, std::string> callOnce(ProgramInvocation &invocation, ProgramSchedul
     return called.unwrap().wait();
 }
 
-void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend backend) {
-    const VernonRuntimeCapabilities capabilities = vernonRuntimeGetCapabilities(backend);
+void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend target) {
+    const VernonRuntimeCapabilities capabilities = vernonRuntimeGetCapabilities(target);
     ASSERT_TRUE(capabilities.available) << toString(capabilities.diagnostic);
     ASSERT_TRUE(capabilities.supports_compute);
 
@@ -44,7 +44,8 @@ void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend 
     auto provider = asset::AssetService::provider<ProgramProvider>();
     ASSERT_TRUE(provider) << provider.unwrap_err();
     ASSERT_TRUE(provider.unwrap().get().mount(root));
-    auto asset = asset::AssetService::load<ProgramAsset>("tests/scale");
+    const DeviceRole role = target == VERNON_RUNTIME_CUDA ? DeviceRole::Compute : DeviceRole::Host;
+    auto asset = provider.unwrap().get().load(asset::AssetId("tests/scale"), role);
     ASSERT_TRUE(asset) << asset.unwrap_err();
     auto executable = asset.unwrap()->resolve();
     ASSERT_TRUE(executable) << executable.unwrap_err();
@@ -53,7 +54,38 @@ void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend 
     const ProgramTensorView tensor = ProgramTensorView::host(values.data(), VERNON_DATA_F32, VERNON_ACCESS_READ_WRITE,
                                                              {4}, {sizeof(float)}, sizeof(values));
     ProgramBindingSet bindings(executable.unwrap());
-    ASSERT_TRUE(bindings.bind("values", tensor));
+    // A CUDA kernel reads device memory only, so its values live in a buffer of its device.
+    std::shared_ptr<VernonHalBuffer> buffer;
+    if (target == VERNON_RUNTIME_CUDA) {
+        VernonHalBufferDescriptor descriptor{};
+        descriptor.struct_size = sizeof(descriptor);
+        descriptor.size = sizeof(values);
+        descriptor.usage = VERNON_HAL_BUFFER_STORAGE;
+        descriptor.memory = VERNON_HAL_MEMORY_DEVICE;
+        VernonHalBuffer *created = nullptr;
+        ASSERT_EQ(vernonHalCreateBuffer(executable.unwrap()->device(), &descriptor, &created), VERNON_HAL_OK);
+        buffer.reset(created, vernonHalDestroyBuffer);
+        const VernonHalBufferWrite initial{0, values.data(), sizeof(values)};
+        ASSERT_EQ(vernonHalBufferWrite(created, &initial, 1), VERNON_HAL_OK);
+        ProgramBufferBinding binding;
+        binding.buffer = created;
+        binding.dtype = VERNON_DATA_F32;
+        binding.access = VERNON_ACCESS_READ_WRITE;
+        binding.shape = {4};
+        binding.byte_strides = {sizeof(float)};
+        binding.byte_size = sizeof(values);
+        binding.retained_resource = buffer;
+        ASSERT_TRUE(bindings.bind("values", binding));
+    } else {
+        ASSERT_TRUE(bindings.bind("values", tensor));
+    }
+    const auto scaled = [&]() {
+        if (buffer != nullptr) {
+            const VernonHalBufferRead region{0, values.data(), sizeof(values)};
+            EXPECT_EQ(vernonHalBufferRead(buffer.get(), &region, 1), VERNON_HAL_OK);
+        }
+        return values;
+    };
     ASSERT_TRUE(bindings.bind("factor", 3.0F));
     ASSERT_FALSE(bindings.bind("unknown", tensor));
     auto schedule = ProgramSchedule::link(executable.unwrap());
@@ -63,14 +95,14 @@ void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend 
     first.setComputeGrid(4);
     auto called = callOnce(first, *schedule.unwrap());
     ASSERT_TRUE(called) << called.unwrap_err();
-    EXPECT_EQ(values, (std::array<float, 4>{3.0F, 6.0F, 9.0F, 12.0F}));
+    EXPECT_EQ(scaled(), (std::array<float, 4>{3.0F, 6.0F, 9.0F, 12.0F}));
 
     ASSERT_TRUE(bindings.update("factor", 2.0F));
     ProgramInvocation second(bindings);
     second.setComputeGrid(4);
     called = callOnce(second, *schedule.unwrap());
     ASSERT_TRUE(called) << called.unwrap_err();
-    EXPECT_EQ(values, (std::array<float, 4>{6.0F, 12.0F, 18.0F, 24.0F}));
+    EXPECT_EQ(scaled(), (std::array<float, 4>{6.0F, 12.0F, 18.0F, 24.0F}));
 }
 
 #if defined(VERNON_HAS_CPU_PROGRAM_TEST_ASSET)

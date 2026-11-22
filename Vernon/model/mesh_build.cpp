@@ -97,4 +97,13 @@ Result<render::Geometry, std::string> buildDeformedGeometry(SurfaceMesh mesh, ge
         render::deformedMeshGeometry(std::make_shared<const SurfaceMesh>(std::move(mesh)), std::move(embedding)));
 }
 
+Result<render::Geometry, std::string> buildParticleGeometry(SurfaceMesh mesh, std::vector<u32> owners, u32 particles) {
+    auto resolved = defaultMeshOperators().resolve(mesh, requirements(render::particleMeshKind()));
+    if (!resolved) {
+        return Err(std::move(resolved).unwrap_err());
+    }
+    return render::makeGeometry(render::particleMeshGeometry(std::make_shared<const SurfaceMesh>(std::move(mesh)),
+                                                             std::move(owners), particles));
+}
+
 } // namespace vernon

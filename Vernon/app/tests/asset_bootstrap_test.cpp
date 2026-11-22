@@ -21,14 +21,17 @@ TEST(AssetBootstrapTest, ExactlyOneBuiltinRootPerGraphicsTargetHoldsTheCookedCub
             ++roots_with_cube_map;
         }
     }
-    int graphics_targets = 1;
-#if defined(VERNON_HAS_VULKAN_RUNTIME)
+    int graphics_targets = 0;
+#if defined(VERNON_COOKS_OPENGL_PROGRAMS)
     ++graphics_targets;
 #endif
-#if defined(VERNON_HAS_DIRECTX12_RUNTIME)
+#if defined(VERNON_COOKS_VULKAN_PROGRAMS)
     ++graphics_targets;
 #endif
-#if defined(VERNON_HAS_METAL_RUNTIME)
+#if defined(VERNON_COOKS_DIRECTX_PROGRAMS)
+    ++graphics_targets;
+#endif
+#if defined(VERNON_COOKS_METAL_PROGRAMS)
     ++graphics_targets;
 #endif
     EXPECT_EQ(roots_with_cube_map, graphics_targets);

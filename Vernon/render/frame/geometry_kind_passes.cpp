@@ -9,7 +9,8 @@ namespace {
 NamedRegistry<GeometryKindPasses> &registry() {
     static NamedRegistry<GeometryKindPasses> instance("frame half of geometry kind",
                                                       {&detail::makeStaticMeshPasses, &detail::makeSkinnedMeshPasses,
-                                                       &detail::makeDeformedMeshPasses, &detail::makeTerrainPasses});
+                                                       &detail::makeDeformedMeshPasses, &detail::makeParticleMeshPasses,
+                                                       &detail::makeTerrainPasses});
     return instance;
 }
 

@@ -9,6 +9,7 @@ namespace vernon::render::detail {
 std::unique_ptr<const GeometryKind> makeStaticMeshKind();
 std::unique_ptr<const GeometryKind> makeSkinnedMeshKind();
 std::unique_ptr<const GeometryKind> makeDeformedMeshKind();
+std::unique_ptr<const GeometryKind> makeParticleMeshKind();
 std::unique_ptr<const GeometryKind> makeTerrainKind();
 
 } // namespace vernon::render::detail

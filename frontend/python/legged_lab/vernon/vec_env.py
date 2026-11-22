@@ -1,9 +1,10 @@
-"""A batch of legged robots on flat ground tracking velocity commands, as an rsl_rl `VecEnv`.
+"""Legged robots on flat ground tracking velocity commands, as an rsl_rl `VecEnv`.
 
-Each environment is one world of a Vernon physics batch, and each environment step is one physics step of the batch's
-`dt`. On CUDA the policy reads observations from and writes actions into the batch's storages through torch views of
-the same memory (DLPack), so a step copies nothing between the simulator and torch. Torch runs on the legacy default
-stream, which orders after the Step's launches and before the next without a host wait.
+Each environment is one world of a Vernon physics scene, holding one robot on its own plane, and each environment
+step is one contact step (`islands.ContactStep`) of the scene's `dt`. The robots are the scene's articulation rows,
+row `i` in world `i`. On CUDA the policy reads observations from and writes actions into the rows' storages through
+torch views of the same memory (DLPack), so a step copies nothing between the simulator and torch. Torch runs on the
+legacy default stream, which orders after the step's launches and before the next without a host wait.
 """
 
 from __future__ import annotations
@@ -14,8 +15,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import torch
 import vernon_dsl as vd
-from engine.physics.model import Step
-from engine.physics.programs import Batch
+from engine.physics.bodies import Scene
+from engine.physics.islands import ContactStep
 from engine.physics.template import (
     ACT_CONTROL,
     ACT_KP,
@@ -23,6 +24,7 @@ from engine.physics.template import (
     MotorControl,
     WorldTemplate,
 )
+from engine.physics.tree_rows import CLASS_LANES
 from rsl_rl.env import VecEnv
 from tensordict import TensorDict
 
@@ -93,27 +95,36 @@ class VernonVecEnv(VecEnv):
             cfg.seed
         )
 
-        batch = Batch(
-            "legged_lab/vernon",
-            cfg.template,
-            worlds=cfg.num_envs,
-            dt=cfg.dt,
-            substeps=cfg.substeps,
-            real=vd.f32,
-        )
-        self.model = batch.model()
-        template = self.model.template
+        template = cfg.template()
+        self.template = template
         self.link_names = [link.name for link in template.links]
         if template.links[0].parent != -1 or template.dof_count < BASE_DOFS:
             raise ValueError(
                 "a locomotion robot's first link is its floating base"
             )
-        actuators = self.model.parameter_arrays["actuators"].copy()
-        actuated = actuators[0, :, ACT_CONTROL] != MotorControl.NONE
-        actuators[:, actuated, ACT_CONTROL] = MotorControl.POSITION
-        actuators[:, actuated, ACT_KP] = cfg.kp
-        actuators[:, actuated, ACT_KV] = cfg.kv
-        self.model.parameters.actuators.copy_from_numpy(
+        n = cfg.num_envs
+        widest = max(template.link_count, template.dof_count)
+        lanes = next(lane for lane in CLASS_LANES if lane >= widest)
+        # A robot's link shapes pair with its plane alone; they exclude each other (`bodies.LINK_GROUP`).
+        self.scene = Scene(
+            n,
+            real=vd.f32,
+            capacity=max(template.link_count, len(template.shapes) + 1) * n,
+            pair_capacity=len(template.shapes) * n,
+            articulation_classes=((lanes, n),),
+        )
+        for world in range(n):
+            self.scene.attach_plane(world)
+            if self.scene.add_articulation(template, world).slot != world:
+                raise AssertionError("world i's robot is articulation row i")
+        self.rows = self.scene.articulations
+        dofs = template.dof_count
+        actuators = self.rows.parameters.actuators.to_numpy()
+        actuated = actuators[0, :dofs, ACT_CONTROL] != MotorControl.NONE
+        actuators[:, :dofs, ACT_CONTROL][:, actuated] = MotorControl.POSITION
+        actuators[:, :dofs, ACT_KP][:, actuated] = cfg.kp
+        actuators[:, :dofs, ACT_KV][:, actuated] = cfg.kv
+        self.rows.parameters.actuators.copy_from_numpy(
             np.ascontiguousarray(actuators, dtype=np.float32)
         )
         self.joints = np.flatnonzero(actuated)
@@ -133,7 +144,11 @@ class VernonVecEnv(VecEnv):
         self.stance = torch.tensor(
             stance, dtype=torch.float32, device=self.device
         )
-        rest = self.model.initial_q.astype(np.float32).copy()
+        rest = (
+            self.rows.state.q.to_numpy()[0, : template.config_count]
+            .astype(np.float32)
+            .copy()
+        )
         rest[0:4] = (1.0, 0.0, 0.0, 0.0)
         rest[4:7] = (0.0, 0.0, cfg.base_height)
         rest[BASE_CONFIGS:] = stance
@@ -152,14 +167,23 @@ class VernonVecEnv(VecEnv):
         self.terminal_links = links(cfg.terminate_on)
         self.penalized_links = links(cfg.penalize_on)
 
-        self.step_module = Step(self.model.shape, cfg.substeps)
-        self.arguments = self.model.arguments()
-        self.q = self._view(self.model.state.q)
-        self.v = self._view(self.model.state.v)
-        self.command_storage = self._view(self.model.control.command)
-        self.contact_forces = self._view(self.model.sensors.contact_forces)
+        self.scene.write_settings(cfg.dt, cfg.substeps)
+        self.step_module = ContactStep.for_scene(self.scene, cfg.substeps)
+        self.arguments = self.scene.step_arguments()
+        # The rows' storages hold the class's widest robot; the views keep this robot's entries.
+        self._shared = {
+            "q": self._view(self.rows.state.q),
+            "v": self._view(self.rows.state.v),
+            "command": self._view(self.rows.control.command),
+            "contact_forces": self._view(self.rows.sensors.contact_forces),
+        }
+        self.q = self._shared["q"][:, : template.config_count]
+        self.v = self._shared["v"][:, :dofs]
+        self.command_storage = self._shared["command"][:, :dofs]
+        self.contact_forces = self._shared["contact_forces"][
+            :, : template.link_count
+        ]
 
-        n = self.num_envs
         self.max_episode_length = int(round(cfg.episode_seconds / cfg.dt))
         self.command_steps = int(round(cfg.command_seconds / cfg.dt))
         self.episode_length_buf = torch.zeros(
@@ -187,19 +211,20 @@ class VernonVecEnv(VecEnv):
 
     def _upload(self) -> None:
         if not self.shared:
-            self.model.state.q.copy_from_numpy(self.q.numpy())
-            self.model.state.v.copy_from_numpy(self.v.numpy())
-            self.model.control.command.copy_from_numpy(
-                self.command_storage.numpy()
+            self.rows.state.q.copy_from_numpy(self._shared["q"].numpy())
+            self.rows.state.v.copy_from_numpy(self._shared["v"].numpy())
+            self.rows.control.command.copy_from_numpy(
+                self._shared["command"].numpy()
             )
 
     def _download(self) -> None:
         if not self.shared:
-            self.q.copy_(torch.from_numpy(self.model.state.q.to_numpy()))
-            self.v.copy_(torch.from_numpy(self.model.state.v.to_numpy()))
-            self.contact_forces.copy_(
-                torch.from_numpy(self.model.sensors.contact_forces.to_numpy())
-            )
+            for name, storage in (
+                ("q", self.rows.state.q),
+                ("v", self.rows.state.v),
+                ("contact_forces", self.rows.sensors.contact_forces),
+            ):
+                self._shared[name].copy_(torch.from_numpy(storage.to_numpy()))
 
     # ---- episodes ----------------------------------------------------------------------------------------------------
 

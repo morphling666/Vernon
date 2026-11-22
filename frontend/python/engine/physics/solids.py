@@ -14,10 +14,11 @@ from dataclasses import dataclass
 import numpy as np
 import vernon_dsl as vd
 
-from .deformable_cook import KINDS, TETS, CookedDeformables
+from .deformable_pool import DeformableBlock, DeformablePool
 from .elements import TET_FIELDS
 from .pools import Handle
 from .spatial import REAL
+from .vbd import TETS
 
 SOLID_GROUP = 1 << 29
 # `SolidElements.indices`: the tets, then where their corners start, then the per-row incidence offsets.
@@ -49,23 +50,30 @@ def element_corner(solids, e, k):
 
 @dataclass(frozen=True)
 class Solid:
-    """A promoted solid: its particles by cooked vertex, and its tets over the vertices with their records."""
+    """A promoted solid: its particles by its deformable's particle, and its tets over them with their records."""
 
     particles: tuple[Handle, ...]
     tets: np.ndarray
     records: np.ndarray
 
 
-def check_promotable(cooked: CookedDeformables) -> None:
+def check_promotable(pool: DeformablePool, handle: DeformableBlock) -> None:
     if (
-        any(cooked.elements[kind].size for kind in KINDS if kind != TETS)
-        or not cooked.elements[TETS].size
+        any(count for kind, (_, count) in handle.kinds.items() if kind != TETS)
+        or not handle.kinds[TETS][1]
     ):
         raise ValueError("a promoted solid holds tets and no other elements")
-    if np.any(cooked.pinned):
+    carried = pool.carriers.collider.to_numpy()[handle.particles]
+    if (
+        np.any(pool.pinned(handle))
+        or np.any(carried >= 0)
+        or handle.rows["attachments"][1]
+    ):
         raise ValueError(
-            "a promoted solid has no pinned vertices; attach it with a joint instead"
+            "a promoted solid has no held vertices; attach it with a joint instead"
         )
+    if np.any(pool.inverse_masses(handle) <= 0.0):
+        raise ValueError("every vertex of a promoted solid is in a tet")
 
 
 def surface_vertices(tets: np.ndarray) -> np.ndarray:

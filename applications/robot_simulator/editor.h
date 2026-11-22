@@ -78,8 +78,9 @@ struct OpenDemo {
 };
 /// Drops rigid bodies, particles and articulations on a checker plane (`spawnBodyDrop`), all transient.
 struct OpenBodyDrop {};
-/// Opens a builtin deformable on a checker plane (`spawnDeformableDemo`), all transient, with LittleDog at the origin
-/// for the strip curtain, and starts the simulation: a deformable draws once the physics has stepped it.
+/// Opens a builtin deformable's or continuum's scene (`demoScene`) on a transient checker plane, with a transient
+/// LittleDog at the origin for the strip curtain and on the sand bed (`spawnSandDog`), and starts the simulation: a
+/// continuum draws once the physics has stepped it, in its kinds' transient materials (`paintContinuumKinds`).
 struct OpenDeformableDemo {
     DeformableDemo demo;
 };
@@ -186,10 +187,13 @@ private:
     /// Spawns the demo's LittleDog standing at the origin on `ground`, simulated on `patch` when there is one, and
     /// looks at it.
     void spawnDemoDog(world::World &world, robotics::GroundHeight ground, std::unique_ptr<physics::GroundPatch> patch);
+    /// Controls the spawned demo `dog`, simulated on `patch` when there is one, and looks at it.
+    void addDemoDog(world::World &world, Result<std::unique_ptr<robotics::Quadruped>, std::string> dog,
+                    std::unique_ptr<physics::GroundPatch> patch);
     /// Stands the demo's LittleDog on the planet `planet_demo_` once its terrain has drawn.
     void standOnPlanet(world::World &world);
-    /// Draws each of `undrawn_` the physics has stepped, and forgets those destroyed.
-    void drawDeformables(world::World &world);
+    /// Draws each of `undrawn_continua_` the physics has stepped, and forgets those destroyed.
+    void drawContinua(world::World &world);
     /// The entity drawn under the input's pointer.
     Result<Option<world::Entity>, std::string> entityAt(const ui::ViewportInput &input);
 
@@ -217,8 +221,8 @@ private:
     Option<Eigen::Vector3d> followed_;
     /// The planet terrain the demo's LittleDog waits to stand on.
     Option<world::Entity> planet_demo_;
-    /// The demos' deformables the physics has not stepped yet, each with the material to draw it with.
-    std::vector<std::pair<world::Entity, world::Entity>> undrawn_;
+    /// The demos' continua the physics has not stepped yet, each with the materials of its kinds' slots.
+    std::vector<std::pair<world::Entity, std::map<u32, world::Entity>>> undrawn_continua_;
 };
 
 using EditorViewReads =

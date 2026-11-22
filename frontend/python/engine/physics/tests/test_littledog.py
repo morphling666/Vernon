@@ -31,7 +31,7 @@ def _standing(worlds, real):
     robot = add_robot(builder, LITTLEDOG, position=(0.0, 0.0, 0.2))
     template = builder.build()
     runner = Runner(template, worlds, dt=0.02, substeps=4, real=real)
-    actuators = runner.model.parameter_arrays["actuators"].copy()
+    actuators = runner.parameter("actuators")
     actuated = actuators[:, :, ACT_CONTROL] == MotorControl.TORQUE
     actuators[:, :, ACT_CONTROL][actuated] = MotorControl.POSITION
     actuators[:, :, ACT_KP][actuated] = 5.0
@@ -54,13 +54,13 @@ def test_littledog_stands_on_its_feet_in_f64_and_f32():
     template = runner.template
     weight = GRAVITY * sum(link.mass for link in template.links)
 
-    np.testing.assert_allclose(q[6], 0.1557, atol=2e-3)
+    np.testing.assert_allclose(q[6], 0.1559, atol=2e-3)
     # The soft gains let the back knees sag, so the trunk pitches and walks a little while the legs fold.
     assert np.abs(q[4:6]).max() < 0.05
     assert reference.quaternion_matrix(q[0:4])[2, 2] > 0.99
     np.testing.assert_allclose(q[7:], stand[6:], atol=0.25)
     assert np.abs(v).max() < 0.1
-    forces = runner.model.sensors.contact_forces.to_numpy()[0]
+    forces = runner.sensor("contact_forces")[0]
     np.testing.assert_allclose(forces[:, 2].sum(), weight, rtol=1e-2)
     assert np.abs(forces[:, 0:2].sum(axis=0)).max() < 0.05 * weight
     loaded = [
@@ -74,7 +74,7 @@ def test_littledog_stands_on_its_feet_in_f64_and_f32():
     single.run(STEPS)
     np.testing.assert_allclose(single.q[0], q, atol=1e-3)
     np.testing.assert_allclose(
-        single.model.sensors.contact_forces.to_numpy()[0], forces, atol=1e-2
+        single.sensor("contact_forces")[0], forces, atol=1e-2
     )
 
 

@@ -1,20 +1,22 @@
-"""Offset Geometric Contact of deformable surfaces with themselves and each other (self_contact.py)."""
+"""Offset Geometric Contact of a deformable's surface with itself (self_contact.py), its parts disjoint or not."""
 
 from __future__ import annotations
 
 import numpy as np
-import vernon_dsl as vd
-from engine.physics.deformable_contact import CONTACT_KIND, surface_primitives
-from engine.physics.deformable_cook import (
-    TRIANGLES,
-    ClothMaterial,
-    DeformableBuilder,
-    SolidMaterial,
+from deformable_harness import (
+    NO_GRAVITY,
+    cloth,
     grid_cloth,
     grid_solid,
+    joined,
+    solid,
+    spawned,
 )
-from engine.physics.self_contact import SELF_FACE, cook_surface
-from engine.physics.vbd import DeformableWorld, VbdOptions
+from engine.physics.deformable_contact import CONTACT_KIND
+from engine.physics.deformable_pool import DeformableMaterial
+from engine.physics.ground import Plane
+from engine.physics.self_contact import SELF_FACE
+from engine.physics.vbd import VbdOptions
 
 H = 1.0 / 600.0
 DT = 1.0 / 60.0
@@ -57,79 +59,80 @@ def _crossings(
     )
 
 
-def _world(builder: DeformableBuilder, options: VbdOptions) -> DeformableWorld:
-    world = DeformableWorld(builder.build(), vd.f64, options)
-    world.surface_cook.validate(world.cooked.positions)
-    return world
+def _surface(part) -> tuple[np.ndarray, np.ndarray]:
+    surface = part.derivation["surface"]
+    return surface["faces"], surface["edges"]
 
 
-def _run(world: DeformableWorld, steps: int) -> int:
-    """Steps `world`, returning the most crossings any step's end had."""
-    surface = world.surface_cook
-    pairs = _crossing_pairs(surface.faces, surface.edges)
+def _run(pool, handle, part, steps: int) -> int:
+    """Steps the pool, returning the most crossings any step's end had."""
+    faces, edges = _surface(part)
+    pairs = _crossing_pairs(faces, edges)
     most = 0
     for _ in range(steps):
-        world.step(DT)
+        pool.step(DT)
         most = max(
-            most,
-            _crossings(world.positions, surface.faces, surface.edges, pairs),
+            most, _crossings(pool.positions(handle), faces, edges, pairs)
         )
-    assert np.all(np.isfinite(world.positions))
+    assert np.all(np.isfinite(pool.positions(handle)))
     return most
 
 
-def _two_sheets(gap: float, cells: int = 3, material=None) -> DeformableBuilder:
-    """Two parallel sheets, the upper `gap` above the lower and shifted a third of a cell."""
-    builder = DeformableBuilder()
+def _two_sheets(gap: float, cells: int = 3, material=None, **kw):
+    """Two parallel sheets as one cloth, the upper `gap` above the lower and shifted a third of a cell."""
     size = 0.1
     shift = size / cells / 3.0
-    for origin in ((-0.05, -0.05, 0.0), (-0.05 + shift, -0.05 + shift, gap)):
-        positions, triangles = grid_cloth((size, size), (cells, cells), origin)
-        builder.add_cloth(
-            positions, triangles, material or ClothMaterial(damping=1e-3)
-        )
-    return builder
-
-
-def test_surface_cooking_lists_every_primitive_once():
-    builder = DeformableBuilder()
-    positions, triangles = grid_cloth((0.3, 0.3), (5, 4), (0.0, 0.0, 0.3))
-    builder.add_cloth(positions, triangles, ClothMaterial())
-    cube, tets = grid_solid((0.1, 0.1, 0.1), (2, 3, 2), origin=(0.5, 0.0, 0.0))
-    builder.add_solid(cube, tets, SolidMaterial())
-    cooked = builder.build()
-    faces, edges = surface_primitives(cooked)
-    surface = cook_surface(
-        cooked.positions, faces, edges, cooked.elements[TRIANGLES].shape[0]
+    sheets = [
+        grid_cloth((size, size), (cells, cells), origin)
+        for origin in ((-0.05, -0.05, 0.0), (-0.05 + shift, -0.05 + shift, gap))
+    ]
+    return cloth(
+        *joined(*sheets),
+        material or DeformableMaterial.cloth(damping=1e-3),
+        self_contact=True,
+        **kw,
     )
-    surface.validate(cooked.positions)
-    assert faces.shape[0] == 40 + 2 * (2 * 3 + 3 * 2 + 2 * 2) * 2
+
+
+def test_surface_derivation_lists_every_primitive_once():
+    positions, triangles = grid_cloth((0.3, 0.3), (5, 4), (0.0, 0.0, 0.3))
+    cube, tets = grid_solid((0.1, 0.1, 0.1), (2, 3, 2), origin=(0.5, 0.0, 0.0))
+    for part, count in (
+        (cloth(positions, triangles), 40),
+        (solid(cube, tets), 2 * (2 * 3 + 3 * 2 + 2 * 2) * 2),
+    ):
+        faces, edges = _surface(part)
+        assert faces.shape[0] == count
+        assert np.unique(np.sort(faces, axis=1), axis=0).shape[0] == count
+        sides = np.sort(
+            np.concatenate(
+                [faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]
+            ),
+            axis=1,
+        )
+        np.testing.assert_array_equal(
+            np.unique(np.sort(edges, axis=1), axis=0), np.unique(sides, axis=0)
+        )
+        assert part.derivation["surface"]["self_contact"] is not None
 
 
 def test_self_contact_gradients_match_finite_differences_of_their_energies():
     """Each vertex row's gradient is by its vertex of its pairs' whole energies; the row holds half of each."""
     radius = 0.01
-    options = VbdOptions(
-        gravity=(0.0, 0.0, 0.0),
-        ground=None,
-        contact_radius=radius,
-        contact_stiffness=1e3,
-        self_contact=True,
-    )
-    world = _world(_two_sheets(0.004), options)
+    options = VbdOptions(contact_radius=radius, contact_stiffness=1e3)
+    part = _two_sheets(0.004)
+    pool, (handle,) = spawned(part, options=options, gravity=NO_GRAVITY)
     rng = np.random.default_rng(21)
-    points = world.cooked.positions + 5e-4 * rng.normal(
-        size=world.cooked.positions.shape
-    )
-    world.positions = points
-    world.predict(H)
-    world.detect()
-    records, counts, _ = world.contact_list()
-    n = world.cooked.particles
+    points = part.rest + 5e-4 * rng.normal(size=part.rest.shape)
+    pool.set_positions(handle, points)
+    pool.predict(H)
+    pool.detect()
+    records, counts, _ = pool.contact_list(handle)
+    n = handle.count
     listed = np.nonzero(counts[:n])[0]
     assert listed.size > 16
     assert np.all(records[listed, 0, CONTACT_KIND] >= SELF_FACE)
-    energies, gradients = world.contact_terms(points)
+    energies, gradients = pool.contact_terms(handle, points)
     # A pair is listed out to the radius's reach and has energy within the radius.
     listed = listed[energies[listed] > 0.0]
     assert listed.size > 16
@@ -142,8 +145,8 @@ def test_self_contact_gradients_match_finite_differences_of_their_energies():
             minus = points.copy()
             minus[v, axis] -= step
             change = (
-                world.contact_terms(plus)[0][v]
-                - world.contact_terms(minus)[0][v]
+                pool.contact_terms(handle, plus)[0][v]
+                - pool.contact_terms(handle, minus)[0][v]
             )
             difference[k, axis] = 2.0 * change / (2 * step)
     np.testing.assert_allclose(
@@ -160,26 +163,21 @@ def test_the_incremental_potential_decreases_every_iteration_in_self_contact():
     neighbors only, so both sides of a self pair may move in one color, each against the other's start; their
     joint move can raise the potential by the order of their cross term once the sweeps have converged."""
     options = VbdOptions(
-        substeps=1,
-        iterations=1,
-        gravity=(0.0, 0.0, 0.0),
-        ground=None,
-        friction=0.0,
-        contact_radius=0.01,
-        self_contact=True,
+        substeps=1, iterations=1, friction=0.0, contact_radius=0.01
     )
-    world = _world(_two_sheets(0.007, 6, ClothMaterial(bending=1e-4)), options)
+    part = _two_sheets(0.007, 6, DeformableMaterial.cloth(bending=1e-4))
+    pool, (handle,) = spawned(part, options=options, gravity=NO_GRAVITY)
     rng = np.random.default_rng(22)
-    world.positions = world.cooked.positions + 0.002 * rng.normal(
-        size=world.cooked.positions.shape
+    pool.set_positions(
+        handle, part.rest + 0.002 * rng.normal(size=part.rest.shape)
     )
-    world.predict(H * 10)
-    world.detect()
-    assert world.contact_list()[1].sum() > 40
-    potentials = [world.potential()]
+    pool.predict(H * 10)
+    pool.detect()
+    assert pool.contact_list(handle)[1].sum() > 40
+    potentials = [pool.potential(handle)]
     for _ in range(30):
-        world.sweep()
-        potentials.append(world.potential())
+        pool.sweep()
+        potentials.append(pool.potential(handle))
     potentials = np.array(potentials)
     assert np.all(np.diff(potentials) <= 1e-9 * np.abs(potentials).max()), (
         potentials
@@ -189,18 +187,20 @@ def test_the_incremental_potential_decreases_every_iteration_in_self_contact():
 
 
 def test_a_cloth_falls_onto_another_and_rests_on_it():
-    builder = DeformableBuilder()
-    for z, shift in ((0.02, 0.0), (0.08, 0.013)):
-        positions, triangles = grid_cloth(
-            (0.3, 0.3), (8, 8), (-0.15 + shift, -0.15 + shift, z)
-        )
-        builder.add_cloth(positions, triangles, ClothMaterial(damping=2e-3))
-    options = VbdOptions(
-        substeps=10, iterations=10, drag=1.0, self_contact=True
+    sheets = [
+        grid_cloth((0.3, 0.3), (8, 8), (-0.15 + shift, -0.15 + shift, z))
+        for z, shift in ((0.02, 0.0), (0.08, 0.013))
+    ]
+    part = cloth(
+        *joined(*sheets),
+        DeformableMaterial.cloth(damping=2e-3),
+        drag=1.0,
+        self_contact=True,
     )
-    world = _world(builder, options)
-    assert _run(world, 60) == 0
-    x = world.positions
+    options = VbdOptions(substeps=10, iterations=10)
+    pool, (handle,) = spawned(part, options=options, ground=Plane())
+    assert _run(pool, handle, part, 60) == 0
+    x = pool.positions(handle)
     lower, upper = x[:81], x[81:]
     assert lower[:, 2].max() < 2.0 * options.contact_radius
     # Over the lower sheet the upper lies a contact radius or so above it, not on the ground.
@@ -223,19 +223,18 @@ def test_a_folded_cloth_does_not_cross_itself():
     folded[far, 0] = crease + np.cos(angle) * along
     folded[far, 2] = np.sin(angle) * along
     folded[:, 2] += 0.005
-    builder = DeformableBuilder()
-    builder.add_cloth(
-        folded,
+    part = cloth(
+        rest + [0.0, 0.0, 0.005],
         triangles,
-        ClothMaterial(damping=2e-3),
-        rest=rest + [0.0, 0.0, 0.005],
+        DeformableMaterial.cloth(damping=2e-3),
+        drag=1.0,
+        self_contact=True,
     )
-    options = VbdOptions(
-        substeps=10, iterations=10, drag=1.0, self_contact=True
-    )
-    world = _world(builder, options)
-    assert _run(world, 90) == 0
-    x = world.positions
+    options = VbdOptions(substeps=10, iterations=10)
+    pool, (handle,) = spawned(part, options=options, ground=Plane())
+    pool.set_positions(handle, folded)
+    assert _run(pool, handle, part, 90) == 0
+    x = pool.positions(handle)
     tip = far & (rest[:, 0] > 0.39)
     # The far half's free edge has come down over the near half, above it.
     assert np.all(x[tip, 0] < crease)
@@ -244,18 +243,20 @@ def test_a_folded_cloth_does_not_cross_itself():
 
 
 def test_a_soft_cube_rests_on_a_soft_cube():
-    builder = DeformableBuilder()
-    for z in (0.0, 0.12):
-        cube, tets = grid_solid(
-            (0.1, 0.1, 0.1), (2, 2, 2), origin=(0.0, 0.0, 0.003 + z)
-        )
-        builder.add_solid(cube, tets, SolidMaterial(young=2e4, damping=1e-3))
-    options = VbdOptions(
-        substeps=10, iterations=10, drag=1.0, self_contact=True
+    cubes = [
+        grid_solid((0.1, 0.1, 0.1), (2, 2, 2), origin=(0.0, 0.0, 0.003 + z))
+        for z in (0.0, 0.12)
+    ]
+    part = solid(
+        *joined(*cubes),
+        DeformableMaterial.solid(young=2e4, damping=1e-3),
+        drag=1.0,
+        self_contact=True,
     )
-    world = _world(builder, options)
-    assert _run(world, 60) == 0
-    x = world.positions
+    options = VbdOptions(substeps=10, iterations=10)
+    pool, (handle,) = spawned(part, options=options, ground=Plane())
+    assert _run(pool, handle, part, 60) == 0
+    x = pool.positions(handle)
     lower, upper = x[:27], x[27:]
     assert upper[:, 2].min() > lower[:, 2].max()
     assert upper[:, 2].min() < lower[:, 2].max() + 3.0 * options.contact_radius

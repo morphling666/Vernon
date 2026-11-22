@@ -65,6 +65,7 @@ protected:
         schedule_ = std::make_unique<world::Schedule>();
         auto added = schedule_->add<physics::PhysicsSystem>(*world_, physics::PhysicsOptions{}, Duration{time_step});
         ASSERT_TRUE(added) << added.unwrap_err();
+        physics_ = &added.unwrap().get();
     }
 
     /// Steps the world's physics by one `time_step`.
@@ -125,6 +126,7 @@ protected:
     std::unique_ptr<robotics::Quadruped> dog_;
     // Declared after what its systems reach, so that it goes first.
     std::unique_ptr<world::Schedule> schedule_;
+    const physics::PhysicsSystem *physics_{nullptr};
 };
 
 } // namespace
@@ -151,6 +153,40 @@ TEST_F(LocomotionTest, StandsStillAtItsHeight) {
     EXPECT_LT(result.position.head<2>().norm(), 0.01);
     EXPECT_LT(result.tilt, 0.05);
     EXPECT_EQ(dog_->locomotion().mpcFailures(), 0U) << dog_->locomotion().mpcError();
+}
+
+TEST_F(LocomotionTest, DogsInTheirOwnWorldsStandWhereEachAloneWould) {
+    // Three more dogs where the first stands, each in a world of its own on the ground every world shares: were the
+    // worlds to meet, the dogs would push each other apart.
+    std::vector<std::unique_ptr<robotics::Quadruped>> others;
+    for (u32 w = 1; w <= 3; ++w) {
+        auto dog = robotics::Quadruped::spawn(*world_, robotics::littleDog(), Eigen::Vector2d::Zero(), 0.0,
+                                              [](const Eigen::Vector2d &) { return 0.0; });
+        ASSERT_TRUE(dog) << dog.unwrap_err();
+        ASSERT_TRUE(world_->emplace(dog.unwrap()->root(), physics::PhysicsWorld{w}));
+        others.push_back(std::move(dog).unwrap());
+    }
+    const f64 height = dog_->state().position.z();
+    EXPECT_TRUE(world_->set(dog_->root(), LocomotionCommand{GaitKind::Stand, Eigen::Vector2d::Zero(), 0.0}));
+    for (const auto &dog : others) {
+        EXPECT_TRUE(world_->set(dog->root(), LocomotionCommand{GaitKind::Stand, Eigen::Vector2d::Zero(), 0.0}));
+    }
+    for (int i = 0; i < 1000; ++i) {
+        dog_->update(time_step);
+        for (const auto &dog : others) {
+            dog->update(time_step);
+        }
+        step();
+    }
+    ASSERT_TRUE(physics_->tier());
+    EXPECT_GE(physics_->tier()->worlds, 4U);
+    const Eigen::VectorXd &q = dog_->articulation().q;
+    ASSERT_TRUE(q.allFinite());
+    EXPECT_NEAR(dog_->state().position.z(), height, 0.01);
+    EXPECT_LT(dog_->state().position.head<2>().norm(), 0.01);
+    for (const auto &dog : others) {
+        EXPECT_LT((dog->articulation().q - q).cwiseAbs().maxCoeff(), 1e-6) << "each world steps as the first does";
+    }
 }
 
 TEST_F(LocomotionTest, TrotsAtTheCommandedVelocityFasterThanRealTime) {

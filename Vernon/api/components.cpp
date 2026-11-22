@@ -6,6 +6,7 @@
 #include "api/scene_file.h"
 #include "model/prefab_instance.h"
 #include "model/procedural_mesh.h"
+#include "physics/physics_components.h"
 #include "scene/render_components.h"
 #include "terrain/landscape_terrain.h"
 #include "terrain/planet_terrain.h"
@@ -168,6 +169,19 @@ template <> struct Schema<LandscapeTerrain> {
                         fixed("lod_count", &LandscapeTerrain::lod_count, &C::lod_count),
                         fixed("resolution_power", &LandscapeTerrain::resolution_power, &C::resolution_power),
                         path("storage", &LandscapeTerrain::storage), path("props", &LandscapeTerrain::props));
+};
+
+template <> struct Schema<physics::PhysicsSettings> {
+    using C = VernonEnginePhysicsSettings;
+    using Row = physics::PhysicsSettings;
+    static constexpr std::string_view name = "PhysicsSettings";
+    static constexpr auto fields = std::make_tuple(
+        fixed("gravity", &Row::gravity, &C::gravity), fixed("still_speed", &Row::still_speed, &C::still_speed),
+        fixed("still_spin", &Row::still_spin, &C::still_spin), fixed("rest_time", &Row::rest_time, &C::rest_time),
+        fixed("deformable_step", &Row::deformable_step, &C::deformable_step),
+        fixed("continuum_step", &Row::continuum_step, &C::continuum_step),
+        fixed("continuum_spacing", &Row::continuum_spacing, &C::continuum_spacing),
+        fixed("continuum_per_axis", &Row::continuum_per_axis, &C::continuum_per_axis));
 };
 
 template <typename Row, typename Visit> void forEachField(Visit &&visit) {
@@ -387,11 +401,13 @@ template <typename Row> Registered registered() {
 /// In schema order, which scene files save components in.
 const std::vector<Registered> &registry() {
     static const std::vector<Registered> components{
-        registered<world::Name>(),        registered<world::OwnedBy>(), registered<ParentFromLocal>(),
-        registered<WorldFromLocal>(),     registered<CameraLens>(),     registered<Sunlight>(),
-        registered<MeshRenderer>(),       registered<ProceduralMesh>(), registered<MeshInstances>(),
-        registered<world::TimeControl>(), registered<PrefabInstance>(), registered<PlanetTerrain>(),
-        registered<LandscapeTerrain>(),
+        registered<world::Name>(),      registered<world::OwnedBy>(),
+        registered<ParentFromLocal>(),  registered<WorldFromLocal>(),
+        registered<CameraLens>(),       registered<Sunlight>(),
+        registered<MeshRenderer>(),     registered<ProceduralMesh>(),
+        registered<MeshInstances>(),    registered<world::TimeControl>(),
+        registered<PrefabInstance>(),   registered<PlanetTerrain>(),
+        registered<LandscapeTerrain>(), registered<physics::PhysicsSettings>(),
     };
     return components;
 }

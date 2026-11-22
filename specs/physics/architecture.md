@@ -498,12 +498,30 @@ at grid nodes:
 The ground is one more collider of the same contact problem, so every
 boundary takes the same friction cone.
 
-Explicit MPM's substep is limited by the material's wave speed, so stiff
-sand under a robot's foot costs many substeps. Mixed MPM (Daviet et al.,
-NVIDIA; Newton's implicit MPM) solves a symmetric optimization at the CFL
-rate and handles incompressible fluids. It needs a global iterative solve
-per step, and is the candidate for terrain locomotion if explicit substeps
-prove too costly (phase 6).
+**Granular material moves to Mixed MPM.** Explicit MPM's substep is limited
+by the material's wave speed, so stiff sand under a robot's foot costs 6 to
+11 substeps per 4 ms, each a convex contact solve. The explicit engine runs
+24 to 80 times slower than real time, and its forces change with the
+substep (design.md, Continuum). Mixed MPM (Daviet and Bertails-Descoubes
+2016; Daviet et al., ACM TOG 2026; Newton's `SolverImplicitMPM`) takes its
+place for sand, snow and clay:
+
+- One implicit step per coupling interval, stable at any stiffness. The
+  Drucker-Prager rheology and the contacts form one discrete Coulomb
+  friction problem: a 6D cone (pressure and 5 deviatoric stresses) per
+  stress node, plus the colliders' cones.
+- The solve's cost follows active grid nodes, not particles.
+- The step keeps what the explicit engine built: the sparse block grid, the
+  materials, the collider tables, bodies and articulations as unknowns of
+  the solve, the C++ `ContinuumStep` and `PhysicsSystem` plumbing, and the
+  particle rendering. Newton couples its MPM to the rigid solver lagged by
+  one step; solving the bodies inside the problem avoids that lag.
+- The risk is convergence, not stability. An unconverged solve makes sand
+  too soft, so its iteration count is set by measured convergence, never
+  by speed (design.md, Continuum, Mixed MPM).
+
+Explicit MLS-MPM stays for liquids and elastic continua until Mixed MPM
+covers them, then is removed.
 
 ### 7.4 Coupling between families
 
@@ -657,18 +675,22 @@ How the planned physics map onto this:
   code and the step. C++ never calls DSL code once per object. The Python
   pools in `engine/physics` duplicate the System's packing for Python-mode
   tests and training.
-- **Deformables in the engine.** A deformable mesh asset is cooked into its
-  own substep Program and world file (`deformable_assets.py`): its
-  particles, elements and surface fixed at cook time, and a capacity for
-  colliders. An entity with a `Deformable` component names the asset.
-  Each step the System writes the colliders near the particles into the
-  collider tables, nearest first within the capacity, and the nearest
-  plane as their ground (`deformable_colliders.h`), so any entity's
-  collider meets any deformable. It runs the asset's substeps after the
-  rigid tiers, with the colliders' poses at the step's start and end, and
-  returns the cloth's reactions to the bodies: a free body's velocity
-  changes directly, an articulation link receives a wrench over the next
-  step. The positions land in `DeformableState`, which `DeformablePoses`
+- **Deformables in the engine.** A prefab's deformable entry is derived at
+  cook time into its particles, elements, surface and render embeddings
+  (`deformable_derivation.h`); an entity with a `Deformable` component
+  names the derivation, and spawning it places those rows into the pools
+  of a capacity tier (`deformable_tiers.py`, `deformable_pools.h`), whose
+  substep, spawn, clear and reactions Programs serve every world and
+  deformable alike. The deformables step at their own rate, once per coupling interval of
+  several rigid steps, and on their own device. When an interval opens,
+  the System writes the colliders near the particles into the collider
+  tables, nearest first within the capacity, and the nearest plane as
+  their ground (`deformable_colliders.h`), so any entity's collider meets
+  any deformable. After the rigid step that closes the interval, it runs
+  the asset's substeps, with the colliders' poses at the interval's start
+  and end, and returns the cloth's reactions to the bodies: a free body's
+  velocity changes directly, and an articulation link receives a wrench
+  over the next interval. The positions land in `DeformableState`, which `DeformablePoses`
   hands to the entity's `DeformedMesh` record, whose vertex shader carries
   the render mesh by the particles.
 - **Layering.** Dependencies point down, and generated code never depends
@@ -695,10 +717,9 @@ How the planned physics map onto this:
   for hulls, so physics sees the facets the rest of the engine uses) and
   fills the tables the kernels read. C++ keeps its own rows for those
   tables, the pools and the articulation rows, mirroring the DSL storages.
-  Each cooked world file records the constants and field indices those rows
-  assume; when the System loads a tier it compares them with its own and
-  fails on a difference, so a layout edit on either side is caught before
-  any write.
+  It allocates each storage a tier's step names at the tier's capacities
+  and binds it by name, so the storage list is the Program's alone; a
+  storage of another type or extent fails at load.
 - **Training.** A vectorized environment in `frontend/python/legged_lab`
   replaces Isaac Lab's PhysX scene. On CUDA it shares storages with torch
   without a copy.
@@ -710,9 +731,9 @@ How the planned physics map onto this:
   CPU backend or written as Host code. Neither reads back from the GPU
   synchronously.
 - **Editor and gameplay.** The editor world steps through the same kernels
-  as training, cooked as one world per capacity tier: its pools' bodies,
-  shapes, pairs and SDF pairs, and its articulation rows' classes. The physics System
-  takes the smallest tier that holds the world and moves between tiers as
+  as training, cooked per capacity tier: its pools' bodies, shapes, pairs
+  and SDF pairs, its worlds, and its articulation rows' classes. The physics
+  System takes the smallest tier that holds the worlds and moves between tiers as
   it grows or shrinks. Where it runs is the compute backend's choice, CPU
   or GPU, like any VernonDSL Program; the physics code does not change
   with it. The physics System turns spawns,
@@ -749,7 +770,8 @@ How the planned physics map onto this:
     since its velocity at a step's end carries the step's gravity.
 - **The editor.** The editor's robots run their controllers in a `Fixed`
   System ordered before the physics System, at the physics' step of 1 ms.
-  The world tests (`physics_system_test.cpp`) run every case on the CPU
+  Its deformables step every 1/60 s, on the GPU when its graphics backend
+  has them cooked. The world tests (`physics_system_test.cpp`) run every case on the CPU
   backend in `f64` and on GPUs in `f32`.
 
 ## 12. Requirements on VernonDSL
@@ -816,11 +838,20 @@ Each phase ships something usable and builds the core the next one needs.
    squeezes a soft object. The cloth drape and grasp benchmarks against
    hardware (section 11) and the identification of cloth parameters at
    the training settings come with it.
-4. **Continuum.** Explicit MLS-MPM with elastic, liquid, sand, snow and
-   clay materials, the sparse block grid, the convex rigid coupling, then
-   mesh deformables as MPM colliders (7.4). Done when a legged robot walks
-   on sand with two-way coupling, and cloth lies on sand. It completes the
-   solver families before the vehicle demo builds on them.
+4. **Continuum.** MPM with elastic, liquid, sand, snow and clay materials,
+   the sparse block grid, the convex rigid coupling, then mesh deformables
+   as MPM colliders (7.4). The explicit engine and its C++ port exist; sand,
+   snow and clay move to Mixed MPM (7.3) behind three gates:
+   - plate sinkage within 20% of Terzaghi-Vesic, stable across iteration
+     counts and grid spacings, where a finer grid must not sink more;
+   - the iterations for 5% convergence, and the cost per step at that
+     count, projected to real time on a robot-sized bed;
+   - LittleDog standing and walking with its tree as unknowns of the
+     solve, at 5 ms and 10 ms steps.
+
+   Done when a legged robot walks on validated sand with two-way coupling
+   in real time on the GPU, and cloth lies on sand. It completes the solver
+   families before the vehicle demo builds on them.
 5. **Vehicles.** Built on phase 3's contact and coupling.
    - Stiff solids for the metal panels: VBD's sweeps leave them soft at
      real-time iteration counts, so JGS2 is evaluated against Anderson- and
@@ -839,7 +870,7 @@ Each phase ships something usable and builds the core the next one needs.
    - Done when a car drives a track in real time on the GPU with visibly
      deforming tires, and a wall crash dents its panels with nothing
      passing through.
-6. **Later**, each when a use needs it: mixed (implicit) MPM, an IPC mode
+6. **Later**, each when a use needs it: an IPC mode
    for offline fidelity, Eulerian smoke, derivatives, breakable elements
    (an element that stops contributing past a force or strain threshold,
    and fracture that splits the mesh), and the section 15 candidates.
@@ -868,7 +899,8 @@ set aside, each with the condition that would bring it back.
 | Hydroelastic contact (Elandt 2019, Masterjohn 2022) | opt-in manipulation pairs | patch contact transfers better to hardware for insertion and in-hand work; native to SAP |
 | VBD (Chen et al. 2024) with Chebyshev, AVBD stiffness ramp, periodic Anderson acceleration | cloth, rods, large soft bodies | local, fully parallel, production use in Newton 1.0; the accelerations target its known slow global convergence |
 | Offset Geometric Contact (Chen et al. 2025) | contact for cloth, shells, rods | no penetration without CCD, local and parallel; reported at 5.5 ms per step where GPU IPC takes 1893 ms |
-| Explicit MLS-MPM (Hu et al. 2018) | liquids, sand, snow, soft continua | one method for many materials, proven on GPUs |
+| Explicit MLS-MPM (Hu et al. 2018) | liquids, soft continua; sand, snow and clay until Mixed MPM passes its gates | one method for many materials, proven on GPUs |
+| Mixed MPM (Daviet and Bertails-Descoubes 2016; Daviet et al., ACM TOG 2026) | sand, snow, clay under robots | one implicit step per interval at any stiffness; cost follows grid nodes; validated against bearing theory and measured snow in Newton |
 | Convex MPM-rigid coupling (Yu et al. 2025) | MPM to rigid | same convex form as SAP, so two-way coupling is stable with a unique solution |
 
 ### 15.2 Candidates
@@ -876,7 +908,7 @@ set aside, each with the condition that would bring it back.
 | Method | Strength | Cost | Decided by |
 |---|---|---|---|
 | JGS2 (Lan et al. 2025) | near second-order convergence, 40 to 137 times faster than VBD on stiff solids | per-mesh precomputation of minutes, so cooked meshes only | phase 3, stiff solids |
-| Mixed MPM (Daviet et al., NVIDIA) | implicit, CFL-rate steps for stiff granular material, incompressible fluids | a global iterative solve per step | phase 4, if explicit substeps for sand are too costly |
+| MPM Lite (2026) | grid quadrature without particles; 15.9 times faster than classic implicit MPM; couples with VBD | compared only to particle-quadrature MPM, whose cost Mixed MPM already avoids; return-mapping plasticity; no robot validation | if Mixed MPM's solve stays too costly at converged settings |
 | Heterogeneous Subspace Corrections (Guo et al., SIGGRAPH 2026) | Newton-CG for deformables mixed with stiff affine bodies, near direct-solver convergence | low-rank coupling approximation and block-sparse assembly | if PCG converges poorly on large mixed islands |
 | ComFree-Sim (2026) | closed-form contact per pair, linear in contact count, 2 to 3 times MuJoCo Warp's throughput in dense contact | an impedance heuristic over a polyhedral cone, little validation beyond its paper | if dense-contact training is the bottleneck |
 
@@ -946,3 +978,25 @@ Solver and contact methods:
   wrinkles, but built on direct factorization and IPC for garment quality,
   not batched real time.
 - **Eulerian smoke**: visual only, with no robotics use yet.
+
+Granular alternatives to Mixed MPM (surveyed in November 2026):
+
+- **Reduced terrain models** (resistive force theory, Li et al. 2013 and
+  Agarwal et al. 2021; Bekker-Wong height fields such as Chrono's SCM):
+  microseconds per foot, and hardware-validated for legged robots
+  (GM-Loco 2026; Choi et al., Science Robotics 2023). They are not the
+  engine's sand: they hold no flowing material, and their coefficients
+  come from a fuller model or hardware. Revisit as a training proxy
+  calibrated against Mixed MPM if MPM in the loop is too slow for
+  training.
+- **SPH continuum** (Chrono CRM): validated against rover experiments, but
+  explicit with steps near 0.25 ms, historically 30 to 200 times slower
+  than real time.
+- **GPU DEM** (Chrono DEM-Engine): the highest fidelity in principle, about
+  10^4 times slower than real time; an offline reference only. VeloxSim's
+  NDEM claims real-time DEM but is proprietary, with no public method or
+  validation.
+- **GranularGym**: real time with tens of thousands of particles, but
+  rigid bodies couple one way and nothing is validated.
+- **Learned simulators** (graph network simulators, TRACE): 10 to 700 times
+  faster than MPM, but no more faithful than the data they are trained on.

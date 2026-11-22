@@ -19,14 +19,15 @@ from typing import Mapping, Protocol
 import numpy as np
 import vernon_dsl as vd
 
+from .. import libvcore
 from .bodies import Scene, SleepOptions
 from .coupling import MeshDeformables, PoolCoupling
-from .deformable_cook import (
-    ClothMaterial,
-    DeformableBuilder,
-    SolidMaterial,
-    grid_cloth,
-    grid_solid,
+from .deformable_pool import (
+    DeformableMaterial,
+    DeformablePool,
+    DeformableSpawn,
+    Hold,
+    fitting_tier,
 )
 from .islands import ContactStep
 from .template import (
@@ -37,9 +38,27 @@ from .template import (
     ShapeKind,
     TemplateBuilder,
 )
-from .vbd import DeformableWorld, VbdOptions
+from .vbd import VbdOptions
 
 DT = 1.0 / 60.0
+# A membrane's stretch stiffness is its material's `young` at thickness 1 (`DeformableMaterial.cloth`), its hinge
+# bending the shell's.
+CLOTH_FIELDS = {"stretch": "young", "bending": "shell_bending"}
+
+
+def _cloth_material(
+    material: DeformableMaterial, values: Mapping[str, float]
+) -> DeformableMaterial:
+    return replace(
+        material, **{CLOTH_FIELDS.get(k, k): v for k, v in values.items()}
+    )
+
+
+def _sheet(size, cells, origin=(0.0, 0.0, 0.0)):
+    sheet = libvcore.deformables.grid_sheet(
+        size=size, cells=cells, origin=origin, axes=[0, 1]
+    )
+    return sheet["positions"], sheet["triangles"]
 
 
 @dataclass(frozen=True)
@@ -86,32 +105,35 @@ class FabricCantilever:
     length: float = 0.2
     width: float = 0.04
     cells: tuple[int, int] = (10, 2)
-    material: ClothMaterial = ClothMaterial(
+    material: DeformableMaterial = DeformableMaterial.cloth(
         density=0.2, stretch=5e3, bending=3e-3, damping=1e-3
     )
     steps: int = 60
-    options: VbdOptions = VbdOptions(
-        substeps=5, iterations=10, ground=None, drag=1.0
-    )
+    options: VbdOptions = VbdOptions(substeps=5, iterations=10)
+    drag: float = 1.0
     parameters: tuple[str, ...] = ("bending", "damping")
     scale: float = 1e-3
 
     def simulate(self, values: Mapping[str, float]) -> Recording:
         _check(self, values)
-        material = replace(self.material, **values)
-        positions, triangles = grid_cloth((self.length, self.width), self.cells)
+        rest, triangles = _sheet((self.length, self.width), self.cells)
         # One pinned column is a hinge line the first cell turns about freely; a clamp holds a cell.
-        clamp = np.flatnonzero(
-            positions[:, 0] <= self.length / self.cells[0] + 1e-9
+        clamp = np.flatnonzero(rest[:, 0] <= self.length / self.cells[0] + 1e-9)
+        spawn = DeformableSpawn(
+            libvcore.deformables.derive_cloth(rest, triangles),
+            rest,
+            _cloth_material(self.material, values),
+            drag=self.drag,
+            holds=(Hold(clamp),),
         )
-        builder = DeformableBuilder()
-        builder.add_cloth(positions, triangles, material, pinned=clamp)
-        world = DeformableWorld(builder.build(), vd.f64, self.options)
-        tip = np.flatnonzero(np.isclose(positions[:, 0], self.length))
+        pool = DeformablePool(fitting_tier([spawn]), vd.f64, self.options)
+        pool.set_world(0, ground=None)
+        handle = pool.spawn(0, spawn)
+        tip = np.flatnonzero(np.isclose(rest[:, 0], self.length))
         observed = []
         for _ in range(self.steps):
-            world.step(DT)
-            observed.append(world.positions[tip])
+            pool.step(DT)
+            observed.append(pool.positions(handle)[tip])
         return Recording(
             times=DT * np.arange(1, self.steps + 1), values=np.array(observed)
         )
@@ -132,33 +154,37 @@ class DropOnCloth:
 
     size: float = 0.4
     cells: int = 8
-    material: ClothMaterial = ClothMaterial(stretch=5e3, damping=2e-3)
+    material: DeformableMaterial = DeformableMaterial.cloth(
+        stretch=5e3, damping=2e-3
+    )
     half: tuple[float, float, float] = (0.04, 0.04, 0.04)
     mass: float = 0.2
     height: float = 0.042
     steps: int = 60
-    options: VbdOptions = VbdOptions(
-        substeps=10, iterations=10, ground=None, drag=1.0
-    )
+    options: VbdOptions = VbdOptions(substeps=10, iterations=10)
+    drag: float = 1.0
     parameters: tuple[str, ...] = ("mass", "stretch", "damping")
     scale: float = 1e-3
 
     def simulate(self, values: Mapping[str, float]) -> Recording:
         _check(self, values)
         mass = values.get("mass", self.mass)
-        material = replace(
-            self.material, **{k: v for k, v in values.items() if k != "mass"}
+        material = _cloth_material(
+            self.material, {k: v for k, v in values.items() if k != "mass"}
         )
-        positions, triangles = grid_cloth(
-            (self.size, self.size), (self.cells, self.cells)
+        half = 0.5 * self.size
+        rest, triangles = _sheet(
+            (self.size, self.size),
+            (self.cells, self.cells),
+            (-half, -half, 0.0),
         )
-        positions[:, :2] -= 0.5 * self.size
-        border = np.isclose(np.abs(positions[:, :2]), 0.5 * self.size).any(
-            axis=1
-        )
-        builder = DeformableBuilder()
-        builder.add_cloth(
-            positions, triangles, material, pinned=np.flatnonzero(border)
+        border = np.isclose(np.abs(rest[:, :2]), half).any(axis=1)
+        hammock = DeformableSpawn(
+            libvcore.deformables.derive_cloth(rest, triangles),
+            rest,
+            material,
+            drag=self.drag,
+            holds=(Hold(np.flatnonzero(border)),),
         )
         scene = Scene(1, real=vd.f64, capacity=8, pair_capacity=8)
         body = scene.spawn_body(
@@ -169,7 +195,9 @@ class DropOnCloth:
         )
         shape = scene.attach_shape(body, ShapeKind.BOX, self.half)
         coupling = PoolCoupling(
-            scene, [shape], MeshDeformables(builder.build(), self.options)
+            scene,
+            [shape],
+            MeshDeformables([hammock], self.options, ground=None),
         )
         row = scene.bodies.row(body)
         observed = []
@@ -191,7 +219,7 @@ class SoftSqueeze:
 
     side: float = 0.04
     cells: tuple[int, int, int] = (2, 2, 2)
-    material: SolidMaterial = SolidMaterial(
+    material: DeformableMaterial = DeformableMaterial.solid(
         density=500.0, young=5e4, poisson=0.3, damping=0.005
     )
     radius: float = 0.003
@@ -207,13 +235,20 @@ class SoftSqueeze:
     def simulate(self, values: Mapping[str, float]) -> Recording:
         _check(self, values)
         material = replace(self.material, **values)
-        positions, tets = grid_solid(
+        mesh = libvcore.deformables.box_tets(
             (self.side,) * 3,
             self.cells,
-            origin=(0.0, -0.5 * self.side, -0.5 * self.side),
+            (0.0, -0.5 * self.side, -0.5 * self.side),
         )
-        builder = DeformableBuilder()
-        builder.add_solid(positions, tets, material)
+        rest = mesh["positions"]
+        cube = DeformableSpawn(
+            libvcore.deformables.derive_solid(rest, mesh["tets"]),
+            rest,
+            material,
+        )
+        pool = DeformablePool(fitting_tier([cube]), vd.f64)
+        pool.set_world(0, gravity=(0.0, 0.0, 0.0), ground=None)
+        handle = pool.spawn(0, cube)
         scene = Scene(
             1,
             real=vd.f64,
@@ -231,7 +266,7 @@ class SoftSqueeze:
             world=0,
             position=(-self.radius - wall[0], 0.0, 0.0),
         )
-        scene.promote_solid(0, builder.build(), radius=self.radius)
+        scene.promote_solid(0, pool, handle, radius=self.radius)
         pad = (0.01, self.side, self.side)
         touch = self.side + self.radius + pad[0]
         finger = TemplateBuilder()

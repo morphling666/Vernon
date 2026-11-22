@@ -2,7 +2,7 @@
 plane and on heightmaps, and a hinged bar the plane leaves alone, in f64."""
 
 import numpy as np
-from engine.physics.model import Heightmap, Plane
+from engine.physics.ground import Heightmap, Plane
 from engine.physics.template import (
     GRAVITY,
     JointType,
@@ -68,7 +68,7 @@ def test_ball_and_box_come_to_rest_on_the_plane_holding_their_weight():
         q, v = runner.q[0], runner.v[0]
         assert abs(q[6] - rest) < 1e-3
         assert np.abs(v).max() < 1e-3
-        force = runner.model.sensors.contact_forces.to_numpy()[0, 0]
+        force = runner.sensor("contact_forces")[0, 0]
         np.testing.assert_allclose(
             force, (0.0, 0.0, GRAVITY), atol=1e-2 * GRAVITY
         )
@@ -170,7 +170,7 @@ def test_torsional_friction_stops_a_spinning_ball():
     runner = Runner(
         _ball(height=0.1, material=material, ground=material), dt=0.005
     )
-    assert runner.model.sizes["cone"] == 4
+    assert runner.cone_size == 4
     spin = 5.0
     runner.set_state(v=np.array([0.0, 0.0, spin, 0.0, 0.0, 0.0]))
     steps = 40
@@ -185,7 +185,7 @@ def test_rolling_friction_stops_a_rolling_ball():
     runner = Runner(
         _ball(height=0.1, material=material, ground=material), dt=0.005
     )
-    assert runner.model.sizes["cone"] == 5
+    assert runner.cone_size == 5
     speed = 1.0
     runner.set_state(v=np.array([0.0, speed / 0.1, 0.0, speed, 0.0, 0.0]))
     steps = 60
@@ -221,4 +221,4 @@ def test_a_bar_hinged_about_the_normal_swings_freely_just_above_the_plane():
     np.testing.assert_allclose(
         runner.v[0, 0], steps * runner.dt / moment, rtol=1e-9
     )
-    assert runner.model.counts()[0, 2] == 0
+    assert runner.contacts() == 0

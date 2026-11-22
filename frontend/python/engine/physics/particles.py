@@ -1,9 +1,11 @@
 """The particle DoF kind of deformables (architecture.md 3.1): a position and a velocity per vertex, with an inverse
 mass and a pinned flag. A pinned vertex, or one of inverse mass 0, is an attachment: it keeps the position the host
-gives it and has no velocity.
+gives it, or its carrier's (`vbd.carry_particles`), and has no velocity.
 
-Its kernels run a lane per particle. `predict_particles` starts a substep and `integrate_particles` ends it; a
-position solver (`vbd.py`) moves `x` between them.
+The particles are a pool of rows in world-major slabs (`deformable_pool.py`): world `w` holds rows
+`[w P, (w + 1) P)` for `P` rows per world, and each world's gravity and ground are its row of the `worlds` table.
+Its kernels run a lane per row. `predict_particles` starts a substep and `integrate_particles` ends it; a position
+solver (`vbd.py`) moves `x` between them.
 """
 
 from __future__ import annotations
@@ -16,7 +18,8 @@ from .spatial import REAL
 
 PARTICLE_LANES = 64
 
-# Settings shared by the particle kernels and the block descent solve.
+# Settings shared by the particle kernels and the block descent solve. The continuum's step also reads its gravity,
+# ground and drag here; the deformables read theirs per world (`WORLD_*`) and per particle (`ParticleModel.drag`).
 SET_STEP = 0
 SET_GRAVITY = 1
 SET_PLANE_NORMAL = 4
@@ -33,6 +36,17 @@ SET_CONTACT_QUERY = 14
 # The spectral radius estimate of the solver's Chebyshev acceleration, 0 for none.
 SET_CHEBYSHEV = 15
 PARTICLE_SETTINGS = 16
+
+# A world's row of the deformables: its gravity, its ground plane's unit normal and offset, and nonzero when that
+# ground collides.
+WORLD_GRAVITY = 0
+WORLD_PLANE_NORMAL = 3
+WORLD_PLANE_OFFSET = 6
+WORLD_CONTACT = 7
+WORLD_FIELDS = 8
+
+# `ParticleModel.pinned` of a row no deformable holds.
+EMPTY = -1
 
 
 @vd.params
@@ -52,8 +66,13 @@ class ParticleState:
 
 @vd.params
 class ParticleModel:
-    inverse_mass: vd.TensorView[REAL, (vd.dyn,), vd.read]
-    pinned: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    inverse_mass: vd.TensorView[REAL, (vd.dyn,), vd.read_write]
+    # 1 pinned, 0 free, `EMPTY` for a row no deformable holds.
+    pinned: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    # Air drag (1/s) on the particle's velocity.
+    drag: vd.TensorView[REAL, (vd.dyn,), vd.read_write]
+    # The row of the particle's deformable in the block table (`deformable_pool.py`), -1 for none.
+    block: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
 
 
 @vd.func
@@ -61,12 +80,19 @@ def fixed(model, i):
     return model.pinned[i] != 0 or model.inverse_mass[i] <= 0.0
 
 
+@vd.func
+def occupied(model, i):
+    return model.pinned[i] != EMPTY
+
+
 @vd.kernel(workgroup_size=(PARTICLE_LANES, 1, 1))
 def predict_particles(
     state: ParticleState,
     model: ParticleModel,
+    worlds: vd.TensorView[REAL, (vd.dyn, WORLD_FIELDS), vd.read],
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
     count: vd.u32,
+    per_world: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """The inertial target and the initial guess of VBD (Chen et al. 2024, section 3.6): the guess takes gravity
@@ -80,12 +106,13 @@ def predict_particles(
         if fixed(model, i):
             state.inertial[i] = x
         else:
-            v = settings[SET_DECAY] * state.v[i]
+            w = i // per_world
+            v = vd.exp(-model.drag[i] * h) * state.v[i]
             g = vd.Vector(
                 [
-                    settings[SET_GRAVITY],
-                    settings[SET_GRAVITY + 1],
-                    settings[SET_GRAVITY + 2],
+                    worlds[w, WORLD_GRAVITY],
+                    worlds[w, WORLD_GRAVITY + 1],
+                    worlds[w, WORLD_GRAVITY + 2],
                 ]
             )
             gg = vd.dot(g, g)

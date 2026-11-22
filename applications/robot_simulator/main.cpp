@@ -10,10 +10,11 @@
 
 namespace {
 
-constexpr std::string_view usage = "usage: Editor [--no-vsync] [--open <file>]... "
-                                   "[--demo <dog|planet|bodies|hammock|curtain|jelly|cable>] "
-                                   "[--simulate] [--orbit <degrees per second>] [--labels] [--validation] "
-                                   "[--frames <count>] [--frame-stats] [--device <opengl|vulkan|directx|metal>]";
+constexpr std::string_view usage =
+    "usage: Editor [--no-vsync] [--open <file>]... "
+    "[--demo <dog|planet|bodies|hammock|strip_curtain|jelly|cable|curtain|sand>] "
+    "[--simulate] [--orbit <degrees per second>] [--labels] [--validation] "
+    "[--frames <count>] [--frame-stats] [--device <opengl|opengl33|vulkan|directx|metal>]";
 
 } // namespace
 
@@ -48,18 +49,11 @@ int main(int argc, char **argv) {
             frames = std::strtoll(argv[++arg], nullptr, 10);
         } else if (option == "--frame-stats") {
             frame_stats = true;
-        } else if (option == "--device" && has_value && std::string_view(argv[arg + 1]) == "opengl") {
-            device.backend = vernon::backend::DeviceBackend::OpenGL;
-            ++arg;
-        } else if (option == "--device" && has_value && std::string_view(argv[arg + 1]) == "vulkan") {
-            device.backend = vernon::backend::DeviceBackend::Vulkan;
-            ++arg;
-        } else if (option == "--device" && has_value && std::string_view(argv[arg + 1]) == "directx") {
-            device.backend = vernon::backend::DeviceBackend::DirectX;
-            ++arg;
-        } else if (option == "--device" && has_value && std::string_view(argv[arg + 1]) == "metal") {
-            device.backend = vernon::backend::DeviceBackend::Metal;
-            ++arg;
+        } else if (option == "--device" && has_value) {
+            if (auto selected = vernon::backend::selectDevice(device, argv[++arg]); !selected) {
+                std::cerr << "--device " << selected.unwrap_err() << '\n';
+                return 2;
+            }
         } else {
             std::cerr << usage << '\n';
             return 2;
@@ -78,12 +72,16 @@ int main(int argc, char **argv) {
         simulator.world().publish(vernon::OpenBodyDrop{});
     } else if (demo == "hammock") {
         simulator.world().publish(vernon::OpenDeformableDemo{vernon::DeformableDemo::Hammock});
-    } else if (demo == "curtain") {
+    } else if (demo == "strip_curtain") {
         simulator.world().publish(vernon::OpenDeformableDemo{vernon::DeformableDemo::StripCurtain});
+    } else if (demo == "curtain") {
+        simulator.world().publish(vernon::OpenDeformableDemo{vernon::DeformableDemo::Curtain});
     } else if (demo == "jelly") {
         simulator.world().publish(vernon::OpenDeformableDemo{vernon::DeformableDemo::JellyCube});
     } else if (demo == "cable") {
         simulator.world().publish(vernon::OpenDeformableDemo{vernon::DeformableDemo::Cable});
+    } else if (demo == "sand") {
+        simulator.world().publish(vernon::OpenDeformableDemo{vernon::DeformableDemo::SandBed});
     } else if (!demo.empty()) {
         std::cerr << usage << '\n';
         return 2;

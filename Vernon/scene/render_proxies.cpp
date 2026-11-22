@@ -118,10 +118,10 @@ Result<Option<DrawnProxy>, std::string> deriveProxy(ProxyInputs world, Entity en
         } else {
             proxy.kind_data = std::make_shared<const render::SkinPose>(std::move(bones).unwrap());
         }
-    } else if (geometry.kind == render::deformedMeshKind()) {
+    } else if (geometry.kind == render::deformedMeshKind() || geometry.kind == render::particleMeshKind()) {
         const auto deformation = world.get<Deformation>(entity);
         if (!deformation || deformation->get().pose == nullptr) {
-            return Err(world::describe(entity) + ": a deformed mesh draws once a Deformation poses it");
+            return Err(world::describe(entity) + ": a deformed or particle mesh draws once a Deformation poses it");
         }
         proxy.kind_data = deformation->get().pose;
     }

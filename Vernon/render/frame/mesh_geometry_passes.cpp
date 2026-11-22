@@ -667,6 +667,67 @@ struct Deforming {
     }
 };
 
+/// A particle row's mesh and each corner's particle.
+struct ParticleBuffers {
+    MeshBuffers mesh;
+    std::shared_ptr<backend::DeviceBuffer> owner;
+    /// The particles a pose must provide.
+    u32 particles{};
+};
+
+/// geometry.py's `ParticleMesh`: its pose is `particles`, as a DeformedMesh's.
+struct Particling {
+    using Pose = DeformedPose;
+    using Buffers = ParticleBuffers;
+    static constexpr const char *pose_binding = "geometry.particles";
+    static constexpr const char *previous_binding = "geometry.previous_particles";
+
+    static GeometryKindId kind() { return particleMeshKind(); }
+
+    static Result<Buffers, std::string> create(const Geometry &geometry) {
+        auto mesh = MeshBuffers::create(geometry);
+        if (!mesh) {
+            return Err(std::move(mesh).unwrap_err());
+        }
+        const geometry::SurfaceMesh &surface = *geometryMesh(geometry);
+        const ParticleMeshInput &input =
+            geometry.inputAs<ParticleMeshInput>().expect("a particle mesh is made of a ParticleMeshInput").get();
+        std::vector<i32> owners;
+        owners.reserve(surface.cornerPoints().size());
+        for (const geometry::PointIndex point : surface.cornerPoints()) {
+            owners.push_back(static_cast<i32>(input.owners[point.value]));
+        }
+        auto owner = backend::upload(owners, vertex_buffer_usage);
+        if (!owner) {
+            return Err(std::move(owner).unwrap_err());
+        }
+        return Ok(ParticleBuffers{std::move(mesh).unwrap(), std::move(owner).unwrap(), input.particles});
+    }
+
+    static bool valid(const Buffers &buffers) { return buffers.mesh.valid() && buffers.owner != nullptr; }
+
+    static Result<Unit, std::string> fits(const Pose &pose, const Buffers &buffers) {
+        if (pose.particles.size() != buffers.particles) {
+            return Err("particle render proxy needs a pose of " + std::to_string(buffers.particles) + " particles");
+        }
+        return Ok(unit);
+    }
+
+    static bool sameShape(const Pose &left, const Pose &right) { return Deforming::sameShape(left, right); }
+
+    static Texels texels(const Pose &pose) { return Deforming::texels(pose); }
+
+    static std::string describe(const Pose &pose) { return Deforming::describe(pose); }
+
+    static Result<Unit, std::string> bind(program::ProgramBindingSet &set, const Buffers &buffers) {
+        auto bound = buffers.mesh.bind(set, "", nested_mesh_group);
+        if (!bound) {
+            return bound;
+        }
+        return set.bind("geometry.owner", backend::table(buffers.owner, VERNON_DATA_I32, {buffers.mesh.corners}));
+    }
+};
+
 template <typename Traits> class PosedMeshMirror;
 
 /// What draws a kind whose proxies each bind a pose of their own as a texture, and the pose their previous frame drew,
@@ -909,6 +970,10 @@ std::unique_ptr<const GeometryKindPasses> makeSkinnedMeshPasses() {
 
 std::unique_ptr<const GeometryKindPasses> makeDeformedMeshPasses() {
     return std::make_unique<MeshPasses<PosedMeshState<Deforming>>>(deformedMeshKind());
+}
+
+std::unique_ptr<const GeometryKindPasses> makeParticleMeshPasses() {
+    return std::make_unique<MeshPasses<PosedMeshState<Particling>>>(particleMeshKind());
 }
 
 } // namespace detail

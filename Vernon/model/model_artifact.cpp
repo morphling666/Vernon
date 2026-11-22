@@ -344,6 +344,63 @@ void decode(ArtifactDecoder &in, MeshAsset &mesh) {
     }
 }
 
+Result<Unit, std::string> encode(BinarySerializer &out, const TetMeshAsset &mesh) {
+    if (auto valid = mesh.validate(); !valid) {
+        return valid;
+    }
+    std::vector<u32> corners;
+    corners.reserve(mesh.mesh->tetCount() * 4);
+    for (const std::array<u32, 4> &tet : mesh.mesh->tets()) {
+        corners.insert(corners.end(), tet.begin(), tet.end());
+    }
+    out << mesh.mesh->positions() << corners;
+    return Ok(unit);
+}
+
+void decode(ArtifactDecoder &in, TetMeshAsset &mesh) {
+    auto positions = in.take<std::vector<Eigen::Vector3d>>();
+    const auto corners = in.take<std::vector<u32>>();
+    if (in.failed()) {
+        return;
+    }
+    if (corners.size() % 4 != 0) {
+        in.fail("a tet mesh's corners are not four per tet");
+        return;
+    }
+    std::vector<std::array<u32, 4>> tets(corners.size() / 4);
+    for (usize tet = 0; tet < tets.size(); ++tet) {
+        std::copy_n(corners.begin() + static_cast<std::ptrdiff_t>(4 * tet), 4, tets[tet].begin());
+    }
+    auto created = geometry::TetMesh::create(std::move(positions), std::move(tets));
+    if (!created) {
+        in.fail(std::move(created).unwrap_err());
+        return;
+    }
+    mesh.mesh = std::move(created).unwrap();
+}
+
+Result<Unit, std::string> encode(BinarySerializer &out, const PolylineAsset &line) {
+    if (auto valid = line.validate(); !valid) {
+        return valid;
+    }
+    out << line.line->positions() << line.line->offsets();
+    return Ok(unit);
+}
+
+void decode(ArtifactDecoder &in, PolylineAsset &line) {
+    auto positions = in.take<std::vector<Eigen::Vector3d>>();
+    auto offsets = in.take<std::vector<u32>>();
+    if (in.failed()) {
+        return;
+    }
+    auto created = geometry::Polyline::create(std::move(positions), std::move(offsets));
+    if (!created) {
+        in.fail(std::move(created).unwrap_err());
+        return;
+    }
+    line.line = std::move(created).unwrap();
+}
+
 Result<Unit, std::string> encode(BinarySerializer &out, const SkeletonAsset &skeleton) {
     putCount(out, skeleton.bones.size());
     for (const SkeletonAsset::Bone &bone : skeleton.bones) {
@@ -442,13 +499,46 @@ Result<Unit, std::string> encode(BinarySerializer &out, const PrefabAsset &prefa
     putCount(out, prefab.bodies.size());
     for (const PrefabAsset::Body &body : prefab.bodies) {
         putPlace(out, body.at);
-        out << body.body.string();
+        putId(out, body.body);
     }
     putCount(out, prefab.actuators.size());
     for (const PrefabAsset::Actuator &actuator : prefab.actuators) {
         out << actuator.name << static_cast<u32>(actuator.skeleton) << actuator.joint << actuator.motor.string()
             << actuator.gear;
         putInterval(out, actuator.control_range);
+    }
+    putCount(out, prefab.deformables.size());
+    for (const PrefabAsset::Deformable &deformable : prefab.deformables) {
+        out << deformable.name << static_cast<u32>(deformable.node) << static_cast<u8>(deformable.kind)
+            << deformable.mesh.string() << deformable.derived.string() << deformable.material.string()
+            << static_cast<u8>(deformable.mass ? 1 : 0) << deformable.mass.value_or(0.0) << deformable.drag
+            << static_cast<u8>(deformable.self_contact ? 1 : 0);
+    }
+    putCount(out, prefab.attachments.size());
+    for (const PrefabAsset::Attachment &attachment : prefab.attachments) {
+        out << attachment.name << static_cast<u32>(attachment.deformable);
+        for (const Eigen::Vector3d *corner : {&attachment.low, &attachment.high}) {
+            out << corner->x() << corner->y() << corner->z();
+        }
+        out << static_cast<u8>(attachment.to ? 1 : 0);
+        if (attachment.to) {
+            putPlace(out, *attachment.to);
+        }
+        out << attachment.stiffness;
+    }
+    putCount(out, prefab.continua.size());
+    for (const PrefabAsset::Continuum &continuum : prefab.continua) {
+        out << continuum.name << static_cast<u32>(continuum.node) << static_cast<u8>(continuum.region.index());
+        if (const auto *box = std::get_if<geometry::Box3f>(&continuum.region)) {
+            out << box->size().x() << box->size().y() << box->size().z();
+        } else if (const auto *sphere = std::get_if<geometry::Sphere3f>(&continuum.region)) {
+            out << sphere->radius();
+        } else {
+            const auto &capsule = std::get<geometry::Capsule3f>(continuum.region);
+            out << capsule.length() << capsule.radius();
+        }
+        out << continuum.material.string() << continuum.velocity.x() << continuum.velocity.y()
+            << continuum.velocity.z();
     }
     return Ok(unit);
 }
@@ -495,7 +585,7 @@ void decode(ArtifactDecoder &in, PrefabAsset &prefab) {
     }
     for (usize index = 0, bodies = in.count(); index < bodies && !in.failed(); ++index) {
         PrefabAsset::Place at = takePlace(in);
-        prefab.bodies.push_back({std::move(at), in.id()});
+        prefab.bodies.push_back({std::move(at), in.optionalId()});
     }
     for (usize index = 0, actuators = in.count(); index < actuators && !in.failed(); ++index) {
         PrefabAsset::Actuator actuator;
@@ -506,6 +596,68 @@ void decode(ArtifactDecoder &in, PrefabAsset &prefab) {
         actuator.gear = in.take<f64>();
         actuator.control_range = takeInterval(in);
         prefab.actuators.push_back(std::move(actuator));
+    }
+    for (usize index = 0, deformables = in.count(); index < deformables && !in.failed(); ++index) {
+        PrefabAsset::Deformable deformable;
+        deformable.name = in.take<std::string>();
+        deformable.node = static_cast<usize>(in.take<u32>());
+        const u8 kind = in.take<u8>();
+        if (kind > static_cast<u8>(PrefabAsset::SimulationMesh::Polyline)) {
+            in.fail("deformable '" + deformable.name + "' has a simulation mesh of an unknown type");
+        }
+        deformable.kind = static_cast<PrefabAsset::SimulationMesh>(kind);
+        deformable.mesh = in.id();
+        deformable.derived = in.id();
+        deformable.material = in.id();
+        const bool massive = in.take<u8>() != 0;
+        const f64 mass = in.take<f64>();
+        deformable.mass = massive ? Option<f64>(mass) : none;
+        deformable.drag = in.take<f64>();
+        const u8 self_contact = in.take<u8>();
+        if (self_contact > 1) {
+            in.fail("deformable '" + deformable.name + "' has a self-contact flag that is neither 0 nor 1");
+        }
+        deformable.self_contact = self_contact == 1;
+        prefab.deformables.push_back(std::move(deformable));
+    }
+    for (usize index = 0, attachments = in.count(); index < attachments && !in.failed(); ++index) {
+        PrefabAsset::Attachment attachment;
+        attachment.name = in.take<std::string>();
+        attachment.deformable = static_cast<usize>(in.take<u32>());
+        for (Eigen::Vector3d *corner : {&attachment.low, &attachment.high}) {
+            for (Eigen::Index k = 0; k < 3; ++k) {
+                (*corner)[k] = in.take<f64>();
+            }
+        }
+        if (in.take<u8>() != 0) {
+            attachment.to = takePlace(in);
+        }
+        attachment.stiffness = in.take<f64>();
+        prefab.attachments.push_back(std::move(attachment));
+    }
+    for (usize index = 0, continua = in.count(); index < continua && !in.failed(); ++index) {
+        PrefabAsset::Continuum continuum;
+        continuum.name = in.take<std::string>();
+        continuum.node = static_cast<usize>(in.take<u32>());
+        const u8 kind = in.take<u8>();
+        if (kind == 0) {
+            const f32 x = in.take<f32>();
+            const f32 y = in.take<f32>();
+            const f32 z = in.take<f32>();
+            continuum.region = geometry::Box3f(Eigen::Vector3f(x, y, z));
+        } else if (kind == 1) {
+            continuum.region = geometry::Sphere3f(in.take<f32>());
+        } else if (kind == 2) {
+            const f32 length = in.take<f32>();
+            continuum.region = geometry::Capsule3f(length, in.take<f32>());
+        } else {
+            in.fail("continuum '" + continuum.name + "' fills a region of an unknown kind");
+        }
+        continuum.material = in.id();
+        for (Eigen::Index k = 0; k < 3; ++k) {
+            continuum.velocity[k] = in.take<f64>();
+        }
+        prefab.continua.push_back(std::move(continuum));
     }
 }
 

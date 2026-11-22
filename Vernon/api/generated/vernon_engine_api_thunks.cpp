@@ -274,33 +274,46 @@ const VhField type_28_fields[] = {
 const VhMeta type_28_meta[] = {{"component", "\"vernon:Landscape\""}};
 const VhType type_28 = {sizeof(VhType), 10, 8, 16, "Landscape", UINT64_C(0x66c58e6e7cb9060f),
                        nullptr, nullptr, 0, 3, type_28_fields, nullptr, 0, nullptr, "Places a flat square terrain on the xy plane of the entity's space,\n    centered on its origin with +z up, in meters: the ground most games\n    stand on. A Terrain draws it; a scene file saves only this, not the\n    tiles.", type_28_meta, 1, nullptr, nullptr, nullptr, 0};
-const VhMeta type_29_meta[] = {{"cpp", "\"vernon::world::World\""}, {"header", "\"world/world.h\""}};
-const VhType type_29 = {sizeof(VhType), 8, 8, 8, "World", UINT64_C(0xca6ffc36b1c7968f),
-                       nullptr, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, type_29_meta, 2, nullptr, nullptr, nullptr, 0};
-const VhType type_30 = {sizeof(VhType), 8, 8, 8, "Access", UINT64_C(0x5a7be26a94478b57),
+const VhField type_29_fields[] = {
+    {sizeof(VhField), "gravity", &type_4, 0, "In m/s^2, along world axes.", nullptr, 0},
+    {sizeof(VhField), "still_speed", &type_2, 24, "A free body is still while its speed stays under this, in m/s.", nullptr, 0},
+    {sizeof(VhField), "still_spin", &type_2, 32, "and its spin under this, in rad/s.", nullptr, 0},
+    {sizeof(VhField), "rest_time", &type_2, 40, "A group of touching bodies, each still this long in seconds, sleeps;\n    0 never sleeps.", nullptr, 0},
+    {sizeof(VhField), "deformable_step", &type_2, 48, "The deformables step once per this many seconds, and at least once\n    per physics step.", nullptr, 0},
+    {sizeof(VhField), "continuum_step", &type_2, 56, "The continua step once per this many seconds, and at least once per\n    physics step.", nullptr, 0},
+    {sizeof(VhField), "continuum_spacing", &type_2, 64, "The continua's grid spacing, in m.", nullptr, 0},
+    {sizeof(VhField), "continuum_per_axis", &type_6, 72, "A continuum spawns this many points per grid spacing along each\n    axis.", nullptr, 0},
+};
+const VhMeta type_29_meta[] = {{"component", "\"vernon:PhysicsSettings\""}};
+const VhType type_29 = {sizeof(VhType), 10, 8, 80, "PhysicsSettings", UINT64_C(0xb9c04255c6cc09b9),
+                       nullptr, nullptr, 0, 8, type_29_fields, nullptr, 0, nullptr, "How the physics steps every world; one entity has it, and the\n    defaults hold without one.", type_29_meta, 1, nullptr, nullptr, nullptr, 0};
+const VhMeta type_30_meta[] = {{"cpp", "\"vernon::world::World\""}, {"header", "\"world/world.h\""}};
+const VhType type_30 = {sizeof(VhType), 8, 8, 8, "World", UINT64_C(0xca6ffc36b1c7968f),
+                       nullptr, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, type_30_meta, 2, nullptr, nullptr, nullptr, 0};
+const VhType type_31 = {sizeof(VhType), 8, 8, 8, "Access", UINT64_C(0x5a7be26a94478b57),
                        nullptr, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, nullptr, 0, nullptr, nullptr, nullptr, 0};
-const VhMeta type_31_meta[] = {{"depends_on", "\"World\""}, {"cpp", "\"vernon::SceneViewport\""}, {"header", "\"scene/scene_viewport.h\""}};
-const VhType type_31 = {sizeof(VhType), 8, 8, 8, "Viewport", UINT64_C(0xcc80c88ef992725f),
-                       nullptr, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, type_31_meta, 3, nullptr, nullptr, nullptr, 0};
-const VhMeta type_32_meta[] = {{"depends_on", "\"World\""}, {"cpp", "\"vernon::Terrain\""}, {"header", "\"terrain/terrain.h\""}};
-const VhType type_32 = {sizeof(VhType), 8, 8, 8, "Terrain", UINT64_C(0x0176a2c776f9fd92),
+const VhMeta type_32_meta[] = {{"depends_on", "\"World\""}, {"cpp", "\"vernon::SceneViewport\""}, {"header", "\"scene/scene_viewport.h\""}};
+const VhType type_32 = {sizeof(VhType), 8, 8, 8, "Viewport", UINT64_C(0xcc80c88ef992725f),
                        nullptr, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, type_32_meta, 3, nullptr, nullptr, nullptr, 0};
-const VhMeta type_33_meta[] = {{"depends_on", "\"World\""}, {"cpp", "\"vernon::api::Animator\""}, {"header", "\"api/animator.h\""}};
-const VhType type_33 = {sizeof(VhType), 8, 8, 8, "Animator", UINT64_C(0xa2512d6f27072c68),
+const VhMeta type_33_meta[] = {{"depends_on", "\"World\""}, {"cpp", "\"vernon::Terrain\""}, {"header", "\"terrain/terrain.h\""}};
+const VhType type_33 = {sizeof(VhType), 8, 8, 8, "Terrain", UINT64_C(0x0176a2c776f9fd92),
                        nullptr, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, type_33_meta, 3, nullptr, nullptr, nullptr, 0};
-const VhMeta type_34_meta[] = {{"cpp", "\"vernon::Application\""}, {"header", "\"app/ui/application.h\""}};
-const VhType type_34 = {sizeof(VhType), 8, 8, 8, "Application", UINT64_C(0x2b6ec5685db89a71),
-                       nullptr, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, type_34_meta, 2, nullptr, nullptr, nullptr, 0};
-const VhType type_35 = {sizeof(VhType), 8, 8, 8, "Ui", UINT64_C(0xd8f68577636229e7),
+const VhMeta type_34_meta[] = {{"depends_on", "\"World\""}, {"cpp", "\"vernon::api::Animator\""}, {"header", "\"api/animator.h\""}};
+const VhType type_34 = {sizeof(VhType), 8, 8, 8, "Animator", UINT64_C(0xa2512d6f27072c68),
+                       nullptr, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, type_34_meta, 3, nullptr, nullptr, nullptr, 0};
+const VhMeta type_35_meta[] = {{"cpp", "\"vernon::Application\""}, {"header", "\"app/ui/application.h\""}};
+const VhType type_35 = {sizeof(VhType), 8, 8, 8, "Application", UINT64_C(0x2b6ec5685db89a71),
+                       nullptr, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, type_35_meta, 2, nullptr, nullptr, nullptr, 0};
+const VhType type_36 = {sizeof(VhType), 8, 8, 8, "Ui", UINT64_C(0xd8f68577636229e7),
                        nullptr, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, nullptr, 0, nullptr, nullptr, nullptr, 0};
-const VhEnumerator type_36_enumerators[] = {{"tab", 512}, {"left_arrow", 513}, {"right_arrow", 514}, {"up_arrow", 515}, {"down_arrow", 516}, {"page_up", 517}, {"page_down", 518}, {"home", 519}, {"end", 520}, {"insert", 521}, {"delete", 522}, {"backspace", 523}, {"space", 524}, {"enter", 525}, {"escape", 526}, {"left_ctrl", 527}, {"left_shift", 528}, {"left_alt", 529}, {"left_super", 530}, {"right_ctrl", 531}, {"right_shift", 532}, {"right_alt", 533}, {"right_super", 534}, {"menu", 535}, {"digit_0", 536}, {"digit_1", 537}, {"digit_2", 538}, {"digit_3", 539}, {"digit_4", 540}, {"digit_5", 541}, {"digit_6", 542}, {"digit_7", 543}, {"digit_8", 544}, {"digit_9", 545}, {"a", 546}, {"b", 547}, {"c", 548}, {"d", 549}, {"e", 550}, {"f", 551}, {"g", 552}, {"h", 553}, {"i", 554}, {"j", 555}, {"k", 556}, {"l", 557}, {"m", 558}, {"n", 559}, {"o", 560}, {"p", 561}, {"q", 562}, {"r", 563}, {"s", 564}, {"t", 565}, {"u", 566}, {"v", 567}, {"w", 568}, {"x", 569}, {"y", 570}, {"z", 571}, {"f1", 572}, {"f2", 573}, {"f3", 574}, {"f4", 575}, {"f5", 576}, {"f6", 577}, {"f7", 578}, {"f8", 579}, {"f9", 580}, {"f10", 581}, {"f11", 582}, {"f12", 583}, {"f13", 584}, {"f14", 585}, {"f15", 586}, {"f16", 587}, {"f17", 588}, {"f18", 589}, {"f19", 590}, {"f20", 591}, {"f21", 592}, {"f22", 593}, {"f23", 594}, {"f24", 595}, {"apostrophe", 596}, {"comma", 597}, {"minus", 598}, {"period", 599}, {"slash", 600}, {"semicolon", 601}, {"equal", 602}, {"left_bracket", 603}, {"backslash", 604}, {"right_bracket", 605}, {"grave_accent", 606}, {"caps_lock", 607}, {"scroll_lock", 608}, {"num_lock", 609}, {"print_screen", 610}, {"pause", 611}, {"keypad_0", 612}, {"keypad_1", 613}, {"keypad_2", 614}, {"keypad_3", 615}, {"keypad_4", 616}, {"keypad_5", 617}, {"keypad_6", 618}, {"keypad_7", 619}, {"keypad_8", 620}, {"keypad_9", 621}, {"keypad_decimal", 622}, {"keypad_divide", 623}, {"keypad_multiply", 624}, {"keypad_subtract", 625}, {"keypad_add", 626}, {"keypad_enter", 627}, {"keypad_equal", 628}, {"app_back", 629}, {"app_forward", 630}};
-const VhType type_36 = {sizeof(VhType), 17, 4, 4, "Key", UINT64_C(0x20dae8f813a21cb2),
-                       &type_0, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, "A keyboard key, as viewport input reports it.", nullptr, 0, nullptr, nullptr, type_36_enumerators, 119};
-const VhEnumerator type_37_enumerators[] = {{"left", 0}, {"right", 1}, {"middle", 2}};
-const VhType type_37 = {sizeof(VhType), 17, 4, 4, "MouseButton", UINT64_C(0x9b09481923361b31),
-                       &type_0, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, nullptr, 0, nullptr, nullptr, type_37_enumerators, 3};
-const VhType *const listed_types[] = {&type_1, &type_5, &type_7, &type_8, &type_10, &type_13, &type_14, &type_15, &type_16, &type_17, &type_18, &type_19, &type_20, &type_21, &type_22, &type_23, &type_24, &type_25, &type_26, &type_27, &type_28, &type_29, &type_30, &type_31, &type_32, &type_33, &type_34, &type_35, &type_36, &type_37};
-constexpr uint32_t listed_type_count = 30;
+const VhEnumerator type_37_enumerators[] = {{"tab", 512}, {"left_arrow", 513}, {"right_arrow", 514}, {"up_arrow", 515}, {"down_arrow", 516}, {"page_up", 517}, {"page_down", 518}, {"home", 519}, {"end", 520}, {"insert", 521}, {"delete", 522}, {"backspace", 523}, {"space", 524}, {"enter", 525}, {"escape", 526}, {"left_ctrl", 527}, {"left_shift", 528}, {"left_alt", 529}, {"left_super", 530}, {"right_ctrl", 531}, {"right_shift", 532}, {"right_alt", 533}, {"right_super", 534}, {"menu", 535}, {"digit_0", 536}, {"digit_1", 537}, {"digit_2", 538}, {"digit_3", 539}, {"digit_4", 540}, {"digit_5", 541}, {"digit_6", 542}, {"digit_7", 543}, {"digit_8", 544}, {"digit_9", 545}, {"a", 546}, {"b", 547}, {"c", 548}, {"d", 549}, {"e", 550}, {"f", 551}, {"g", 552}, {"h", 553}, {"i", 554}, {"j", 555}, {"k", 556}, {"l", 557}, {"m", 558}, {"n", 559}, {"o", 560}, {"p", 561}, {"q", 562}, {"r", 563}, {"s", 564}, {"t", 565}, {"u", 566}, {"v", 567}, {"w", 568}, {"x", 569}, {"y", 570}, {"z", 571}, {"f1", 572}, {"f2", 573}, {"f3", 574}, {"f4", 575}, {"f5", 576}, {"f6", 577}, {"f7", 578}, {"f8", 579}, {"f9", 580}, {"f10", 581}, {"f11", 582}, {"f12", 583}, {"f13", 584}, {"f14", 585}, {"f15", 586}, {"f16", 587}, {"f17", 588}, {"f18", 589}, {"f19", 590}, {"f20", 591}, {"f21", 592}, {"f22", 593}, {"f23", 594}, {"f24", 595}, {"apostrophe", 596}, {"comma", 597}, {"minus", 598}, {"period", 599}, {"slash", 600}, {"semicolon", 601}, {"equal", 602}, {"left_bracket", 603}, {"backslash", 604}, {"right_bracket", 605}, {"grave_accent", 606}, {"caps_lock", 607}, {"scroll_lock", 608}, {"num_lock", 609}, {"print_screen", 610}, {"pause", 611}, {"keypad_0", 612}, {"keypad_1", 613}, {"keypad_2", 614}, {"keypad_3", 615}, {"keypad_4", 616}, {"keypad_5", 617}, {"keypad_6", 618}, {"keypad_7", 619}, {"keypad_8", 620}, {"keypad_9", 621}, {"keypad_decimal", 622}, {"keypad_divide", 623}, {"keypad_multiply", 624}, {"keypad_subtract", 625}, {"keypad_add", 626}, {"keypad_enter", 627}, {"keypad_equal", 628}, {"app_back", 629}, {"app_forward", 630}};
+const VhType type_37 = {sizeof(VhType), 17, 4, 4, "Key", UINT64_C(0x20dae8f813a21cb2),
+                       &type_0, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, "A keyboard key, as viewport input reports it.", nullptr, 0, nullptr, nullptr, type_37_enumerators, 119};
+const VhEnumerator type_38_enumerators[] = {{"left", 0}, {"right", 1}, {"middle", 2}};
+const VhType type_38 = {sizeof(VhType), 17, 4, 4, "MouseButton", UINT64_C(0x9b09481923361b31),
+                       &type_0, nullptr, 0, 0, nullptr, nullptr, 0, nullptr, nullptr, nullptr, 0, nullptr, nullptr, type_38_enumerators, 3};
+const VhType *const listed_types[] = {&type_1, &type_5, &type_7, &type_8, &type_10, &type_13, &type_14, &type_15, &type_16, &type_17, &type_18, &type_19, &type_20, &type_21, &type_22, &type_23, &type_24, &type_25, &type_26, &type_27, &type_28, &type_29, &type_30, &type_31, &type_32, &type_33, &type_34, &type_35, &type_36, &type_37, &type_38};
+constexpr uint32_t listed_type_count = 31;
 
 // What each thunk's effect check is asked about.
 const VhCall call_world_create = {sizeof(VhCall), 3, "vernon_engine_v0_world_create", nullptr, nullptr, 0};

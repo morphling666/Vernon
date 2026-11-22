@@ -59,7 +59,22 @@ struct DeformedMeshPayload : MeshPayload {
     f32 extrapolation{};
 };
 
-/// The kind data of a DeformedMesh: its particles' positions in the proxy's local space.
+/// The input of a ParticleMesh: its mesh, of a small shape per particle whose points' positions are their offsets from
+/// the particle, and per mesh point its particle among `particles`.
+struct ParticleMeshInput : MeshInput {
+    ParticleMeshInput(std::shared_ptr<const geometry::SurfaceMesh> mesh, std::vector<u32> owners, u32 particles)
+        : MeshInput(std::move(mesh)), owners(std::move(owners)), particles(particles) {}
+
+    std::vector<u32> owners;
+    u32 particles{};
+};
+
+struct ParticleMeshPayload : MeshPayload {
+    /// The longest offset.
+    f32 offset_reach{};
+};
+
+/// The kind data of a DeformedMesh or a ParticleMesh: its particles' positions in the proxy's local space.
 struct DeformedPose : GeometryKindData {
     explicit DeformedPose(std::vector<Eigen::Vector3f> particles) : particles(std::move(particles)) {}
 
@@ -77,12 +92,17 @@ GeometryKindId skinnedMeshKind();
 /// rings give. Its bounds are the particles' box grown by the longest offset and by how far negative weights
 /// extrapolate past the particles.
 GeometryKindId deformedMeshKind();
+/// Draws each proxy with every point offset from where its `DeformedPose` puts the point's particle. Its bounds are
+/// the particles' box grown by the longest offset.
+GeometryKindId particleMeshKind();
 
 std::shared_ptr<const MeshInput> meshInput(std::shared_ptr<const geometry::SurfaceMesh> mesh);
 GeometryDesc meshGeometry(std::shared_ptr<const geometry::SurfaceMesh> mesh,
                           GeometryUsage usage = GeometryUsage::Static);
 GeometryDesc skinnedMeshGeometry(std::shared_ptr<const geometry::SurfaceMesh> mesh);
 GeometryDesc deformedMeshGeometry(std::shared_ptr<const geometry::SurfaceMesh> mesh, geometry::MeshEmbedding embedding);
+GeometryDesc particleMeshGeometry(std::shared_ptr<const geometry::SurfaceMesh> mesh, std::vector<u32> owners,
+                                  u32 particles);
 
 /// The mesh `geometry` was made of; null for a kind not made of a `MeshInput`.
 std::shared_ptr<const geometry::SurfaceMesh> geometryMesh(const Geometry &geometry);

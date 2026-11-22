@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "type": "material_instance",
+  "id": "materials/demo/ball",
+  "parent": "materials/default_lit",
+  "parameters": {"params": {"base_color": [0.2, 0.45, 0.9, 1.0], "roughness": 0.4924790605054523}}
+}

@@ -54,20 +54,8 @@ vh::Result<std::unique_ptr<Application>> application_create() {
     // Read before the window opens, which creates the device.
     if (const Option<std::string> device = commandLineOption("device")) {
         backend::DevicePreference preference = backend::devicePreference();
-        if (*device == "opengl") {
-            preference.backend = backend::DeviceBackend::OpenGL;
-        } else if (*device == "opengl33") {
-            preference.backend = backend::DeviceBackend::OpenGL;
-            preference.max_version = backend::ApiVersion{3, 3};
-        } else if (*device == "vulkan") {
-            preference.backend = backend::DeviceBackend::Vulkan;
-        } else if (*device == "directx") {
-            preference.backend = backend::DeviceBackend::DirectX;
-        } else if (*device == "metal") {
-            preference.backend = backend::DeviceBackend::Metal;
-        } else {
-            return vh::fail(
-                utils::format("--device {} names no device; use opengl, opengl33, vulkan, directx or metal", *device));
+        if (auto selected = backend::selectDevice(preference, *device); !selected) {
+            return vh::fail("--device " + selected.unwrap_err());
         }
         backend::setDevicePreference(preference);
     }

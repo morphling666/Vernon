@@ -1,8 +1,13 @@
 #include "model/model.h"
 
 #include "asset/asset_service.h"
+#include "model/deformable_mesh.h"
+#include "model/mesh_build.h"
+#include "physics/deformable_derivation.h"
+#include "render/scene/mesh_geometry.h"
 #include "render/texture/asset/texture_asset_provider.h"
 #include "scene/render_records.h"
+#include "utils/format.hpp"
 
 #include <algorithm>
 #include <array>
@@ -42,6 +47,27 @@ Result<MeshHandles, std::string> loadMeshes(const PrefabAsset &prefab) {
         }
     }
     return Ok(std::move(meshes));
+}
+
+using DerivedHandles = std::map<usize, asset::AssetHandle<physics::DerivedDeformableAsset>>;
+
+/// The derived asset of each of `prefab`'s deformables by its node, which embeds a mesh per renderer at the node.
+Result<DerivedHandles, std::string> loadDerived(const PrefabAsset &prefab) {
+    DerivedHandles derived;
+    for (const PrefabAsset::Deformable &deformable : prefab.deformables) {
+        auto loaded = asset::AssetService::load<physics::DerivedDeformableAsset>(deformable.derived);
+        if (!loaded) {
+            return Err("deformable " + deformable.name + ": " + loaded.unwrap_err());
+        }
+        const usize renderers = prefab.nodes[deformable.node].renderers.size();
+        if (loaded.unwrap()->embeddings.size() != renderers) {
+            return Err(utils::format("deformable {}: its derived data embeds {} renderers, not the {} at its node; "
+                                     "cook it again",
+                                     deformable.name, loaded.unwrap()->embeddings.size(), renderers));
+        }
+        derived.emplace(deformable.node, std::move(loaded).unwrap());
+    }
+    return Ok(std::move(derived));
 }
 
 /// The assets a prefab uses, loaded before anything is placed so a missing one places nothing.
@@ -248,10 +274,46 @@ Result<SpawnedResources, std::string> spawnResources(world::World &world, const 
             }
         }
     }
+    auto derived = loadDerived(prefab);
+    if (!derived) {
+        return Err(std::move(derived).unwrap_err());
+    }
+    std::set<std::string> drawn_static;
+    std::map<std::pair<usize, usize>, render::Geometry> deformed;
+    for (usize index = 0; index < prefab.nodes.size(); ++index) {
+        const std::vector<PrefabAsset::Renderer> &renderers = prefab.nodes[index].renderers;
+        const auto carried = derived.unwrap().find(index);
+        for (usize slot = 0; slot < renderers.size(); ++slot) {
+            const PrefabAsset::Renderer &renderer = renderers[slot];
+            if (carried == derived.unwrap().end()) {
+                drawn_static.insert(renderer.mesh.string());
+                continue;
+            }
+            const std::shared_ptr<const geometry::SurfaceMesh> surface =
+                render::geometryMesh(meshes.unwrap().at(renderer.mesh.string())->geometry);
+            if (surface == nullptr) {
+                return Err("renderer '" + renderer.name + "' draws " + renderer.mesh.string() +
+                           ", which is not made of a surface mesh a deformable carries");
+            }
+            auto geometry = buildDeformedGeometry(*surface, carried->second->embeddings[slot]);
+            if (!geometry) {
+                return Err("renderer '" + renderer.name + "': " + geometry.unwrap_err());
+            }
+            deformed.emplace(std::make_pair(index, slot), std::move(geometry).unwrap());
+        }
+    }
     SpawnedResources spawned;
     spawned.material = material;
     for (const auto &[id, mesh] : meshes.unwrap()) {
-        spawned.meshes.emplace(id, Mesh::spawn(world, id, owner, mesh->geometry).expect("the owner is alive").entity());
+        if (drawn_static.count(id) != 0) {
+            spawned.meshes.emplace(id,
+                                   Mesh::spawn(world, id, owner, mesh->geometry).expect("the owner is alive").entity());
+        }
+    }
+    for (auto &[at, geometry] : deformed) {
+        const std::string &id = prefab.nodes[at.first].renderers[at.second].mesh.string();
+        spawned.deformed.emplace(
+            at, Mesh::spawn(world, id, owner, std::move(geometry)).expect("the owner is alive").entity());
     }
     for (const auto &[id, instance] : instances) {
         spawned.materials.emplace(id, Material::spawn(world, id, owner, instance)
@@ -364,6 +426,9 @@ void destroyResources(world::World &world, const SpawnedResources &resources) {
             world.destroy(record).expect("a prefab's records are alive");
         }
     }
+    for (const auto &[at, record] : resources.deformed) {
+        world.destroy(record).expect("a prefab's records are alive");
+    }
 }
 
 Result<SpawnedPrefab, std::string> spawn(world::World &world, const PrefabAsset &prefab,
@@ -376,6 +441,10 @@ Result<SpawnedPrefab, std::string> spawn(world::World &world, const PrefabAsset 
         return Err(std::move(loading).unwrap_err());
     }
     const LoadedPrefab &loaded = loading.unwrap();
+    auto derived = loadDerived(prefab);
+    if (!derived) {
+        return Err(std::move(derived).unwrap_err());
+    }
 
     // Everything that can fail is resolved first, so a failed spawn places nothing.
     struct Drawn {
@@ -384,6 +453,8 @@ Result<SpawnedPrefab, std::string> spawn(world::World &world, const PrefabAsset 
         MeshRenderer drawing;
         const MeshSkin *skin;
         std::vector<usize> skin_bones;
+        /// The deformable's particles at rest in its node's space, for a renderer at a deformable's node.
+        std::shared_ptr<const render::DeformedPose> rest;
     };
     std::vector<Drawn> drawn;
     std::vector<Option<usize>> attached_bone(prefab.nodes.size());
@@ -396,14 +467,33 @@ Result<SpawnedPrefab, std::string> spawn(world::World &world, const PrefabAsset 
             }
             attached_bone[index] = found.unwrap();
         }
-        for (const PrefabAsset::Renderer &renderer : node.renderers) {
-            const asset::AssetHandle<MeshAsset> &mesh = loaded.meshes.at(renderer.mesh.string());
-            const auto record = resources.meshes.find(renderer.mesh.string());
-            if (record == resources.meshes.end()) {
-                return Err("renderer '" + renderer.name + "' draws " + renderer.mesh.string() +
-                           ", which has no record");
+        const auto carried = derived.unwrap().find(index);
+        std::shared_ptr<const render::DeformedPose> rest;
+        if (carried != derived.unwrap().end()) {
+            std::vector<Eigen::Vector3f> particles;
+            particles.reserve(carried->second->rest.size());
+            for (const Eigen::Vector3d &point : carried->second->rest) {
+                particles.push_back(point.cast<f32>());
             }
-            Drawn entry{index, &renderer, MeshRenderer{record->second, {}}, nullptr, {}};
+            rest = std::make_shared<const render::DeformedPose>(std::move(particles));
+        }
+        for (usize slot = 0; slot < node.renderers.size(); ++slot) {
+            const PrefabAsset::Renderer &renderer = node.renderers[slot];
+            const asset::AssetHandle<MeshAsset> &mesh = loaded.meshes.at(renderer.mesh.string());
+            Option<world::Entity> record;
+            if (rest != nullptr) {
+                if (const auto found = resources.deformed.find({index, slot}); found != resources.deformed.end()) {
+                    record = found->second;
+                }
+            } else if (const auto found = resources.meshes.find(renderer.mesh.string());
+                       found != resources.meshes.end()) {
+                record = found->second;
+            }
+            if (!record) {
+                return Err("renderer '" + renderer.name + "' draws " + renderer.mesh.string() +
+                           (rest != nullptr ? " carried by a deformable" : "") + ", which has no record");
+            }
+            Drawn entry{index, &renderer, MeshRenderer{*record, {}}, nullptr, {}, rest};
             if (resources.material) {
                 for (const render::GeometrySection &section : mesh->geometry.sections) {
                     entry.drawing.materials.emplace(section.slot, *resources.material);
@@ -489,6 +579,10 @@ Result<SpawnedPrefab, std::string> spawn(world::World &world, const PrefabAsset 
     for (Drawn &entry : drawn) {
         const world::Entity part = spawnPart(world, entry.renderer->name, spawned.nodes[entry.node], identity());
         world.set(part, std::move(entry.drawing)).expect("a new part is alive");
+        if (entry.rest != nullptr) {
+            world.set(part, Deformation{entry.rest}).expect("a new part is alive");
+            world.set(part, DeformedBy{spawned.nodes[entry.node]}).expect("a new part's node is alive");
+        }
         if (entry.skin != nullptr) {
             Skin skin;
             const SpawnedSkeleton &skeleton = spawned.skeletons[*entry.renderer->skeleton];

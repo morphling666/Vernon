@@ -55,6 +55,8 @@ public:
     [[nodiscard]] std::pair<int, int> stateOffset(const std::string &joint_name) const;
     /// The bone of the link joint `joint_name` moves.
     [[nodiscard]] int jointBone(const std::string &joint_name) const;
+    /// Every part, nearer owners first: a link's colliders are owned by the link, not by the root.
+    [[nodiscard]] std::vector<world::Entity> parts() const;
     /// The part named `name`; none when no part has the name.
     [[nodiscard]] Option<world::Entity> part(const std::string &name) const;
     /// The bone of the link that `part` moves with: its nearest spatial ancestor, itself included, among the links.

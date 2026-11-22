@@ -8,6 +8,8 @@
 #include <cmath>
 #include <set>
 #include <tuple>
+#include <type_traits>
+#include <variant>
 
 namespace vernon {
 namespace {
@@ -57,6 +59,103 @@ Result<Unit, std::string> validPlace(const PrefabAsset &prefab, const PrefabAsse
     return Ok(unit);
 }
 
+/// `body_places` are the bodies' `placeKey`s.
+Result<Unit, std::string> validDeformables(const PrefabAsset &prefab,
+                                           const std::set<std::tuple<usize, usize, std::string>> &body_places) {
+    std::set<std::tuple<usize, usize, std::string>> occupied = body_places;
+    for (const PrefabAsset::Collision &collision : prefab.collisions) {
+        occupied.insert(placeKey(collision.at));
+    }
+    std::set<std::string_view> names;
+    std::set<usize> nodes;
+    for (const PrefabAsset::Deformable &deformable : prefab.deformables) {
+        const std::string what = "deformable '" + deformable.name + "'";
+        if (deformable.name.empty() || !names.insert(deformable.name).second) {
+            return Err(what + " is unnamed or named as another");
+        }
+        if (auto valid = validPlace(prefab, PrefabAsset::Place(deformable.node), what); !valid) {
+            return valid;
+        }
+        if (!nodes.insert(deformable.node).second) {
+            return Err(what + " shares its node with another deformable");
+        }
+        if (occupied.count(placeKey(PrefabAsset::Place(deformable.node))) != 0) {
+            return Err(what + " is at a node with a collision or a body; its simulation mesh is what collides");
+        }
+        for (auto valid : {validId(deformable.mesh, what + " mesh"), validId(deformable.derived, what + " derivation"),
+                           validId(deformable.material, what + " material")}) {
+            if (!valid) {
+                return valid;
+            }
+        }
+        if (deformable.mass && !(std::isfinite(*deformable.mass) && *deformable.mass > 0.0)) {
+            return Err(what + " needs a finite positive mass");
+        }
+        if (!(std::isfinite(deformable.drag) && deformable.drag >= 0.0)) {
+            return Err(what + " needs a finite drag that is not negative");
+        }
+    }
+    names.clear();
+    for (const PrefabAsset::Attachment &attachment : prefab.attachments) {
+        const std::string what = "attachment '" + attachment.name + "'";
+        if (attachment.name.empty() || !names.insert(attachment.name).second) {
+            return Err(what + " is unnamed or named as another");
+        }
+        if (attachment.deformable >= prefab.deformables.size()) {
+            return Err(what + " holds a deformable that does not exist");
+        }
+        if (!attachment.low.allFinite() || !attachment.high.allFinite() ||
+            (attachment.low.array() > attachment.high.array()).any()) {
+            return Err(what + " needs a finite box with low <= high");
+        }
+        if (attachment.to) {
+            if (auto valid = validPlace(prefab, *attachment.to, what); !valid) {
+                return valid;
+            }
+            const auto *node = std::get_if<usize>(&*attachment.to);
+            if (node != nullptr && *node == prefab.deformables[attachment.deformable].node) {
+                return Err(what + " holds its deformable to its own node");
+            }
+        }
+        if (!(std::isfinite(attachment.stiffness) && attachment.stiffness >= 0.0)) {
+            return Err(what + " needs a finite stiffness that is not negative");
+        }
+    }
+    names.clear();
+    for (const PrefabAsset::Continuum &continuum : prefab.continua) {
+        const std::string what = "continuum '" + continuum.name + "'";
+        if (continuum.name.empty() || !names.insert(continuum.name).second) {
+            return Err(what + " is unnamed or named as another");
+        }
+        if (auto valid = validPlace(prefab, PrefabAsset::Place(continuum.node), what); !valid) {
+            return valid;
+        }
+        if (occupied.count(placeKey(PrefabAsset::Place(continuum.node))) != 0 || nodes.count(continuum.node) != 0) {
+            return Err(what + " is at a node with a collision, a body or a deformable");
+        }
+        if (auto valid = validId(continuum.material, what + " material"); !valid) {
+            return valid;
+        }
+        const bool sized = std::visit(
+            [](const auto &region) {
+                using Region = std::decay_t<decltype(region)>;
+                if constexpr (std::is_same_v<Region, geometry::Box3f>) {
+                    return region.size().allFinite() && (region.size().array() > 0.0F).all();
+                } else if constexpr (std::is_same_v<Region, geometry::Sphere3f>) {
+                    return std::isfinite(region.radius()) && region.radius() > 0.0F;
+                } else {
+                    return std::isfinite(region.radius()) && region.radius() > 0.0F && std::isfinite(region.length()) &&
+                           region.length() >= 0.0F;
+                }
+            },
+            continuum.region);
+        if (!sized || !continuum.velocity.allFinite()) {
+            return Err(what + " needs a region of finite positive extents and a finite velocity");
+        }
+    }
+    return Ok(unit);
+}
+
 Result<Unit, std::string> validPhysics(const PrefabAsset &prefab) {
     for (const PrefabAsset::Collision &collision : prefab.collisions) {
         const std::string what = "collision '" + collision.name + "'";
@@ -71,8 +170,11 @@ Result<Unit, std::string> validPhysics(const PrefabAsset &prefab) {
     }
     std::set<std::tuple<usize, usize, std::string>> places;
     for (const PrefabAsset::Body &body : prefab.bodies) {
-        for (auto valid : {validPlace(prefab, body.at, "a body"), validId(body.body, "a body's asset")}) {
-            if (!valid) {
+        if (auto valid = validPlace(prefab, body.at, "a body"); !valid) {
+            return valid;
+        }
+        if (body.body) {
+            if (auto valid = validId(*body.body, "a body's asset"); !valid) {
                 return valid;
             }
         }
@@ -103,7 +205,7 @@ Result<Unit, std::string> validPhysics(const PrefabAsset &prefab) {
             return Err(what + " needs a finite control range with lower <= upper");
         }
     }
-    return Ok(unit);
+    return validDeformables(prefab, places);
 }
 
 bool finite(const std::vector<Eigen::VectorXf> &values) {
@@ -144,6 +246,20 @@ std::string LeafNames::take(std::string_view name, std::string_view fallback) {
         leaf.push_back(std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_' || c == '-' ? c : '_');
     }
     return unique(taken_, leaf.empty() ? std::string(fallback) : leaf);
+}
+
+Result<Unit, std::string> TetMeshAsset::validate() const {
+    if (!mesh) {
+        return Err(std::string("a tet mesh asset holds no mesh"));
+    }
+    return mesh->validate();
+}
+
+Result<Unit, std::string> PolylineAsset::validate() const {
+    if (!line) {
+        return Err(std::string("a polyline asset holds no polyline"));
+    }
+    return line->validate();
 }
 
 Result<Unit, std::string> MeshAsset::validate() const {
@@ -503,6 +619,22 @@ void appendPrefab(PrefabAsset &prefab, const PrefabAsset &part, Option<usize> at
     for (PrefabAsset::Actuator actuator : part.actuators) {
         actuator.skeleton += skeleton_offset;
         prefab.actuators.push_back(std::move(actuator));
+    }
+    const usize deformable_offset = prefab.deformables.size();
+    for (PrefabAsset::Deformable deformable : part.deformables) {
+        deformable.node += node_offset;
+        prefab.deformables.push_back(std::move(deformable));
+    }
+    for (PrefabAsset::Attachment attachment : part.attachments) {
+        attachment.deformable += deformable_offset;
+        if (attachment.to) {
+            attachment.to = shiftPlace(*attachment.to);
+        }
+        prefab.attachments.push_back(std::move(attachment));
+    }
+    for (PrefabAsset::Continuum continuum : part.continua) {
+        continuum.node += node_offset;
+        prefab.continua.push_back(std::move(continuum));
     }
 }
 

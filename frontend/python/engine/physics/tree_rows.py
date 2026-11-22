@@ -1,4 +1,4 @@
-"""A scene's articulations as the rows of one batch in which every row has its own template (`kernels.py`, EXACT 0).
+"""A scene's articulations as rows of the articulation kernels (`kernels.py`), each row its own template.
 
 The rows are split into cap classes of ascending lanes: class `c` owns rows `[start_c, start_c + rows_c)`, each of
 at most `lanes_c` links and dofs, and its launches are specialized on LANES = LINK_CAP = DOF_CAP = `lanes_c`. The
@@ -19,18 +19,72 @@ import numpy as np
 import vernon_dsl as vd
 
 from . import kernels as k
-from .model import LOOP_ROWS, TOPOLOGY_TYPES, numpy_dtype, topology_row
 from .pools import Handle
 from .reference import assemble
 from .spatial import DOFS, REAL
-from .template import MAT_FIELDS, WorldTemplate
+from .template import JOINT_DOF, NO_SENSORS, SensorOptions, WorldTemplate
 
 # The classes' lanes; a class's rows take templates of up to its lanes links and dofs.
 CLASS_LANES = (16, 32, 64)
 # Loop closures per row.
 ROW_LOOPS = 4
-# Rows have no contacts of their own, so the cone only sizes the kernels' empty contact storage.
+# A loop closure's equality rows by its kind (`template.LoopKind`): a weld's 6, a revolute's 5, a ball's 3.
+LOOP_ROWS = {0: 6, 1: 5, 2: 3}
+# A row constraint has one row; the cone only pads the kernels' per-constraint vectors, at the smallest cone the
+# projection takes.
 ROW_CONE = 3
+# The `Topology` fields of integers; the others are REAL.
+TOPOLOGY_TYPES = {
+    name: vd.i32 for name in ("sizes", "joints", "spans", "dof_links", "loops")
+}
+
+
+def numpy_dtype(dtype) -> type:
+    return {vd.f64: np.float64, vd.f32: np.float32, vd.i32: np.int32}[dtype]
+
+
+def topology_row(template: WorldTemplate) -> dict[str, np.ndarray]:
+    """Per `Topology` field the template's row."""
+    topology = template.topology()
+    dof_links = np.zeros(template.dof_count, dtype=np.int32)
+    for index, link in enumerate(template.links):
+        start = int(template.dof_starts[index])
+        dof_links[start : start + JOINT_DOF[link.joint]] = index
+    loops = template.loop_arrays()
+    sizes = np.zeros(k.SIZE_FIELDS, dtype=np.int32)
+    sizes[[k.SIZE_LINKS, k.SIZE_DOFS, k.SIZE_CONFIGS, k.SIZE_LOOPS]] = (
+        template.link_count,
+        template.dof_count,
+        template.config_count,
+        len(template.loops),
+    )
+    return {
+        "sizes": sizes,
+        "joints": topology["joints"],
+        "frames": topology["frames"],
+        "spans": topology["spans"],
+        "dof_links": dof_links,
+        "loops": loops["loop_ints"],
+        "loop_frames": loops["loop_frames"],
+    }
+
+
+def sensor_storages(
+    worlds: int, links: int, imus: int, rays: int, real
+) -> k.Sensors:
+    """Zeroed sensors of `worlds` rows of `links` links, `imus` IMUs and `rays` rays."""
+
+    def zeros(*shape):
+        return vd.storage.zeros(dtype=real, shape=shape)
+
+    return k.Sensors(
+        link_poses=zeros(worlds, links, 7),
+        link_velocities=zeros(worlds, links, 6),
+        contact_forces=zeros(worlds, links, 3),
+        imu=zeros(worlds, imus, 6),
+        imu_velocity=zeros(worlds, imus, 3),
+        heights=zeros(worlds, rays),
+    )
 
 
 @dataclass(frozen=True)
@@ -40,6 +94,9 @@ class RowLayout:
     real: object
     classes: tuple[tuple[int, int], ...]
     loops: int = ROW_LOOPS
+    # Per row at most this many IMUs and height rays.
+    imus: int = 0
+    rays: int = 0
 
     def __post_init__(self) -> None:
         lanes = [lane for lane, _ in self.classes]
@@ -53,9 +110,9 @@ class RowLayout:
             raise ValueError(
                 f"a row layout's classes have ascending lanes from {CLASS_LANES}"
             )
-        if self.loops < 0:
+        if min(self.loops, self.imus, self.rays) < 0:
             raise ValueError(
-                "a row takes a non-negative number of loop closures"
+                "a row takes non-negative numbers of loop closures, IMUs and rays"
             )
 
     @property
@@ -86,15 +143,13 @@ class RowLayout:
             "dofs": cap,
             # A ball joint's 4 entries for its 3 dofs is the most a joint takes beyond its dofs.
             "configs": cap + cap // 3,
-            "shapes": 1,
             "loops": max(self.loops, 1),
-            "contacts": 1,
             "constraints": constraints,
             "rows": constraints,
             "dense_rows": max(loop_rows, 1),
             "cone": ROW_CONE,
-            "imus": 0,
-            "rays": 0,
+            "imus": max(self.imus, 1),
+            "rays": max(self.rays, 1),
         }
 
     @property
@@ -105,19 +160,12 @@ class RowLayout:
             k.LINKS: sizes["links"],
             DOFS: sizes["dofs"],
             k.CONFIGS: sizes["configs"],
-            k.SHAPES: sizes["shapes"],
-            k.LOOPS: sizes["loops"],
-            k.CONTACTS: sizes["contacts"],
             k.CONSTRAINTS: sizes["constraints"],
             k.ROWS: sizes["rows"],
             k.DENSE_ROWS: sizes["dense_rows"],
             k.TRIANGLE: sizes["dofs"] * (sizes["dofs"] + 1) // 2,
             k.CONE_SIZE: ROW_CONE,
             k.WORLDS: self.worlds,
-            k.GROUND: 0,
-            k.IMUS: 0,
-            k.RAYS: 0,
-            k.EXACT: 0,
         }
 
     def launches(self) -> tuple[tuple[int, int, dict], ...]:
@@ -176,25 +224,11 @@ class ArticulationRows:
                 for name, array in empty.items()
             }
         )
-        ground = np.zeros(8)
-        ground[2] = 1.0
         self.parameters = k.Parameters(
             inertia=zeros((rows, links, 10)),
             dofs=zeros((rows, dofs, 8)),
             actuators=zeros((rows, dofs, 10)),
-            materials=zeros((rows, 1, MAT_FIELDS)),
             gravity=zeros((rows, 3)),
-            ground=vd.storage.from_numpy(
-                np.ascontiguousarray(
-                    np.broadcast_to(ground, (rows, 8)), dtype=self.dtype
-                )
-            ),
-        )
-        self.terrain = k.Terrain(
-            heights=zeros((2, 2)),
-            grid=vd.storage.from_numpy(
-                np.array([1.0, 1.0, 2.0, 2.0], dtype=self.dtype)
-            ),
         )
         self.state = k.State(q=zeros((rows, configs)), v=zeros((rows, dofs)))
         self.control = k.Control(
@@ -216,11 +250,20 @@ class ArticulationRows:
             bounds=zeros((rows, sizes["constraints"])),
             rows=zeros((rows, sizes["rows"], 3)),
             jacobian=zeros((rows, sizes["dense_rows"], dofs)),
-            impulses=zeros((rows, sizes["rows"])),
-            contacts=zeros((rows, sizes["contacts"], 12)),
-            counts=zeros((rows, 4), vd.i32),
+            counts=zeros((rows, 3), vd.i32),
             coupled=zeros((rows,), vd.i32),
         )
+        imus, rays = sizes["imus"], sizes["rays"]
+        imu_frames = np.zeros((rows, imus, 7), dtype=self.dtype)
+        imu_frames[:, :, 3] = 1.0
+        self.sensor_layout = k.SensorLayout(
+            counts=zeros((rows, 2), vd.i32),
+            imu_links=zeros((rows, imus), vd.i32),
+            imu_frames=vd.storage.from_numpy(imu_frames),
+            ray_links=zeros((rows,), vd.i32),
+            rays=zeros((rows, rays, 3)),
+        )
+        self.sensors = sensor_storages(rows, links, imus, rays, real)
         self._free = [
             list(range(start, start + count))
             for start, (_, count) in zip(
@@ -239,17 +282,12 @@ class ArticulationRows:
         loop_frames = np.zeros((loops, 14))
         loop_frames[:, 3] = 1.0
         loop_frames[:, 10] = 1.0
-        shape_geometry = np.zeros((1, 10))
-        shape_geometry[:, 6] = 1.0
         return {
             "sizes": np.zeros(k.SIZE_FIELDS, dtype=np.int32),
             "joints": np.zeros((links, 5), dtype=np.int32),
             "frames": frames,
             "spans": np.zeros(links, dtype=np.int32),
             "dof_links": np.zeros(dofs, dtype=np.int32),
-            "shapes": np.zeros((1, 3), dtype=np.int32),
-            "shape_geometry": shape_geometry,
-            "contact_slots": np.array([(-1, 0)], dtype=np.int32),
             "loops": np.zeros((loops, 3), dtype=np.int32),
             "loop_frames": loop_frames,
         }
@@ -279,32 +317,37 @@ class ArticulationRows:
 
     # ---- changes -----------------------------------------------------------------------------------------------------
 
-    def add(self, template: WorldTemplate, gravity, q=None, v=None) -> Handle:
-        """A row for `template` at configuration `q` (its rest configuration by default) and velocity `v`; raises
-        ValueError when no class it fits has a free row."""
+    def add(
+        self,
+        template: WorldTemplate,
+        gravity,
+        q=None,
+        v=None,
+        sensors: SensorOptions = NO_SENSORS,
+    ) -> Handle:
+        """A row for `template` at configuration `q` (its rest configuration by default) and velocity `v`, with
+        `sensors`; raises ValueError when no class it fits has a free row or the sensors exceed the layout's."""
         template.validate()
         first = self.layout.fits(template)
+        sizes = self.layout.sizes
+        if (
+            len(sensors.imus) > self.layout.imus
+            or sensors.ray_origins().shape[0] > self.layout.rays
+        ):
+            raise ValueError(
+                f"a row takes at most {self.layout.imus} IMUs and {self.layout.rays} rays"
+            )
+        sensor_row = sensors.layout_row(template, sizes["imus"], sizes["rays"])
         free = next((rows for rows in self._free[first:] if rows), None)
         if free is None:
             raise ValueError(
                 f"no free row takes {template.link_count} links and {template.dof_count} dofs"
             )
         row = heapq.heappop(free)
-        sizes = self.layout.sizes
         dofs, configs = template.dof_count, template.config_count
         topology = topology_row(template)
-        topology["sizes"][k.SIZE_CONTACTS] = 0
         empty = self._empty_topology()
-        for name in (
-            "sizes",
-            "joints",
-            "frames",
-            "spans",
-            "dof_links",
-            "loops",
-            "loop_frames",
-        ):
-            values = empty[name]
+        for name, values in empty.items():
             given = topology[name]
             if name in ("loops", "loop_frames"):
                 given = given[: len(template.loops)]
@@ -346,6 +389,14 @@ class ArticulationRows:
             (sizes["links"], 6), dtype=self.dtype
         )
         self.rows.coupled[row] = np.int32(0)
+        for name, values in sensor_row.items():
+            getattr(self.sensor_layout, name)[row] = values.astype(
+                np.int32 if values.dtype == np.int32 else self.dtype
+            )
+        # The IMUs' finite difference starts from rest.
+        self.sensors.imu_velocity[row] = np.zeros(
+            (sizes["imus"], 3), dtype=self.dtype
+        )
         self.templates[row] = template
         return Handle(row, int(self._generation[row]))
 
@@ -353,6 +404,7 @@ class ArticulationRows:
         """Empties the articulation's row and frees it."""
         row = self.row(handle)
         self.topology.sizes[row] = np.zeros(k.SIZE_FIELDS, dtype=np.int32)
+        self.sensor_layout.counts[row] = np.zeros(2, dtype=np.int32)
         del self.templates[row]
         self._generation[row] += 1
         heapq.heappush(self._free[self.class_of(row)], row)

@@ -2813,7 +2813,6 @@ def sdf_contacts(
     order: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
     contact_slots: vd.TensorView[vd.i32, (vd.dyn,), vd.write],
     contact_points: vd.TensorView[REAL, (vd.dyn, POINT_FIELDS), vd.write],
-    groups: vd.TensorView[vd.u32, (3,), vd.read],
     pair_capacity: vd.i32,
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
@@ -2826,8 +2825,8 @@ def sdf_contacts(
     the deepest, a second the farthest from it across its normal, a third the farthest from that, and a fourth the
     two spanning the largest area on either side of the line between the two. Each sweep's lanes take work items
     (`sdf_item`) and keep their best per bin, which lane `b` reduces over the lanes for bin `b`; candidates are
-    named by id and evaluated again where needed, so they are the same in every sweep. `groups` is the launch's grid,
-    a block per SDF pair found up to the slots' capacity.
+    named by id and evaluated again where needed, so they are the same in every sweep. The launch
+    runs a block per SDF pair found up to the slots' capacity.
 
     A pair whose shapes both have a pressure field (`MAT_PRESSURE_SLOPE`) and neither is a mesh triangle is
     hydroelastic: its candidates are the pieces of its contact patch (`pair_candidate`), on the finer field's grid
@@ -3472,7 +3471,6 @@ class NarrowPhase(vd.Module):
                 order,
                 contact_slots,
                 contact_points,
-                groups,
                 self.pair_capacity,
                 grid=groups,
                 specializations={REAL: self.real, PRECISE: self.precise},

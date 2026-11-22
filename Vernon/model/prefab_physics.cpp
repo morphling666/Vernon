@@ -1,8 +1,11 @@
 #include "prefab_physics.h"
 
+#include "model/model_artifact.h"
 #include "physics/articulation.h"
+#include "physics/deformable_derivation.h"
 #include "physics/physics_assets.h"
 #include "physics/physics_traits.h"
+#include "render/scene/mesh_geometry.h"
 #include "utils/format.hpp"
 #include "world/transform_hierarchy.h"
 
@@ -40,6 +43,9 @@ struct PhysicsPlan {
     std::vector<std::pair<Entity, Actuator>> actuators;
     std::vector<Part> colliders;
     std::vector<Articulated> articulations;
+    std::vector<std::pair<Entity, Deformable>> deformables;
+    std::vector<std::pair<Entity, DeformableAttachments>> attachments;
+    std::vector<std::pair<Entity, Continuum>> continua;
 };
 
 JointParam jointParam(const SkeletonAsset::Joint &joint) {
@@ -100,6 +106,19 @@ public:
                 return Err("skeleton " + prefab_.skeletons[index].skeleton.string() + ": " + planned.unwrap_err());
             }
         }
+        for (const PrefabAsset::Deformable &deformable : prefab_.deformables) {
+            if (auto planned = planDeformable(deformable); !planned) {
+                return Err("deformable " + deformable.name + ": " + planned.unwrap_err());
+            }
+        }
+        if (auto planned = planAttachments(); !planned) {
+            return Err(std::move(planned).unwrap_err());
+        }
+        for (const PrefabAsset::Continuum &continuum : prefab_.continua) {
+            if (auto planned = planContinuum(continuum); !planned) {
+                return Err("continuum " + continuum.name + ": " + planned.unwrap_err());
+            }
+        }
         return Ok(std::move(plan_));
     }
 
@@ -151,41 +170,53 @@ private:
         const std::vector<ColliderAsset::Shape> &shapes = collider.unwrap()->shapes;
         for (usize index = 0; index < shapes.size(); ++index) {
             ContactMaterial material;
+            Option<f64> density;
             if (shapes[index].material) {
                 auto loaded = asset::AssetService::load<PhysicsMaterialAsset>(*shapes[index].material);
                 if (!loaded) {
                     return Err(std::move(loaded).unwrap_err());
                 }
-                material = loaded.unwrap()->material;
+                material = loaded.unwrap()->contact;
+                density = loaded.unwrap()->density;
             }
             plan_.colliders.push_back(
                 {entity, shapes.size() == 1 ? collision.name : utils::format("{}_{}", collision.name, index),
                  shapes[index].pose, Collider{shapes[index].shape, material}});
-            shapes_at_[entity].push_back(shapes[index]);
+            shapes_at_[entity].emplace_back(shapes[index], density);
         }
         return Ok(unit);
     }
 
     Result<Unit, std::string> planBody(const PrefabAsset::Body &body) {
         auto at = resolve(body.at);
-        auto asset = asset::AssetService::load<BodyAsset>(body.body);
-        if (!at || !asset) {
-            return Err(at ? asset.unwrap_err() : at.unwrap_err());
+        if (!at) {
+            return Err(std::move(at).unwrap_err());
         }
         const auto [entity, bone] = at.unwrap();
         BodyInertia inertia;
-        if (const auto *density = std::get_if<BodyAsset::Density>(&asset.unwrap()->mass)) {
+        if (body.body) {
+            auto asset = asset::AssetService::load<BodyAsset>(*body.body);
+            if (!asset) {
+                return Err(std::move(asset).unwrap_err());
+            }
+            inertia = asset.unwrap()->inertia;
+        } else {
             const auto shapes = shapes_at_.find(entity);
             if (shapes == shapes_at_.end()) {
-                return Err(std::string("its density fills no collider"));
+                return Err(std::string("a body without a .vbody has no collider to fill"));
             }
-            auto filled = fillInertia(density->value, shapes->second);
-            if (!filled) {
-                return Err(std::move(filled).unwrap_err());
+            std::vector<FilledShape> filled;
+            for (const auto &[shape, density] : shapes->second) {
+                if (!density) {
+                    return Err(std::string("a body without a .vbody has a collider whose material gives no density"));
+                }
+                filled.push_back({shape, *density});
             }
-            inertia = std::move(filled).unwrap();
-        } else {
-            inertia = std::get<BodyInertia>(asset.unwrap()->mass);
+            auto filled_inertia = fillInertia(filled);
+            if (!filled_inertia) {
+                return Err(std::move(filled_inertia).unwrap_err());
+            }
+            inertia = std::move(filled_inertia).unwrap();
         }
         if (bone) {
             bone_bodies_[std::get<PrefabAsset::Bone>(body.at).skeleton][*bone] = inertia;
@@ -286,14 +317,115 @@ private:
         return Ok(unit);
     }
 
+    /// The particles of the deformable's simulation mesh, one per point.
+    static Result<usize, std::string> particles(const PrefabAsset::Deformable &deformable) {
+        switch (deformable.kind) {
+        case SimulationMesh::Triangles: {
+            auto mesh = asset::AssetService::load<MeshAsset>(deformable.mesh);
+            if (!mesh) {
+                return Err(std::move(mesh).unwrap_err());
+            }
+            const std::shared_ptr<const geometry::SurfaceMesh> surface = render::geometryMesh(mesh.unwrap()->geometry);
+            if (surface == nullptr) {
+                return Err("mesh " + deformable.mesh.string() + " is not made of a surface mesh");
+            }
+            return Ok(surface->pointCount());
+        }
+        case SimulationMesh::Tets: {
+            auto mesh = asset::AssetService::load<TetMeshAsset>(deformable.mesh);
+            if (!mesh) {
+                return Err(std::move(mesh).unwrap_err());
+            }
+            return Ok(mesh.unwrap()->mesh->pointCount());
+        }
+        case SimulationMesh::Polyline: {
+            auto line = asset::AssetService::load<PolylineAsset>(deformable.mesh);
+            if (!line) {
+                return Err(std::move(line).unwrap_err());
+            }
+            return Ok(line.unwrap()->line->positions().size());
+        }
+        }
+        return Err(std::string("its simulation mesh is of an unknown kind"));
+    }
+
+    Result<Unit, std::string> planDeformable(const PrefabAsset::Deformable &deformable) {
+        auto material = asset::AssetService::load<PhysicsMaterialAsset>(deformable.material);
+        if (!material) {
+            return Err(std::move(material).unwrap_err());
+        }
+        const PhysicsMaterialAsset &sections = *material.unwrap();
+        const std::string of = "material " + deformable.material.string();
+        if (!sections.density || !sections.elastic) {
+            return Err(of + " needs a density and an elastic section");
+        }
+        if (deformable.kind == SimulationMesh::Triangles && !sections.shell) {
+            return Err(of + " needs a shell section for a cloth");
+        }
+        if (deformable.kind == SimulationMesh::Polyline && !sections.rod) {
+            return Err(of + " needs a rod section for a rod");
+        }
+        auto derived = asset::AssetService::load<DerivedDeformableAsset>(deformable.derived);
+        auto count = particles(deformable);
+        if (!derived || !count) {
+            return Err(derived ? count.unwrap_err() : derived.unwrap_err());
+        }
+        if (derived.unwrap()->derivation.particles != count.unwrap()) {
+            return Err(utils::format("its derived data is over {} particles, not its mesh's {}; cook it again",
+                                     derived.unwrap()->derivation.particles, count.unwrap()));
+        }
+        plan_.deformables.emplace_back(spawned_.nodes[deformable.node],
+                                       Deformable{deformable.kind, deformable.mesh, deformable.derived,
+                                                  deformable.material, deformable.mass, deformable.drag,
+                                                  deformable.self_contact});
+        return Ok(unit);
+    }
+
+    Result<Unit, std::string> planAttachments() {
+        std::vector<DeformableAttachments> held(prefab_.deformables.size());
+        for (const PrefabAsset::Attachment &attachment : prefab_.attachments) {
+            Entity to;
+            if (attachment.to) {
+                auto resolved = resolve(*attachment.to);
+                if (!resolved) {
+                    return Err("attachment " + attachment.name + ": " + resolved.unwrap_err());
+                }
+                to = resolved.unwrap().first;
+            }
+            held[attachment.deformable].attachments.push_back(
+                {attachment.name, attachment.low, attachment.high, to, attachment.stiffness});
+        }
+        for (usize index = 0; index < held.size(); ++index) {
+            if (!held[index].attachments.empty()) {
+                plan_.attachments.emplace_back(spawned_.nodes[prefab_.deformables[index].node], std::move(held[index]));
+            }
+        }
+        return Ok(unit);
+    }
+
+    Result<Unit, std::string> planContinuum(const PrefabAsset::Continuum &continuum) {
+        auto material = asset::AssetService::load<PhysicsMaterialAsset>(continuum.material);
+        if (!material) {
+            return Err(std::move(material).unwrap_err());
+        }
+        const PhysicsMaterialAsset &sections = *material.unwrap();
+        if (!sections.density || !sections.elastic || !sections.granular) {
+            return Err("material " + continuum.material.string() +
+                       " needs a density, an elastic section and a granular section");
+        }
+        plan_.continua.emplace_back(spawned_.nodes[continuum.node],
+                                    Continuum{continuum.region, continuum.material, continuum.velocity});
+        return Ok(unit);
+    }
+
     const world::World &world_;
     const PrefabAsset &prefab_;
     const SpawnedPrefab &spawned_;
     std::vector<Option<asset::AssetHandle<SkeletonAsset>>> skeletons_;
     /// The inertias of the bodies on each skeleton's bones, by bone index.
     std::vector<std::vector<Option<BodyInertia>>> bone_bodies_;
-    /// The colliders' shapes at each place, which a density fills.
-    std::unordered_map<Entity, std::vector<ColliderAsset::Shape>> shapes_at_;
+    /// The colliders' shapes at each place with their materials' densities, which fill a body without a `.vbody`.
+    std::unordered_map<Entity, std::vector<std::pair<ColliderAsset::Shape, Option<f64>>>> shapes_at_;
     /// Rotor inertia the actuators reflect onto each joint, by skeleton and joint index.
     std::map<std::pair<usize, usize>, f64> armatures_;
     PhysicsPlan plan_;
@@ -320,6 +452,15 @@ void apply(world::World &world, const PhysicsPlan &plan) {
     }
     for (const PhysicsPlan::Articulated &articulated : plan.articulations) {
         articulate(world, articulated.root, articulated.links).expect("a planned skeleton articulates");
+    }
+    for (const auto &[entity, deformable] : plan.deformables) {
+        world.set(entity, deformable).expect("a spawned node is alive");
+    }
+    for (const auto &[entity, attachments] : plan.attachments) {
+        world.set(entity, attachments).expect("a spawned node is alive");
+    }
+    for (const auto &[entity, continuum] : plan.continua) {
+        world.set(entity, continuum).expect("a spawned node is alive");
     }
 }
 

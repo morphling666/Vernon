@@ -9,6 +9,7 @@ namespace vernon::render::detail {
 std::unique_ptr<const GeometryKindPasses> makeStaticMeshPasses();
 std::unique_ptr<const GeometryKindPasses> makeSkinnedMeshPasses();
 std::unique_ptr<const GeometryKindPasses> makeDeformedMeshPasses();
+std::unique_ptr<const GeometryKindPasses> makeParticleMeshPasses();
 std::unique_ptr<const GeometryKindPasses> makeTerrainPasses();
 
 } // namespace vernon::render::detail

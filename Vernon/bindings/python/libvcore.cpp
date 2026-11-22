@@ -2,6 +2,7 @@
 #include "api/host_app.h"
 #include "app/ui/device_input.h"
 #include "src/py_asset.h"
+#include "src/py_deformables.h"
 #include "src/py_events.h"
 #include "src/py_gui.h"
 #include "src/py_landscape.h"
@@ -208,6 +209,8 @@ NB_MODULE(libvcore, m) {
     vernon_engine_v0_nanobind(m.def_submodule("api", "The Engine C API."));
     vn::bindPlanar(m.def_submodule("planar", "Polygon areas and road areas in meters."));
     vn::bindPlacementIndex(m.def_submodule("placement_index", "Region and footprint indices for placement."));
+    vn::bindDeformables(
+        m.def_submodule("deformables", "The deformable cook: generators, tetrahedralizer, derivation."));
 
     nb::class_<vn::ui::ViewportInput>(m, "ViewportInput")
         .def_ro("key", &vn::ui::ViewportInput::key)

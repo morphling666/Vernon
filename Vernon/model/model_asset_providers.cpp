@@ -100,6 +100,8 @@ Result<asset::AssetHandle<PrefabAsset>, std::string> insertModel(const ImportedS
 
 Result<Unit, std::string> addSceneAssetProviders(asset::AssetServiceConfig &config) {
     config.addProvider<MeshAssetProvider>();
+    config.addProvider<TetMeshAssetProvider>();
+    config.addProvider<PolylineAssetProvider>();
     config.addProvider<SkeletonAssetProvider>();
     config.addProvider<AnimationAssetProvider>();
     config.addProvider<PrefabAssetProvider>();

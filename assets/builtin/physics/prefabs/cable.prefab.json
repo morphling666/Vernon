@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "physics/prefabs/cable",
+  "nodes": [
+    {"name": "cable"},
+    {"name": "strand", "parent": "cable", "translation": [0.0, 0.0, 1.0]},
+    {
+      "name": "hook",
+      "parent": "cable",
+      "translation": [0.0, 0.0, 1.0],
+      "renderers": [{"name": "hook", "mesh": {"sphere": {"radius": 0.02}}, "materials": {"0": "materials/demo/steel"}}]
+    },
+    {
+      "name": "bar",
+      "parent": "cable",
+      "translation": [0.45, 0.0, 0.75],
+      "rotation": [0.7071067811865476, 0.7071067811865476, 0.0, 0.0],
+      "renderers": [{"name": "bar", "mesh": {"capsule": {"length": 0.4, "radius": 0.03}}, "materials": {"0": "materials/demo/steel"}}]
+    }
+  ],
+  "collisions": [
+    {"name": "bar", "node": "bar", "collider": {"shapes": [{"capsule": {"length": 0.4, "radius": 0.03}, "material": "physics/materials/wood"}]}}
+  ],
+  "deformables": [
+    {
+      "name": "strand",
+      "node": "strand",
+      "material": "physics/materials/cable",
+      "mesh": {"line": {"from": [0.0, 0.0, 0.0], "to": [0.8, 0.0, 0.0], "segments": 32}},
+      "drag": 0.5,
+      "surface": {"materials": {"0": "materials/demo/cable"}, "radius": 0.008}
+    }
+  ],
+  "attachments": [{"name": "hook", "deformable": "strand", "low": [0.0, 0.0, 0.0], "high": [0.0, 0.0, 0.0]}]
+}

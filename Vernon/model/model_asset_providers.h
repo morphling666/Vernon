@@ -13,6 +13,8 @@
 namespace vernon {
 
 using MeshAssetProvider = ArtifactAssetProvider<MeshAsset>;
+using TetMeshAssetProvider = ArtifactAssetProvider<TetMeshAsset>;
+using PolylineAssetProvider = ArtifactAssetProvider<PolylineAsset>;
 using SkeletonAssetProvider = ArtifactAssetProvider<SkeletonAsset>;
 using AnimationAssetProvider = ArtifactAssetProvider<AnimationAsset>;
 

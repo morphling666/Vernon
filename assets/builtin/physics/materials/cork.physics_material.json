@@ -1,0 +1,7 @@
+{
+  "schema_version": 2,
+  "type": "physics_material",
+  "id": "physics/materials/cork",
+  "contact": {"rolling_friction": 0.004, "torsional_friction": 0.004, "restitution": 0.3},
+  "density": 373.0193978716297
+}

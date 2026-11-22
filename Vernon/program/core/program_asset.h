@@ -161,6 +161,8 @@ public:
 
     VernonProgramExecutable *native() const { return executable_; }
     VernonRuntimeBackend backend() const { return runtime_->backend(); }
+    /// The HAL device the executable runs on, whose buffers its device Tensors bind.
+    VernonHalDevice *device() const { return runtime_->device(); }
     const std::vector<ProgramParameter> &parameters() const { return parameters_; }
     const ProgramParameter *findParameter(const std::string &name) const;
     usize graphicsNodeCount() const { return graphics_controls_.size(); }
@@ -203,6 +205,7 @@ public:
     ~ProgramAsset();
 
     const std::string &id() const { return id_; }
+    VernonRuntimeBackend backend() const { return runtime_->backend(); }
     Result<std::shared_ptr<ProgramExecutable>, std::string> resolve() const;
     Result<std::shared_ptr<ProgramExecutable>, std::string> resolve(const ProgramVariant &variant) const;
 

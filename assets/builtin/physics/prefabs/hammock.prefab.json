@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "physics/prefabs/hammock",
+  "nodes": [
+    {"name": "hammock"},
+    {"name": "sheet", "parent": "hammock", "translation": [0.0, 0.0, 0.4]},
+    {
+      "name": "post_0",
+      "parent": "hammock",
+      "translation": [-0.3, -0.3, 0.2],
+      "renderers": [{"name": "post", "mesh": {"capsule": {"length": 0.4, "radius": 0.015}}, "materials": {"0": "materials/demo/steel"}}]
+    },
+    {
+      "name": "post_1",
+      "parent": "hammock",
+      "translation": [-0.3, 0.3, 0.2],
+      "renderers": [{"name": "post", "mesh": {"capsule": {"length": 0.4, "radius": 0.015}}, "materials": {"0": "materials/demo/steel"}}]
+    },
+    {
+      "name": "post_2",
+      "parent": "hammock",
+      "translation": [0.3, -0.3, 0.2],
+      "renderers": [{"name": "post", "mesh": {"capsule": {"length": 0.4, "radius": 0.015}}, "materials": {"0": "materials/demo/steel"}}]
+    },
+    {
+      "name": "post_3",
+      "parent": "hammock",
+      "translation": [0.3, 0.3, 0.2],
+      "renderers": [{"name": "post", "mesh": {"capsule": {"length": 0.4, "radius": 0.015}}, "materials": {"0": "materials/demo/steel"}}]
+    },
+    {
+      "name": "box",
+      "parent": "hammock",
+      "translation": [0.05, 0.0, 0.65],
+      "rotation": [0.9800665778412416, 0.17769525148085968, 0.08884762574042984, 0.0],
+      "renderers": [{"name": "box", "mesh": {"box": {"size": [0.1, 0.1, 0.1]}}, "materials": {"0": "materials/demo/box"}}]
+    },
+    {
+      "name": "ball",
+      "parent": "hammock",
+      "translation": [-0.1, 0.08, 0.95],
+      "renderers": [{"name": "ball", "mesh": {"sphere": {"radius": 0.04}}, "materials": {"0": "materials/demo/ball"}}]
+    }
+  ],
+  "collisions": [
+    {"name": "box", "node": "box", "collider": {"shapes": [{"box": {"size": [0.1, 0.1, 0.1]}, "material": "physics/materials/wood"}]}},
+    {"name": "ball", "node": "ball", "collider": {"shapes": [{"sphere": {"radius": 0.04}, "material": "physics/materials/cork"}]}}
+  ],
+  "bodies": [{"node": "box"}, {"node": "ball"}],
+  "deformables": [
+    {
+      "name": "sheet",
+      "node": "sheet",
+      "material": "physics/materials/canvas",
+      "mesh": {"grid": {"size": [0.6, 0.6], "cells": [16, 16], "origin": [-0.3, -0.3, 0.0]}},
+      "drag": 1.0,
+      "surface": {"materials": {"0": "materials/demo/canvas"}}
+    }
+  ],
+  "attachments": [
+    {"name": "west", "deformable": "sheet", "low": [-0.3, -0.3, 0.0], "high": [-0.3, 0.3, 0.0]},
+    {"name": "east", "deformable": "sheet", "low": [0.3, -0.3, 0.0], "high": [0.3, 0.3, 0.0]},
+    {"name": "south", "deformable": "sheet", "low": [-0.3, -0.3, 0.0], "high": [0.3, -0.3, 0.0]},
+    {"name": "north", "deformable": "sheet", "low": [-0.3, 0.3, 0.0], "high": [0.3, 0.3, 0.0]}
+  ]
+}

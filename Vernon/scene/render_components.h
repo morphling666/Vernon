@@ -55,7 +55,8 @@ struct Skin {
     std::vector<Eigen::Matrix4d> inverse_binds;
 };
 
-/// Poses the entity's DeformedMesh renderer: the particles that carry the mesh's points, in the entity's local space.
+/// Poses the entity's DeformedMesh or ParticleMesh renderer: the particles that carry the mesh's points, in the
+/// entity's local space.
 /// Replaced, not changed in place, so a proxy keeps the pose it drew while comparing it. Without one the mesh does not
 /// draw.
 struct Deformation {

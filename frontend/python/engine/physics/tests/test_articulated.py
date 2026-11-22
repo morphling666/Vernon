@@ -1,5 +1,5 @@
-"""Articulations in a scene's islands against the cooked step: a robot on a pool plane follows the robot on the cooked
-plane, a one-link articulation pushes a box as a free body does, and a hinged arm sweeps a box away."""
+"""Articulations in a scene's islands: a robot's islands solve alike in a workgroup class and the iterative class, a
+one-link articulation pushes a box as a free body does, and a hinged arm sweeps a box away."""
 
 import numpy as np
 import pytest
@@ -7,7 +7,6 @@ import vernon_dsl as vd
 from engine.physics.bodies import Scene
 from engine.physics.islands import STAT_ITERATIVE, STAT_UNMERGED, ContactStep
 from engine.physics.template import JointType, ShapeKind, TemplateBuilder
-from physics_harness import Runner
 
 
 def _box_inertia(mass, half):
@@ -92,45 +91,34 @@ def _plane_scene(real, capacity=16, classes=((16, 1),)):
     return scene
 
 
-@pytest.mark.parametrize(
-    ("island_classes", "iterative"),
-    [(None, False), (((6, 12, 18, 24, 30), ()), True)],
-    ids=["workgroup class", "iterative class"],
-)
-def test_a_robot_on_a_pool_plane_follows_the_robot_on_the_cooked_plane(
-    island_classes, iterative
-):
+def test_a_robot_through_the_iterative_class_follows_it_through_a_workgroup_class():
+    """The robot dropped onto the plane, its islands solved by a workgroup class and by the iterative class's CG."""
     template = _robot()
-    cooked = Runner(template, dt=0.01)
-    scene = _plane_scene(vd.f64)
-    options = (
-        {} if island_classes is None else {"island_classes": island_classes}
-    )
-    pool = SceneRunner(
-        scene, scene.add_articulation(template, 0), 0.01, **options
-    )
-    expected = []
-    found = []
-    iterative_steps = []
-    cooked.run(
-        80,
-        each=lambda _: expected.append(
-            np.concatenate([cooked.q[0], cooked.v[0]])
-        ),
-    )
+    runs = []
+    for island_classes in (None, ((6, 12, 18, 24, 30), ())):
+        options = (
+            {} if island_classes is None else {"island_classes": island_classes}
+        )
+        scene = _plane_scene(vd.f64)
+        runner = SceneRunner(
+            scene, scene.add_articulation(template, 0), 0.01, **options
+        )
+        states = []
+        iterative_steps = []
 
-    def record(_):
-        found.append(np.concatenate([pool.tree_q, pool.tree_v]))
-        iterative_steps.append(pool.stats[STAT_ITERATIVE])
+        def record(_, runner=runner, states=states, steps=iterative_steps):
+            states.append(np.concatenate([runner.tree_q, runner.tree_v]))
+            steps.append(runner.stats[STAT_ITERATIVE])
 
-    pool.run(80, each=record)
-    assert pool.stats[STAT_UNMERGED] == 0
-    assert (max(iterative_steps) > 0) == iterative
-    expected, found = np.array(expected), np.array(found)
-    np.testing.assert_allclose(found, expected, atol=1e-7)
+        runner.run(80, each=record)
+        assert runner.stats[STAT_UNMERGED] == 0
+        assert (max(iterative_steps) > 0) == (island_classes is not None)
+        runs.append(np.array(states))
+    workgroup, iterative = runs
+    np.testing.assert_allclose(iterative, workgroup, atol=1e-7)
     # It came to rest on the ground, on its base and its leg; q is the base's 7 then the hinge's angle.
-    assert abs(found[-1, 6] - 0.05) < 2e-2
-    assert np.abs(found[-1, 8:]).max() < 1e-2
+    assert abs(workgroup[-1, 6] - 0.05) < 2e-2
+    assert np.abs(workgroup[-1, 8:]).max() < 1e-2
 
 
 def _pusher(articulated: bool, real=vd.f64):

@@ -4,10 +4,12 @@
 #include "backends/device_buffer.h"
 #include "program/core/program_asset.h"
 #include "program/core/program_binding.h"
+#include "program/core/program_provider.h"
 #include "program/core/program_schedule.h"
 #include "utils/result.hpp"
 #include "utils/types.h"
 
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -16,10 +18,11 @@
 
 namespace vernon::physics {
 
-/// One storage of a batch, bound to its Step under `name`, its dotted leaf in the Step's arguments.
+/// One storage of a batch, bound under `name`, its dotted leaf in the arguments, to every Program of the batch that
+/// reads it.
 struct BatchStorage {
-    /// Host memory for a CPU Step; a device buffer for a GPU Step, whose Programs bind only device resources.
-    using Memory = std::variant<program::ProgramTensor, std::shared_ptr<backend::DeviceBuffer>>;
+    /// Host memory, row-major, for CPU Programs; a device buffer for GPU Programs, which bind only device resources.
+    using Memory = std::variant<std::shared_ptr<std::vector<std::max_align_t>>, std::shared_ptr<backend::DeviceBuffer>>;
 
     std::string name;
     VernonDataType dtype{};
@@ -28,20 +31,54 @@ struct BatchStorage {
     Memory memory;
 };
 
-/// Worlds stepped by a cooked Step Program: one world template's batch (frontend/python/engine/physics/programs.py),
-/// or the engine world's pools at a capacity tier (world_step.py). The world file names every storage the Step binds
-/// and holds their initial contents, so the batch holds no physics of its own: callers read and write storages by their
-/// leaf names, such as `state.q`, `control.command` and `sensors.contact_forces`, laid out as those files document.
-/// A storage the Step's Program does not read is not allocated.
+/// A storage to allocate for a batch: its leaf name, cell type, shape and initial bytes, zeros when `initial` is empty.
+struct BatchStorageSpec {
+    std::string name;
+    VernonDataType dtype{};
+    std::vector<u64> shape;
+    std::vector<u8> initial;
+};
+
+/// What a batch's storages do not say: how many worlds they hold, the substeps and time step of one step, the real
+/// scalar type and the names of a world template's links.
+struct BatchHeader {
+    u32 worlds{1};
+    u32 substeps{1};
+    f64 time_step{};
+    VernonDataType real{VERNON_DATA_F64};
+    std::vector<std::string> links;
+};
+
+/// A Program of a batch, run by `name`.
+struct BatchProgram {
+    std::string name;
+    std::shared_ptr<program::ProgramExecutable> executable;
+};
+
+/// Worlds stepped by cooked Programs over one set of storages: the engine world's pools at a capacity tier
+/// (world_step.py), whose storages the physics System lays out, a deformable tier's (deformable_tiers.py) or an
+/// authored continuum's, whose world file holds them. The first Program is the step; the others, such as a
+/// deformable tier's spawn, run by name over the same storages. The batch holds no physics of its own: callers read
+/// and write storages by their leaf names, such as `state.q`, `control.command` and `sensors.contact_forces`. A
+/// storage no Program reads is not allocated, and every storage and scalar value a Program reads must be given.
 class BatchPhysics {
 public:
     BatchPhysics(const BatchPhysics &) = delete;
     BatchPhysics &operator=(const BatchPhysics &) = delete;
 
-    /// Loads the Step `program_id` through the asset service and allocates and binds the storages of the world file
-    /// at `world_file`.
-    static Result<std::unique_ptr<BatchPhysics>, std::string> load(const std::string &program_id,
-                                                                   const std::filesystem::path &world_file);
+    /// `role`'s copy of the Program `program_id`, through the asset service.
+    static Result<std::shared_ptr<program::ProgramExecutable>, std::string> program(const std::string &program_id,
+                                                                                    program::DeviceRole role);
+    /// Allocates `storages` on the Programs' device, which they share, and binds them and `values` by name to each
+    /// Program that reads them.
+    static Result<std::unique_ptr<BatchPhysics>, std::string> create(std::vector<BatchProgram> programs,
+                                                                     BatchHeader header,
+                                                                     std::vector<BatchStorageSpec> storages,
+                                                                     std::vector<std::pair<std::string, u32>> values);
+    /// `create` for the Programs, header, storages and values of the world file at `world_file`, the Programs on
+    /// `role`'s device through the asset service.
+    static Result<std::unique_ptr<BatchPhysics>, std::string> load(const std::filesystem::path &world_file,
+                                                                   program::DeviceRole role);
 
     u32 worlds() const { return worlds_; }
     f64 timeStep() const { return time_step_; }
@@ -52,8 +89,10 @@ public:
     const std::vector<BatchStorage> &storages() const { return storages_; }
     const BatchStorage *find(const std::string &name) const;
 
-    /// Advances every world by one time step of `substeps()` substeps.
+    /// Advances every world by one time step of `substeps()` substeps: one run of the first Program.
     Result<Unit, std::string> step();
+    /// One run of the Program `name`.
+    Result<Unit, std::string> run(const std::string &name);
 
     /// Copies storage `name` into `data`, which holds exactly its bytes.
     Result<Unit, std::string> read(const std::string &name, void *data, usize size) const;
@@ -64,14 +103,18 @@ public:
     /// Overwrites `size` bytes of storage `name` from `byte_offset` with `data`.
     Result<Unit, std::string> writeRange(const std::string &name, const void *data, usize size, usize byte_offset);
     /// Reallocates storage `name` at `shape`, holding `data`, which has exactly its bytes, and binds it in place of the
-    /// old one.
+    /// old one. The rank stays; an axis changes only where every Program that reads the storage declares it dynamic.
     Result<Unit, std::string> resize(const std::string &name, std::vector<u64> shape, const void *data, usize size);
-    /// Sets the Step's scalar parameter `name`, as the world file's `values` do.
+    /// Sets the scalar parameter `name` of every Program that reads it.
     Result<Unit, std::string> setValue(const std::string &name, u32 value);
     /// Real storage `name`'s values, widened from `real()`.
     Result<std::vector<f64>, std::string> readReals(const std::string &name) const;
     /// Overwrites real storage `name`, which holds exactly as many values, narrowed to `real()`.
     Result<Unit, std::string> writeReals(const std::string &name, const std::vector<f64> &values);
+    /// `count` values of real storage `name` from its value `first`, widened from `real()`.
+    Result<std::vector<f64>, std::string> readRealRange(const std::string &name, usize first, usize count) const;
+    /// Overwrites real storage `name`'s values from its value `first` with `values`, narrowed to `real()`.
+    Result<Unit, std::string> writeRealRange(const std::string &name, usize first, const std::vector<f64> &values);
 
     template <typename T> Result<std::vector<T>, std::string> read(const std::string &name) const {
         const BatchStorage *storage = find(name);
@@ -87,17 +130,23 @@ public:
     }
 
 private:
+    struct Bound {
+        std::string name;
+        std::shared_ptr<program::ProgramExecutable> executable;
+        std::unique_ptr<program::ProgramSchedule> schedule;
+        std::unique_ptr<program::ProgramBindingSet> bindings;
+    };
+
     BatchPhysics() = default;
 
     BatchStorage *findMutable(const std::string &name);
-    Result<BatchStorage::Memory, std::string> allocate(const std::string &name, const std::vector<u64> &shape,
-                                                       const void *data, usize size) const;
+    Bound *findProgram(const std::string &name);
+    Result<BatchStorage::Memory, std::string> allocate(const void *data, usize size) const;
     /// Binds every storage and value afresh, since a binding set binds each parameter once.
     Result<Unit, std::string> bindAll();
+    Result<Unit, std::string> invoke(Bound &program);
 
-    std::shared_ptr<program::ProgramExecutable> executable_;
-    std::unique_ptr<program::ProgramSchedule> schedule_;
-    std::unique_ptr<program::ProgramBindingSet> bindings_;
+    std::vector<Bound> programs_;
     std::vector<BatchStorage> storages_;
     std::vector<std::pair<std::string, u32>> values_;
     std::vector<std::string> links_;

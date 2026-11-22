@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "physics/prefabs/curtain",
+  "nodes": [{"name": "curtain"}],
+  "deformables": [
+    {
+      "name": "curtain",
+      "node": "curtain",
+      "material": "physics/materials/canvas",
+      "mesh": {"grid": {"size": [0.4, 0.3], "cells": [12, 9], "origin": [0.15, 0.25, -0.05], "axes": ["x", "z"]}},
+      "drag": 1.0,
+      "surface": {"materials": {"0": "materials/demo/canvas"}}
+    }
+  ],
+  "attachments": [{"name": "top", "deformable": "curtain", "low": [0.15, 0.25, 0.25], "high": [0.55, 0.25, 0.25]}]
+}

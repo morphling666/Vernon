@@ -63,7 +63,6 @@ from .continuum_contact import (
     NodeSolve,
     PointContacts,
     SystemSolve,
-    free_systems,
     pseudo_normals,
 )
 from .continuum_cook import CookedContinuum
@@ -82,11 +81,12 @@ from .deformable_contact import (
     advance_colliders,
     clear_reactions,
     collider_tables,
+    free_systems,
     pose_row,
     span_colliders,
 )
-from .model import FLAT_GROUND, Plane
-from .spatial import REAL
+from .ground import FLAT_GROUND, Plane
+from .spatial import REAL, device_real
 from .template import GRAVITY
 
 _NUMPY = {vd.f64: np.float64, vd.f32: np.float32}
@@ -214,7 +214,6 @@ class ContinuumSubstep(vd.Module):
         body: BodySolve,
         system: SystemSolve,
     ) -> None:
-        real = self.specializations
         count = np.uint32(self.points)
         point_grid = self.point_grid
         collider_count = np.uint32(self.colliders)
@@ -225,9 +224,11 @@ class ContinuumSubstep(vd.Module):
                 settings,
                 collider_count,
                 grid=collider_grid,
-                specializations=real,
+                specializations=self.specializations,
             )
-        node_groups, occupied = self.grid(state.x, settings, blocks, stats)
+        node_groups, occupied = self.grid(
+            state.x, model.material, settings, blocks, stats
+        )
         transfers = vd.storage.zeros(
             dtype=self.real, shape=(self.points, TRANSFER_FIELDS)
         )
@@ -238,7 +239,7 @@ class ContinuumSubstep(vd.Module):
             transfers,
             count,
             grid=point_grid,
-            specializations=real,
+            specializations=self.specializations,
         )
         gather_nodes(
             state.x,
@@ -247,9 +248,8 @@ class ContinuumSubstep(vd.Module):
             blocks,
             settings,
             nodes,
-            node_groups,
             grid=node_groups,
-            specializations=real,
+            specializations=self.specializations,
         )
         self.contact(
             state.x,
@@ -281,7 +281,7 @@ class ContinuumSubstep(vd.Module):
             settings,
             count,
             grid=point_grid,
-            specializations=real,
+            specializations=self.specializations,
         )
         volumes = vd.storage.zeros(
             dtype=self.real, shape=(self.capacity * BLOCK_NODES,)
@@ -292,9 +292,8 @@ class ContinuumSubstep(vd.Module):
             blocks,
             settings,
             volumes,
-            node_groups,
             grid=node_groups,
-            specializations=real,
+            specializations=self.specializations,
         )
         point_flow(
             state,
@@ -304,31 +303,256 @@ class ContinuumSubstep(vd.Module):
             settings,
             count,
             grid=point_grid,
-            specializations=real,
+            specializations=self.specializations,
         )
         if self.colliders:
             advance_colliders(
                 colliders,
                 collider_count,
                 grid=collider_grid,
-                specializations=real,
+                specializations=self.specializations,
             )
 
 
-class ContinuumWorld:
-    """Cooked continuum material on the device, the colliders it touches and its MLS-MPM step. Colliders, their
-    poses and the responding bodies' frames behave as `vbd.DeformableWorld`'s: a collider's pose is its frame where
-    the next step starts, and each of `bodies` lists the colliders moving with one frame, a body's or a link's;
-    `friction` is each collider's coefficient. Each substep's contact solve takes the responding systems' changes of
-    velocity as unknowns: each of `articulations` lists the frames of one articulation of at most `dofs` dofs, whose
-    tables (`system_solve`'s dofs, inertia and Jacobian) its loader writes before each step, and every other frame is
-    a free body's, its tables from its row. The grid holds at most `blocks` active blocks, by default four times what
-    the points need where they start."""
+class CoupledMaterial:
+    """What a continuum's world shares with the colliders it touches, as `DeformablePool` holds them: the
+    collider tables, their poses and friction, the responding bodies' rows and frames and the responding systems'
+    tables (`continuum_contact.SystemSolve`). A collider's pose is its frame where the next step starts, and each of
+    `bodies` lists the colliders moving with one frame, a body's or a link's; `friction` is each collider's
+    coefficient. Each of `articulations` lists the frames of one articulation of at most `dofs` dofs, whose tables
+    its loader writes before each step, and every other frame is a free body's, its tables from its row. The world
+    holds `systems` systems, by default the articulations and the free frames; one past those has no frames or
+    dofs. A subclass holds `real`, `cooked`, `options` (with `ground_friction`) and `state` (with `x` and `v`)."""
+
+    def _couple(
+        self,
+        colliders,
+        friction,
+        bodies,
+        articulations,
+        dofs,
+        capacity,
+        systems,
+    ) -> None:
+        real = self.real
+        dtype = _NUMPY[real]
+
+        def reals(array) -> vd.storage.TensorStorage:
+            return vd.storage.from_numpy(
+                np.ascontiguousarray(array, dtype=dtype)
+            )
+
+        def ints(array) -> vd.storage.TensorStorage:
+            return vd.storage.from_numpy(
+                np.ascontiguousarray(array, dtype=np.int32)
+            )
+
+        def zeros(shape):
+            return vd.storage.zeros(dtype=real, shape=shape)
+
+        if capacity is None:
+            capacity = ColliderCapacity.fitting(colliders, bodies)
+        self.capacity = capacity
+        slots = max(capacity.colliders, 1)
+        self._colliders_storage(colliders, bodies, friction, reals, ints, slots)
+        self.reactions = reals(np.zeros((slots, 6)))
+        rows = max(capacity.bodies, 1)
+        self.bodies = reals(np.zeros((rows, BODY_FIELDS)))
+        owner = np.full(slots, -1)
+        for b, members in enumerate(bodies):
+            owner[list(members)] = b
+        self.body_solve = BodySolve(
+            change=zeros((rows, 6)),
+            direction=zeros((rows, 6)),
+            mapped=zeros((rows, 6)),
+            conjugate=zeros((rows, 6)),
+            owner=ints(owner),
+            shares=zeros((slots, 6)),
+            frame_shares=zeros((rows, SHARE_FIELDS)),
+        )
+        jointed = {f for frames in articulations for f in frames}
+        members = [list(frames) for frames in articulations] + [
+            [f] for f in range(len(bodies)) if f not in jointed
+        ]
+        self.articulation_count = len(articulations)
+        self.system_count = len(members)
+        if systems is None:
+            systems = self.system_count
+        if systems < self.system_count:
+            raise ValueError(
+                f"{self.system_count} responding systems exceed the capacity of {systems}"
+            )
+        self.system_capacity = systems
+        self.width = max(6, int(dofs)) if systems else 1
+        systems = max(systems, 1)
+        triangle = self.width * (self.width + 1) // 2
+        live = self.system_count - self.articulation_count
+        self.free = ints(
+            [-1] * self.articulation_count
+            + [1] * live
+            + [-1] * (systems - self.system_count)
+        )
+        self.system_solve = SystemSolve(
+            dofs=ints(np.zeros(systems)),
+            offsets=ints(
+                np.cumsum(
+                    [0]
+                    + [len(frames) for frames in members]
+                    + [0] * (systems - len(members))
+                )
+            ),
+            members=ints(
+                [f for frames in members for f in frames]
+                + [0] * (rows - len(jointed) - live)
+            ),
+            mass=zeros((systems, triangle)),
+            inverse=zeros((systems, triangle)),
+            jacobian=zeros((rows, 6, self.width)),
+            change=zeros((systems, self.width)),
+            direction=zeros((systems, self.width)),
+            gradient=zeros((systems, self.width)),
+            residual=zeros((systems, self.width)),
+            precond=zeros((systems, self.width)),
+            conjugate=zeros((systems, self.width)),
+            product=zeros((systems, self.width)),
+            hessian=zeros((systems, triangle)),
+            sums=zeros((systems, NODE_PARTIALS)),
+            taken=zeros((systems, self.width)),
+            moved=zeros((systems, self.width)),
+        )
+
+    def _start_step(self) -> None:
+        """Clears the colliders' reactions and what the systems took, and writes the free bodies' tables from their
+        rows."""
+        if self.capacity.colliders:
+            clear_reactions(
+                self.reactions,
+                np.uint32(self.capacity.colliders),
+                grid=(
+                    max(-(-self.capacity.colliders // REACTION_LANES), 1),
+                    1,
+                    1,
+                ),
+                specializations={REAL: self.real},
+            )
+        if self.system_capacity:
+            system = self.system_solve
+            free_systems(
+                self.bodies,
+                self.free,
+                system.offsets,
+                system.members,
+                system.dofs,
+                system.mass,
+                system.inverse,
+                system.jacobian,
+                system.taken,
+                system.moved,
+                np.int32(self.width),
+                np.uint32(self.system_capacity),
+                grid=(-(-self.system_capacity // CONTACT_LANES), 1, 1),
+                specializations={REAL: self.real},
+            )
+
+    def _colliders_storage(
+        self, colliders, bodies, friction, reals, ints, slots
+    ) -> None:
+        tables = collider_tables(colliders, bodies, self.capacity)
+        self.colliders = ColliderRows(
+            vertices=reals(tables["vertices"]),
+            triangles=ints(tables["triangles"]),
+            sides=reals(tables["sides"]),
+            neighbor_offsets=ints(tables["neighbor_offsets"]),
+            neighbors=ints(tables["neighbors"]),
+            bounds=reals(tables["bounds"]),
+            links=ints(tables["links"]),
+            roots=ints(tables["roots"]),
+            spans=reals(np.zeros((slots, SPAN_FIELDS))),
+            motion=reals(
+                np.tile(pose_row(np.zeros(3), (1.0, 0.0, 0.0, 0.0)), (slots, 1))
+            ),
+        )
+        edges, corners = pseudo_normals(
+            tables["vertices"], tables["triangles"][:, :3]
+        )
+        self.normals = ColliderNormals(
+            edges=reals(edges), corners=reals(corners)
+        )
+        coefficients = np.full(slots, self.options.ground_friction)
+        coefficients[: len(friction)] = friction
+        self.friction = reals(coefficients)
+        self.body_offsets = ints(tables["body_offsets"])
+        self.body_members = ints(tables["body_members"])
+        self.collider_count = len(colliders)
+        self.body_count = len(bodies)
+
+    # ---- colliders and bodies, as `deformable_pool.DeformablePool`'s ---------------------------------------------
+
+    def set_collider_pose(
+        self,
+        index: int,
+        position,
+        orientation=(1.0, 0.0, 0.0, 0.0),
+        linear=(0.0, 0.0, 0.0),
+        angular=(0.0, 0.0, 0.0),
+    ) -> None:
+        row = pose_row(position, orientation, linear, angular)
+        self.colliders.motion[index : index + 1] = row[None].astype(
+            _NUMPY[self.real]
+        )
+
+    def set_body(
+        self, index: int, mass: float, inertia, center, linear=(0.0, 0.0, 0.0)
+    ) -> None:
+        row = np.zeros(BODY_FIELDS)
+        if mass > 0.0:
+            row[BODY_INVERSE_MASS] = 1.0 / mass
+            i = np.linalg.inv(np.asarray(inertia, dtype=np.float64))
+            row[BODY_INVERSE_INERTIA : BODY_INVERSE_INERTIA + 6] = i[
+                [0, 1, 2, 0, 0, 1], [0, 1, 2, 1, 2, 2]
+            ]
+        row[BODY_CENTER : BODY_CENTER + 3] = center
+        row[BODY_LINEAR : BODY_LINEAR + 3] = linear
+        self.bodies[index : index + 1] = row[None].astype(_NUMPY[self.real])
+
+    @property
+    def body_rows(self) -> np.ndarray:
+        return self.bodies.to_numpy()[: self.body_count].astype(np.float64)
+
+    @property
+    def poses(self) -> np.ndarray:
+        return self.colliders.motion.to_numpy()[: self.collider_count].astype(
+            np.float64
+        )
+
+    @property
+    def positions(self) -> np.ndarray:
+        return self.state.x.to_numpy().astype(np.float64)
+
+    @property
+    def velocities(self) -> np.ndarray:
+        return self.state.v.to_numpy().astype(np.float64)
+
+    def set_state(self, positions=None, velocities=None, affine=None) -> None:
+        dtype = _NUMPY[self.real]
+        n = self.cooked.points
+        if positions is not None:
+            self.state.x[0:n] = np.asarray(positions, dtype=dtype)
+        if velocities is not None:
+            self.state.v[0:n] = np.asarray(velocities, dtype=dtype)
+        if affine is not None:
+            self.state.affine[0:n] = np.asarray(affine, dtype=dtype)
+
+
+class ContinuumWorld(CoupledMaterial):
+    """Cooked continuum material on the device, the colliders it touches (`CoupledMaterial`) and its MLS-MPM step.
+    Each substep's contact solve takes the responding systems' changes of velocity as unknowns. The grid holds at
+    most `blocks` active blocks, by default four times what the points need where they start."""
 
     def __init__(
         self,
         cooked: CookedContinuum,
-        real=vd.f64,
+        real=None,
         options: ContinuumOptions | None = None,
         colliders: Sequence[ColliderMesh] = (),
         friction: Sequence[float] = (),
@@ -337,7 +561,9 @@ class ContinuumWorld:
         dofs: int = 0,
         capacity: ColliderCapacity | None = None,
         blocks: int | None = None,
+        systems: int | None = None,
     ) -> None:
+        real = device_real(real)
         self.cooked = cooked
         self.real = real
         self.options = ContinuumOptions() if options is None else options
@@ -431,140 +657,12 @@ class ContinuumWorld:
         )
         self.stats_storage = zeros((STATS,), vd.u32)
         self.settings = zeros((CONTINUUM_SETTINGS,))
-        if capacity is None:
-            capacity = ColliderCapacity.fitting(colliders, bodies)
-        self.capacity = capacity
-        slots = max(capacity.colliders, 1)
-        self._colliders_storage(colliders, bodies, friction, reals, ints, slots)
-        self.reactions = reals(np.zeros((slots, 6)))
-        rows = max(capacity.bodies, 1)
-        self.bodies = reals(np.zeros((rows, BODY_FIELDS)))
-        owner = np.full(slots, -1)
-        for b, members in enumerate(bodies):
-            owner[list(members)] = b
-        self.body_solve = BodySolve(
-            change=zeros((rows, 6)),
-            direction=zeros((rows, 6)),
-            mapped=zeros((rows, 6)),
-            conjugate=zeros((rows, 6)),
-            owner=ints(owner),
-            shares=zeros((slots, 6)),
-            frame_shares=zeros((rows, SHARE_FIELDS)),
-        )
-        jointed = {f for frames in articulations for f in frames}
-        members = [list(frames) for frames in articulations] + [
-            [f] for f in range(len(bodies)) if f not in jointed
-        ]
-        self.articulation_count = len(articulations)
-        self.system_count = len(members)
-        self.width = max(6, int(dofs)) if members else 1
-        systems = max(self.system_count, 1)
-        triangle = self.width * (self.width + 1) // 2
-        self.free = ints(
-            [-1] * self.articulation_count
-            + [1] * (systems - self.articulation_count)
-        )
-        self.system_solve = SystemSolve(
-            dofs=ints(np.zeros(systems)),
-            offsets=ints(
-                np.cumsum(
-                    [0]
-                    + [len(frames) for frames in members]
-                    + [0] * (systems - len(members))
-                )
-            ),
-            members=ints([f for frames in members for f in frames] or [0]),
-            mass=zeros((systems, triangle)),
-            inverse=zeros((systems, triangle)),
-            jacobian=zeros((rows, 6, self.width)),
-            change=zeros((systems, self.width)),
-            direction=zeros((systems, self.width)),
-            gradient=zeros((systems, self.width)),
-            residual=zeros((systems, self.width)),
-            precond=zeros((systems, self.width)),
-            conjugate=zeros((systems, self.width)),
-            product=zeros((systems, self.width)),
-            hessian=zeros((systems, triangle)),
-            sums=zeros((systems, NODE_PARTIALS)),
-            taken=zeros((systems, self.width)),
-            moved=zeros((systems, self.width)),
+        self._couple(
+            colliders, friction, bodies, articulations, dofs, capacity, systems
         )
         self.h = 0.0
         self.substeps = 0
         self.substep_module: ContinuumSubstep | None = None
-
-    def _colliders_storage(
-        self, colliders, bodies, friction, reals, ints, slots
-    ) -> None:
-        tables = collider_tables(colliders, bodies, self.capacity)
-        self.colliders = ColliderRows(
-            vertices=reals(tables["vertices"]),
-            triangles=ints(tables["triangles"]),
-            sides=reals(tables["sides"]),
-            neighbor_offsets=ints(tables["neighbor_offsets"]),
-            neighbors=ints(tables["neighbors"]),
-            bounds=reals(tables["bounds"]),
-            links=ints(tables["links"]),
-            roots=ints(tables["roots"]),
-            spans=reals(np.zeros((slots, SPAN_FIELDS))),
-            motion=reals(
-                np.tile(pose_row(np.zeros(3), (1.0, 0.0, 0.0, 0.0)), (slots, 1))
-            ),
-        )
-        edges, corners = pseudo_normals(
-            tables["vertices"], tables["triangles"][:, :3]
-        )
-        self.normals = ColliderNormals(
-            edges=reals(edges), corners=reals(corners)
-        )
-        coefficients = np.full(slots, self.options.ground_friction)
-        coefficients[: len(friction)] = friction
-        self.friction = reals(coefficients)
-        self.body_offsets = ints(tables["body_offsets"])
-        self.body_members = ints(tables["body_members"])
-        self.collider_count = len(colliders)
-        self.body_count = len(bodies)
-
-    # ---- colliders and bodies, as `vbd.DeformableWorld`'s --------------------------------------------------------
-
-    def set_collider_pose(
-        self,
-        index: int,
-        position,
-        orientation=(1.0, 0.0, 0.0, 0.0),
-        linear=(0.0, 0.0, 0.0),
-        angular=(0.0, 0.0, 0.0),
-    ) -> None:
-        row = pose_row(position, orientation, linear, angular)
-        self.colliders.motion[index : index + 1] = row[None].astype(
-            _NUMPY[self.real]
-        )
-
-    def set_body(
-        self, index: int, mass: float, inertia, center, linear=(0.0, 0.0, 0.0)
-    ) -> None:
-        row = np.zeros(BODY_FIELDS)
-        if mass > 0.0:
-            row[BODY_INVERSE_MASS] = 1.0 / mass
-            i = np.linalg.inv(np.asarray(inertia, dtype=np.float64))
-            row[BODY_INVERSE_INERTIA : BODY_INVERSE_INERTIA + 6] = i[
-                [0, 1, 2, 0, 0, 1], [0, 1, 2, 1, 2, 2]
-            ]
-        row[BODY_CENTER : BODY_CENTER + 3] = center
-        row[BODY_LINEAR : BODY_LINEAR + 3] = linear
-        self.bodies[index : index + 1] = row[None].astype(_NUMPY[self.real])
-
-    @property
-    def body_rows(self) -> np.ndarray:
-        return self.bodies.to_numpy()[: self.body_count].astype(np.float64)
-
-    @property
-    def poses(self) -> np.ndarray:
-        return self.colliders.motion.to_numpy()[: self.collider_count].astype(
-            np.float64
-        )
-
-    # ---- stepping ----------------------------------------------------------------------------------------------------
 
     def substep_arguments(self) -> tuple:
         """The substep Program's arguments, in `ContinuumSubstep.forward`'s order."""
@@ -599,7 +697,7 @@ class ContinuumWorld:
                 self.capacity_blocks,
                 self.capacity.colliders,
                 self.capacity.bodies,
-                self.system_count,
+                self.system_capacity,
                 self.options,
                 serial,
             )
@@ -615,49 +713,13 @@ class ContinuumWorld:
             ).astype(_NUMPY[self.real])
             self.h = h
             self.substeps = substeps
-        if self.capacity.colliders:
-            clear_reactions(
-                self.reactions,
-                np.uint32(self.capacity.colliders),
-                grid=(
-                    max(-(-self.capacity.colliders // REACTION_LANES), 1),
-                    1,
-                    1,
-                ),
-                specializations={REAL: self.real},
-            )
-        if self.system_count:
-            system = self.system_solve
-            free_systems(
-                self.bodies,
-                self.free,
-                system.offsets,
-                system.members,
-                system.dofs,
-                system.mass,
-                system.inverse,
-                system.jacobian,
-                system.taken,
-                system.moved,
-                np.int32(self.width),
-                np.uint32(self.system_count),
-                grid=(-(-self.system_count // GRID_LANES), 1, 1),
-                specializations={REAL: self.real},
-            )
+        self._start_step()
         module = self.module()
         arguments = self.substep_arguments()
         for _ in range(substeps):
             module(*arguments)
 
     # ---- readbacks ---------------------------------------------------------------------------------------------------
-
-    @property
-    def positions(self) -> np.ndarray:
-        return self.state.x.to_numpy().astype(np.float64)
-
-    @property
-    def velocities(self) -> np.ndarray:
-        return self.state.v.to_numpy().astype(np.float64)
 
     @property
     def deformations(self) -> np.ndarray:
@@ -677,13 +739,3 @@ class ContinuumWorld:
             "contacts": int(s[STAT_CONTACTS]),
             "iterations": int(s[STAT_ITERATIONS]),
         }
-
-    def set_state(self, positions=None, velocities=None, affine=None) -> None:
-        dtype = _NUMPY[self.real]
-        n = self.cooked.points
-        if positions is not None:
-            self.state.x[0:n] = np.asarray(positions, dtype=dtype)
-        if velocities is not None:
-            self.state.v[0:n] = np.asarray(velocities, dtype=dtype)
-        if affine is not None:
-            self.state.affine[0:n] = np.asarray(affine, dtype=dtype)

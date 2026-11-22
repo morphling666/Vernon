@@ -3,30 +3,9 @@
 #include "backends/backend.h"
 #include "backends/runtime.h"
 
-#include <array>
 #include <string_view>
 
 namespace vernon::test {
-namespace {
-
-struct DeviceRow {
-    std::string_view name;
-    backend::DevicePreference preference;
-};
-
-/// The rows of VERNON_TEST_DEVICES in cmake/VernonTestDevices.cmake.
-const std::array<DeviceRow, 5> &deviceRows() {
-    static const std::array<DeviceRow, 5> rows{{
-        {"opengl", {backend::DeviceBackend::OpenGL, none}},
-        {"opengl33", {backend::DeviceBackend::OpenGL, backend::ApiVersion{3, 3}}},
-        {"vulkan", {backend::DeviceBackend::Vulkan, none}},
-        {"directx", {backend::DeviceBackend::DirectX, none}},
-        {"metal", {backend::DeviceBackend::Metal, none}},
-    }};
-    return rows;
-}
-
-} // namespace
 
 Result<Unit, std::string> selectTestDevice(int &argc, char **argv) {
     constexpr std::string_view flag = "--vernon-device=";
@@ -40,13 +19,12 @@ Result<Unit, std::string> selectTestDevice(int &argc, char **argv) {
             argv[rest] = argv[rest + 1];
         }
         --argc;
-        for (const DeviceRow &row : deviceRows()) {
-            if (row.name == name) {
-                backend::setDevicePreference(row.preference);
-                return Ok(unit);
-            }
+        backend::DevicePreference preference = backend::devicePreference();
+        if (auto selected = backend::selectDevice(preference, name); !selected) {
+            return Err("test device " + selected.unwrap_err());
         }
-        return Err("unknown test device: " + std::string(name));
+        backend::setDevicePreference(preference);
+        return Ok(unit);
     }
     return Ok(unit);
 }

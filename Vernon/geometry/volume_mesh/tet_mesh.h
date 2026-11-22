@@ -56,6 +56,9 @@ public:
     Option<TetLocation> locate(const Eigen::Vector3d &point, f64 tolerance = 1e-9) const;
     /// \brief the tet nearest `point` and the point's weights in it, which are a containing tet's when one holds it
     TetLocation nearest(const Eigen::Vector3d &point) const;
+    /// \brief the tet whose least weight at `point` is greatest, the lowest of equal ones, and the weights there: the
+    /// tet holding the point when one does, decided by the weights alone on a face several share
+    TetLocation enclosing(const Eigen::Vector3d &point) const;
 
     /// \brief corners in range and distinct, volumes positive, `neighbors` agreeing both ways on a face each pair
     /// shares with opposite windings, the boundary every unshared face once, and the tree valid over the tets' bounds

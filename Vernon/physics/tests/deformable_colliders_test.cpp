@@ -1,5 +1,8 @@
 #include "physics/deformable_colliders.h"
 
+#include "geometry/common/sdf_shape.h"
+#include "geometry/surface_mesh/shapes.h"
+
 #include <gtest/gtest.h>
 
 #include <map>
@@ -68,6 +71,22 @@ TEST(DeformableCollidersTest, ARoundedShapeLiesOnItsSurfaceWithinTheSag) {
 
 TEST(DeformableCollidersTest, APlaneIsTheGroundNotAMesh) {
     EXPECT_TRUE(colliderMesh(geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ())).is_err());
+}
+
+TEST(DeformableCollidersTest, ASignedDistanceShapeIsItsClosedMeshNearTheRegion) {
+    const geometry::SdfShape shape = geometry::SdfShape::cook(geometry::boxMesh(Eigen::Vector3f(0.4f, 0.2f, 0.2f)), 16)
+                                         .expect("a box's signed distance shape");
+    const auto whole = colliderMesh(shape);
+    ASSERT_TRUE(whole);
+    expectClosedOutward(whole.unwrap());
+    const auto near = colliderMesh(
+        shape, geometry::AxisAlignedBound3d(Eigen::Vector3d(0.15, -0.05, -0.05), Eigen::Vector3d(0.5, 0.05, 0.05)));
+    ASSERT_TRUE(near);
+    EXPECT_GT(near.unwrap().triangles.size(), 0U);
+    EXPECT_LT(near.unwrap().triangles.size(), whole.unwrap().triangles.size());
+    for (const Eigen::Vector3d &vertex : near.unwrap().vertices) {
+        EXPECT_GT(vertex.x(), 0.0) << "only the +x end's triangles meet the region";
+    }
 }
 
 TEST(DeformableCollidersTest, TablesFillTheirCapacityAndPadTheSlotsPastTheLiveOnes) {

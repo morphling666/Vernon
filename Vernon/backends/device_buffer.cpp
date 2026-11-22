@@ -10,7 +10,12 @@ namespace vernon::backend {
 DeviceBuffer::~DeviceBuffer() { vernonHalDestroyBuffer(buffer_); }
 
 Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::upload(const void *data, usize byte_size, u32 usage) {
-    auto result = create(byte_size, usage);
+    return upload(Runtime::halDevice(), data, byte_size, usage);
+}
+
+Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::upload(VernonHalDevice *device, const void *data,
+                                                                        usize byte_size, u32 usage) {
+    auto result = create(device, byte_size, usage);
     if (!result) {
         return result;
     }
@@ -22,13 +27,18 @@ Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::upload(const vo
 }
 
 Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::create(usize byte_size, u32 usage) {
+    return create(Runtime::halDevice(), byte_size, usage);
+}
+
+Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::create(VernonHalDevice *device, usize byte_size,
+                                                                        u32 usage) {
     std::shared_ptr<DeviceBuffer> result(new DeviceBuffer(byte_size));
     VernonHalBufferDescriptor descriptor{};
     descriptor.struct_size = sizeof(descriptor);
     descriptor.size = byte_size;
     descriptor.usage = usage;
     descriptor.memory = VERNON_HAL_MEMORY_DEVICE;
-    if (vernonHalCreateBuffer(Runtime::halDevice(), &descriptor, &result->buffer_) != VERNON_HAL_OK) {
+    if (vernonHalCreateBuffer(device, &descriptor, &result->buffer_) != VERNON_HAL_OK) {
         result->buffer_ = nullptr;
         return Err(halLastError("Failed to create a device buffer"));
     }

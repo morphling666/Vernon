@@ -19,6 +19,7 @@ using geometry::SurfaceMesh;
 constexpr const char *static_mesh_name = "frontend.python.engine.render.shader.geometry:StaticMesh";
 constexpr const char *skinned_mesh_name = "frontend.python.engine.render.shader.geometry:SkinnedMesh";
 constexpr const char *deformed_mesh_name = "frontend.python.engine.render.shader.geometry:DeformedMesh";
+constexpr const char *particle_mesh_name = "frontend.python.engine.render.shader.geometry:ParticleMesh";
 constexpr const char *mesh_surface_data_name = "frontend.python.engine.render.shader.geometry:MeshSurfaceData";
 
 // The rounding of dividing four weights by their sum; producers renormalize quantized rows (glTF stores 8 or 16 bits).
@@ -345,6 +346,65 @@ public:
     }
 };
 
+class ParticleMeshKind final : public MeshKind {
+public:
+    ParticleMeshKind() : MeshKind(particle_mesh_name, false) {}
+
+    Result<GeometryContent, std::string> make(const GeometryInput &input) const override {
+        const auto *particled = dynamic_cast<const ParticleMeshInput *>(&input);
+        if (particled == nullptr) {
+            return Err(name() + " geometry is made of a ParticleMeshInput");
+        }
+        auto content = MeshKind::make(input);
+        if (!content) {
+            return content;
+        }
+        if (particled->owners.size() != particled->mesh->pointCount()) {
+            return Err("Geometry names the particles of " + std::to_string(particled->owners.size()) +
+                       " points, not its mesh's " + std::to_string(particled->mesh->pointCount()));
+        }
+        if (std::any_of(particled->owners.begin(), particled->owners.end(),
+                        [&](u32 owner) { return owner >= particled->particles; })) {
+            return Err("Geometry names a particle past its " + std::to_string(particled->particles));
+        }
+        auto payload = std::make_shared<ParticleMeshPayload>();
+        static_cast<MeshPayload &>(*payload) = *std::static_pointer_cast<const MeshPayload>(content.unwrap().payload);
+        for (const Eigen::Vector3f &offset : particled->mesh->positions()) {
+            payload->offset_reach = std::max(payload->offset_reach, offset.norm());
+        }
+        content.unwrap().payload = std::move(payload);
+        return content;
+    }
+
+    bool samePayload(const GeometryPayload *left, const GeometryPayload *right) const override {
+        const auto *first = dynamic_cast<const ParticleMeshPayload *>(left);
+        const auto *second = dynamic_cast<const ParticleMeshPayload *>(right);
+        return first != nullptr && second != nullptr && MeshKind::samePayload(left, right) &&
+               first->offset_reach == second->offset_reach;
+    }
+
+    Result<geometry::AxisAlignedBound3f, std::string> kindDataBounds(const Geometry &geometry,
+                                                                     const GeometryKindData *kind_data) const override {
+        const auto *pose = dynamic_cast<const DeformedPose *>(kind_data);
+        if (pose == nullptr) {
+            return Err(name() + " geometry is drawn with a DeformedPose");
+        }
+        const auto input = geometry.inputAs<ParticleMeshInput>();
+        const auto payload = geometry.payloadAs<ParticleMeshPayload>();
+        if (!input || !payload) {
+            return Err(name() + " geometry has no particles");
+        }
+        if (pose->particles.size() != input->get().particles) {
+            return Err("Pose has " + std::to_string(pose->particles.size()) + " particles but the geometry draws " +
+                       std::to_string(input->get().particles));
+        }
+        geometry::AxisAlignedBound3f bounds(pose->particles.begin(), pose->particles.end());
+        const f32 reach = payload->get().offset_reach;
+        return Ok(geometry::AxisAlignedBound3f(bounds.minVertex() - Eigen::Vector3f::Constant(reach),
+                                               bounds.maxVertex() + Eigen::Vector3f::Constant(reach)));
+    }
+};
+
 GeometryKindId builtin(const char *name) { return geometryKind(name).expect("built-in kinds are registered"); }
 
 } // namespace
@@ -354,6 +414,7 @@ namespace detail {
 std::unique_ptr<const GeometryKind> makeStaticMeshKind() { return std::make_unique<StaticMeshKind>(); }
 std::unique_ptr<const GeometryKind> makeSkinnedMeshKind() { return std::make_unique<SkinnedMeshKind>(); }
 std::unique_ptr<const GeometryKind> makeDeformedMeshKind() { return std::make_unique<DeformedMeshKind>(); }
+std::unique_ptr<const GeometryKind> makeParticleMeshKind() { return std::make_unique<ParticleMeshKind>(); }
 
 } // namespace detail
 
@@ -388,6 +449,11 @@ GeometryKindId deformedMeshKind() {
     return kind;
 }
 
+GeometryKindId particleMeshKind() {
+    static const GeometryKindId kind = builtin(particle_mesh_name);
+    return kind;
+}
+
 std::shared_ptr<const MeshInput> meshInput(std::shared_ptr<const SurfaceMesh> mesh) {
     return std::make_shared<const MeshInput>(std::move(mesh));
 }
@@ -402,6 +468,12 @@ GeometryDesc skinnedMeshGeometry(std::shared_ptr<const SurfaceMesh> mesh) {
 
 GeometryDesc deformedMeshGeometry(std::shared_ptr<const SurfaceMesh> mesh, geometry::MeshEmbedding embedding) {
     return {deformedMeshKind(), std::make_shared<const DeformedMeshInput>(std::move(mesh), std::move(embedding)),
+            GeometryUsage::Static};
+}
+
+GeometryDesc particleMeshGeometry(std::shared_ptr<const SurfaceMesh> mesh, std::vector<u32> owners, u32 particles) {
+    return {particleMeshKind(),
+            std::make_shared<const ParticleMeshInput>(std::move(mesh), std::move(owners), particles),
             GeometryUsage::Static};
 }
 

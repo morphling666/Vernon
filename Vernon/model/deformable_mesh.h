@@ -7,27 +7,46 @@
 #include "world/schedule.h"
 #include "world/transform_hierarchy.h"
 
+#include <map>
+
 namespace vernon {
 
-/// Draws `entity`'s deformable once the physics System has stepped it: spawns a DeformedMesh record of its asset's
-/// render mesh, owned by the entity, and gives the entity a `MeshRenderer` of it, with `material` in slot 0 when
-/// valid, and the `Deformation` of its particles now. The record holds the rest mesh and how the particles carry it,
-/// so a step changes only the `Deformation`, which `DeformablePoses` writes.
-Result<Mesh, std::string> drawDeformable(world::World &world, world::Entity entity, world::Entity material = {});
+/// Poses the entity's DeformedMesh renderer by the particles of the `physics::DeformableState` of `deformable`, as
+/// `spawn` gives each renderer at a prefab's deformable node. The renderer's record holds the mesh at rest and how the
+/// particles carry it, so a step changes only the entity's `Deformation`, which `DeformablePoses` writes.
+struct DeformedBy {
+    static constexpr world::RelationPolicy policy = world::RelationPolicy::Unlink;
+    static constexpr bool acyclic = true;
 
-/// Writes each drawn deformable's `DeformableState` that changed into its `Deformation`: the particles in the entity's
-/// frame.
-class DeformablePoses
-    : public world::System<DeformablePoses, world::Reads<const physics::DeformableState, const WorldFromLocal>,
-                           world::Writes<Deformation>> {
+    world::Entity deformable;
+
+    world::Entity target() const { return deformable; }
+};
+
+/// Writes the particles of each `physics::DeformableState` that changed into the `Deformation` of each entity
+/// `DeformedBy` it, in that entity's frame, and of each entity whose `DeformedBy` changed; and the points of each
+/// drawn continuum's `ContinuumState` that changed into its own `Deformation`.
+class DeformablePoses : public world::System<DeformablePoses,
+                                             world::Reads<const physics::DeformableState, const physics::ContinuumState,
+                                                          const DeformedBy, const WorldFromLocal>,
+                                             world::Writes<Deformation>> {
 public:
     explicit DeformablePoses(world::World &world);
 
     Result<Unit, std::string> run(Context &world, const world::Clock &clock);
 
 private:
-    world::ChangeCursor<physics::DeformableState> states_;
+    world::ChangeCursor<physics::DeformableState> deformables_;
+    world::ChangeCursor<DeformedBy> deformed_;
+    world::ChangeCursor<physics::ContinuumState> continua_;
 };
+
+/// Draws `entity`'s continuum once the physics System has stepped it: spawns a ParticleMesh record, owned by the
+/// entity, of an octahedron of `radius` per point, smooth as a sphere, whose faces are in the material slot of their
+/// point's kind (continuum.py `ELASTIC` ... `CLAY`), and gives the entity a `MeshRenderer` of it, with `materials` by
+/// slot, and the `Deformation` of its points now, which `DeformablePoses` keeps current.
+Result<Mesh, std::string> drawContinuum(world::World &world, world::Entity entity, f32 radius,
+                                        const std::map<u32, world::Entity> &materials = {});
 
 } // namespace vernon
 

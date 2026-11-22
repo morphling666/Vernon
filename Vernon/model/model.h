@@ -8,6 +8,7 @@
 #include "model/model_assets.h"
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -44,17 +45,19 @@ Result<SpawnedSkeleton, std::string> spawnSkeleton(world::World &world, const Sk
 AnimationClip bindAnimation(const AnimationAsset &animation, const std::vector<std::shared_ptr<Skeleton>> &skeletons,
                             const JointNameResolver &resolver = {});
 
-/// The records a prefab's renderers draw, by asset id.
+/// The records a prefab's renderers draw: by asset id, and by node and renderer index for the renderers at a
+/// deformable's node, whose DeformedMesh records hold their meshes as the deformable's derived asset embeds them.
 struct SpawnedResources {
     std::unordered_map<std::string, world::Entity> meshes;
+    std::map<std::pair<usize, usize>, world::Entity> deformed;
     std::unordered_map<std::string, world::Entity> materials;
     /// A material record every section draws instead, when given; `materials` is then unused.
     Option<world::Entity> material;
 };
 
-/// A mesh record per mesh `prefab`'s renderers name and a material record per instance they or their meshes name, owned
-/// by `owner`; unowned for none. A given `material` record is drawn by every section instead, so no material record is
-/// made.
+/// A mesh record per mesh `prefab`'s renderers name, a DeformedMesh record per renderer at a deformable's node instead,
+/// and a material record per instance they or their meshes name, owned by `owner`; unowned for none. A given `material`
+/// record is drawn by every section instead, so no material record is made.
 Result<SpawnedResources, std::string> spawnResources(world::World &world, const PrefabAsset &prefab,
                                                      world::Entity owner, Option<world::Entity> material = none);
 /// `resources` with each material record that a renderer of `prefab`'s nodes named `node` draws replaced by a new
@@ -80,7 +83,8 @@ struct SpawnedPrefab {
 
 /// Places `prefab` in `world`: its nodes and skeletons with their names and transforms, each owned by what it is
 /// attached to, and per renderer an entity at its node, owned by it, with a `MeshRenderer` naming `resources` and, for
-/// a skinned mesh with a skeleton, its `Skin`. What is attached to the prefab's parent sits in `parent`'s space and is
+/// a skinned mesh with a skeleton, its `Skin`, or, at a deformable's node, the `Deformation` of the deformable's
+/// particles at rest and `DeformedBy` the node. What is attached to the prefab's parent sits in `parent`'s space and is
 /// owned by it; in world space for none. The prefab's assets load through the `AssetService`. A skinned mesh binds its
 /// bones by name, and one whose skeleton lacks some fails, naming them; nothing is placed when spawning fails.
 Result<SpawnedPrefab, std::string> spawn(world::World &world, const PrefabAsset &prefab,

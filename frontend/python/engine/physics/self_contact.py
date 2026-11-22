@@ -1,6 +1,7 @@
-"""Self-contact of deformables by Offset Geometric Contact (Chen et al., SIGGRAPH 2025; architecture.md 7.2): every
-deformable surface against every other, of one deformable or of two, and the per-row contact functions the solve
-shares between collider and self records.
+"""Self-contact of deformables by Offset Geometric Contact (Chen et al., SIGGRAPH 2025; architecture.md 7.2): each
+deformable's surface against itself, and the per-row contact functions the solve shares between collider and self
+records. A deformable self-collides when its derivation has self-contact tables (`physics::SelfContactTables`), so
+two deformables do not collide with each other.
 
 The pairs are those of `deformable_contact.py` with a deformable surface on both sides: a vertex against a face, an
 edge or a vertex, and an edge against an edge, of primitives sharing no vertex. A self record names the other
@@ -23,13 +24,10 @@ distance reaching zero is a crossing.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Annotated
 
-import numpy as np
 import vernon_dsl as vd
 
-from .broadphase import build_static_tree, triangle_boxes, validate_static_tree
 from .deformable_contact import (
     ATTACHMENT,
     BOUND_CONTACTS,
@@ -88,190 +86,24 @@ EDGE_THIRDS = 0
 EDGE_FIELDS = 2
 
 
-@dataclass(frozen=True)
-class CookedSurface:
-    """The tables of the deformable surfaces' self-contact over the surface `faces` and `edges` (rows as
-    `surface_primitives` gives them, edges with sorted ends): per face its `FACE_*` row, per edge its
-    `EDGE_THIRDS`, and each vertex's surface neighbors `neighbors[neighbor_offsets[v]:neighbor_offsets[v + 1]]`.
-    `bounds` and `links` are one tree over the faces as `StaticTree` holds it, whose nodes `refit` lists deepest
-    first, depth `k`'s from `levels[k]`, so a refit of each depth in turn finds its children's boxes done."""
-
-    faces: np.ndarray
-    edges: np.ndarray
-    face_table: np.ndarray
-    edge_table: np.ndarray
-    neighbor_offsets: np.ndarray
-    neighbors: np.ndarray
-    bounds: np.ndarray
-    links: np.ndarray
-    refit: np.ndarray
-    levels: np.ndarray
-
-    def validate(self, positions: np.ndarray) -> None:
-        """Face edges join their corners in order; every edge and every vertex of the surface is listed by exactly
-        its lowest face; thirds are the faces' other corners; neighbors are the vertices sharing an edge; the tree
-        holds every face once; the refit lists every node after its children."""
-        faces, edges = self.faces, self.edges
-        f = faces.shape[0]
-        rows = self.face_table[:, FACE_EDGES : FACE_EDGES + 3]
-        for k in range(3):
-            ends = np.sort(
-                np.stack([faces[:, k], faces[:, (k + 1) % 3]], axis=1), axis=1
-            )
-            if not np.array_equal(edges[rows[:, k]], ends):
-                raise AssertionError(
-                    f"a face's edge {k} is not the row of its corners"
-                )
-        owned = self.face_table[:, FACE_EDGE_OWNED : FACE_EDGE_OWNED + 3] != 0
-        lowest = np.full(edges.shape[0], f)
-        np.minimum.at(lowest, rows.reshape(-1), np.repeat(np.arange(f), 3))
-        if not np.array_equal(
-            np.bincount(rows[owned], minlength=edges.shape[0]),
-            np.ones(edges.shape[0]),
-        ):
-            raise AssertionError("an edge is not listed exactly once")
-        if not np.array_equal(lowest[rows[owned]], np.nonzero(owned)[0]):
-            raise AssertionError(
-                "an edge is listed by a face other than its lowest"
-            )
-        vertex_owned = (
-            self.face_table[:, FACE_VERTEX_OWNED : FACE_VERTEX_OWNED + 3] != 0
-        )
-        used = np.unique(faces)
-        listed = np.bincount(faces[vertex_owned], minlength=positions.shape[0])
-        if (
-            not np.array_equal(listed[used], np.ones(used.size))
-            or listed.sum() != used.size
-        ):
-            raise AssertionError("a surface vertex is not listed exactly once")
-        first = np.full(positions.shape[0], f)
-        np.minimum.at(first, faces.reshape(-1), np.repeat(np.arange(f), 3))
-        if not np.array_equal(
-            first[faces[vertex_owned]], np.nonzero(vertex_owned)[0]
-        ):
-            raise AssertionError(
-                "a vertex is listed by a face other than its lowest"
-            )
-        for e, (a, b) in enumerate(edges):
-            touching = np.nonzero(np.any(rows == e, axis=1))[0]
-            thirds = sorted(
-                int(np.setdiff1d(faces[t], [a, b])[0]) for t in touching
-            )
-            got = sorted(int(t) for t in self.edge_table[e] if t >= 0)
-            if thirds != got:
-                raise AssertionError(
-                    f"edge {e}'s thirds are {got}, not {thirds}"
-                )
-        pairs = np.unique(np.concatenate([edges, edges[:, ::-1]]), axis=0)
-        if not np.array_equal(
-            self.neighbor_offsets,
-            np.searchsorted(pairs[:, 0], np.arange(positions.shape[0] + 1)),
-        ):
-            raise AssertionError("the neighbor offsets are not the edges' CSR")
-        if not np.array_equal(self.neighbors, pairs[:, 1]):
-            raise AssertionError(
-                "the neighbors are not the vertices sharing an edge"
-            )
-        roots = np.array([[0, self.links.shape[0]]])
-        validate_static_tree(
-            self.bounds,
-            self.links,
-            roots,
-            np.arange(f),
-            triangle_boxes(positions[faces]),
-        )
-        done = np.zeros(self.links.shape[0], dtype=bool)
-        for node in self.refit:
-            if self.links[node, 1] < 0:
-                left = node + 1
-                if not (done[left] and done[self.links[left, 0]]):
-                    raise AssertionError(
-                        f"node {node} is refit before its children"
-                    )
-            done[node] = True
-        if not done.all() or self.levels[-1] != self.refit.size:
-            raise AssertionError("the refit does not list every node once")
-
-
-def cook_surface(
-    positions: np.ndarray, faces: np.ndarray, edges: np.ndarray, two_sided: int
-) -> CookedSurface:
-    """The self-contact tables of the surface `faces`, of which the first `two_sided` are cloth triangles, and their
-    `edges`."""
-    n = positions.shape[0]
-    faces = np.asarray(faces, dtype=np.int64)
-    edges = np.asarray(edges, dtype=np.int64)
-    f = faces.shape[0]
-    ends = np.sort(
-        np.stack([faces, np.roll(faces, -1, axis=1)], axis=2).reshape(-1, 2),
-        axis=1,
-    )
-    rows = np.searchsorted(
-        edges[:, 0] * n + edges[:, 1], ends[:, 0] * n + ends[:, 1]
-    ).reshape(f, 3)
-    count = np.bincount(rows.reshape(-1), minlength=edges.shape[0])
-    if np.any(count > 2):
-        raise ValueError("a surface edge joins more than two faces")
-    order = np.argsort(rows.reshape(-1), kind="stable")
-    starts = np.cumsum(count) - count
-    edge_owned = np.zeros(3 * f, dtype=np.int64)
-    edge_owned[order[starts]] = 1
-    thirds = np.full((edges.shape[0], 2), -1, dtype=np.int64)
-    third = faces.sum(axis=1)[:, None] - faces - np.roll(faces, -1, axis=1)
-    slot = np.zeros(3 * f, dtype=np.int64)
-    slot[order] = np.arange(3 * f) - np.repeat(starts, count)
-    thirds[rows.reshape(-1), slot] = third.reshape(-1)
-    vertex_owned = np.zeros(3 * f, dtype=np.int64)
-    _, first_use = np.unique(faces.reshape(-1), return_index=True)
-    vertex_owned[first_use] = 1
-    table = np.concatenate(
-        [
-            (np.arange(f) < two_sided).astype(np.int64)[:, None],
-            rows,
-            edge_owned.reshape(f, 3),
-            vertex_owned.reshape(f, 3),
-        ],
-        axis=1,
-    )
-    pairs = np.unique(np.concatenate([edges, edges[:, ::-1]]), axis=0)
-    bounds, links, _roots = build_static_tree(
-        triangle_boxes(positions[faces]),
-        np.arange(f),
-        np.zeros(f, dtype=np.int64),
-        1,
-    )
-    depth = np.zeros(links.shape[0], dtype=np.int64)
-    for node in range(links.shape[0]):
-        if links[node, 1] < 0:
-            depth[node + 1] = depth[node] + 1
-            depth[links[node + 1, 0]] = depth[node] + 1
-    refit = np.argsort(-depth, kind="stable")
-    levels = np.searchsorted(-depth[refit], np.arange(-depth.max(), 1))
-    return CookedSurface(
-        faces=faces,
-        edges=edges,
-        face_table=table.astype(np.int32),
-        edge_table=thirds.astype(np.int32),
-        neighbor_offsets=np.searchsorted(pairs[:, 0], np.arange(n + 1)).astype(
-            np.int32
-        ),
-        neighbors=pairs[:, 1].astype(np.int32),
-        bounds=bounds,
-        links=links,
-        refit=refit.astype(np.int32),
-        levels=np.append(levels, refit.size).astype(np.int64),
-    )
-
-
 @vd.params
 class SurfaceRows:
-    faces: vd.TensorView[vd.i32, (vd.dyn, FACE_FIELDS), vd.read]
-    edges: vd.TensorView[vd.i32, (vd.dyn, EDGE_FIELDS), vd.read]
-    neighbor_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
-    neighbors: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    """The self-contact tables of the pooled surfaces (`physics::SelfContactTables`, offset to pool rows): per
+    surface face its `FACE_*` row and per surface edge its `EDGE_THIRDS`, in the faces' and edges' corner-row order;
+    per particle its surface neighbors' range of `neighbors` and its deformable's tree nodes' range, both empty for a
+    particle that does not self-collide. `links` are each deformable's tree over its faces, a leaf's face a surface
+    face index; `refit` lists the nodes by height, height `k`'s from `levels[k]`, so a refit of each height in turn
+    finds its children's boxes done."""
+
+    faces: vd.TensorView[vd.i32, (vd.dyn, FACE_FIELDS), vd.read_write]
+    edges: vd.TensorView[vd.i32, (vd.dyn, EDGE_FIELDS), vd.read_write]
+    neighbor_ranges: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
+    neighbors: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    roots: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
     bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write]
-    links: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
-    refit: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    links: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
+    refit: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    levels: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
 
 
 @vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
@@ -280,14 +112,14 @@ def refit_surface(
     corners: vd.TensorView[vd.i32, (vd.dyn, 4), vd.read],
     surface: SurfaceRows,
     first_row: vd.u32,
-    first: vd.u32,
-    count: vd.u32,
+    height: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """The boxes at the substep's start of the `count` tree nodes of one depth from `first` in the refit order; the
-    faces are the corner rows from `first_row`."""
-    k = gid[0]
-    if k < count:
+    """The boxes at the substep's start of the tree nodes of one height; the faces are the corner rows from
+    `first_row`. The launch covers the nodes' capacity and its lanes past the height's count stay idle."""
+    k = vd.i32(gid[0])
+    first = surface.levels[height]
+    if k < surface.levels[height + 1] - first:
         node = surface.refit[first + k]
         face = surface.links[node, 1]
         low = previous[0] * 0.0
@@ -405,7 +237,7 @@ def in_cone(previous, surface, p, w):
     xw = previous[w]
     inside = True
     for e in range(
-        surface.neighbor_offsets[w], surface.neighbor_offsets[w + 1]
+        surface.neighbor_ranges[w, 0], surface.neighbor_ranges[w, 1]
     ):
         if vd.dot(p - xw, previous[surface.neighbors[e]] - xw) > 0.0:
             inside = False
@@ -419,7 +251,7 @@ def vertex_pair(previous, surface, v, w, reach):
     listed = v != w and vd.dot(gap, gap) < reach * reach
     if listed:
         for e in range(
-            surface.neighbor_offsets[v], surface.neighbor_offsets[v + 1]
+            surface.neighbor_ranges[v, 0], surface.neighbor_ranges[v, 1]
         ):
             if surface.neighbors[e] == w:
                 listed = False
@@ -483,13 +315,14 @@ def detect_self_vertices(
     count: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Each surface vertex's self pairs, after its collider contacts, and its distance to the nearest face without
-    it, at the substep's start. The faces then the edges are the corner rows from `first_row`."""
+    """Each surface vertex's self pairs with its own deformable's surface, after its collider contacts, and its
+    distance to the nearest face without it, at the substep's start. The faces then the edges are the corner rows
+    from `first_row`."""
     v = vd.i32(gid[0])
     if v < vd.i32(count):
         query = settings[SET_CONTACT_QUERY]
         nearest = query
-        if surface.neighbor_offsets[v] < surface.neighbor_offsets[v + 1]:
+        if surface.neighbor_ranges[v, 0] < surface.neighbor_ranges[v, 1]:
             reach = reach_of(settings)
             p = previous[v]
             low = p - query
@@ -499,8 +332,8 @@ def detect_self_vertices(
             found = vd.i32(contacts.bounds[v, BOUND_CONTACTS])
             # Nothing past the nearest face found so far or the reach can lower `nearest` or be listed, so the
             # walk's box shrinks to it.
-            node = 0
-            end = surface.links[0, 0]
+            node = surface.roots[v, 0]
+            end = surface.roots[v, 1]
             while node < end:
                 if apart_from(surface, node, low, high):
                     node = surface.links[node, 0]
@@ -585,9 +418,10 @@ def detect_self_surfaces(
     particles: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Each surface face's and edge's self pairs, after its collider contacts, and its distance to the nearest
-    vertex not on the face or edge sharing no vertex with the edge, at the substep's start. Their contact rows
-    follow the `particles` vertices'."""
+    """Each surface face's and edge's self pairs with its own deformable's surface, after its collider contacts, and
+    its distance to the nearest vertex not on the face or edge sharing no vertex with the edge, at the substep's
+    start. Their contact rows follow the `particles` vertices'. A row no deformable holds (corner -1) pairs with
+    nothing."""
     s = vd.i32(gid[0])
     if s < vd.i32(faces + edges):
         query = settings[SET_CONTACT_QUERY]
@@ -599,11 +433,11 @@ def detect_self_surfaces(
         face = s < vd.i32(faces)
         nearest = query
         found = vd.i32(contacts.bounds[target, BOUND_CONTACTS])
-        i0 = corners[row, 0]
-        i1 = corners[row, 1]
+        i0 = vd.max(corners[row, 0], 0)
+        i1 = vd.max(corners[row, 1], 0)
         i2 = i1
         if face:
-            i2 = corners[row, 2]
+            i2 = vd.max(corners[row, 2], 0)
         x0 = previous[i0]
         x1 = previous[i1]
         x2 = previous[i2]
@@ -618,8 +452,10 @@ def detect_self_surfaces(
         low = lowest - query
         high = highest + query
         # As for a vertex, the walk's box shrinks to the nearest primitive found so far or the reach.
-        node = 0
-        end = surface.links[0, 0]
+        node = surface.roots[i0, 0]
+        end = surface.roots[i0, 1]
+        if corners[row, 0] < 0:
+            end = node
         while node < end:
             if apart_from(surface, node, low, high):
                 node = surface.links[node, 0]
@@ -720,8 +556,8 @@ def self_vertex(positions, starts, record, k):
 @vd.func
 def vertex_pair_shift(record, positions, starts, settings, p, s, start):
     """A vertex's own contact record at `p`: its distance, the unit direction from the other side to the vertex,
-    the distance's change as the vertex moves by `s`, and the vertex's displacement over the substep relative to
-    the other side's contact point."""
+    the distance's change as the vertex moves by `s`, and the vertex's displacement over the substep relative to the
+    other side's contact point."""
     kind = record[CONTACT_KIND]
     zero = p[0] * 0.0
     d = zero
@@ -899,9 +735,9 @@ def contact_energies(
         else:
             s = r - particles
             row = first_row + s
-            x0 = x[corners[row, 0]]
-            x1 = x[corners[row, 1]]
-            x2 = x[corners[row, 2]]
+            x0 = x[vd.max(corners[row, 0], 0)]
+            x1 = x[vd.max(corners[row, 1], 0)]
+            x2 = x[vd.max(corners[row, 2], 0)]
             for c in range(count):
                 record = contacts.records[r, c]
                 d, _n, _w, _delta, _moved = surface_pair_shift(

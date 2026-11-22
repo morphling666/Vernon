@@ -1,17 +1,19 @@
 # The devices GPU test binaries run on, by the names Vernon/testing/test_device.cpp maps to the device each asks for.
 # "opengl" takes the newest core context the driver offers; "opengl33" caps it at 3.3, the compatibility tier's floor,
-# so the frame runs that tier on a real GL 3.3 context. "vulkan", "directx" and "metal" are owned devices, in builds
-# with them.
-set(VERNON_TEST_DEVICES opengl opengl33)
-if(VERNON_ENABLE_VULKAN_RUNTIME)
-    list(APPEND VERNON_TEST_DEVICES vulkan)
-endif()
-if(VERNON_ENABLE_DIRECTX12_RUNTIME)
-    list(APPEND VERNON_TEST_DEVICES directx)
-endif()
-if(VERNON_ENABLE_METAL_RUNTIME)
-    list(APPEND VERNON_TEST_DEVICES metal)
-endif()
+# so the frame runs that tier on a real GL 3.3 context. "vulkan", "directx" and "metal" are owned devices. Each runs in
+# the builds that cook its Programs (VERNON_GRAPHICS_TARGETS).
+set(VERNON_TEST_DEVICES)
+foreach(_target IN LISTS VERNON_GRAPHICS_TARGETS)
+    if(_target STREQUAL "opengl")
+        list(
+            APPEND
+            VERNON_TEST_DEVICES
+            opengl
+            opengl33)
+    else()
+        list(APPEND VERNON_TEST_DEVICES ${_target})
+    endif()
+endforeach()
 
 include(GoogleTest)
 

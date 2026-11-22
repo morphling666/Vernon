@@ -6,11 +6,33 @@
 #include "utils/format.hpp"
 
 #include <SDL3/SDL.h>
+#include <array>
 #include <cassert>
 #include <mutex>
 
 namespace vernon::backend {
 namespace {
+
+#if defined(VERNON_COOKS_OPENGL_PROGRAMS)
+constexpr bool cooks_opengl = true;
+#else
+constexpr bool cooks_opengl = false;
+#endif
+#if defined(VERNON_COOKS_VULKAN_PROGRAMS)
+constexpr bool cooks_vulkan = true;
+#else
+constexpr bool cooks_vulkan = false;
+#endif
+#if defined(VERNON_COOKS_DIRECTX_PROGRAMS)
+constexpr bool cooks_directx = true;
+#else
+constexpr bool cooks_directx = false;
+#endif
+#if defined(VERNON_COOKS_METAL_PROGRAMS)
+constexpr bool cooks_metal = true;
+#else
+constexpr bool cooks_metal = false;
+#endif
 
 std::mutex &hookMutex() {
     static std::mutex mutex;
@@ -56,6 +78,36 @@ Result<VernonHalDevice *, std::string> createDevice(const VernonHalDeviceDescrip
 void setDevicePreference(const DevicePreference &preference) { preferredDevice() = preference; }
 
 const DevicePreference &devicePreference() { return preferredDevice(); }
+
+Result<Unit, std::string> selectDevice(DevicePreference &preference, std::string_view name) {
+    struct Device {
+        std::string_view name;
+        DeviceBackend backend;
+        Option<ApiVersion> max_version;
+        bool cooked;
+    };
+    static const std::array<Device, 5> devices{{
+        {"opengl", DeviceBackend::OpenGL, none, cooks_opengl},
+        {"opengl33", DeviceBackend::OpenGL, ApiVersion{3, 3}, cooks_opengl},
+        {"vulkan", DeviceBackend::Vulkan, none, cooks_vulkan},
+        {"directx", DeviceBackend::DirectX, none, cooks_directx},
+        {"metal", DeviceBackend::Metal, none, cooks_metal},
+    }};
+    for (const Device &device : devices) {
+        if (device.name != name) {
+            continue;
+        }
+        if (!device.cooked) {
+            return Err(utils::format("this build cooks no {} Programs; reconfigure with VERNON_RUNTIME_BACKENDS="
+                                     "ALL_AVAILABLE or VERNON_GRAPHICS_BACKEND naming it",
+                                     name));
+        }
+        preference.backend = device.backend;
+        preference.max_version = device.max_version;
+        return Ok(unit);
+    }
+    return Err(utils::format("{} names no device; use opengl, opengl33, vulkan, directx or metal", name));
+}
 
 void Runtime::makeProgramContextCurrent(void *user_data) {
     auto *runtime = static_cast<program::ProgramRuntimeState *>(user_data);

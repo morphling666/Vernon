@@ -1,0 +1,10 @@
+{
+  "longest_substep": 0.0016666666666666668,
+  "options": {"iterations": 10, "contact_stiffness": 10000.0, "contact_radius": 0.005, "contact_query": 0.05, "friction": 0.5, "friction_speed": 0.01, "chebyshev": 0.0},
+  "tiers": [
+    {"worlds": 1, "particles": 512, "rows": 4096, "faces": 1024, "edges": 2048, "entries": 16384, "neighbors": 0, "heights": 0, "blocks": 4, "attachments": 64, "colors": 16,
+     "colliders": {"colliders": 16, "vertices": 8192, "triangles": 16384, "bodies": 8, "library": 64}},
+    {"worlds": 1, "particles": 2048, "rows": 16384, "faces": 4096, "edges": 8192, "entries": 65536, "neighbors": 32768, "heights": 24, "blocks": 16, "attachments": 256, "colors": 16,
+     "colliders": {"colliders": 32, "vertices": 32768, "triangles": 65536, "bodies": 16, "library": 128}}
+  ]
+}

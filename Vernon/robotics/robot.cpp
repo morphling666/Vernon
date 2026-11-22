@@ -5,7 +5,7 @@
 #include "world/owned_by.h"
 #include "world/transform_hierarchy.h"
 
-#include <deque>
+#include <vector>
 
 using namespace vernon::physics;
 
@@ -69,17 +69,23 @@ int Robot::jointBone(const std::string &joint_name) const {
     return graph.succBoneOfJoint(graph.getJointId(joint_name));
 }
 
+std::vector<world::Entity> Robot::parts() const {
+    std::vector<world::Entity> found;
+    std::vector<world::Entity> owners{root_};
+    for (usize next = 0; next < owners.size(); ++next) {
+        for (const world::Entity owned : world_->sources<world::OwnedBy>(owners[next])) {
+            found.push_back(owned);
+            owners.push_back(owned);
+        }
+    }
+    return found;
+}
+
 Option<world::Entity> Robot::part(const std::string &name) const {
-    std::deque<world::Entity> pending{root_};
-    while (!pending.empty()) {
-        const world::Entity owner = pending.front();
-        pending.pop_front();
-        for (const world::Entity owned : world_->sources<world::OwnedBy>(owner)) {
-            const auto owned_name = world_->get<world::Name>(owned);
-            if (owned_name && owned_name->get().value == name) {
-                return owned;
-            }
-            pending.push_back(owned);
+    for (const world::Entity owned : parts()) {
+        const auto owned_name = world_->get<world::Name>(owned);
+        if (owned_name && owned_name->get().value == name) {
+            return owned;
         }
     }
     return none;

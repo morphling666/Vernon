@@ -434,12 +434,43 @@ elseif(UNIX)
 endif()
 
 include(cmake/IncludeProgram.cmake)
+# A process creates the device VERNON_GRAPHICS_BACKEND resolves to unless a flag or a test row asks for another, and may
+# ask for any device whose Programs the build cooks (VERNON_GRAPHICS_TARGETS).
+set(_vernon_device_backends
+    VULKAN
+    Vulkan
+    DIRECTX12
+    DirectX
+    METAL
+    Metal
+    OPENGL
+    OpenGL)
+list(
+    FIND
+    _vernon_device_backends
+    "${VERNON_DEFAULT_GRAPHICS_BACKEND}"
+    _vernon_device_index)
+if(_vernon_device_index LESS 0)
+    message(FATAL_ERROR "Vernon renders through VULKAN, DIRECTX12, METAL or OPENGL, not "
+                        "VERNON_GRAPHICS_BACKEND=${VERNON_DEFAULT_GRAPHICS_BACKEND}")
+endif()
+math(EXPR _vernon_device_index "${_vernon_device_index} + 1")
+list(
+    GET
+    _vernon_device_backends
+    ${_vernon_device_index}
+    _vernon_default_device)
+target_compile_definitions(VernonBackendRuntime PUBLIC VERNON_DEFAULT_DEVICE_BACKEND=${_vernon_default_device})
+foreach(_target IN LISTS VERNON_GRAPHICS_TARGETS)
+    string(TOUPPER "${_target}" _target)
+    target_compile_definitions(VernonBackendRuntime PUBLIC VERNON_COOKS_${_target}_PROGRAMS)
+endforeach()
 
 # Cooked built-ins mirror assets/builtin/ under the build tree, the models in builtin_models/; createEngineAssetConfig()
 # mounts every root, and duplicate asset ids across them are rejected. A Program's id is its directory under a root,
-# where the Program provider looks it up; AssetBootstrapTest checks every cooked bundle sits there. Vulkan builds cook
-# each graphics Program a second time under vulkan/; the Program provider loads the copy for the device's backend and
-# skips the other.
+# where the Program provider looks it up; AssetBootstrapTest checks every cooked bundle sits there. Each owned or
+# compute device cooks its copy of a Program under <target>/builtin, with the same id (cmake/VernonCookVariants.cmake);
+# the Program provider loads the copy for the device that runs it and skips the others.
 set(VERNON_COOKED_ASSET_DIR "${CMAKE_BINARY_DIR}/assets")
 set(VERNON_SHADER_LIBRARY "${CMAKE_SOURCE_DIR}/frontend/python/engine/render/shader")
 file(
@@ -447,6 +478,8 @@ file(
     VERNON_SHADER_LIBRARY_SOURCES
     CONFIGURE_DEPENDS
     "${VERNON_SHADER_LIBRARY}/*.py")
+include(cmake/VernonCookVariants.cmake)
+vernon_cook_variants(_graphics_variants OPENGL OWNED)
 # Each entry is <target suffix>|<declaration under the shader library>|<its id under pipelines/>|<GLSL version>.
 # Programs both tiers run cook at the compatibility tier's GLSL 330; only the high tier's compute Programs need 430.
 foreach(
@@ -499,67 +532,27 @@ foreach(
         pipeline
         3
         glsl_version)
-    vernon_add_program_asset(
-        VernonBuiltin${suffix}
-        SOURCE
-        "${VERNON_SHADER_LIBRARY}/${declaration}"
-        TARGET
-        opengl
-        COOK_OPTIONS
-        --opengl-version
-        ${glsl_version}
-        OUTPUT_DIRECTORY
-        "${VERNON_COOKED_ASSET_DIR}/builtin/pipelines/${directory}"
-        PYTHON_PATH
-        "${CMAKE_SOURCE_DIR}/frontend/python"
-        DEPENDS
-        ${VERNON_SHADER_LIBRARY_SOURCES})
-    target_link_libraries(VCore PRIVATE VernonBuiltin${suffix})
-    if(VERNON_ENABLE_VULKAN_RUNTIME)
+    foreach(variant IN LISTS _graphics_variants)
+        vernon_cook_variant_parts("${variant}" _pipeline)
+        set(cook_options)
+        if(_pipeline_target STREQUAL "opengl")
+            set(cook_options COOK_OPTIONS --opengl-version ${glsl_version})
+        endif()
         vernon_add_program_asset(
-            VernonBuiltinVulkan${suffix}
+            VernonBuiltin${suffix}_${_pipeline_target}
             SOURCE
             "${VERNON_SHADER_LIBRARY}/${declaration}"
             TARGET
-            vulkan
+            ${_pipeline_target}
+            ${cook_options}
             OUTPUT_DIRECTORY
-            "${VERNON_COOKED_ASSET_DIR}/vulkan/builtin/pipelines/${directory}"
+            "${VERNON_COOKED_ASSET_DIR}/${_pipeline_root}/pipelines/${directory}"
             PYTHON_PATH
             "${CMAKE_SOURCE_DIR}/frontend/python"
             DEPENDS
             ${VERNON_SHADER_LIBRARY_SOURCES})
-        target_link_libraries(VCore PRIVATE VernonBuiltinVulkan${suffix})
-    endif()
-    if(VERNON_ENABLE_DIRECTX12_RUNTIME)
-        vernon_add_program_asset(
-            VernonBuiltinDirectX${suffix}
-            SOURCE
-            "${VERNON_SHADER_LIBRARY}/${declaration}"
-            TARGET
-            directx
-            OUTPUT_DIRECTORY
-            "${VERNON_COOKED_ASSET_DIR}/directx/builtin/pipelines/${directory}"
-            PYTHON_PATH
-            "${CMAKE_SOURCE_DIR}/frontend/python"
-            DEPENDS
-            ${VERNON_SHADER_LIBRARY_SOURCES})
-        target_link_libraries(VCore PRIVATE VernonBuiltinDirectX${suffix})
-    endif()
-    if(VERNON_ENABLE_METAL_RUNTIME)
-        vernon_add_program_asset(
-            VernonBuiltinMetal${suffix}
-            SOURCE
-            "${VERNON_SHADER_LIBRARY}/${declaration}"
-            TARGET
-            metal
-            OUTPUT_DIRECTORY
-            "${VERNON_COOKED_ASSET_DIR}/metal/builtin/pipelines/${directory}"
-            PYTHON_PATH
-            "${CMAKE_SOURCE_DIR}/frontend/python"
-            DEPENDS
-            ${VERNON_SHADER_LIBRARY_SOURCES})
-        target_link_libraries(VCore PRIVATE VernonBuiltinMetal${suffix})
-    endif()
+        target_link_libraries(VCore PRIVATE VernonBuiltin${suffix}_${_pipeline_target})
+    endforeach()
 endforeach()
 # The scene passes' instance cull where the device has no compute shaders or device draw streams.
 vernon_add_program_asset(
@@ -576,48 +569,18 @@ vernon_add_program_asset(
     ${VERNON_SHADER_LIBRARY_SOURCES})
 target_link_libraries(VCore PRIVATE VernonBuiltinInstanceCull)
 include(cmake/VernonMaterialPrograms.cmake)
-vernon_add_material_programs(
-    VernonBuiltinMaterialPrograms
-    MATERIALS
-    "${CMAKE_SOURCE_DIR}/assets/builtin/materials"
-    TARGET
-    opengl
-    OUTPUT_DIRECTORY
-    "${VERNON_COOKED_ASSET_DIR}/builtin")
-target_link_libraries(VCore PRIVATE VernonBuiltinMaterialPrograms)
-if(VERNON_ENABLE_VULKAN_RUNTIME)
+foreach(variant IN LISTS _graphics_variants)
+    vernon_cook_variant_parts("${variant}" _material)
     vernon_add_material_programs(
-        VernonBuiltinVulkanMaterialPrograms
+        VernonBuiltinMaterialPrograms_${_material_target}
         MATERIALS
         "${CMAKE_SOURCE_DIR}/assets/builtin/materials"
         TARGET
-        vulkan
+        ${_material_target}
         OUTPUT_DIRECTORY
-        "${VERNON_COOKED_ASSET_DIR}/vulkan/builtin")
-    target_link_libraries(VCore PRIVATE VernonBuiltinVulkanMaterialPrograms)
-endif()
-if(VERNON_ENABLE_DIRECTX12_RUNTIME)
-    vernon_add_material_programs(
-        VernonBuiltinDirectXMaterialPrograms
-        MATERIALS
-        "${CMAKE_SOURCE_DIR}/assets/builtin/materials"
-        TARGET
-        directx
-        OUTPUT_DIRECTORY
-        "${VERNON_COOKED_ASSET_DIR}/directx/builtin")
-    target_link_libraries(VCore PRIVATE VernonBuiltinDirectXMaterialPrograms)
-endif()
-if(VERNON_ENABLE_METAL_RUNTIME)
-    vernon_add_material_programs(
-        VernonBuiltinMetalMaterialPrograms
-        MATERIALS
-        "${CMAKE_SOURCE_DIR}/assets/builtin/materials"
-        TARGET
-        metal
-        OUTPUT_DIRECTORY
-        "${VERNON_COOKED_ASSET_DIR}/metal/builtin")
-    target_link_libraries(VCore PRIVATE VernonBuiltinMetalMaterialPrograms)
-endif()
+        "${VERNON_COOKED_ASSET_DIR}/${_material_root}")
+    target_link_libraries(VCore PRIVATE VernonBuiltinMaterialPrograms_${_material_target})
+endforeach()
 include(cmake/VernonPhysicsPrograms.cmake)
 include(cmake/VernonTextureAssets.cmake)
 vernon_add_texture_assets(
@@ -665,6 +628,7 @@ vernon_add_model_assets(
     SOURCE_ROOTS
     "${CMAKE_SOURCE_DIR}/assets/builtin/models"
     "${CMAKE_SOURCE_DIR}/assets/builtin/robotics/urdf"
+    "${CMAKE_SOURCE_DIR}/assets/builtin/physics/prefabs"
     OUTPUT_DIRECTORY
     "${VERNON_COOKED_ASSET_DIR}/builtin_models"
     MATERIAL_ROOTS

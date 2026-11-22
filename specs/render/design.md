@@ -46,9 +46,10 @@ a pre-shutdown hook. Window/tests only call `Runtime::initialize` / `flush` /
 `shutdown`; they do not bootstrap texture storage.
 
 Vernon always links the common Program runtime. Backend-specific ownership and
-code paths are compiled only when `Vernon::Runtime` exports
-`VERNON_HAS_CUDA_RUNTIME` or `VERNON_HAS_VULKAN_RUNTIME`; there is no separate
-Engine-wide Program runtime feature macro.
+code paths are compiled only when `Vernon::Runtime` exports a
+`VERNON_HAS_<BACKEND>_RUNTIME` macro; whether a graphics device's Programs are
+cooked, and so whether a process may ask for it, is
+`VERNON_COOKS_<TARGET>_PROGRAMS` (`program/design.md`).
 
 Only one native `MainWindow` may exist at a time. It initializes
 `backend::Runtime` after making its OpenGL context current and shuts the runtime
@@ -541,7 +542,7 @@ texture serves both tiers with one Program.
 ## Deformed meshes
 
 The DeformedMesh kind draws a render mesh that a deformable's particles
-carry (`geometry::MeshEmbedding`, cooked by `deformable_sources.py`): a
+carry (`geometry::MeshEmbedding`, from the deformable cook): a
 point is a weighted sum of up to four particles plus an offset turned by the
 least rotation from its cooked axis to its current one (two particles' span),
 so a cable's tube keeps its radius and an embedded surface rides its tets.
@@ -566,6 +567,24 @@ on every tier, as SkinnedMesh does.
   a row. Posed bounds are the particles' box grown by the embedding's
   largest offset and twice the box's diagonal times the largest weight
   extrapolation, which holds every point.
+
+## Particle meshes
+
+The ParticleMesh kind draws a continuum's points. Each corner names its
+`owner` particle, and the mesh's position is the corner's offset from it. The
+vertex shader adds the offset to the particle it fetches from the same
+particle textures a DeformedMesh reads. The proxy's kind data is the same
+`DeformedPose`, written by `DeformablePoses` from `ContinuumState`, and the
+posed bounds are the particles' box grown by the longest offset.
+
+- `drawContinuum` gives each point a smooth octahedron, its corner normals
+  along the axes, in the material slot of the point's kind. That is 8
+  triangles a point, 68k for the sand bed's 8480 points, drawn by the ordinary mesh
+  passes. Rejected for now: camera-facing sphere impostors, which need a
+  per-pixel depth write and a pass of their own. Octahedra draw on every tier
+  with the existing passes and shadows.
+- The offsets are not rotated with the material. A point carries no frame,
+  and a sphere has none to show.
 
 ## Dynamic geometry
 
