@@ -242,6 +242,86 @@ def test_a_folded_cloth_does_not_cross_itself():
     assert np.all(x[tip, 2] < 4.0 * options.contact_radius)
 
 
+def _run_together(pool, handles, parts, steps: int) -> int:
+    """Steps the pool, returning the most crossings any step's end had among the parts' surfaces taken as one."""
+    offsets = np.cumsum([0] + [handle.count for handle in handles])
+    faces = np.concatenate([_surface(p)[0] + o for p, o in zip(parts, offsets)])
+    edges = np.concatenate([_surface(p)[1] + o for p, o in zip(parts, offsets)])
+    pairs = _crossing_pairs(faces, edges)
+    most = 0
+    for _ in range(steps):
+        pool.step(DT)
+        x = np.concatenate([pool.positions(handle) for handle in handles])
+        assert np.all(np.isfinite(x))
+        most = max(most, _crossings(x, faces, edges, pairs))
+    return most
+
+
+def test_two_cloths_fall_one_onto_the_other_and_rest_on_it():
+    """`test_a_cloth_falls_onto_another_and_rests_on_it` with the sheets two deformables of one world: each
+    self-colliding deformable pairs with the others' surfaces too."""
+    parts = [
+        cloth(
+            *grid_cloth((0.3, 0.3), (8, 8), (-0.15 + shift, -0.15 + shift, z)),
+            DeformableMaterial.cloth(damping=2e-3),
+            drag=1.0,
+            self_contact=True,
+        )
+        for z, shift in ((0.02, 0.0), (0.08, 0.013))
+    ]
+    options = VbdOptions(substeps=10, iterations=10)
+    pool, handles = spawned(parts, options=options, ground=Plane())
+    assert _run_together(pool, handles, parts, 60) == 0
+    lower, upper = (pool.positions(handle) for handle in handles)
+    assert lower[:, 2].max() < 2.0 * options.contact_radius
+    over = (np.abs(upper[:, 0]) < 0.12) & (np.abs(upper[:, 1]) < 0.12)
+    assert upper[over, 2].min() > lower[:, 2].max()
+    assert (
+        upper[over, 2].max() < lower[:, 2].min() + 3.0 * options.contact_radius
+    )
+
+
+def test_a_soft_cube_rests_on_another_soft_cube():
+    parts = [
+        solid(
+            *grid_solid(
+                (0.1, 0.1, 0.1), (2, 2, 2), origin=(0.0, 0.0, 0.003 + z)
+            ),
+            DeformableMaterial.solid(young=2e4, damping=1e-3),
+            drag=1.0,
+            self_contact=True,
+        )
+        for z in (0.0, 0.12)
+    ]
+    options = VbdOptions(substeps=10, iterations=10)
+    pool, handles = spawned(parts, options=options, ground=Plane())
+    assert _run_together(pool, handles, parts, 60) == 0
+    lower, upper = (pool.positions(handle) for handle in handles)
+    assert upper[:, 2].min() > lower[:, 2].max()
+    assert upper[:, 2].min() < lower[:, 2].max() + 3.0 * options.contact_radius
+
+
+def test_a_cloth_without_self_contact_passes_through_another():
+    """Only self-colliding deformables pair with each other's surfaces."""
+    parts = [
+        cloth(
+            *grid_cloth((0.3, 0.3), (8, 8), (-0.15 + shift, -0.15 + shift, z)),
+            DeformableMaterial.cloth(damping=2e-3),
+            drag=1.0,
+            self_contact=contact,
+        )
+        for z, shift, contact in ((0.02, 0.0, True), (0.08, 0.013, False))
+    ]
+    pool, handles = spawned(
+        parts, options=VbdOptions(substeps=10, iterations=10), ground=Plane()
+    )
+    for _ in range(60):
+        pool.step(DT)
+    lower, upper = (pool.positions(handle) for handle in handles)
+    over = (np.abs(upper[:, 0]) < 0.12) & (np.abs(upper[:, 1]) < 0.12)
+    assert upper[over, 2].min() < lower[:, 2].max()
+
+
 def test_a_soft_cube_rests_on_a_soft_cube():
     cubes = [
         grid_solid((0.1, 0.1, 0.1), (2, 2, 2), origin=(0.0, 0.0, 0.003 + z))

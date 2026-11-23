@@ -112,6 +112,17 @@ Result<SolverSettings, std::string> solverSettings(const nlohmann::json &solver)
     return Ok(SolverSettings{values[0], values[1], values[2], values[3], values[4]});
 }
 
+/// The rows of the largest cone the material rows `materials` make (`PhysicsSystem::Measure::cone`).
+u32 coneRows(const std::vector<f64> &materials) {
+    bool torsional = false;
+    bool rolling = false;
+    for (usize row = 0; row < materials.size(); row += material_fields) {
+        torsional = torsional || materials[row + 1] > 0.0;
+        rolling = rolling || materials[row + 2] > 0.0;
+    }
+    return 3 + (torsional ? 1U : 0U) + (rolling ? 2U : 0U);
+}
+
 bool startsWith(const std::string &name, std::string_view prefix) { return name.rfind(prefix, 0) == 0; }
 
 /// The shape tier `tier`'s step allocates `parameter` at, its static extents the Program's and its dynamic ones what
@@ -912,6 +923,8 @@ struct PhysicsSystem::Filled {
     f64 speed{};
     /// Per point its material's kind, shared by every `ContinuumState` written for it.
     std::shared_ptr<const std::vector<i32>> kinds;
+    /// The body row a bed's pools follow.
+    i32 followed{-1};
 };
 
 /// A spawned deformable: what it spawned from, which a change of spawns it again, its id in the pools, the bodies
@@ -1059,9 +1072,11 @@ Result<WorldTiers, std::string> WorldTiers::load(const std::filesystem::path &pa
         !file.contains("solver")) {
         return failed("not a physics tier file");
     }
-    // The System packs cones of all six rows, so a material's frictions never change the Program.
-    if (file.value("cone", 0) != 6 || file.value("substeps", 0) < 1) {
-        return failed("its tiers do not step cones of six rows over at least one substep");
+    // The engine's tiers step cones of all six rows, so a material's frictions never change their Program; a tier
+    // cooked for one batch steps the cone its materials make (`Measure::cone`).
+    const u32 cone = file.value("cone", 0U);
+    if (cone < 3 || cone > 6 || file.value("substeps", 0) < 1) {
+        return failed("its tiers do not step cones of three to six rows over at least one substep");
     }
     const std::string real = device == program::DeviceRole::Host ? "f64" : "f32";
     auto solver = solverSettings(file.at("solver").value(real, nlohmann::json{}));
@@ -1070,6 +1085,7 @@ Result<WorldTiers, std::string> WorldTiers::load(const std::filesystem::path &pa
     }
     WorldTiers tiers;
     tiers.substeps = file.at("substeps").get<u32>();
+    tiers.cone = cone;
     tiers.solver = solver.unwrap();
     for (const nlohmann::json &entry : file.at("tiers")) {
         if (!entry.is_object() || !entry.contains("articulations")) {
@@ -1086,7 +1102,9 @@ Result<WorldTiers, std::string> WorldTiers::load(const std::filesystem::path &pa
                        entry.value("sdf_pairs", 0U),
                        entry.value("worlds", 0U),
                        std::move(trees).unwrap()};
-        tier.program_id = "physics/world/tier" + std::to_string(tier.bodies) + "_" + real;
+        // A tier cooked for one batch (a training template) names its Program; the engine's are named by their bodies.
+        const std::string program = entry.value("program", "physics/world/tier" + std::to_string(tier.bodies));
+        tier.program_id = program + "_" + real;
         if (tier.bodies == 0 || tier.shapes == 0 || tier.pairs == 0 || tier.worlds == 0 ||
             tier.articulations.links > tier.bodies) {
             return failed(tier.program_id + " has no bodies, shapes, pairs or worlds, or rows wider than its bodies");
@@ -1129,6 +1147,9 @@ Result<Unit, std::string> PhysicsSystem::readSettings(Context &world) {
 }
 
 Result<Unit, std::string> PhysicsSystem::run(Context &world, const world::Clock &clock) {
+    if (held_) {
+        return Err(std::string("the physics worlds are held on the device; release them before stepping the System"));
+    }
     if (tiers_.tiers.empty()) {
         if (auto found = findTiers(); !found) {
             return found;
@@ -1201,26 +1222,15 @@ Result<Unit, std::string> PhysicsSystem::run(Context &world, const world::Clock 
         return close();
     }
     const std::vector<std::pair<world::Entity, u32>> widths = treeWidths();
-    const bool fields = std::any_of(rows_.sdf.begin(), rows_.sdf.end(), [](i32 field) { return field >= 0; });
-    const u32 worlds = rows_.worldCount();
-    const auto fits = [&](usize tier) {
-        const WorldTier &capacities = tiers_.tiers[tier];
-        return capacities.worlds >= worlds && capacities.bodies >= rows_.bodyCount() &&
-               capacities.shapes >= rows_.shapeCount() && capacities.pairs >= pairs_found_ &&
-               capacities.sdf_pairs >= sdf_pairs_found_ && (!fields || capacities.sdf_pairs > 0) &&
-               tree_rows_[tier].fits(widths);
-    };
     for (;;) {
-        usize tier = 0;
-        while (tier < tiers_.tiers.size() && !fits(tier)) {
-            ++tier;
-        }
-        if (tier == tiers_.tiers.size()) {
-            return Err("the " + std::to_string(worlds) + " worlds' " + std::to_string(rows_.bodyCount()) + " bodies, " +
-                       std::to_string(rows_.shapeCount()) + " shapes, " + std::to_string(pairs_found_) +
+        const Option<usize> fitting = fittingTier(widths);
+        if (!fitting) {
+            return Err("the " + std::to_string(rows_.worldCount()) + " worlds' " + std::to_string(rows_.bodyCount()) +
+                       " bodies, " + std::to_string(rows_.shapeCount()) + " shapes, " + std::to_string(pairs_found_) +
                        " candidate pairs, " + std::to_string(sdf_pairs_found_) + " SDF pairs and " +
                        std::to_string(widths.size()) + " articulations exceed every physics tier");
         }
+        const usize tier = *fitting;
         if (auto assigned = tree_rows_[tier].assign(widths); !assigned) {
             return assigned;
         }
@@ -1252,6 +1262,228 @@ std::vector<std::pair<world::Entity, u32>> PhysicsSystem::treeWidths() const {
     }
     std::sort(widths.begin(), widths.end(), [](const auto &a, const auto &b) { return before(a.first, b.first); });
     return widths;
+}
+
+Option<usize> PhysicsSystem::fittingTier(const std::vector<std::pair<world::Entity, u32>> &widths) const {
+    const bool fields = std::any_of(rows_.sdf.begin(), rows_.sdf.end(), [](i32 field) { return field >= 0; });
+    const u32 worlds = rows_.worldCount();
+    for (usize tier = 0; tier < tiers_.tiers.size(); ++tier) {
+        const WorldTier &capacities = tiers_.tiers[tier];
+        if (capacities.worlds >= worlds && capacities.bodies >= rows_.bodyCount() &&
+            capacities.shapes >= rows_.shapeCount() && capacities.pairs >= pairs_found_ &&
+            capacities.sdf_pairs >= sdf_pairs_found_ && (!fields || capacities.sdf_pairs > 0) &&
+            tree_rows_[tier].fits(widths)) {
+            return Option<usize>(tier);
+        }
+    }
+    return none;
+}
+
+Result<Unit, std::string> PhysicsSystem::packAll(Context &world) {
+    if (tiers_.tiers.empty()) {
+        if (auto found = findTiers(); !found) {
+            return found;
+        }
+    }
+    if (auto read = readSettings(world); !read) {
+        return read;
+    }
+    bool structural = false;
+    if (auto packed = packBodies(world, true, {}, structural); !packed) {
+        return packed;
+    }
+    if (auto packed = packShapes(world, structural); !packed) {
+        return packed;
+    }
+    if (structural) {
+        std::fill(rows_.rest.begin(), rows_.rest.end(), 0.0);
+        std::fill(rows_.asleep.begin(), rows_.asleep.end(), 0);
+    }
+    // The packed rows are not what the cursors last saw stored, so the next step packs every body again.
+    synced_ = false;
+    deformables_repacked_ = true;
+    continua_repacked_ = true;
+    return Ok(unit);
+}
+
+Result<PhysicsSystem::Measure, std::string> PhysicsSystem::measure(Context &world) {
+    if (held_) {
+        return Err(std::string("the physics worlds are held on the device"));
+    }
+    if (auto packed = packAll(world); !packed) {
+        return Err(std::move(packed).unwrap_err());
+    }
+    Measure measured;
+    measured.bodies = rows_.bodyCount();
+    measured.shapes = rows_.shapeCount();
+    measured.static_shapes = rows_.static_shapes;
+    measured.sdf_shapes =
+        static_cast<u32>(std::count_if(rows_.sdf.begin(), rows_.sdf.end(), [](i32 field) { return field >= 0; }));
+    measured.worlds = rows_.worldCount();
+    std::vector<u32> world_shapes(measured.worlds, 0);
+    for (u32 row = rows_.static_shapes; row < rows_.shapeCount(); ++row) {
+        const i32 w = rows_.shape_world[row];
+        if (w >= 0 && static_cast<u32>(w) < measured.worlds) {
+            measured.world_shapes = std::max(measured.world_shapes, ++world_shapes[static_cast<usize>(w)]);
+        }
+    }
+    measured.cone = coneRows(rows_.materials);
+    measured.articulations = treeWidths();
+    return Ok(std::move(measured));
+}
+
+Result<Unit, std::string> PhysicsSystem::useTiers(const std::filesystem::path &tier_file) {
+    if (held_) {
+        return Err(std::string("the physics worlds are held on the device"));
+    }
+    auto tiers = WorldTiers::load(tier_file, options_.device);
+    if (!tiers) {
+        return Err(std::move(tiers).unwrap_err());
+    }
+    options_.tier_file = tier_file;
+    tiers_ = std::move(tiers).unwrap();
+    loaded_.clear();
+    loaded_.resize(tiers_.tiers.size());
+    tree_rows_.clear();
+    for (const WorldTier &tier : tiers_.tiers) {
+        tree_rows_.emplace_back(tier.articulations);
+    }
+    tier_ = none;
+    pairs_found_ = 0;
+    sdf_pairs_found_ = 0;
+    return Ok(unit);
+}
+
+Result<Unit, std::string> PhysicsSystem::hold(Context &world, f64 time_step) {
+    if (held_) {
+        return Err(std::string("the physics worlds are held on the device already"));
+    }
+    if (!(time_step > 0.0)) {
+        return Err(std::string("a physics step must be positive"));
+    }
+    bool coupled = !spawned_.empty() || !filled_.empty();
+    world.each<Deformable>([&](world::Entity, const Deformable &) { coupled = true; });
+    world.each<Continuum>([&](world::Entity, const Continuum &) { coupled = true; });
+    if (coupled) {
+        return Err(
+            std::string("held physics worlds step bodies and articulations; these hold deformables or continua"));
+    }
+    if (auto packed = packAll(world); !packed) {
+        return packed;
+    }
+    if (rows_.bodyCount() == 0) {
+        return Err(std::string("the physics worlds hold no body"));
+    }
+    const std::vector<std::pair<world::Entity, u32>> widths = treeWidths();
+    const Option<usize> fitting = fittingTier(widths);
+    if (!fitting) {
+        return Err("the " + std::to_string(rows_.worldCount()) + " worlds' " + std::to_string(rows_.bodyCount()) +
+                   " bodies, " + std::to_string(rows_.shapeCount()) + " shapes and " + std::to_string(widths.size()) +
+                   " articulations exceed every physics tier");
+    }
+    const usize tier = *fitting;
+    if (auto assigned = tree_rows_[tier].assign(widths); !assigned) {
+        return assigned;
+    }
+    std::unique_ptr<Loaded> &slot = loaded_[tier];
+    if (!slot) {
+        auto loaded = loadTier(tier);
+        if (!loaded) {
+            return Err(std::move(loaded).unwrap_err());
+        }
+        slot = std::move(loaded).unwrap();
+    }
+    if (auto uploaded = upload(*slot, tier, time_step); !uploaded) {
+        return uploaded;
+    }
+    tier_ = tier;
+    held_ = Held{tier, time_step};
+    return Ok(unit);
+}
+
+Result<Unit, std::string> PhysicsSystem::advance() {
+    if (!held_) {
+        return Err(std::string("the physics worlds are not held"));
+    }
+    Loaded &step = *loaded_[held_->tier];
+    if (auto ran = step.batch->submit(); !ran) {
+        return ran;
+    }
+    // Reading the counts waits for the device, so they are checked once per `held_check_steps`, and at release.
+    if (++held_->unchecked < held_check_steps) {
+        return Ok(unit);
+    }
+    return checkHeldPairs();
+}
+
+Result<Unit, std::string> PhysicsSystem::checkHeldPairs() {
+    held_->unchecked = 0;
+    Loaded &step = *loaded_[held_->tier];
+    auto counts = step.batch->read<u32>("pair_counts");
+    if (!counts) {
+        return Err(std::move(counts).unwrap_err());
+    }
+    auto found = step.batch->read<u32>("contact_found");
+    if (!found) {
+        return Err(std::move(found).unwrap_err());
+    }
+    const WorldTier &capacities = tiers_.tiers[held_->tier];
+    pairs_found_ = counts.unwrap().at(1);
+    sdf_pairs_found_ = found.unwrap().at(0);
+    if (pairs_found_ > capacities.pairs || sdf_pairs_found_ > capacities.sdf_pairs) {
+        return Err("the held step found " + std::to_string(pairs_found_) + " candidate pairs and " +
+                   std::to_string(sdf_pairs_found_) + " SDF pairs, more than " + capacities.program_id + "'s " +
+                   std::to_string(capacities.pairs) + " and " + std::to_string(capacities.sdf_pairs));
+    }
+    return Ok(unit);
+}
+
+Result<Unit, std::string> PhysicsSystem::release(Context &world) {
+    if (!held_) {
+        return Err(std::string("the physics worlds are not held"));
+    }
+    const usize tier = held_->tier;
+    Loaded &step = *loaded_[tier];
+    // The worlds are released even when the last steps overflowed, and the overflow is reported after.
+    Option<std::string> overflow;
+    if (held_->unchecked != 0) {
+        if (auto checked = checkHeldPairs(); !checked) {
+            overflow = std::move(checked).unwrap_err();
+        }
+    }
+    held_ = none;
+    if (auto read = readBack(step, tier); !read) {
+        return read;
+    }
+    // A caller may have written any storage, so the next upload writes every row.
+    step.shadow.clear();
+    step.tables = 0;
+    step.values = none;
+    if (auto stored = store(world); !stored) {
+        return stored;
+    }
+    synced_ = false;
+    if (overflow) {
+        return Err(std::move(*overflow));
+    }
+    return Ok(unit);
+}
+
+BatchPhysics *PhysicsSystem::heldBatch() { return held_ ? loaded_[held_->tier]->batch.get() : nullptr; }
+
+Option<u32> PhysicsSystem::heldRow(world::Entity root) const {
+    if (!held_ || trees_.count(root) == 0) {
+        return none;
+    }
+    return tree_rows_[held_->tier].row(root);
+}
+
+Option<u32> PhysicsSystem::heldBody(world::Entity entity) const {
+    const auto at = rows_.body_rows.find(entity);
+    if (!held_ || at == rows_.body_rows.end()) {
+        return none;
+    }
+    return at->second;
 }
 
 Result<Unit, std::string> PhysicsSystem::packBodies(Context &world, bool full,
@@ -1444,31 +1676,28 @@ Result<Unit, std::string> PhysicsSystem::packTree(Context &world, world::Entity 
     return Ok(unit);
 }
 
-i32 PhysicsSystem::materialRow(const ContactMaterial &material) {
+i32 PhysicsSystem::materialRow(const ContactMaterial &material, i32 world) {
     const f64 dissipation =
         material.contact_stiffness > 0.0 ? material.contact_damping / material.contact_stiffness : 0.0;
     const f64 pressure_slope =
         material.hydroelastic_modulus > 0.0 ? material.hydroelastic_modulus / material.hydroelastic_thickness : 0.0;
-    const std::array<f64, material_fields> fields{material.dynamic_friction,
-                                                  material.torsional_friction,
-                                                  material.rolling_friction,
-                                                  material.restitution,
-                                                  material.contact_stiffness,
-                                                  dissipation,
-                                                  static_cast<f64>(material.friction_combine),
-                                                  static_cast<f64>(material.restitution_combine),
-                                                  pressure_slope,
-                                                  material.hydroelastic_dissipation};
-    const usize rows = rows_.materials.size() / material_fields;
-    for (usize row = 0; row < rows; ++row) {
-        if (std::equal(fields.begin(), fields.end(),
-                       rows_.materials.begin() + static_cast<std::ptrdiff_t>(row * material_fields))) {
-            return static_cast<i32>(row);
-        }
+    std::vector<f64> fields{material.dynamic_friction,
+                            material.torsional_friction,
+                            material.rolling_friction,
+                            material.restitution,
+                            material.contact_stiffness,
+                            dissipation,
+                            static_cast<f64>(material.friction_combine),
+                            static_cast<f64>(material.restitution_combine),
+                            pressure_slope,
+                            material.hydroelastic_dissipation};
+    const auto [at, added] =
+        material_rows_.try_emplace({world, fields}, static_cast<i32>(rows_.materials.size() / material_fields));
+    if (added) {
+        rows_.materials.insert(rows_.materials.end(), fields.begin(), fields.end());
+        ++tables_;
     }
-    rows_.materials.insert(rows_.materials.end(), fields.begin(), fields.end());
-    ++tables_;
-    return static_cast<i32>(rows);
+    return at->second;
 }
 
 i32 PhysicsSystem::hullNumber(const geometry::ConvexHullf &hull) {
@@ -1580,8 +1809,9 @@ Result<Unit, std::string> PhysicsSystem::packShapes(Context &world, bool &struct
         }
         if (!body) {
             const ShapeRow row = shapeRow(collider.shape, pose.unwrap().linear(), pose.unwrap().translation());
-            statics.push_back(StaticKey{entity, row.kind, row.geometry, materialRow(collider.material), row.data,
-                                        collider.shape, worldOf(world, entity).value_or(WorldRows::every_world)});
+            const i32 shared = worldOf(world, entity).value_or(WorldRows::every_world);
+            statics.push_back(StaticKey{entity, row.kind, row.geometry, materialRow(collider.material, shared),
+                                        row.data, collider.shape, shared});
             continue;
         }
         if (!movable(collider.shape)) {
@@ -1614,7 +1844,7 @@ Result<Unit, std::string> PhysicsSystem::packShapes(Context &world, bool &struct
         dynamics.push_back(entity);
         dynamic_body.push_back(static_cast<i32>(found->second));
         dynamic_kind.push_back(row.kind);
-        dynamic_material.push_back(materialRow(collider.material));
+        dynamic_material.push_back(materialRow(collider.material, rows_.world[found->second]));
         dynamic_geometry.insert(dynamic_geometry.end(), row.geometry.begin(), row.geometry.end());
         const auto *hull = std::get_if<geometry::ConvexHullf>(&collider.shape);
         dynamic_hull.push_back(hull != nullptr ? hullNumber(*hull) : -1);
@@ -1774,6 +2004,12 @@ Result<std::unique_ptr<PhysicsSystem::Loaded>, std::string> PhysicsSystem::loadT
     if (!storages) {
         return failed(std::move(storages).unwrap_err());
     }
+    for (const BatchStorageSpec &storage : storages.unwrap()) {
+        if (storage.name == "impulses" && (storage.shape.size() != 2 || storage.shape[1] != tiers_.cone)) {
+            return failed("its step was not cooked for the tier file's cones of " + std::to_string(tiers_.cone) +
+                          " rows");
+        }
+    }
     // The values change with the rows; `upload` sets them before every step.
     std::vector<std::pair<std::string, u32>> values{
         {"body_rows", 0}, {"shape_rows", 0}, {"body_groups", 1}, {"tet_groups", 1}};
@@ -1813,8 +2049,6 @@ Result<Unit, std::string> PhysicsSystem::stepAt(usize tier, f64 time_step) {
         return Err(std::move(found).unwrap_err());
     }
     sdf_pairs_found_ = found.unwrap().at(0);
-    const VernonDataType real = step.batch->real();
-    const usize n = rows_.bodyCount();
     if (pairs_found_ > tiers_.tiers[tier].pairs || sdf_pairs_found_ > tiers_.tiers[tier].sdf_pairs) {
         // The step dropped pairs, so it is redone from the host's rows; the device's state is no longer the shadow's.
         for (const char *name : {"state.q", "state.v", "state.rest", "state.asleep", "tree_state.q", "tree_state.v"}) {
@@ -1822,6 +2056,13 @@ Result<Unit, std::string> PhysicsSystem::stepAt(usize tier, f64 time_step) {
         }
         return Ok(unit);
     }
+    tier_ = tier;
+    return readBack(step, tier);
+}
+
+Result<Unit, std::string> PhysicsSystem::readBack(Loaded &step, usize tier) {
+    const VernonDataType real = step.batch->real();
+    const usize n = rows_.bodyCount();
     if (!trees_.empty()) {
         const TreeLayout &layout = tiers_.tiers[tier].articulations;
         const usize rows = layout.rowCount();
@@ -1845,7 +2086,6 @@ Result<Unit, std::string> PhysicsSystem::stepAt(usize tier, f64 time_step) {
             tree.applied = slice(forces, layout.dofs, tree.row.dofs);
         }
     }
-    tier_ = tier;
     auto q = step.fetch("state.q", n, WorldRows::q_width * realBytes(real));
     auto v = step.fetch("state.v", n, WorldRows::v_width * realBytes(real));
     auto rest = step.fetch("state.rest", n, realBytes(real));
@@ -1935,6 +2175,11 @@ Result<Unit, std::string> PhysicsSystem::upload(Loaded &step, usize tier, f64 ti
     }
 
     if (step.tables != tables_) {
+        // A smaller cone than the materials make has no rows for their torsional or rolling friction.
+        if (const u32 cone = coneRows(rows_.materials); cone > tiers_.cone) {
+            return Err("the materials make cones of " + std::to_string(cone) + " rows, but the physics tiers step " +
+                       std::to_string(tiers_.cone));
+        }
         const auto padded = [](std::vector<f64> values, usize width, f64 fill = 0.0) {
             if (values.empty()) {
                 values.assign(width, fill);
@@ -2061,7 +2306,6 @@ Result<Unit, std::string> PhysicsSystem::uploadTrees(Loaded &step, usize tier) {
         place(tree.v, v, row, dofs);
         place(tree.force, force, row, dofs);
         place(packed.command, command, row, dofs);
-        place(tree.wrench, wrench, row, links * 6);
         for (u32 link = 0; link < packed.linkCount(); ++link) {
             link_rows[(row * links) + link] = static_cast<i32>(rows_.body_rows.at(packed.entities[link]));
         }
@@ -2487,7 +2731,7 @@ Result<Unit, std::string> PhysicsSystem::openDeformables(Context &world, f64 int
             return written;
         }
     }
-    if (auto written = pools_->setRigid(coupledRigid(world)); !written) {
+    if (auto written = pools_->setRigid(treeRigid(world, deformable_trees_)); !written) {
         return written;
     }
     std::unordered_map<world::Entity, u32> shape_rows;
@@ -2779,7 +3023,7 @@ CoupledRigidRows PhysicsSystem::coupledRigid(Context &world) const {
     return rows;
 }
 
-CoupledRigidRows PhysicsSystem::continuumRigid(Context &world) {
+CoupledRigidRows PhysicsSystem::treeRigid(Context &world, std::vector<world::Entity> &order) const {
     CoupledRigidRows rows = coupledRigid(world);
     std::unordered_map<world::Entity, std::pair<world::Entity, u32>> links;
     for (const auto &[root, tree] : trees_) {
@@ -2788,29 +3032,27 @@ CoupledRigidRows PhysicsSystem::continuumRigid(Context &world) {
         }
     }
     const usize bodies = rows_.bodies.size();
-    continuum_trees_.clear();
+    order.clear();
     for (usize b = 0; b < bodies; ++b) {
         const auto found = rows_.link[2 * b] >= 0 ? links.find(rows_.bodies[b]) : links.end();
-        if (found != links.end() && std::find(continuum_trees_.begin(), continuum_trees_.end(), found->second.first) ==
-                                        continuum_trees_.end()) {
-            continuum_trees_.push_back(found->second.first);
+        if (found != links.end() && std::find(order.begin(), order.end(), found->second.first) == order.end()) {
+            order.push_back(found->second.first);
         }
     }
-    std::sort(continuum_trees_.begin(), continuum_trees_.end(),
-              [](const world::Entity &a, const world::Entity &b) { return before(a, b); });
+    std::sort(order.begin(), order.end(), [](const world::Entity &a, const world::Entity &b) { return before(a, b); });
     u32 most = 1;
-    for (const world::Entity &root : continuum_trees_) {
+    for (const world::Entity &root : order) {
         most = std::max(most, trees_.at(root).row.linkCount());
     }
     rows.link_columns = most;
-    rows.link_poses.assign(continuum_trees_.size() * most * 7, 0.0);
+    rows.link_poses.assign(order.size() * most * 7, 0.0);
     for (usize b = 0; b < bodies; ++b) {
         if (rows_.link[2 * b] < 0) {
             continue;
         }
         const auto found = links.find(rows_.bodies[b]);
-        const auto at = std::find(continuum_trees_.begin(), continuum_trees_.end(), found->second.first);
-        const usize tree = static_cast<usize>(at - continuum_trees_.begin());
+        const auto at = std::find(order.begin(), order.end(), found->second.first);
+        const usize tree = static_cast<usize>(at - order.begin());
         const u32 link = found->second.second;
         rows.link[2 * b] = static_cast<i32>(tree);
         rows.link[(2 * b) + 1] = static_cast<i32>(link);
@@ -2822,11 +3064,12 @@ CoupledRigidRows PhysicsSystem::continuumRigid(Context &world) {
     return rows;
 }
 
-Result<std::pair<std::vector<ContinuumTree>, u32>, std::string> PhysicsSystem::continuumTrees() const {
-    std::vector<ContinuumTree> tables(continuum_trees_.size());
+Result<std::pair<std::vector<CoupledTree>, u32>, std::string>
+PhysicsSystem::treeTables(const std::vector<world::Entity> &order) const {
+    std::vector<CoupledTree> tables(order.size());
     u32 most = 1;
-    for (usize r = 0; r < continuum_trees_.size(); ++r) {
-        const world::Entity &root = continuum_trees_[r];
+    for (usize r = 0; r < order.size(); ++r) {
+        const world::Entity &root = order[r];
         const Tree &tree = trees_.at(root);
         most = std::max(most, tree.row.linkCount());
         const usize n = tree.row.dofs;
@@ -2854,7 +3097,7 @@ Result<std::pair<std::vector<ContinuumTree>, u32>, std::string> PhysicsSystem::c
         if (!mass || !inverse || !columns) {
             return Err("cannot read articulation " + world::describe(root) + "'s inertia back");
         }
-        ContinuumTree &table = tables[r];
+        CoupledTree &table = tables[r];
         table.dofs = static_cast<u32>(n);
         table.mass = std::move(mass).unwrap();
         table.inverse = std::move(inverse).unwrap();
@@ -2926,8 +3169,8 @@ Eigen::Vector3d regionHalf(const ContinuumRegion &region) {
 }
 
 bool sameContinuum(const Continuum &a, const Continuum &b) {
-    return a.material == b.material && a.velocity == b.velocity && a.region.index() == b.region.index() &&
-           regionHalf(a.region) == regionHalf(b.region);
+    return a.material == b.material && a.velocity == b.velocity && a.bed == b.bed &&
+           a.region.index() == b.region.index() && regionHalf(a.region) == regionHalf(b.region);
 }
 
 } // namespace
@@ -3005,6 +3248,7 @@ Result<Unit, std::string> PhysicsSystem::openContinua(Context &world, f64 interv
         next.spawn.region = entry.continuum->region;
         next.spawn.material = *material.unwrap();
         next.spawn.velocity = entry.continuum->velocity;
+        next.spawn.follows = entry.continuum->bed;
         Eigen::Matrix3d rotation = Eigen::Matrix3d::Identity();
         if (const auto placed = world.get<WorldFromLocal>(entry.entity)) {
             const auto rigid = transformAs<ColliderPose>(placed->get().transform);
@@ -3051,8 +3295,10 @@ Result<Unit, std::string> PhysicsSystem::openContinua(Context &world, f64 interv
         bool lives = false;
         for (const Filled &filled : filled_) {
             if (filled.world == index) {
-                region.low = region.low.cwiseMin(filled.low);
-                region.high = region.high.cwiseMax(filled.high);
+                // A bed's window shifts by a cell, at most a spacing, before its points meet anything.
+                const f64 shift = filled.continuum.bed ? pools.spacing() : 0.0;
+                region.low = region.low.cwiseMin(filled.low - Eigen::Vector3d(shift, shift, 0.0));
+                region.high = region.high.cwiseMax(filled.high + Eigen::Vector3d(shift, shift, 0.0));
                 speed = std::max(speed, filled.speed);
                 lives = true;
             }
@@ -3102,8 +3348,25 @@ Result<Unit, std::string> PhysicsSystem::openContinua(Context &world, f64 interv
             return written;
         }
     }
-    if (auto written = pools.setRigid(continuumRigid(world)); !written) {
+    if (auto written = pools.setRigid(treeRigid(world, continuum_trees_)); !written) {
         return written;
+    }
+    for (Filled &filled : filled_) {
+        if (!filled.continuum.bed) {
+            continue;
+        }
+        const auto entry =
+            std::find_if(found.begin(), found.end(), [&](const Found &held) { return held.entity == filled.entity; });
+        const auto row = std::find(rows_.bodies.begin(), rows_.bodies.end(), entry->continuum->follow);
+        const i32 body = entry->continuum->follow.valid() && row != rows_.bodies.end()
+                             ? static_cast<i32>(row - rows_.bodies.begin())
+                             : -1;
+        if (body != filled.followed) {
+            if (auto followed = pools.follow(static_cast<u32>(filled.world), body); !followed) {
+                return followed;
+            }
+            filled.followed = body;
+        }
     }
     if (auto opened = pools.open(interval); !opened) {
         return opened;
@@ -3161,9 +3424,6 @@ PhysicsSystem::BodyPose PhysicsSystem::bodyPose(Context &world, i32 body) const 
 }
 
 Result<Unit, std::string> PhysicsSystem::stepDeformables(Context &world, f64 elapsed) {
-    for (auto &[root, tree] : trees_) {
-        tree.wrench.clear();
-    }
     if (spawned_.empty()) {
         return Ok(unit);
     }
@@ -3177,35 +3437,26 @@ Result<Unit, std::string> PhysicsSystem::stepDeformables(Context &world, f64 ela
             }
         }
     }
-    if (auto written = pools_->setRigid(coupledRigid(world)); !written) {
+    if (auto written = pools_->setRigid(treeRigid(world, deformable_trees_)); !written) {
+        return written;
+    }
+    auto trees = treeTables(deformable_trees_);
+    if (!trees) {
+        return Err("the deformables: " + std::move(trees).unwrap_err());
+    }
+    if (auto written = pools_->setTrees(std::move(trees.unwrap().first), trees.unwrap().second); !written) {
         return written;
     }
     if (auto stepped = pools_->step(elapsed); !stepped) {
         return Err("the deformables: " + std::move(stepped).unwrap_err());
     }
     auto responses = pools_->responses();
-    if (!responses) {
-        return Err("the deformables: " + std::move(responses).unwrap_err());
+    auto taken = pools_->taken();
+    if (!responses || !taken) {
+        return Err(std::string("the deformables: cannot read the bodies' responses back"));
     }
-    // A free body and a particle take their response; a link its wrench over the next interval, since its joints
-    // share it.
     for (const BodyResponse &response : responses.unwrap()) {
         const usize b = static_cast<usize>(response.body);
-        if (rows_.link[2 * b] >= 0) {
-            const world::Entity entity = rows_.bodies[b];
-            for (auto &[root, tree] : trees_) {
-                for (u32 at = 0; at < tree.row.linkCount(); ++at) {
-                    if (tree.row.entities[at] != entity) {
-                        continue;
-                    }
-                    tree.wrench.resize(static_cast<usize>(tree.row.linkCount()) * 6, 0.0);
-                    for (Eigen::Index k = 0; k < 6; ++k) {
-                        tree.wrench[(at * 6) + static_cast<usize>(k)] += response.wrench[k];
-                    }
-                }
-            }
-            continue;
-        }
         std::copy(response.q.begin(), response.q.end(),
                   rows_.q.begin() + static_cast<std::ptrdiff_t>(b * WorldRows::q_width));
         std::copy(response.v.begin(), response.v.end(),
@@ -3213,6 +3464,7 @@ Result<Unit, std::string> PhysicsSystem::stepDeformables(Context &world, f64 ela
         rows_.rest[b] = response.rest;
         rows_.asleep[b] = response.asleep;
     }
+    takeArticulations(taken.unwrap(), deformable_trees_);
     for (u32 w = 0; w < deformable_worlds_.size() && w < pools_->worlds(); ++w) {
         const CoupledWorld &coupled = *deformable_worlds_[w];
         auto reactions = pools_->reactions(w);
@@ -3250,52 +3502,11 @@ Result<Unit, std::string> PhysicsSystem::stepDeformables(Context &world, f64 ela
     return Ok(unit);
 }
 
-Result<Unit, std::string> PhysicsSystem::stepContinua(Context &world, f64 elapsed) {
-    if (filled_.empty() || continuum_pools_ == nullptr) {
-        return Ok(unit);
-    }
-    ContinuumPools &pools = *continuum_pools_;
-    // Rows packed anew within the interval name other shapes and bodies, so each slot and responding body finds its
-    // row again by its entity; one that went holds nothing.
-    if (continua_repacked_) {
-        for (u32 w = 0; w < continuum_worlds_.size() && w < pools.worlds(); ++w) {
-            const auto [shapes, bodies] = slotRows(*continuum_worlds_[w]);
-            if (auto written = pools.setSlotRows(w, shapes, bodies); !written) {
-                return written;
-            }
-        }
-    }
-    if (auto written = pools.setRigid(continuumRigid(world)); !written) {
-        return written;
-    }
-    auto trees = continuumTrees();
-    if (!trees) {
-        return Err("the continua: " + std::move(trees).unwrap_err());
-    }
-    if (auto written = pools.setTrees(std::move(trees.unwrap().first), trees.unwrap().second); !written) {
-        return written;
-    }
-    if (auto stepped = pools.step(elapsed); !stepped) {
-        return Err("the continua: " + std::move(stepped).unwrap_err());
-    }
-    auto responses = pools.responses();
-    auto taken = pools.taken();
-    if (!responses || !taken) {
-        return Err(std::string("the continua: cannot read the bodies' responses back"));
-    }
-    for (const BodyResponse &response : responses.unwrap()) {
-        const usize b = static_cast<usize>(response.body);
-        std::copy(response.q.begin(), response.q.end(),
-                  rows_.q.begin() + static_cast<std::ptrdiff_t>(b * WorldRows::q_width));
-        std::copy(response.v.begin(), response.v.end(),
-                  rows_.v.begin() + static_cast<std::ptrdiff_t>(b * WorldRows::v_width));
-        rows_.rest[b] = response.rest;
-        rows_.asleep[b] = response.asleep;
-    }
+void PhysicsSystem::takeArticulations(const std::vector<CoupledTaken> &taken, const std::vector<world::Entity> &order) {
     // An articulation takes the change of velocity its system took, and its configuration the displacement that moved
-    // its colliders, so the next rigid step starts where the continuum left them (coupling.py `take_articulations`).
-    for (const ContinuumTaken &took : taken.unwrap()) {
-        Tree &tree = trees_.at(continuum_trees_[took.tree]);
+    // its colliders, so the next rigid step starts where the pool left them (coupling.py `take_articulations`).
+    for (const CoupledTaken &took : taken) {
+        Tree &tree = trees_.at(order[took.tree]);
         for (usize e = 0; e < took.taken.size(); ++e) {
             tree.v[e] += took.taken[e];
         }
@@ -3323,6 +3534,51 @@ Result<Unit, std::string> PhysicsSystem::stepContinua(Context &world, f64 elapse
             }
         }
     }
+}
+
+Result<Unit, std::string> PhysicsSystem::stepContinua(Context &world, f64 elapsed) {
+    if (filled_.empty() || continuum_pools_ == nullptr) {
+        return Ok(unit);
+    }
+    ContinuumPools &pools = *continuum_pools_;
+    // Rows packed anew within the interval name other shapes and bodies, so each slot and responding body finds its
+    // row again by its entity; one that went holds nothing.
+    if (continua_repacked_) {
+        for (u32 w = 0; w < continuum_worlds_.size() && w < pools.worlds(); ++w) {
+            const auto [shapes, bodies] = slotRows(*continuum_worlds_[w]);
+            if (auto written = pools.setSlotRows(w, shapes, bodies); !written) {
+                return written;
+            }
+        }
+    }
+    if (auto written = pools.setRigid(treeRigid(world, continuum_trees_)); !written) {
+        return written;
+    }
+    auto trees = treeTables(continuum_trees_);
+    if (!trees) {
+        return Err("the continua: " + std::move(trees).unwrap_err());
+    }
+    if (auto written = pools.setTrees(std::move(trees.unwrap().first), trees.unwrap().second); !written) {
+        return written;
+    }
+    if (auto stepped = pools.step(elapsed); !stepped) {
+        return Err("the continua: " + std::move(stepped).unwrap_err());
+    }
+    auto responses = pools.responses();
+    auto taken = pools.taken();
+    if (!responses || !taken) {
+        return Err(std::string("the continua: cannot read the bodies' responses back"));
+    }
+    for (const BodyResponse &response : responses.unwrap()) {
+        const usize b = static_cast<usize>(response.body);
+        std::copy(response.q.begin(), response.q.end(),
+                  rows_.q.begin() + static_cast<std::ptrdiff_t>(b * WorldRows::q_width));
+        std::copy(response.v.begin(), response.v.end(),
+                  rows_.v.begin() + static_cast<std::ptrdiff_t>(b * WorldRows::v_width));
+        rows_.rest[b] = response.rest;
+        rows_.asleep[b] = response.asleep;
+    }
+    takeArticulations(taken.unwrap(), continuum_trees_);
     for (u32 w = 0; w < continuum_worlds_.size() && w < pools.worlds(); ++w) {
         const CoupledWorld &coupled = *continuum_worlds_[w];
         auto reactions = pools.reactions(w);

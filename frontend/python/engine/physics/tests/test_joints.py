@@ -12,6 +12,7 @@ from engine.physics.template import (
     TemplateBuilder,
 )
 from physics_harness import Runner
+from scipy.integrate import solve_ivp
 
 LENGTH = 0.5
 MASS = 1.0
@@ -188,4 +189,62 @@ def test_dc_motor_loses_torque_with_speed():
     np.testing.assert_allclose(
         runner.dynamics("applied")[0, 0],
         8.0 * (1.0 - 10.0 / 20.0),
+    )
+
+
+def _double_pendulum_rates(_, state):
+    """Absolute angles from the downward vertical of two unit point masses on unit massless arms."""
+    a, b, da, db = state
+    gap = a - b
+    mass = np.array([[2.0, np.cos(gap)], [np.cos(gap), 1.0]])
+    force = np.array(
+        [
+            -db * db * np.sin(gap) - 2.0 * GRAVITY * np.sin(a),
+            da * da * np.sin(gap) - GRAVITY * np.sin(b),
+        ]
+    )
+    return [da, db, *np.linalg.solve(mass, force)]
+
+
+def test_double_pendulum_follows_its_equations_of_motion():
+    builder = TemplateBuilder()
+    point = (1e-8, 1e-8, 1e-8)
+    upper = builder.add_link(
+        "upper",
+        -1,
+        JointType.REVOLUTE,
+        mass=1.0,
+        inertia=point,
+        center=(0.0, 0.0, -1.0),
+        axis=(0, 1, 0),
+    )
+    builder.add_link(
+        "lower",
+        upper,
+        JointType.REVOLUTE,
+        mass=1.0,
+        inertia=point,
+        center=(0.0, 0.0, -1.0),
+        axis=(0, 1, 0),
+        position=(0.0, 0.0, -1.0),
+    )
+    runner = Runner(builder.build(), dt=1e-4)
+    start = np.array([0.6, -0.4])
+    runner.set_state(q=start)
+    steps = 5000
+    runner.run(steps)
+
+    # The joints' angles are the upper arm's from the vertical and the lower's from the upper.
+    exact = solve_ivp(
+        _double_pendulum_rates,
+        (0.0, steps * runner.h),
+        [start[0], start[0] + start[1], 0.0, 0.0],
+        rtol=1e-10,
+        atol=1e-12,
+    ).y[:, -1]
+    np.testing.assert_allclose(
+        runner.q[0], (exact[0], exact[1] - exact[0]), atol=2e-3
+    )
+    np.testing.assert_allclose(
+        runner.v[0], (exact[2], exact[3] - exact[2]), atol=1e-2
     )

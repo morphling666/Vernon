@@ -141,8 +141,8 @@ foreach(_index RANGE ${_deformable_last_tier})
     endforeach()
 endforeach()
 # The pooled continua's Programs (continuum_tiers.py): per capacity tier of assets/builtin/physics/continuum_tiers.json
-# its step, spawn and clear Programs, its coupling's open, close and respond Programs and the world file of its empty
-# pool, whose storages they share, under builtin/physics/continuum.
+# its step (opening, sweeps and results), spawn, clear and bed-following Programs, its coupling's open, close and
+# respond Programs and the world file of its empty pool, whose storages they share, under builtin/physics/continuum.
 set(_continuum_tier_file "${CMAKE_SOURCE_DIR}/assets/builtin/physics/continuum_tiers.json")
 file(READ "${_continuum_tier_file}" _continuum_tiers_json)
 string(JSON _continuum_tier_count LENGTH "${_continuum_tiers_json}" tiers)
@@ -152,8 +152,11 @@ foreach(_index RANGE ${_continuum_last_tier})
     foreach(
         _program IN
         ITEMS step
+              sweeps
+              results
               spawn
               clear
+              follow
               open
               close
               respond)

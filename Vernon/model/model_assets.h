@@ -216,6 +216,7 @@ struct PrefabAsset {
         physics::ContinuumRegion region{geometry::Box3f(Eigen::Vector3f::Ones())};
         asset::AssetId material;
         Eigen::Vector3d velocity{Eigen::Vector3d::Zero()};
+        bool bed{false};
     };
 
     std::vector<Node> nodes;

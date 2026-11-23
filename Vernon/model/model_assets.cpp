@@ -122,6 +122,7 @@ Result<Unit, std::string> validDeformables(const PrefabAsset &prefab,
         }
     }
     names.clear();
+    u32 beds = 0;
     for (const PrefabAsset::Continuum &continuum : prefab.continua) {
         const std::string what = "continuum '" + continuum.name + "'";
         if (continuum.name.empty() || !names.insert(continuum.name).second) {
@@ -151,6 +152,12 @@ Result<Unit, std::string> validDeformables(const PrefabAsset &prefab,
             continuum.region);
         if (!sized || !continuum.velocity.allFinite()) {
             return Err(what + " needs a region of finite positive extents and a finite velocity");
+        }
+        if (continuum.bed && !std::holds_alternative<geometry::Box3f>(continuum.region)) {
+            return Err(what + " is a bed, which fills a box");
+        }
+        if (continuum.bed && ++beds > 1) {
+            return Err(what + " is a second bed; a world holds one");
         }
     }
     return Ok(unit);

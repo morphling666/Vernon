@@ -1,5 +1,5 @@
 {
-  "options": {"iterations": 100, "anderson": 5},
+  "options": {"iterations": 100, "anderson": 5, "tolerance": 1e-4},
   "tiers": [
     {"worlds": 1, "points": 32768, "blocks": 512, "regions": 4, "lattice": 32768,
      "colliders": {"colliders": 16, "vertices": 8192, "triangles": 16384, "bodies": 8, "dofs": 24, "library": 64}},

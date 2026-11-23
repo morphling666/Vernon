@@ -226,8 +226,13 @@ TEST_F(PrefabCookTest, PrimitivesCookToRendererMeshesAndShapeCollidersThatDeform
     nlohmann::json held = capsule;
     held["translation"] = {0, 0, 0.2};
     held["material"] = "materials/steel";
-    json["collisions"] = {
-        {{"name", "post"}, {"node", "post"}, {"collider", {{"shapes", {held, {{"sphere", {{"radius", 0.02}}}}}}}}}};
+    json["collisions"] = {{{"name", "post"},
+                           {"node", "post"},
+                           {"collider",
+                            {{"shapes",
+                              {held,
+                               {{"sphere", {{"radius", 0.02}}}},
+                               {{"plane", nlohmann::json::object()}, {"translation", {0, 0, -0.1}}}}}}}}};
     json["deformables"] = {
         {{"name", "jelly"},
          {"node", "jelly"},
@@ -247,7 +252,12 @@ TEST_F(PrefabCookTest, PrimitivesCookToRendererMeshesAndShapeCollidersThatDeform
     EXPECT_EQ(prefab.nodes[1].renderers.size(), 1U);
     EXPECT_EQ(prefab.collisions[0].collider.string(), "tests/frame/colliders/post");
     const auto collider = read<physics::ColliderAsset>(cooked_, "tests/frame/colliders/post.vcollider");
-    ASSERT_EQ(collider.shapes.size(), 2U);
+    ASSERT_EQ(collider.shapes.size(), 3U);
+    const auto *plane = std::get_if<geometry::PlaneSurface3f>(&collider.shapes[2].shape);
+    ASSERT_NE(plane, nullptr);
+    EXPECT_EQ(plane->normal, Eigen::Vector3f::UnitZ());
+    EXPECT_EQ(plane->distance, 0.0F);
+    EXPECT_EQ(collider.shapes[2].pose.translation(), Eigen::Vector3d(0, 0, -0.1));
     const auto *axis = std::get_if<geometry::Capsule3f>(&collider.shapes[0].shape);
     ASSERT_NE(axis, nullptr);
     EXPECT_FLOAT_EQ(axis->length(), 0.4F);
@@ -370,6 +380,19 @@ TEST_F(PrefabCookTest, DocumentsRejectWhatCannotCook) {
          "both a box and a sphere"},
         {[](nlohmann::json &json) {
              json["collisions"] = {
+                 {{"name", "post"},
+                  {"node", "frame"},
+                  {"collider", {{"shapes", {{{"plane", nlohmann::json::object()}, {"box", {{"size", {1, 1, 1}}}}}}}}}}};
+         },
+         "both a plane and a box"},
+        {[](nlohmann::json &json) {
+             json["collisions"] = {{{"name", "post"},
+                                    {"node", "frame"},
+                                    {"collider", {{"shapes", {{{"plane", {{"normal", {0, 0, 1}}}}}}}}}}};
+         },
+         "plane takes no keys"},
+        {[](nlohmann::json &json) {
+             json["collisions"] = {
                  {{"name", "post"}, {"node", "frame"}, {"collider", {{"shapes", nlohmann::json::array()}}}}};
          },
          "collision 'post'"}};
@@ -401,6 +424,64 @@ TEST_F(PrefabCookTest, CooksFailOnWhatOnlyTheGeometryOrTheWholePrefabReveals) {
         auto cooked = cook(source, output);
         ASSERT_FALSE(cooked) << message;
         EXPECT_NE(cooked.unwrap_err().find(message), std::string::npos) << cooked.unwrap_err();
+    }
+}
+
+TEST_F(PrefabCookTest, AContinuumMarkedAsABedSpawnsAsOne) {
+    const auto sandbox = [] {
+        nlohmann::json json = document("tests/sandbox");
+        json["nodes"] = {{{"name", "bed"}}, {{"name", "heap"}, {"translation", {0, 0, 0.2}}}};
+        json["continua"] = {{{"name", "bed"},
+                             {"node", "bed"},
+                             {"material", "physics/materials/sand"},
+                             {"box", {{"size", {0.3, 0.2, 0.06}}}},
+                             {"bed", true}},
+                            {{"name", "heap"},
+                             {"node", "heap"},
+                             {"material", "physics/materials/sand"},
+                             {"sphere", {{"radius", 0.05}}}}};
+        return json;
+    };
+    writeJson(source_.path / "sandbox.prefab.json", sandbox());
+    auto cooked = cook(source_, cooked_);
+    ASSERT_TRUE(cooked) << cooked.unwrap_err();
+    const auto prefab = read<PrefabAsset>(cooked_, "tests/sandbox.vprefab");
+    ASSERT_EQ(prefab.continua.size(), 2U);
+    EXPECT_TRUE(prefab.continua[0].bed);
+    EXPECT_FALSE(prefab.continua[1].bed);
+
+    serve({vernon_base_dir + "assets/builtin/", cooked_.path});
+    world::World world{world::WorldOptions{1}};
+    world.addDerivation<TransformHierarchy>();
+    const auto loaded = asset::AssetService::load<PrefabAsset>(asset::AssetId("tests/sandbox"));
+    ASSERT_TRUE(loaded) << loaded.unwrap_err();
+    auto spawned = physics::spawnSimulated(world, *loaded.unwrap());
+    ASSERT_TRUE(spawned) << spawned.unwrap_err();
+    const auto bed = world.get<physics::Continuum>(spawned.unwrap().nodes[0]);
+    const auto heap = world.get<physics::Continuum>(spawned.unwrap().nodes[1]);
+    ASSERT_TRUE(bed && heap);
+    EXPECT_TRUE(bed->get().bed);
+    EXPECT_FALSE(bed->get().follow.valid()) << "code sets what a bed follows";
+    EXPECT_FALSE(heap->get().bed);
+
+    const std::vector<std::pair<std::function<void(nlohmann::json &)>, std::string>> cases{
+        {[](nlohmann::json &json) { json["continua"][1]["bed"] = true; }, "a bed, which fills a box"},
+        {[](nlohmann::json &json) {
+             json["continua"][1].erase("sphere");
+             json["continua"][1]["box"] = {{"size", {0.1, 0.1, 0.1}}};
+             json["continua"][1]["bed"] = true;
+         },
+         "a second bed"},
+        {[](nlohmann::json &json) { json["continua"][0]["bed"] = 1; }, "bed that is true or false"}};
+    for (const auto &[edit, message] : cases) {
+        const TemporaryRoot source;
+        const TemporaryRoot output;
+        nlohmann::json json = sandbox();
+        edit(json);
+        writeJson(source.path / "sandbox.prefab.json", json);
+        auto failed = cook(source, output);
+        ASSERT_FALSE(failed) << message;
+        EXPECT_NE(failed.unwrap_err().find(message), std::string::npos) << failed.unwrap_err();
     }
 }
 

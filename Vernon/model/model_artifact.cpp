@@ -537,8 +537,8 @@ Result<Unit, std::string> encode(BinarySerializer &out, const PrefabAsset &prefa
             const auto &capsule = std::get<geometry::Capsule3f>(continuum.region);
             out << capsule.length() << capsule.radius();
         }
-        out << continuum.material.string() << continuum.velocity.x() << continuum.velocity.y()
-            << continuum.velocity.z();
+        out << continuum.material.string() << continuum.velocity.x() << continuum.velocity.y() << continuum.velocity.z()
+            << static_cast<u8>(continuum.bed);
     }
     return Ok(unit);
 }
@@ -657,6 +657,7 @@ void decode(ArtifactDecoder &in, PrefabAsset &prefab) {
         for (Eigen::Index k = 0; k < 3; ++k) {
             continuum.velocity[k] = in.take<f64>();
         }
+        continuum.bed = in.take<u8>() != 0;
         prefab.continua.push_back(std::move(continuum));
     }
 }

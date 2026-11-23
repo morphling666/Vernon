@@ -2,8 +2,9 @@ import math
 
 import pytest
 import torch
+from engine.physics.template import MAT_FRICTION
 from legged_lab.vernon.littledog import littledog_cfg
-from legged_lab.vernon.vec_env import VernonVecEnv
+from legged_lab.vernon.vec_env import RandomizationCfg, VernonVecEnv
 
 
 @pytest.fixture(scope="module")
@@ -60,3 +61,57 @@ def test_an_episode_times_out_at_its_length(env):
     assert dones.tolist() == [0, 0, 1, 0]
     assert extras["time_outs"].tolist() == [False, False, True, False]
     assert env.episode_length_buf[2] == 0
+
+
+def test_each_world_draws_its_friction_into_material_rows_of_its_own_and_its_mass_into_both_inertia_rows(
+    env,
+):
+    def storage(name):
+        return torch.from_dlpack(env.worlds.storage(name))
+
+    shape_world = storage("shapes.world")
+    robot = (storage("shapes.active") != 0) & (storage("shapes.body") >= 0)
+    rows = storage("shapes.material")[robot].long()
+    worlds = shape_world[robot].long()
+    materials = storage("materials")
+    for w in range(4):
+        mine = rows[worlds == w].unique()
+        assert not set(mine.tolist()) & set(rows[worlds != w].tolist())
+        assert torch.allclose(
+            materials[mine, MAT_FRICTION],
+            env.friction[w].double().expand(mine.numel()),
+        )
+    ground = storage("shapes.material")[
+        ~robot & (storage("shapes.active") != 0)
+    ].long()
+    assert torch.all(materials[ground, MAT_FRICTION] == 0.5)
+    low, high = env.cfg.randomization.friction
+    assert torch.all((env.friction >= low) & (env.friction <= high))
+
+    robots = sorted(
+        env.worlds.articulations(), key=lambda robot: robot["world"]
+    )
+    bases = torch.tensor([robot["links"][0]["body"] for robot in robots])
+    tree = storage("parameters.inertia")[[robot["row"] for robot in robots], 0]
+    expected = 1.8 + env.added_base_mass.double()
+    assert torch.allclose(tree[:, 0], expected)
+    assert torch.equal(storage("model.inertia")[bases], tree)
+
+
+def test_a_world_slides_by_its_own_friction():
+    cfg = littledog_cfg(
+        2,
+        randomization=RandomizationCfg(
+            friction=(0.05, 1.5), added_base_mass=None
+        ),
+        seed=5,
+    )
+    env = VernonVecEnv(cfg, device="cpu")
+    assert abs(float(env.friction[0] - env.friction[1])) > 0.3
+    _still(env, 10)
+    start = env.q[:, 4].clone()
+    env.v[:, 3] = 0.6
+    _still(env, 25)
+    slid = env.q[:, 4] - start
+    assert int(slid.argmax()) == int(env.friction.argmin())
+    assert float(slid.max() - slid.min()) > 0.01

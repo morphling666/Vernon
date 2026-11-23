@@ -11,6 +11,10 @@ std::vector<std::filesystem::path> engineBuiltinAssetRoots();
 
 Result<asset::AssetServiceConfig, std::string> createEngineAssetConfig();
 
+/// The built-ins a simulation without a renderer loads: scenes, physics, materials and compute Programs. Graphics
+/// Programs fail to load.
+Result<asset::AssetServiceConfig, std::string> createSimulationAssetConfig();
+
 } // namespace vernon
 
 #endif

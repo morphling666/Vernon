@@ -1,5 +1,5 @@
 """The pooled granular continua of every world (world.md 5): material points in world-major slabs of a capacity tier
-(`ContinuumTier`), stepped together by one Mixed MPM step (`mixed_step.MixedSubstep`), the spawn kernels that fill a
+(`ContinuumTier`), stepped together by one Mixed MPM step (`mixed_step.MixedStep`), the spawn kernels that fill a
 region with points on the device, and the host's allocator of each world's rows.
 
 A region is a box, a sphere or a capsule (its axis along its frame's z) at a pose. Its points sit on a lattice of
@@ -9,6 +9,17 @@ device's precision, so the host's count and the device's agree. The host takes t
 slab and a material row, stages the region, and the spawn Program writes the points; a despawn empties the rows
 (material -1), which the grid then skips. Each world steps against its own colliders, gravity and ground (its
 row of `worlds`), so a spawn or a despawn changes no other world's points.
+
+A world may hold one robot-local bed: an upright box region whose window follows a body row of the rigid rows (a
+robot's trunk), so a robot walks on sand a few thousand points large. As each interval opens the host shifts the
+window by one lattice cell along each of its axes where the body lies more than a cell from its center, so it keeps
+the lattice the bed spawned on; it decides from the rigid rows it wrote, so the window is known without reading it
+back, and only an interval in which some window shifts runs `FollowBeds`. The points a window leaves behind past
+its box empty their rows, and each cell it enters fills, in order, the next of the bed's empty rows with a point at
+rest, undeformed, as the spawn placed it; its rows hold `bed_slack` more than its lattice for that. Four
+frictionless walls in its world's row (`mixed_step.WORLD_WALLS`) through the window's outer points stand for the
+sand beyond them; the bed settles at rest where its bottom points' centers lie on its ground, as points settle with
+their centers on a boundary, so it is placed so.
 
 The coupling with the rigid world runs on the device as the deformables' does (`deformable_coupling`): the open
 Program selects each world's colliders from the collider library and gives each slot its friction and its frame,
@@ -50,13 +61,12 @@ from .continuum_contact import (
     ColliderNormals,
     PointContacts,
     SystemSolve,
+    lower_bound,
     pseudo_normals,
 )
 from .continuum_cook import Material
 from .deformable_contact import (
-    BODY_CENTER,
     BODY_FIELDS,
-    BODY_INVERSE_MASS,
     NO_COLLIDERS,
     REACTION_LANES,
     SPAN_FIELDS,
@@ -65,7 +75,6 @@ from .deformable_contact import (
     ColliderRows,
     clear_reactions,
     collider_tables,
-    free_system,
     pose_row,
 )
 from .deformable_coupling import (
@@ -84,6 +93,8 @@ from .deformable_coupling import (
     CouplingRows,
     LibraryRows,
     RigidRows,
+    TreeRows,
+    assemble_systems,
     capture_starts,
     load_bodies,
     place_members,
@@ -101,6 +112,7 @@ from .mixed_device import (
     DOT_GROUPS,
     NORMAL_ENTRIES,
     SETTINGS,
+    STARTS,
     Cells,
     Cones,
     Mix,
@@ -115,10 +127,17 @@ from .mixed_step import (
     WARM_COLLIDER,
     WARM_FIELDS,
     WORLD_GROUND_FRICTION,
+    WORLD_LIGHTEST,
+    WORLD_WALL_AXIS,
+    WORLD_WALL_CENTER,
+    WORLD_WALL_HALF,
+    WORLD_WALLS,
     MixedContinuumOptions,
     MixedState,
-    MixedSubstep,
+    MixedStep,
     mixed_settings,
+    solve_rows,
+    sweep_grids_storage,
     world_row,
 )
 from .spatial import REAL, device_real
@@ -156,6 +175,28 @@ STAGE_REALS = STAGE_ROW + MATERIAL_FIELDS
 CLEAR_FIRST = 0
 CLEAR_COUNT = 1
 CLEAR_FIELDS = 2
+
+# A world's robot-local bed, the box region that follows a body (module docstring), its integers: its rows (0 for no
+# bed) and its material row, its lattice's cells along its axes, its window's offset in cells from where it spawned
+# and its last shift, each axis at most one cell, the cells its last shift found no free row for, and where its free
+# rows start in the shift's list of them.
+BED_FIRST = 0
+BED_COUNT = 1
+BED_MATERIAL = 2
+BED_CELLS = 3
+BED_OFFSET = 6
+BED_SHIFT = 8
+BED_SHORT = 10
+BED_FREE = 11
+BED_INTS = 12
+# Its reals: its axes' (cos, sin) about z, where it spawned, its lattice's pitch along its axes, and each point's mass
+# and volume.
+BED_AXIS = 0
+BED_CENTER = 2
+BED_PITCH = 5
+BED_MASS = 8
+BED_VOLUME = 9
+BED_REALS = 10
 
 
 @dataclass(frozen=True)
@@ -233,26 +274,19 @@ class RegionStaging:
 
 
 @vd.params
+class LocalBeds:
+    """Each world's robot-local bed (`BED_*`), its window as the host shifted it."""
+
+    ints: vd.TensorView[vd.i32, (vd.dyn, BED_INTS), vd.read_write]
+    reals: vd.TensorView[REAL, (vd.dyn, BED_REALS), vd.read]
+
+
+@vd.params
 class PoolSystems:
     """Per system whether it is a free body's (1, else -1) and the tree row it moves (-1 for none)."""
 
     free: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
     tree: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
-
-
-@vd.params
-class TreeRows:
-    """The articulations' tables as the rigid step's last substep left them, per tree row (`RigidRows.link`'s first
-    column): its dofs, its inertia `A` and `L^-1` for `A = L L^T` (packed lower triangles), per dof its motion column
-    (spin, then the push of the tree root's origin) and the links it moves (first, end), and per link its tree
-    root's origin."""
-
-    dofs: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
-    mass: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read]
-    inverse: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read]
-    columns: vd.TensorView[REAL, (vd.dyn, vd.dyn, 6), vd.read]
-    dof_links: vd.TensorView[vd.i32, (vd.dyn, vd.dyn, 2), vd.read]
-    roots: vd.TensorView[REAL, (vd.dyn, vd.dyn, 3), vd.read]
 
 
 @vd.params
@@ -479,6 +513,257 @@ class ClearRegion(vd.Module):
         )
 
 
+# ---- robot-local beds -------------------------------------------------------------------------------------------------
+
+
+@vd.func
+def bed_window(beds, w):
+    """World `w`'s bed's axes (cos, sin), its window's center and its box's half extents along its axes; its walls
+    stand half a pitch inside, through its outer points."""
+    r = beds.reals
+    c = r[w, BED_AXIS]
+    s = r[w, BED_AXIS + 1]
+    along = REAL(beds.ints[w, BED_OFFSET]) * r[w, BED_PITCH]
+    across = REAL(beds.ints[w, BED_OFFSET + 1]) * r[w, BED_PITCH + 1]
+    center = vd.Vector(
+        [
+            r[w, BED_CENTER] + c * along - s * across,
+            r[w, BED_CENTER + 1] + s * along + c * across,
+            r[w, BED_CENTER + 2],
+        ]
+    )
+    half_x = REAL(beds.ints[w, BED_CELLS]) * r[w, BED_PITCH] * 0.5
+    half_y = REAL(beds.ints[w, BED_CELLS + 1]) * r[w, BED_PITCH + 1] * 0.5
+    return c, s, center, half_x, half_y
+
+
+@vd.func
+def bed_entering(beds, w):
+    """How many lattice cells world `w`'s bed's last shift brings into its window: a column of cells across the
+    leading edge of each axis it shifted along, their shared corner column once."""
+    nx = beds.ints[w, BED_CELLS]
+    ny = beds.ints[w, BED_CELLS + 1]
+    nz = beds.ints[w, BED_CELLS + 2]
+    sx = beds.ints[w, BED_SHIFT]
+    sy = beds.ints[w, BED_SHIFT + 1]
+    along = 0
+    if sx != 0:
+        along = ny * nz
+    across = 0
+    if sy != 0:
+        across = nx * nz
+        if sx != 0:
+            across = (nx - 1) * nz
+    return along, along + across
+
+
+@vd.func
+def in_shifted_bed(beds, w, p):
+    """Whether row `p` is one of world `w`'s bed's rows and the bed's window shifted."""
+    first = beds.ints[w, BED_FIRST]
+    shifted = beds.ints[w, BED_SHIFT] != 0 or beds.ints[w, BED_SHIFT + 1] != 0
+    return shifted and p >= first and p < first + beds.ints[w, BED_COUNT]
+
+
+@vd.kernel(workgroup_size=(SPAWN_LANES, 1, 1))
+def bed_leave(
+    beds: LocalBeds,
+    state: MixedState,
+    model: ContinuumModel,
+    points: vd.i32,
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Empties each point of a shifted bed that lies past its window's box, half a pitch past its walls, so a point
+    the walls hold is never emptied by rounding."""
+    i = gid[0]
+    if i < count:
+        p = vd.i32(i)
+        w = p // points
+        if in_shifted_bed(beds, w, p) and model.material[p] >= 0:
+            c, s, center, half_x, half_y = bed_window(beds, w)
+            d = state.x[p] - center
+            along = c * d[0] + s * d[1]
+            across = c * d[1] - s * d[0]
+            if vd.abs(along) > half_x or vd.abs(across) > half_y:
+                for k in vd.static(range(3)):
+                    vd.scatter(state.x, (p, k), REAL(0.0))
+                    vd.scatter(state.v, (p, k), REAL(0.0))
+                vd.scatter(model.mass, p, REAL(0.0))
+                vd.scatter(model.volume, p, REAL(0.0))
+                vd.scatter(model.material, p, -1)
+
+
+@vd.kernel(workgroup_size=(SPAWN_LANES, 1, 1))
+def bed_free_flags(
+    beds: LocalBeds,
+    model: ContinuumModel,
+    flags: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
+    points: vd.i32,
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Flags each empty row of a shifted bed."""
+    i = gid[0]
+    if i < count:
+        p = vd.i32(i)
+        flag = vd.u32(0)
+        if in_shifted_bed(beds, p // points, p) and model.material[p] < 0:
+            flag = vd.u32(1)
+        flags[i] = flag
+
+
+@vd.kernel(workgroup_size=(COUPLING_LANES, 1, 1))
+def bed_free_rows(
+    beds: LocalBeds,
+    free: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    free_count: vd.TensorView[vd.u32, (1,), vd.read],
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Where world `w`'s bed's free rows start in the ascending list of every shifted bed's, and how many cells
+    entering its window find none."""
+    w = vd.i32(gid[0])
+    if w < vd.i32(count):
+        first = beds.ints[w, BED_FIRST]
+        start = lower_bound(free, free_count[0], vd.u32(first))
+        end = lower_bound(
+            free, free_count[0], vd.u32(first + beds.ints[w, BED_COUNT])
+        )
+        _, entering = bed_entering(beds, w)
+        beds.ints[w, BED_FREE] = vd.i32(start)
+        beds.ints[w, BED_SHORT] = vd.max(entering - vd.i32(end - start), 0)
+
+
+@vd.kernel(workgroup_size=(SPAWN_LANES, 1, 1))
+def bed_enter(
+    beds: LocalBeds,
+    state: MixedState,
+    model: ContinuumModel,
+    free: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    free_count: vd.TensorView[vd.u32, (1,), vd.read],
+    points: vd.i32,
+    capacity: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """The `k`-th cell entering a shifted bed's window takes its `k`-th free row: a point at the cell's center at
+    rest, undeformed and without warm starts, as its spawn placed the bed's points."""
+    i = gid[0]
+    if i < capacity and i < free_count[0]:
+        p = vd.i32(free[i])
+        w = p // points
+        k = vd.i32(i) - beds.ints[w, BED_FREE]
+        along, entering = bed_entering(beds, w)
+        if k < entering:
+            nx = beds.ints[w, BED_CELLS]
+            ny = beds.ints[w, BED_CELLS + 1]
+            nz = beds.ints[w, BED_CELLS + 2]
+            sx = beds.ints[w, BED_SHIFT]
+            a = 0
+            b = 0
+            layer = 0
+            if k < along:
+                a = 0
+                if sx > 0:
+                    a = nx - 1
+                b = k // nz
+                layer = k % nz
+            else:
+                rest = k - along
+                a = rest // nz
+                if sx < 0:
+                    a = a + 1
+                b = 0
+                if beds.ints[w, BED_SHIFT + 1] > 0:
+                    b = ny - 1
+                layer = rest % nz
+            r = beds.reals
+            c, s, center, _, _ = bed_window(beds, w)
+            u = REAL(2 * a + 1 - nx) * 0.5 * r[w, BED_PITCH]
+            t = REAL(2 * b + 1 - ny) * 0.5 * r[w, BED_PITCH + 1]
+            x = vd.Vector(
+                [
+                    center[0] + c * u - s * t,
+                    center[1] + s * u + c * t,
+                    center[2]
+                    + REAL(2 * layer + 1 - nz) * 0.5 * r[w, BED_PITCH + 2],
+                ]
+            )
+            for j in vd.static(range(3)):
+                vd.scatter(state.x, (p, j), x[j])
+                vd.scatter(state.v, (p, j), REAL(0.0))
+                for col in vd.static(range(3)):
+                    vd.scatter(state.affine, (p, j, col), REAL(0.0))
+            for j in vd.static(range(6)):
+                vd.scatter(state.stress, (p, j), REAL(0.0))
+            for slot in vd.static(range(CONTACT_SLOTS)):
+                vd.scatter(state.warm, (p, slot, WARM_COLLIDER), REAL(NO_CONE))
+                for j in vd.static(range(1, WARM_FIELDS)):
+                    vd.scatter(state.warm, (p, slot, j), REAL(0.0))
+            vd.scatter(model.mass, p, r[w, BED_MASS])
+            vd.scatter(model.volume, p, r[w, BED_VOLUME])
+            vd.scatter(model.material, p, beds.ints[w, BED_MATERIAL])
+
+
+class FollowBeds(vd.Module):
+    """Moves the rows of the robot-local beds whose windows the host shifted (module docstring): the points a
+    window leaves behind empty their rows and the cells it enters fill from its free rows."""
+
+    def __init__(self, real, tier: ContinuumTier) -> None:
+        super().__init__()
+        self.real = real
+        self.tier = tier
+        self.free_rows = lib.Compact(tier.all_points)
+
+    def forward(
+        self, beds: LocalBeds, state: MixedState, model: ContinuumModel
+    ) -> None:
+        tier = self.tier
+        w = tier.worlds
+        n = tier.all_points
+        points = np.int32(tier.points)
+        bed_leave(
+            beds,
+            state,
+            model,
+            points,
+            np.uint32(n),
+            grid=_groups(n, SPAWN_LANES),
+            specializations={REAL: self.real},
+        )
+        flags = vd.storage.empty(dtype=vd.u32, shape=(n,))
+        free = vd.storage.empty(dtype=vd.u32, shape=(n,))
+        bed_free_flags(
+            beds,
+            model,
+            flags,
+            points,
+            np.uint32(n),
+            grid=_groups(n, SPAWN_LANES),
+            specializations={REAL: self.real},
+        )
+        free_count = self.free_rows(flags, free)
+        bed_free_rows(
+            beds,
+            free,
+            free_count,
+            np.uint32(w),
+            grid=_groups(w),
+            specializations={REAL: self.real},
+        )
+        bed_enter(
+            beds,
+            state,
+            model,
+            free,
+            free_count,
+            points,
+            np.uint32(n),
+            grid=_groups(n, SPAWN_LANES),
+            specializations={REAL: self.real},
+        )
+
+
 # ---- coupling ---------------------------------------------------------------------------------------------------------
 
 
@@ -538,16 +823,6 @@ def slot_tables(
                 vd.scatter(body.owner, body_members[at], y)
 
 
-@vd.func
-def clear_system(system, pool_systems, y, width):
-    vd.scatter(system.dofs, y, 0)
-    vd.scatter(pool_systems.free, y, -1)
-    vd.scatter(pool_systems.tree, y, -1)
-    for e in range(width):
-        vd.scatter(system.taken, (y, e), REAL(0.0))
-        vd.scatter(system.moved, (y, e), REAL(0.0))
-
-
 @vd.kernel(workgroup_size=(COUPLING_LANES, 1, 1))
 def world_systems(
     rigid: RigidRows,
@@ -560,117 +835,20 @@ def world_systems(
     count: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """World `w`'s systems over its rows `[w BODIES, (w + 1) BODIES)` and its frames' slab of members: per tree among
-    its responding bodies one system of its links' frames, its tables from `trees` and each frame's Jacobian from
-    the dofs' columns about its center; then per free body with mass one (`free_system`); then one without dofs
-    holding the frames left, held to their motion, and empty ones to the slab's end. A tree of no dofs or more
-    than `width` holds its frames."""
+    """World `w`'s systems (`deformable_coupling.assemble_systems`)."""
     w = vd.i32(gid[0])
     if w < vd.i32(count):
-        first = w * BODIES
-        end = first + BODIES
-        y = first
-        m = first
-        vd.scatter(system.offsets, first, first)
-        assigned = vd.tensor.zeros(vd.i32, (BODIES,))
-        for g in range(BODIES):
-            b = coupling.body_rows[first + g]
-            tree = -1
-            if b >= 0:
-                tree = rigid.link[b, 0]
-            n = 0
-            if tree >= 0 and assigned[g] == 0:
-                n = trees.dofs[tree]
-            if n > 0 and n <= width:
-                clear_system(system, pool_systems, y, width)
-                vd.scatter(system.dofs, y, n)
-                vd.scatter(pool_systems.tree, y, tree)
-                for e in range(n * (n + 1) // 2):
-                    vd.scatter(system.mass, (y, e), trees.mass[tree, e])
-                    vd.scatter(system.inverse, (y, e), trees.inverse[tree, e])
-                for h in range(g, BODIES):
-                    f = first + h
-                    other = coupling.body_rows[f]
-                    joined = False
-                    if other >= 0:
-                        joined = rigid.link[other, 0] == tree
-                    if joined:
-                        assigned = assigned.at[h].set(1)
-                        vd.scatter(system.members, m, f)
-                        m += 1
-                        link = rigid.link[other, 1]
-                        root = trees.roots[tree, link]
-                        arm = vd.Vector(
-                            [
-                                bodies[f, BODY_CENTER],
-                                bodies[f, BODY_CENTER + 1],
-                                bodies[f, BODY_CENTER + 2],
-                            ]
-                        ) - vd.Vector([root[0], root[1], root[2]])
-                        for e in range(width):
-                            column = trees.columns[tree, 0] * 0.0
-                            if e < n:
-                                if (
-                                    link >= trees.dof_links[tree, e, 0]
-                                    and link < trees.dof_links[tree, e, 1]
-                                ):
-                                    column = trees.columns[tree, e]
-                            spin = vd.Vector([column[0], column[1], column[2]])
-                            push = vd.Vector(
-                                [column[3], column[4], column[5]]
-                            ) + vd.cross(spin, arm)
-                            for k in vd.static(range(3)):
-                                vd.scatter(system.jacobian, (f, k, e), spin[k])
-                                vd.scatter(
-                                    system.jacobian, (f, 3 + k, e), push[k]
-                                )
-                y += 1
-                vd.scatter(system.offsets, y, m)
-            elif tree >= 0 and assigned[g] == 0:
-                for h in range(g, BODIES):
-                    other = coupling.body_rows[first + h]
-                    if other >= 0:
-                        if rigid.link[other, 0] == tree:
-                            assigned = assigned.at[h].set(2)
-        for g in range(BODIES):
-            f = first + g
-            b = coupling.body_rows[f]
-            loose = False
-            if b >= 0 and assigned[g] == 0:
-                loose = (
-                    rigid.link[b, 0] < 0 and bodies[f, BODY_INVERSE_MASS] > 0.0
-                )
-            if loose:
-                assigned = assigned.at[g].set(1)
-                vd.scatter(system.members, m, f)
-                m += 1
-                vd.scatter(system.offsets, y + 1, m)
-                vd.scatter(pool_systems.tree, y, -1)
-                vd.scatter(pool_systems.free, y, 1)
-                free_system(
-                    bodies,
-                    pool_systems.free,
-                    system.offsets,
-                    system.members,
-                    system.dofs,
-                    system.mass,
-                    system.inverse,
-                    system.jacobian,
-                    system.taken,
-                    system.moved,
-                    width,
-                    y,
-                )
-                y += 1
-        for g in range(BODIES):
-            if assigned[g] != 1:
-                vd.scatter(system.members, m, first + g)
-                m += 1
-        for r in range(BODIES):
-            row = first + r
-            if row >= y:
-                clear_system(system, pool_systems, row, width)
-                vd.scatter(system.offsets, row + 1, end)
+        assemble_systems(
+            rigid,
+            coupling,
+            trees,
+            bodies,
+            system,
+            pool_systems.free,
+            pool_systems.tree,
+            width,
+            w,
+        )
 
 
 class OpenContinuum(vd.Module):
@@ -862,7 +1040,6 @@ class RespondContinuum(vd.Module):
         rigid: RigidRows,
         coupling: CouplingRows,
         colliders: ColliderRows,
-        reactions: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
         body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
@@ -873,11 +1050,9 @@ class RespondContinuum(vd.Module):
                 rigid,
                 coupling,
                 colliders,
-                reactions,
                 bodies,
                 body_offsets,
                 body_members,
-                np.int32(0),
                 np.uint32(frames),
                 grid=_groups(frames),
                 specializations={REAL: self.real},
@@ -952,6 +1127,14 @@ def region_lattice(
     )
 
 
+def bed_slack(cells: Sequence[int]) -> int:
+    """The rows a robot-local bed of lattice `cells` holds beyond its points: twice the cells across both its
+    leading edges, so a diagonal shift finds rows, and so do the cells sand pushed ahead of the robot keeps from
+    leaving behind it."""
+    nx, ny, nz = (int(n) for n in cells)
+    return 2 * (nx + ny) * nz
+
+
 def _rotation(orientation) -> np.ndarray:
     w, x, y, z = np.asarray(orientation, dtype=np.float64) / np.linalg.norm(
         orientation
@@ -984,6 +1167,8 @@ class ContinuumBlock:
 class _World:
     rows: Ranges
     regions: list[ContinuumBlock | None]
+    bed: ContinuumBlock | None = None
+    follow: int = -1
 
 
 @dataclass(frozen=True)
@@ -1100,12 +1285,20 @@ class ContinuumPool:
         self.mix = Mix(
             x=zeros((ring, 6 * cells + 3 * cones)),
             g=zeros((ring, 6 * cells + 3 * cones)),
-            partials=zeros((DOT_GROUPS, NORMAL_ENTRIES)),
-            weights=zeros((ANDERSON_CAP,)),
-            history=zeros((max(self.options.iterations, 1),)),
+            partials=zeros((w * DOT_GROUPS, NORMAL_ENTRIES)),
+            weights=zeros((w * ANDERSON_CAP,)),
+            history=zeros((max(self.options.iterations, 1), w)),
             settings=zeros((SETTINGS,)),
+            cell_world=zeros((cells,), vd.i32),
+            cone_world=zeros((cones,), vd.i32),
+            node_world=zeros((cells,), vd.i32),
+            starts=zeros((w + 1, STARTS), vd.i32),
+            running=zeros((w,), vd.i32),
+            sweeps=zeros((w,), vd.i32),
             done=zeros((1,), vd.i32),
         )
+        self.rows = solve_rows(cells, cones)
+        self.grids = sweep_grids_storage()
         self.contacts = PointContacts(
             records=zeros((n, CONTACT_SLOTS, SLOT_FIELDS)),
             counts=zeros((n,), vd.u32),
@@ -1195,7 +1388,6 @@ class ContinuumPool:
             body_rows=ints((frames,), -1),
             counts=ints((t.frames + 1,)),
             members=ints((slots,)),
-            wrench=reals((frames, 6)),
         )
         self.rigid = RigidRows(
             q=reals((1, 7)),
@@ -1222,6 +1414,12 @@ class ContinuumPool:
             counts=ints((STAGE_FIELDS,)), reals=reals((STAGE_REALS,))
         )
         self.clear = ints((CLEAR_FIELDS,))
+        self.beds = LocalBeds(
+            ints=ints((w, BED_INTS)), reals=reals((w, BED_REALS))
+        )
+        # The beds' rows as the host wrote them; the device writes only their free rows and shortfall.
+        self._bed_ints = np.zeros((w, BED_INTS), np.int32)
+        self._bed_reals = np.zeros((w, BED_REALS))
 
         self._worlds = [
             _World(Ranges(t.points), [None] * t.regions) for _ in range(w)
@@ -1235,7 +1433,7 @@ class ContinuumPool:
         if serial is None:
             session = vd.current_session()
             serial = session is not None and session.arch == vd.cpu
-        self.step_module = MixedSubstep(
+        self.step_module = MixedStep(
             real,
             t.points,
             cap,
@@ -1249,6 +1447,7 @@ class ContinuumPool:
         )
         self.spawn_module = SpawnRegion(real, tier)
         self.clear_module = ClearRegion(real, tier)
+        self.follow_module = FollowBeds(real, tier)
         self.open_module = OpenContinuum(real, tier)
         self.close_module = CloseContinuum(real, tier)
         self.respond_module = RespondContinuum(real, tier)
@@ -1265,8 +1464,19 @@ class ContinuumPool:
         """World `world`'s gravity, ground plane (None for none) and its friction. An `open` whose library holds a
         plane sets the ground and its friction."""
         self.worlds[world : world + 1] = world_row(
-            gravity, ground, ground_friction
+            gravity, ground, ground_friction, 0.0
         )[None].astype(self.dtype)
+
+    def _heaviest(self, world: int) -> float:
+        """The heaviest point's mass among world `world`'s regions."""
+        return max(
+            (
+                block.mass
+                for block in self._worlds[world].regions
+                if block is not None
+            ),
+            default=0.0,
+        )
 
     def set_grid(
         self, spacing: float, per_axis: int = 2, origin=(0.0, 0.0, 0.0)
@@ -1332,8 +1542,12 @@ class ContinuumPool:
 
     # ---- spawning ------------------------------------------------------------------------------------------------
 
-    def spawn(self, world: int, region: ContinuumRegion) -> ContinuumBlock:
-        """Fills `region` of world `world` with points at rest relative to its velocity."""
+    def spawn(
+        self, world: int, region: ContinuumRegion, follows: bool = False
+    ) -> ContinuumBlock:
+        """Fills `region` of world `world` with points at rest relative to its velocity. A region that `follows` is
+        the world's robot-local bed (module docstring): a box upright on its frame's z, at most one per world,
+        whose rows hold `bed_slack` more for the cells its window enters."""
         t = self.tier
         state = self._worlds[world]
         step = self.spacing / self.per_axis
@@ -1345,34 +1559,60 @@ class ContinuumPool:
             )
         if lattice.inside == 0:
             raise ValueError("the region holds no lattice cell")
+        rotation = _rotation(region.orientation)
+        rows = lattice.inside
+        if follows:
+            if region.kind != REGION_BOX:
+                raise ValueError("a robot-local bed is a box")
+            if not np.allclose(rotation[:, 2], (0.0, 0.0, 1.0), atol=1e-9):
+                raise ValueError("a robot-local bed stands upright on its z")
+            if state.bed is not None:
+                raise ValueError(f"world {world} holds a robot-local bed")
+            rows += bed_slack(lattice.cells)
         slot = next(
             (k for k, held in enumerate(state.regions) if held is None), None
         )
         if slot is None:
             raise ValueError(f"world {world} holds its {t.regions} regions")
-        start = state.rows.take(lattice.inside)
+        start = state.rows.take(rows)
         if start is None:
-            raise ValueError(
-                f"world {world}'s rows hold no {lattice.inside} points more"
-            )
+            raise ValueError(f"world {world}'s rows hold no {rows} points more")
         material = world * t.regions + slot
         volume = float(np.prod(lattice.pitch))
         mass = region.material.density * volume
         block = ContinuumBlock(
-            world, world * t.points + start, lattice.inside, material, mass
+            world, world * t.points + start, rows, material, mass
         )
         state.regions[slot] = block
+        if follows:
+            state.bed = block
+            state.follow = -1
+            bed_ints = self._bed_ints[world]
+            bed_ints[:] = 0
+            bed_ints[BED_FIRST] = block.first
+            bed_ints[BED_COUNT] = block.count
+            bed_ints[BED_MATERIAL] = material
+            bed_ints[BED_CELLS : BED_CELLS + 3] = lattice.cells
+            bed_reals = self._bed_reals[world]
+            bed_reals[:] = 0.0
+            bed_reals[BED_AXIS : BED_AXIS + 2] = rotation[0:2, 0]
+            bed_reals[BED_CENTER : BED_CENTER + 3] = region.position
+            bed_reals[BED_PITCH : BED_PITCH + 3] = lattice.pitch
+            bed_reals[BED_MASS] = mass
+            bed_reals[BED_VOLUME] = volume
+            self.beds.ints[world : world + 1] = bed_ints[None]
+            self.beds.reals[world : world + 1] = bed_reals[None].astype(
+                self.dtype
+            )
         counts = np.zeros(STAGE_FIELDS, np.int32)
         counts[STAGE_FIRST] = block.first
-        counts[STAGE_COUNT] = block.count
+        counts[STAGE_COUNT] = lattice.inside
         counts[STAGE_CELLS : STAGE_CELLS + 3] = lattice.cells
         counts[STAGE_KIND] = region.kind
         counts[STAGE_AXIAL] = lattice.axial
         counts[STAGE_MATERIAL] = material
         values = np.zeros(STAGE_REALS)
-        values[STAGE_ROTATION : STAGE_ROTATION + 9] = _rotation(
-            region.orientation
-        ).reshape(-1)
+        values[STAGE_ROTATION : STAGE_ROTATION + 9] = rotation.reshape(-1)
         values[STAGE_TRANSLATION : STAGE_TRANSLATION + 3] = region.position
         values[STAGE_VELOCITY : STAGE_VELOCITY + 3] = region.velocity
         values[STAGE_PITCH : STAGE_PITCH + 3] = lattice.pitch
@@ -1393,6 +1633,14 @@ class ContinuumPool:
         if state.regions[slot] != block:
             raise ValueError("the block is not its world's")
         state.regions[slot] = None
+        if state.bed == block:
+            state.bed = None
+            state.follow = -1
+            self._bed_ints[block.world] = 0
+            self._bed_reals[block.world] = 0.0
+            self.beds.ints[block.world : block.world + 1] = self._bed_ints[
+                block.world : block.world + 1
+            ]
         state.rows.give(
             block.first - block.world * self.tier.points, block.count
         )
@@ -1407,6 +1655,86 @@ class ContinuumPool:
             block for block in self._worlds[world].regions if block is not None
         ]
 
+    def follow(self, world: int, body: int) -> None:
+        """World `world`'s bed follows body row `body` of the rigid rows (-1 stays where it is)."""
+        if self._worlds[world].bed is None:
+            raise ValueError(f"world {world} holds no robot-local bed")
+        if body < -1:
+            raise ValueError(f"a bed follows a body row or none, not {body}")
+        self._worlds[world].follow = body
+
+    def bed(self, world: int) -> dict[str, tuple[int, ...] | int]:
+        """World `world`'s bed's window offset and last shift in cells, and the cells its last shift found no row
+        for."""
+        row = self._bed_ints[world]
+        return {
+            "offset": tuple(int(v) for v in row[BED_OFFSET : BED_OFFSET + 2]),
+            "shift": tuple(int(v) for v in row[BED_SHIFT : BED_SHIFT + 2]),
+            "short": int(self.beds.ints.to_numpy()[world, BED_SHORT]),
+        }
+
+    def _bed_window(
+        self, world: int
+    ) -> tuple[float, float, np.ndarray, np.ndarray]:
+        """World `world`'s bed's axes (cos, sin), its window's center in the plane and its box's half extents along
+        its axes, as `bed_window` computes them on the device."""
+        b = self._bed_ints[world]
+        r = self._bed_reals[world]
+        c, s = r[BED_AXIS], r[BED_AXIS + 1]
+        along = b[BED_OFFSET] * r[BED_PITCH]
+        across = b[BED_OFFSET + 1] * r[BED_PITCH + 1]
+        center = r[BED_CENTER : BED_CENTER + 2] + np.array(
+            [c * along - s * across, s * along + c * across]
+        )
+        half = 0.5 * b[BED_CELLS : BED_CELLS + 2] * r[BED_PITCH : BED_PITCH + 2]
+        return c, s, center, half
+
+    def _shift_beds(self, rows: np.ndarray) -> bool:
+        """Shifts each bed's window a cell along each of its axes where its body's origin lies more than a cell
+        from its center, and writes every world's walls into `rows`; whether any window shifted."""
+        shifted = False
+        rigid = None
+        for w, state in enumerate(self._worlds):
+            rows[w, WORLD_WALLS] = 0.0
+            if state.bed is None:
+                continue
+            b = self._bed_ints[w]
+            b[BED_SHIFT : BED_SHIFT + 2] = 0
+            if state.follow >= 0:
+                if rigid is None:
+                    rigid = (
+                        self.rigid.q.to_numpy(),
+                        self.rigid.link.to_numpy(),
+                        self.rigid.link_poses.to_numpy(),
+                    )
+                q, link, link_poses = rigid
+                # A link's row holds where it was a substep ago; its pose as the step sensed it is its tree's.
+                origin = q[state.follow, 4:6]
+                if link[state.follow, 0] >= 0:
+                    origin = link_poses[
+                        link[state.follow, 0], link[state.follow, 1], 0:2
+                    ]
+                c, s, center, _ = self._bed_window(w)
+                d = origin.astype(np.float64) - center
+                pitch = self._bed_reals[w, BED_PITCH : BED_PITCH + 2]
+                local = (
+                    np.array([c * d[0] + s * d[1], c * d[1] - s * d[0]]) / pitch
+                )
+                shift = np.where(local > 1.0, 1, np.where(local < -1.0, -1, 0))
+                b[BED_SHIFT : BED_SHIFT + 2] = shift
+                b[BED_OFFSET : BED_OFFSET + 2] += shift
+                shifted = shifted or bool(shift.any())
+            c, s, center, half = self._bed_window(w)
+            rows[w, WORLD_WALLS] = 1.0
+            rows[w, WORLD_WALL_AXIS : WORLD_WALL_AXIS + 2] = (c, s)
+            rows[w, WORLD_WALL_CENTER : WORLD_WALL_CENTER + 2] = center
+            rows[w, WORLD_WALL_HALF : WORLD_WALL_HALF + 2] = (
+                half - 0.5 * self._bed_reals[w, BED_PITCH : BED_PITCH + 2]
+            )
+        if shifted:
+            self.beds.ints[0 : len(self._bed_ints)] = self._bed_ints
+        return shifted
+
     # ---- the Programs' arguments ---------------------------------------------------------------------------------
 
     def spawn_arguments(self) -> tuple:
@@ -1415,8 +1743,11 @@ class ContinuumPool:
     def clear_arguments(self) -> tuple:
         return (self.clear, self.state, self.model)
 
+    def follow_arguments(self) -> tuple:
+        return (self.beds, self.state, self.model)
+
     def step_arguments(self) -> tuple:
-        """The step's arguments, in `MixedSubstep.forward`'s order."""
+        """The step's arguments, in `STEP_NAMES` order (`MixedStep` takes each Program's from them)."""
         return (
             self.state,
             self.model,
@@ -1439,6 +1770,8 @@ class ContinuumPool:
             self.bodies,
             self.body,
             self.system,
+            self.rows,
+            self.grids,
         )
 
     def open_arguments(self) -> tuple:
@@ -1477,7 +1810,6 @@ class ContinuumPool:
             self.rigid,
             self.coupling,
             self.colliders,
-            self.reactions,
             self.body_offsets,
             self.body_members,
             self.bodies,
@@ -1486,28 +1818,29 @@ class ContinuumPool:
     # ---- stepping ------------------------------------------------------------------------------------------------
 
     def write_settings(self, h: float) -> None:
-        """The step's settings for a step of `h`: the grid's, and the least node mass a share of the heaviest
-        live point's."""
-        masses = [
-            block.mass
-            for state in self._worlds
-            for block in state.regions
-            if block is not None
-        ]
-        lightest = LIGHTEST * max(masses, default=0.0)
+        """The step's settings for a step of `h`, the grid's."""
         settings = mixed_settings(
-            self.spacing, self.origin, lightest, (0.0, 0.0, -GRAVITY), h
+            self.spacing, self.origin, (0.0, 0.0, -GRAVITY), h
         )
         self.settings[0:MIXED_SETTINGS] = settings.astype(self.dtype)
         self.h = h
 
     def open(self, interval: float) -> None:
-        """Opens a coupling interval of `interval`, the colliders posed where their bodies are."""
+        """Opens a coupling interval of `interval`, the colliders posed where their bodies are, each world's least
+        node mass a share of its heaviest live point's."""
         if self.h == 0.0:
             self.write_settings(interval)
+        rows = self.worlds.to_numpy()
+        rows[:, WORLD_LIGHTEST] = [
+            LIGHTEST * self._heaviest(w) for w in range(len(self._worlds))
+        ]
+        shifted = self._shift_beds(rows)
+        self.worlds[0 : len(rows)] = rows
         row = self.coupling.settings.to_numpy()
         row[CPL_INTERVAL] = interval
         self.coupling.settings[0:COUPLING_SETTINGS] = row
+        if shifted:
+            self.follow_module(*self.follow_arguments())
         self.open_module(*self.open_arguments())
 
     def step(self, dt: float) -> None:
@@ -1524,11 +1857,17 @@ class ContinuumPool:
 
     # ---- reading back --------------------------------------------------------------------------------------------
 
+    def _live(self, block: ContinuumBlock) -> np.ndarray:
+        return self.model.material.to_numpy()[block.points] >= 0
+
     def positions(self, block: ContinuumBlock) -> np.ndarray:
-        return self.state.x.to_numpy()[block.points].astype(np.float64)
+        """`block`'s points' positions; a bed's empty rows hold none."""
+        x = self.state.x.to_numpy()[block.points]
+        return x[self._live(block)].astype(np.float64)
 
     def velocities(self, block: ContinuumBlock) -> np.ndarray:
-        return self.state.v.to_numpy()[block.points].astype(np.float64)
+        v = self.state.v.to_numpy()[block.points]
+        return v[self._live(block)].astype(np.float64)
 
     def collider_reactions(self, world: int) -> np.ndarray:
         """World `world`'s slots' impulses from its points over the last step: the torque about the slot's origin
@@ -1549,11 +1888,31 @@ class ContinuumPool:
 
     def validate(self) -> None:
         """Each world's blocks hold disjoint rows of its slab that, with its free rows, cover it; each block's rows
-        name its material row and every other row none."""
+        name its material row, a bed's rows its material row or none, and every other row none; the device's bed
+        rows hold the host's windows (its shifts are those it last moved rows for)."""
         t = self.tier
         material = self.model.material.to_numpy()
         expected = np.full(t.all_points, -1, np.int32)
+        beds = self.beds.ints.to_numpy()
         for w, state in enumerate(self._worlds):
+            if state.bed is not None:
+                rows = state.bed.points
+                material[rows] = np.where(
+                    material[rows] < 0, state.bed.material, material[rows]
+                )
+            held = self._bed_ints[w]
+            if (
+                (state.bed is None) != (held[BED_COUNT] == 0)
+                or (
+                    state.bed is not None
+                    and (
+                        held[BED_FIRST] != state.bed.first
+                        or held[BED_COUNT] != state.bed.count
+                    )
+                )
+                or not np.array_equal(beds[w, :BED_SHIFT], held[:BED_SHIFT])
+            ):
+                raise AssertionError(f"world {w}'s bed row is not its bed's")
             covered = np.zeros(t.points, np.int32)
             for start, size in state.rows.free:
                 covered[start : start + size] += 1

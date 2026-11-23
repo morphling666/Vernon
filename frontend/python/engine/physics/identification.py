@@ -148,9 +148,11 @@ def _box_inertia(mass, half):
 class DropOnCloth:
     """A box of `mass` released at `height` above a square hammock pinned along its border: the box's height each
     step, as filmed against a scale. A box dropped from higher bounces off the cloth, and when it lands again
-    turns on parameters' last digits, which no fit follows; released 2 mm above the cloth, it rides the cloth. The
-    ride fixes `stretch` over `mass` far better than either: at 0.5 mm of noise their ratio to 0.2%, each to about
-    5%, so a rig weighs the box."""
+    turns on parameters' last digits, which no fit follows; released at rest where its bottom meets the contact
+    radius (`VbdOptions.contact_radius`, 5 mm above the cloth), it rides the cloth. Released nearer, it starts inside
+    the contacts' offset energy and is thrown up by it, and the throw again turns on the last digits. The ride fixes
+    `stretch` over `mass` far better than either: at 0.5 mm of noise their ratio to 0.5%, each to about 4%, so a rig
+    weighs the box."""
 
     size: float = 0.4
     cells: int = 8
@@ -159,7 +161,7 @@ class DropOnCloth:
     )
     half: tuple[float, float, float] = (0.04, 0.04, 0.04)
     mass: float = 0.2
-    height: float = 0.042
+    height: float = 0.045
     steps: int = 60
     options: VbdOptions = VbdOptions(substeps=10, iterations=10)
     drag: float = 1.0

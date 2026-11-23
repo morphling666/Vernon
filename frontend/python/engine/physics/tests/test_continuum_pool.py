@@ -1,5 +1,6 @@
 """The pooled continua (`continuum_pool.py`): regions sampled on the device as the host counts them, despawned rows
-emptied and reused, identical worlds stepping as one `MixedContinuumWorld`, worlds stepping apart, and the device
+emptied and reused, identical worlds stepping as one `MixedContinuumWorld`, a world stepping alike whatever the others
+hold, worlds stepping apart, and the device
 coupling: a free box pushed by the sand it falls on, and an articulation's link responding through its system."""
 
 import numpy as np
@@ -47,12 +48,15 @@ def _tier(worlds: int = 2) -> ContinuumTier:
     )
 
 
-def _options(iterations: int = 10) -> MixedContinuumOptions:
+def _options(
+    iterations: int = 10, tolerance: float = 0.0
+) -> MixedContinuumOptions:
     return MixedContinuumOptions(
         ground=Plane(offset=FLOOR),
         ground_friction=0.5,
         iterations=iterations,
         anderson=5,
+        tolerance=tolerance,
     )
 
 
@@ -65,8 +69,10 @@ def _bed() -> ContinuumRegion:
     )
 
 
-def _pool(worlds: int = 2, iterations: int = 10) -> ContinuumPool:
-    pool = ContinuumPool(_tier(worlds), vd.f64, _options(iterations))
+def _pool(
+    worlds: int = 2, iterations: int = 10, tolerance: float = 0.0
+) -> ContinuumPool:
+    pool = ContinuumPool(_tier(worlds), vd.f64, _options(iterations, tolerance))
     for w in range(worlds):
         pool.set_world(w, ground=Plane(offset=FLOOR), ground_friction=0.5)
     pool.set_grid(SPACING, 2)
@@ -164,6 +170,40 @@ def test_identical_worlds_step_as_one_world():
     assert np.abs(single.velocities).max() > 0.01 * G * STEP, "the bed moved"
 
 
+def test_a_world_steps_alike_whatever_the_others_hold():
+    """A bed steps bit for bit alike beside a box of sand or a denser sphere: each world mixes its sweeps by its own
+    Anderson weights, floors its nodes' masses by its own heaviest point and stops on its own residual."""
+
+    def run(other: ContinuumRegion):
+        pool = _pool(iterations=60, tolerance=2e-3)
+        bed = pool.spawn(0, _bed())
+        pool.spawn(1, other)
+        sweeps = []
+        for _ in range(3):
+            pool.open(STEP)
+            pool.step(STEP)
+            sweeps.append(pool.mix.sweeps.to_numpy().copy())
+        return pool.velocities(bed), pool.positions(bed), np.array(sweeps)
+
+    box = ContinuumRegion(
+        REGION_BOX, (0.06, 0.06, 0.03), Sand(), position=(0.0, 0.0, 0.03)
+    )
+    sphere = ContinuumRegion(
+        REGION_SPHERE,
+        (0.05,),
+        Sand(density=2500.0),
+        position=(0.02, 0.0, 0.06),
+    )
+    beside_box, beside_sphere = run(box), run(sphere)
+    np.testing.assert_array_equal(beside_box[0], beside_sphere[0])
+    np.testing.assert_array_equal(beside_box[1], beside_sphere[1])
+    np.testing.assert_array_equal(beside_box[2][:, 0], beside_sphere[2][:, 0])
+    assert np.abs(beside_box[0]).max() > 0.01 * G * STEP, "the bed moved"
+    assert (beside_box[2] < 60).all() and (beside_sphere[2] < 60).all(), (
+        "every world stopped short of the cap"
+    )
+
+
 def test_worlds_step_apart():
     pool = _pool(iterations=5)
     pool.set_world(1, gravity=(0.0, 0.0, 0.0), ground=None)
@@ -255,8 +295,8 @@ def test_a_free_box_falling_on_sand_is_pushed_by_it():
 
 def test_an_articulated_link_responds_through_its_system():
     """A box link on one vertical prismatic dof pressed into the bed over the interval: its system's tables come
-    from the tree rows, it takes the sand's push within the step as its change of velocity, and its link takes no
-    wrench."""
+    from the tree rows, it takes the sand's push within the step as its change of velocity, and its link's row is
+    left to its articulation."""
     pool = _pool(iterations=20)
     for w in range(2):
         pool.spawn(w, _bed())
@@ -288,5 +328,4 @@ def test_an_articulated_link_responds_through_its_system():
     assert system.taken.to_numpy()[1, 0] > 0.0, (
         "the sand pushed the sunken link up"
     )
-    np.testing.assert_array_equal(pool.coupling.wrench.to_numpy(), 0.0)
     np.testing.assert_array_equal(pool.rigid.v.to_numpy(), 0.0)

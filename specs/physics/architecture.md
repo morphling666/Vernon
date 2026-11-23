@@ -378,11 +378,10 @@ global linear solve, so the cost per sweep is linear and fully parallel
 within a color. It is what Newton 1.0 ships for cables, cloth and rubber
 parts in robot manipulation.
 
-Rigid bodies never join the sweeps. A free body touching cloth stays in
-Newton-SAP and responds to the cloth's impulses within the deformable step,
-substep by substep, and a link takes them as its wrench over the next step
-(section 7.4). Rigid bodies as 6-dof blocks in the sweeps (AVBD, Giles,
-Diaz, Yuksel, SIGGRAPH 2025) were set aside (section 15).
+A rigid body touching cloth joins the sweeps for the deformable step: a free
+body as a 6-dof block, an articulation tree as one block over its dofs, its
+inertia and motion columns from the rigid step that closed the interval
+(section 7.4). Outside the deformable step it stays in Newton-SAP.
 
 VBD's documented weakness is global convergence: a sweep moves information
 one color, so stiff, high-resolution meshes and high stiffness ratios
@@ -586,7 +585,7 @@ monolithic. Two kinds of cross-family coupling remain:
      triangle's vertex velocities, and its impulse splits onto those
      vertices by the same weights, summed per vertex in sorted order.
   3. The mesh solver takes its vertices' impulses as external forces over
-     its next step, as a link takes its wrench.
+     its next step.
 
   Unifying the representations instead (cloth as MPM particles with mesh
   forces, Jiang et al. 2017; one IPC contact for every solid) would give up
@@ -688,9 +687,9 @@ How the planned physics map onto this:
   their ground (`deformable_colliders.h`), so any entity's collider meets
   any deformable. After the rigid step that closes the interval, it runs
   the asset's substeps, with the colliders' poses at the interval's start
-  and end, and returns the cloth's reactions to the bodies: a free body's
-  velocity changes directly, and an articulation link receives a wrench
-  over the next interval. The positions land in `DeformableState`, which `DeformablePoses`
+  and end, with the bodies touching it as blocks of its sweeps: a free body
+  takes its pose and velocity, and an articulation the change of velocity
+  and displacement its block took. The positions land in `DeformableState`, which `DeformablePoses`
   hands to the entity's `DeformedMesh` record, whose vertex shader carries
   the render mesh by the particles.
 - **Layering.** Dependencies point down, and generated code never depends

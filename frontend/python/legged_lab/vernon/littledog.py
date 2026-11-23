@@ -1,22 +1,13 @@
-"""LittleDog walking on flat ground, cooked from its robot manifest."""
+"""LittleDog walking on flat ground: the engine's LittleDog prefab over its ground, from a scene."""
 
 from __future__ import annotations
 
-from engine.physics.cook import LITTLEDOG, add_robot
-from engine.physics.template import TemplateBuilder, WorldTemplate
-
-from legged_lab.vernon.vec_env import LocomotionCfg
-
-
-def littledog_template() -> WorldTemplate:
-    builder = TemplateBuilder()
-    add_robot(builder, LITTLEDOG, position=(0.0, 0.0, 0.2))
-    return builder.build()
+from legged_lab.vernon.vec_env import SCENES, LocomotionCfg
 
 
 def littledog_cfg(num_envs: int = 4096, **overrides) -> LocomotionCfg:
     return LocomotionCfg(
-        template=littledog_template,
+        scene=SCENES / "littledog_flat.scene.json",
         stance={"hip_pitch": 0.6, "knee": -1.2},
         base_height=0.18,
         num_envs=num_envs,

@@ -163,8 +163,16 @@ TEST_P(DeformableDemoTest, StepsWhatItMeets) {
     }
     ASSERT_EQ(deformables_.size(), 1U);
     const world::Entity deformable = deformables_.front();
-    // The hammock's box and ball still bounce in the cloth a second in.
-    ASSERT_NO_FATAL_FAILURE(run(GetParam() == DeformableDemo::Hammock ? 1.5 : 0.5));
+    // The canvas's stiffness-proportional damping is weak at the loaded sheet's few hertz, so the box rebounds in it
+    // for about 2 s; its height is checked once the bodies hold still.
+    std::vector<f64> settled;
+    if (GetParam() == DeformableDemo::Hammock) {
+        ASSERT_NO_FATAL_FAILURE(run(2.0));
+        for (const std::string name : {"box", "ball"}) {
+            settled.push_back(position(body(name)).z());
+        }
+    }
+    ASSERT_NO_FATAL_FAILURE(run(0.5));
     const std::vector<Eigen::Vector3d> &points = particles(deformable);
     f64 low = std::numeric_limits<f64>::infinity();
     f64 high = -std::numeric_limits<f64>::infinity();
@@ -176,10 +184,18 @@ TEST_P(DeformableDemoTest, StepsWhatItMeets) {
     }
     switch (GetParam()) {
     case DeformableDemo::Hammock:
-        for (const std::string name : {"box", "ball"}) {
-            const f64 height = position(body(name)).z();
-            EXPECT_GT(height, 0.2) << "the cloth catches the " << name;
-            EXPECT_LT(height, 0.45) << "the " << name << " lands in the cloth";
+        for (usize k = 0; k < settled.size(); ++k) {
+            const std::string name = k == 0 ? "box" : "ball";
+            const world::Entity found = body(name);
+            const Rigid pose = transformAs<Rigid>(world_.get<WorldFromLocal>(found)->get().transform)
+                                   .expect("a demo part keeps a rigid pose")
+                                   .get();
+            const Eigen::Matrix3d rotation = pose.linear();
+            const f64 reach = k == 0 ? 0.05 * rotation.row(2).cwiseAbs().sum() : 0.04;
+            const f64 lowest = pose.translation().z() - reach;
+            EXPECT_NEAR(pose.translation().z(), settled[k], 5e-3) << "the " << name << " comes to rest";
+            EXPECT_GT(lowest, 0.2) << "the cloth catches the " << name;
+            EXPECT_LT(lowest, 0.4) << "the " << name << " rests in the cloth, below its pinned edges";
         }
         EXPECT_LT(low, 0.4 - 0.02) << "the cloth sags under its load";
         break;
@@ -237,8 +253,8 @@ INSTANTIATE_TEST_SUITE_P(Demos, DeformableDemoTest,
                              return std::string("SandBed");
                          });
 
-/// The sand bed with `spawnSandDog`'s LittleDog standing on it. Spawning the dog loads its render materials, so this
-/// runs in an application with a device.
+/// LittleDog of `spawnSandDog` standing on a bed of sand: by default the `DeformableDemo::SandBed` scene's. Spawning
+/// the dog loads its render materials, so this runs in an application with a device.
 class SandDogTest : public AppTestEnvironment {
 protected:
     void SetUp() override {
@@ -248,10 +264,8 @@ protected:
         ASSERT_TRUE(world_.emplace(
             ground,
             physics::Collider{geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()), {}}));
-        auto read = api::readSceneFile(world_, demoScene(DeformableDemo::SandBed));
-        ASSERT_TRUE(read) << read.unwrap_err();
-        world_.each<physics::Continuum>([&](world::Entity entity, const physics::Continuum &) { bed_ = entity; });
-        ASSERT_TRUE(world_.alive(bed_)) << "the scene's prefab holds the bed";
+        ASSERT_NO_FATAL_FAILURE(placeBed());
+        ASSERT_TRUE(world_.alive(bed_));
         physics::PhysicsOptions options;
         const program::SharedProgramRuntime graphics =
             backend::Runtime::initialized() ? backend::Runtime::programRuntimeState() : nullptr;
@@ -262,6 +276,7 @@ protected:
         auto added =
             schedule_.add<physics::PhysicsSystem>(world_, std::move(options), Duration{RobotControlSystem::step});
         ASSERT_TRUE(added) << added.unwrap_err();
+        physics_ = &added.unwrap().get();
         auto control = schedule_.add<RobotControlSystem>(world_);
         ASSERT_TRUE(control) << control.unwrap_err();
         auto dog = spawnSandDog(world_);
@@ -272,45 +287,96 @@ protected:
 
     void TearDown() override { schedule_.clear(); }
 
-    world::World world_{world::WorldOptions{1}};
-    world::Entity bed_;
-    robotics::Quadruped *dog_{};
-    world::Schedule schedule_;
-};
+    virtual void placeBed() {
+        auto read = api::readSceneFile(world_, demoScene(DeformableDemo::SandBed));
+        ASSERT_TRUE(read) << read.unwrap_err();
+        world_.each<physics::Continuum>([&](world::Entity entity, const physics::Continuum &) { bed_ = entity; });
+    }
 
-TEST_F(SandDogTest, LittleDogStandsOnTheSand) {
-    // On the explicit bed the feet kept sinking to the floor and the dog tipped over 1.3 s in. On this one its feet
-    // settle about 3 cm into the sand within 0.25 s and hold there, as test_continuum.py's dog does on the same bed.
-    const auto lowest_foot = [this] {
-        f64 lowest = std::numeric_limits<f64>::infinity();
-        for (const robotics::LegState &leg : dog_->state().legs) {
-            lowest = std::min(lowest, leg.foot.z() - sand_foot_radius);
-        }
-        return lowest;
-    };
-    const auto stand = [this](f64 seconds) -> Result<Unit, std::string> {
+    Result<Unit, std::string> stand(f64 seconds) {
         for (int i = 0; i < static_cast<int>(std::lround(seconds / RobotControlSystem::step)); ++i) {
             if (auto ran = schedule_.run(Duration{RobotControlSystem::step}); !ran) {
                 return ran;
             }
         }
         return Ok(unit);
-    };
-    auto settled = stand(1.0);
-    ASSERT_TRUE(settled) << settled.unwrap_err();
-    const f64 settled_foot = lowest_foot();
-    auto held = stand(1.0);
-    ASSERT_TRUE(held) << held.unwrap_err();
-    const robotics::QuadrupedState state = dog_->state();
-    EXPECT_GT(lowest_foot(), sand_depth / 2.0) << "the sand carries the feet well clear of the floor";
-    EXPECT_LT(settled_foot - lowest_foot(), 0.003) << "the feet stop sinking once they settle";
-    EXPECT_GT(state.position.z(), sand_depth + 0.05) << "the dog stands on the sand";
-    EXPECT_GT(state.rotation(2, 2), 0.95) << "the dog stays upright";
-    const physics::ContinuumState &sand = world_.get<physics::ContinuumState>(bed_)->get();
-    EXPECT_FALSE(sand.colliders.empty()) << "the feet press the sand";
-    for (const Eigen::Vector3d &point : sand.positions) {
-        ASSERT_TRUE(point.allFinite()) << "the sand is not finite";
     }
+
+    f64 lowestFoot() const {
+        f64 lowest = std::numeric_limits<f64>::infinity();
+        for (const robotics::LegState &leg : dog_->state().legs) {
+            lowest = std::min(lowest, leg.foot.z() - sand_foot_radius);
+        }
+        return lowest;
+    }
+
+    void standsOnTheSand() {
+        auto settled = stand(1.0);
+        ASSERT_TRUE(settled) << settled.unwrap_err();
+        const f64 settled_foot = lowestFoot();
+        const auto start = std::chrono::steady_clock::now();
+        auto held = stand(1.0);
+        ASSERT_TRUE(held) << held.unwrap_err();
+        const f64 elapsed = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - start).count();
+        const robotics::QuadrupedState state = dog_->state();
+        const physics::ContinuumState &sand = world_.get<physics::ContinuumState>(bed_)->get();
+        const auto stats = physics_->continuumPools()->stats();
+        ASSERT_TRUE(stats) << stats.unwrap_err();
+        std::printf("[ measure ] %zu points, %.2f ms per %.0f ms step, %u Newton iterations, %u contacts\n",
+                    sand.positions.size(), elapsed * RobotControlSystem::step, RobotControlSystem::step * 1e3,
+                    stats.unwrap().iterations, stats.unwrap().contacts);
+        EXPECT_GT(lowestFoot(), sand_depth / 2.0) << "the sand carries the feet well clear of the floor";
+        EXPECT_LT(settled_foot - lowestFoot(), 0.003) << "the feet stop sinking once they settle";
+        EXPECT_GT(state.position.z(), sand_depth + 0.05) << "the dog stands on the sand";
+        EXPECT_GT(state.rotation(2, 2), 0.95) << "the dog stays upright";
+        EXPECT_FALSE(sand.colliders.empty()) << "the feet press the sand";
+        for (const Eigen::Vector3d &point : sand.positions) {
+            ASSERT_TRUE(point.allFinite()) << "the sand is not finite";
+        }
+    }
+
+    world::World world_{world::WorldOptions{1}};
+    world::Entity bed_;
+    robotics::Quadruped *dog_{};
+    physics::PhysicsSystem *physics_{};
+    world::Schedule schedule_;
+};
+
+TEST_F(SandDogTest, LittleDogStandsOnTheSand) {
+    // On the explicit bed the feet kept sinking to the floor and the dog tipped over 1.3 s in. On this one its feet
+    // settle about 3 cm into the sand within 0.25 s and hold there, as test_continuum.py's dog does on the same bed.
+    standsOnTheSand();
+}
+
+/// The dog on a robot-local bed following its body: 32 x 24 x 8 cells of the default grid's 1.5 cm pitch, a quarter
+/// of the scene's bed, its bottom points on the floor so that it starts at rest. Its walls stand for the sand beyond.
+class FollowedSandDogTest : public SandDogTest {
+protected:
+    void SetUp() override {
+        SandDogTest::SetUp();
+        const auto trunk = dog_->part(robotics::littleDog().body);
+        ASSERT_TRUE(trunk);
+        physics::Continuum followed = world_.get<physics::Continuum>(bed_)->get();
+        followed.follow = *trunk;
+        ASSERT_TRUE(world_.set(bed_, std::move(followed)));
+    }
+
+    void placeBed() override {
+        constexpr f64 pitch = 0.015;
+        bed_ = world_.create();
+        ASSERT_TRUE(world_.emplace(
+            bed_, ParentFromLocal{world::Entity{}, Rigid::from(utils::Rotation<f64, 3>{},
+                                                               Eigen::Vector3d(0.0, 0.0, (sand_depth - pitch) / 2.0))
+                                                       .unwrap()}));
+        const geometry::Box3f box(Eigen::Vector3f(0.48F, 0.36F, static_cast<f32>(sand_depth)));
+        ASSERT_TRUE(world_.emplace(
+            bed_, physics::Continuum{box, asset::AssetId("physics/materials/sand"), Eigen::Vector3d::Zero(), true}));
+    }
+};
+
+TEST_F(FollowedSandDogTest, LittleDogStandsOnASmallBedThatFollowsIt) {
+    standsOnTheSand();
+    EXPECT_EQ(world_.get<physics::ContinuumState>(bed_)->get().positions.size(), 32U * 24U * 8U);
 }
 
 } // namespace

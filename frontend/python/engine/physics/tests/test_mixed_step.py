@@ -45,23 +45,40 @@ def _cooked(low, high, velocity=(0.0, 0.0, 0.0)):
     )
 
 
-def _options(iterations, anderson, ground=True, gravity=(0.0, 0.0, -G)):
+def _options(
+    iterations, anderson, ground=True, gravity=(0.0, 0.0, -G), tolerance=0.0
+):
     return MixedContinuumOptions(
         gravity=gravity,
         ground=Plane(offset=FLOOR) if ground else None,
         ground_friction=0.5,
         iterations=iterations,
         anderson=anderson,
+        tolerance=tolerance,
     )
 
 
-def _pair(cooked, iterations, anderson=5, ground=True, gravity=(0.0, 0.0, -G)):
+def _pair(
+    cooked,
+    iterations,
+    anderson=5,
+    ground=True,
+    gravity=(0.0, 0.0, -G),
+    tolerance=0.0,
+):
     device = MixedContinuumWorld(
-        cooked, vd.f64, _options(iterations, anderson, ground, gravity)
+        cooked,
+        vd.f64,
+        _options(iterations, anderson, ground, gravity, tolerance),
     )
     reference = MixedWorld(
         cooked,
-        MixedOptions(gravity=gravity, iterations=iterations, anderson=anderson),
+        MixedOptions(
+            gravity=gravity,
+            iterations=iterations,
+            anderson=anderson,
+            tolerance=tolerance,
+        ),
         origin=cooked.origin,
     )
     return device, reference
@@ -215,3 +232,20 @@ def test_a_bed_on_the_ground_steps_as_the_reference(iterations, anderson):
         device.step(STEP)
         report = reference.step(STEP, floor)
         _assert_steps_alike(device, reference, report, iterations)
+
+
+def test_a_bed_stops_on_the_sweep_the_reference_does():
+    """With a tolerance, each step's sweeps stop where the reference's do, short of the cap."""
+    half, cap = 0.09, 200
+    cooked = _cooked((-half, -half, 0.0), (half, half, 0.09))
+    device, reference = _pair(cooked, cap, 0, tolerance=2e-3)
+    floor = [Shape("plane", position=np.array([0.0, 0.0, FLOOR]), friction=0.5)]
+    sweeps = []
+    for _ in range(3):
+        device.step(STEP)
+        report = reference.step(STEP, floor)
+        assert 1 < len(report.history) < cap
+        assert len(device.residuals) == len(report.history)
+        _assert_steps_alike(device, reference, report, cap)
+        sweeps.append(len(report.history))
+    assert device.stats()["iterations"] == max(sweeps)

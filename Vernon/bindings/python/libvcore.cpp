@@ -6,6 +6,7 @@
 #include "src/py_events.h"
 #include "src/py_gui.h"
 #include "src/py_landscape.h"
+#include "src/py_physics.h"
 #include "src/py_placement_index.h"
 #include "src/py_planar.h"
 #include "src/py_robot.h"
@@ -211,6 +212,7 @@ NB_MODULE(libvcore, m) {
     vn::bindPlacementIndex(m.def_submodule("placement_index", "Region and footprint indices for placement."));
     vn::bindDeformables(
         m.def_submodule("deformables", "The deformable cook: generators, tetrahedralizer, derivation."));
+    vn::bindPhysics(m.def_submodule("physics", "Physics worlds of a scene batch, held on the device for training."));
 
     nb::class_<vn::ui::ViewportInput>(m, "ViewportInput")
         .def_ro("key", &vn::ui::ViewportInput::key)

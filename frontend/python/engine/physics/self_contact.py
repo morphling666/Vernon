@@ -1,7 +1,9 @@
-"""Self-contact of deformables by Offset Geometric Contact (Chen et al., SIGGRAPH 2025; architecture.md 7.2): each
-deformable's surface against itself, and the per-row contact functions the solve shares between collider and self
-records. A deformable self-collides when its derivation has self-contact tables (`physics::SelfContactTables`), so
-two deformables do not collide with each other.
+"""Self-contact of deformables by Offset Geometric Contact (Chen et al., SIGGRAPH 2025; architecture.md 7.2): the
+surfaces of a world's self-colliding deformables against themselves and each other, and the per-row contact
+functions the solve shares between collider and self records. A deformable self-collides when its spawn asks for it
+and its derivation has self-contact tables (`physics::SelfContactTables`); one that does not meets no deformable.
+A primitive walks the tree of every self-colliding deformable of its world (`SurfaceRows.trees`), each tree's root
+box culling it whole, rather than one tree over the world's surfaces, which a spawn would have to rebuild.
 
 The pairs are those of `deformable_contact.py` with a deformable surface on both sides: a vertex against a face, an
 edge or a vertex, and an edge against an edge, of primitives sharing no vertex. A self record names the other
@@ -90,16 +92,16 @@ EDGE_FIELDS = 2
 class SurfaceRows:
     """The self-contact tables of the pooled surfaces (`physics::SelfContactTables`, offset to pool rows): per
     surface face its `FACE_*` row and per surface edge its `EDGE_THIRDS`, in the faces' and edges' corner-row order;
-    per particle its surface neighbors' range of `neighbors` and its deformable's tree nodes' range, both empty for a
-    particle that does not self-collide. `links` are each deformable's tree over its faces, a leaf's face a surface
-    face index; `refit` lists the nodes by height, height `k`'s from `levels[k]`, so a refit of each height in turn
-    finds its children's boxes done."""
+    per particle its surface neighbors' range of `neighbors`, empty for a particle that does not self-collide; per
+    deformable slot (`ParticleModel.block`) its tree nodes' range, empty for none. `links` are each deformable's tree
+    over its faces, a leaf's face a surface face index; `refit` lists the nodes by height, height `k`'s from
+    `levels[k]`, so a refit of each height in turn finds its children's boxes done."""
 
     faces: vd.TensorView[vd.i32, (vd.dyn, FACE_FIELDS), vd.read_write]
     edges: vd.TensorView[vd.i32, (vd.dyn, EDGE_FIELDS), vd.read_write]
     neighbor_ranges: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
     neighbors: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
-    roots: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
+    trees: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
     bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write]
     links: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
     refit: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
@@ -187,6 +189,16 @@ def apart_from(surface, node, low, high):
         or surface.bounds[node, 4] < low[1]
         or surface.bounds[node, 5] < low[2]
     )
+
+
+@vd.func
+def tree_range(surface, tree, last_tree):
+    """Deformable slot `tree`'s tree nodes' range, empty past `last_tree`."""
+    node = surface.trees[vd.min(tree, last_tree), 0]
+    end = surface.trees[vd.min(tree, last_tree), 1]
+    if tree > last_tree:
+        end = node
+    return node, end
 
 
 @vd.func
@@ -310,14 +322,16 @@ def detect_self_vertices(
     surface: SurfaceRows,
     contacts: VertexContacts,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    blocks: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     first_row: vd.u32,
     faces: vd.u32,
     count: vd.u32,
+    world_blocks: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Each surface vertex's self pairs with its own deformable's surface, after its collider contacts, and its
-    distance to the nearest face without it, at the substep's start. The faces then the edges are the corner rows
-    from `first_row`."""
+    """Each surface vertex's pairs with the surfaces of its world's self-colliding deformables, its own included,
+    after its collider contacts, and its distance to the nearest face without it, at the substep's start. The faces
+    then the edges are the corner rows from `first_row`."""
     v = vd.i32(gid[0])
     if v < vd.i32(count):
         query = settings[SET_CONTACT_QUERY]
@@ -330,12 +344,19 @@ def detect_self_vertices(
             face_row = vd.i32(first_row)
             edge_row = face_row + vd.i32(faces)
             found = vd.i32(contacts.bounds[v, BOUND_CONTACTS])
+            first_tree = (blocks[v] // vd.i32(world_blocks)) * vd.i32(
+                world_blocks
+            )
             # Nothing past the nearest face found so far or the reach can lower `nearest` or be listed, so the
-            # walk's box shrinks to it.
-            node = surface.roots[v, 0]
-            end = surface.roots[v, 1]
-            while node < end:
-                if apart_from(surface, node, low, high):
+            # walk's box shrinks to it, across the trees too.
+            last_tree = first_tree + vd.i32(world_blocks) - 1
+            tree = first_tree
+            node, end = tree_range(surface, tree, last_tree)
+            while tree <= last_tree:
+                if node >= end:
+                    tree += 1
+                    node, end = tree_range(surface, tree, last_tree)
+                elif apart_from(surface, node, low, high):
                     node = surface.links[node, 0]
                 else:
                     g = surface.links[node, 1]
@@ -412,14 +433,16 @@ def detect_self_surfaces(
     surface: SurfaceRows,
     contacts: VertexContacts,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    blocks: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     first_row: vd.u32,
     faces: vd.u32,
     edges: vd.u32,
     particles: vd.u32,
+    world_blocks: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Each surface face's and edge's self pairs with its own deformable's surface, after its collider contacts, and
-    its distance to the nearest vertex not on the face or edge sharing no vertex with the edge, at the substep's
+    """Each surface face's and edge's pairs with the surfaces of its world's self-colliding deformables, its own
+    included when it self-collides, after its collider contacts, and its distance to the nearest vertex not on the face or edge sharing no vertex with the edge, at the substep's
     start. Their contact rows follow the `particles` vertices'. A row no deformable holds (corner -1) pairs with
     nothing."""
     s = vd.i32(gid[0])
@@ -451,13 +474,22 @@ def detect_self_surfaces(
         highest = vd.max(vd.max(x0, x1), x2)
         low = lowest - query
         high = highest + query
-        # As for a vertex, the walk's box shrinks to the nearest primitive found so far or the reach.
-        node = surface.roots[i0, 0]
-        end = surface.roots[i0, 1]
-        if corners[row, 0] < 0:
-            end = node
-        while node < end:
-            if apart_from(surface, node, low, high):
+        # As for a vertex, the walk's box shrinks to the nearest primitive found so far or the reach. A row of a
+        # deformable without a tree walks none.
+        own = blocks[i0]
+        first_tree = (own // vd.i32(world_blocks)) * vd.i32(world_blocks)
+        last_tree = first_tree + vd.i32(world_blocks) - 1
+        if corners[row, 0] < 0 or own < 0:
+            last_tree = first_tree - 1
+        elif surface.trees[own, 0] >= surface.trees[own, 1]:
+            last_tree = first_tree - 1
+        tree = first_tree
+        node, end = tree_range(surface, tree, last_tree)
+        while tree <= last_tree:
+            if node >= end:
+                tree += 1
+                node, end = tree_range(surface, tree, last_tree)
+            elif apart_from(surface, node, low, high):
                 node = surface.links[node, 0]
             else:
                 g = surface.links[node, 1]

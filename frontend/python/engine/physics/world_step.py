@@ -51,6 +51,9 @@ class Tier:
     loops: int
     substeps: int
     cone: int
+    # The most dynamic shapes one world holds, when the tier is cooked for a batch that measured it; else any world
+    # may hold all of the tier's shapes.
+    world_shapes: int | None = None
 
     def __post_init__(self) -> None:
         if max(lanes for lanes, _ in self.articulations) > self.bodies:
@@ -66,7 +69,9 @@ class Tier:
 
     @property
     def hierarchy(self) -> bool:
-        return self.shapes > ALL_PAIRS_LIMIT
+        """Whether a world may hold more dynamic shapes than its all-pairs test takes."""
+        widest = self.shapes if self.world_shapes is None else self.world_shapes
+        return widest > ALL_PAIRS_LIMIT
 
     def rows(self, real) -> RowLayout:
         return RowLayout(real, self.articulations, loops=self.loops)

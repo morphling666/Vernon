@@ -263,18 +263,37 @@ Result<physics::ColliderAsset, std::string> parseShapes(const Json &json, const 
     for (usize index = 0; index < shapes.unwrap().size(); ++index) {
         const Json &entry = shapes.unwrap()[index];
         const std::string shape = what + " shape " + std::to_string(index);
-        if (auto keys = onlyKeys(entry, {"box", "sphere", "capsule", "translation", "rotation", "material"}, shape);
+        if (auto keys =
+                onlyKeys(entry, {"box", "sphere", "capsule", "plane", "translation", "rotation", "material"}, shape);
             !keys) {
             return Err(std::move(keys).unwrap_err());
         }
-        auto key = primitiveKey(entry, shape);
-        if (!key) {
-            return Err(std::move(key).unwrap_err());
-        }
-        auto primitive = parsePrimitive(key.unwrap(), entry.at(key.unwrap()), shape);
         auto pose = parsePlace(entry, shape);
-        if (!primitive || !pose) {
-            return Err(!primitive ? primitive.unwrap_err() : pose.unwrap_err());
+        if (!pose) {
+            return Err(std::move(pose).unwrap_err());
+        }
+        Option<physics::ColliderShape> held;
+        if (entry.contains("plane")) {
+            // A plane is the solid below its frame's xy-plane; it has no size and no renderer mesh.
+            for (const std::string_view key : primitive_keys) {
+                if (entry.contains(key)) {
+                    return Err(shape + " gives both a plane and a " + std::string(key));
+                }
+            }
+            if (!entry.at("plane").is_object() || !entry.at("plane").empty()) {
+                return Err(shape + " plane takes no keys");
+            }
+            held = physics::ColliderShape(geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+        } else {
+            auto key = primitiveKey(entry, shape);
+            if (!key) {
+                return Err(std::move(key).unwrap_err());
+            }
+            auto primitive = parsePrimitive(key.unwrap(), entry.at(key.unwrap()), shape);
+            if (!primitive) {
+                return Err(std::move(primitive).unwrap_err());
+            }
+            held = std::visit([](const auto &value) { return physics::ColliderShape(value); }, primitive.unwrap());
         }
         Option<asset::AssetId> material;
         if (entry.contains("material")) {
@@ -284,9 +303,7 @@ Result<physics::ColliderAsset, std::string> parseShapes(const Json &json, const 
             }
             material = parsed.unwrap();
         }
-        collider.shapes.push_back(
-            {std::visit([](const auto &held) { return physics::ColliderShape(held); }, primitive.unwrap()),
-             pose.unwrap(), std::move(material)});
+        collider.shapes.push_back({std::move(*held), pose.unwrap(), std::move(material)});
     }
     if (auto valid = collider.validate(); !valid) {
         return Err(what + ": " + valid.unwrap_err());
@@ -1007,7 +1024,8 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
             return Err(std::move(name).unwrap_err());
         }
         const std::string what = "continuum '" + name.unwrap() + "'";
-        if (auto keys = onlyKeys(entry, {"name", "node", "material", "box", "sphere", "capsule", "velocity"}, what);
+        if (auto keys =
+                onlyKeys(entry, {"name", "node", "material", "box", "sphere", "capsule", "velocity", "bed"}, what);
             !keys) {
             return Err(std::move(keys).unwrap_err());
         }
@@ -1029,6 +1047,12 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
                 return Err(std::move(velocity).unwrap_err());
             }
             continuum.velocity = velocity.unwrap();
+        }
+        if (entry.contains("bed")) {
+            if (!entry.at("bed").is_boolean()) {
+                return Err(what + " needs a bed that is true or false");
+            }
+            continuum.bed = entry.at("bed").get<bool>();
         }
         prefab.continua.push_back(std::move(continuum));
     }

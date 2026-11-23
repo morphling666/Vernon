@@ -14,12 +14,14 @@ it to the cones' velocities, and the step hands it back as `system.taken` and th
 
 One step moves every world of a pool: world `w`'s points are its slab of `per_world` rows, its colliders its slab
 of `slots`, its gravity and ground its row of `worlds` (`WORLD_*`). The grid keys carry the world
-(`continuum.point_keys`), so cells, nodes and cones never mix worlds; the sweeps' Anderson mixing and stopping test
-run over all of them at once.
+(`continuum.point_keys`), so cells, nodes and cones never mix worlds. Within a color the cells and cones are in world
+order, and each world takes its own Anderson weights from sums over its own entries in their order and stops on its
+own residual, so a world steps as it would alone.
 """
 
 from __future__ import annotations
 
+import inspect
 import math
 from dataclasses import dataclass
 from typing import Annotated, Sequence
@@ -69,6 +71,7 @@ from .continuum_contact import (
     ColliderNormals,
     PointContacts,
     SystemSolve,
+    keep_slot,
     lower_bound,
     map_frames,
     nearest_triangle,
@@ -76,6 +79,7 @@ from .continuum_contact import (
     respond_bodies,
     signed_gap,
     system_take,
+    write_slot,
 )
 from .continuum_cook import CookedContinuum
 from .deformable_contact import (
@@ -106,22 +110,25 @@ from .mixed_device import (
     CONE_RHO,
     CONE_SURFACE,
     DOT_GROUPS,
+    NODE_START,
     NORMAL_ENTRIES,
+    SET_LEAST,
     SET_REGULARIZATION,
     SET_RING,
     SET_SCALE,
-    SET_TOTAL_MASS,
+    SET_TOLERANCE,
     SETTINGS,
+    STARTS,
     SYSTEM_DOFS,
     Cells,
     Cones,
     Mix,
+    MixedSolveStart,
     MixedSweeps,
     Nodes,
+    SweepGrids,
     Systems,
     cone_frame,
-    rebuild,
-    system_push,
 )
 from .mixed_mpm import ANDERSON_REGULARIZATION, CONTACT_REACH, LIGHTEST
 from .mpm import _NUMPY, CoupledMaterial
@@ -141,21 +148,29 @@ assert 1 << REDUCE_LEVELS == LANES
 SQRT2 = math.sqrt(2.0)
 SQRT3 = math.sqrt(3.0)
 SQRT6 = math.sqrt(6.0)
-# The Mixed step's settings past the continuum's: the least node mass, a share of the heaviest point's. Its gravity
-# only scales the sweeps' residual; the settings' ground is unused.
-SET_LIGHTEST = CONTINUUM_SETTINGS
-MIXED_SETTINGS = CONTINUUM_SETTINGS + 1
+# The Mixed step's settings are the continuum's. Their gravity only scales the sweeps' residual; their ground is
+# unused.
+MIXED_SETTINGS = CONTINUUM_SETTINGS
 # A world's row: the particles' (`particles.WORLD_*`: gravity, its ground plane, nonzero `WORLD_CONTACT` when it
 # collides), so the coupling's selection writes its ground as it writes the deformables', then its ground's
-# friction.
+# friction and its least node mass, a share (`mixed_mpm.LIGHTEST`) of its heaviest point's. Then its walls: nonzero
+# `WORLD_WALLS` when four vertical frictionless planes bound its points to a rectangle, its axes' (cos, sin) about z,
+# its center (x, y) and its half extents along its axes; a robot-local bed's (continuum_pool.py) walls stand for the
+# sand beyond it.
 WORLD_GROUND_FRICTION = WORLD_FIELDS
-MIXED_WORLD_FIELDS = WORLD_FIELDS + 1
-# A warm-start slot of a point: the collider its cone held (-1 the ground, `NO_CONE` none) and the cone's world
-# force over the last step.
+WORLD_LIGHTEST = WORLD_FIELDS + 1
+WORLD_WALLS = WORLD_FIELDS + 2
+WORLD_WALL_AXIS = WORLD_FIELDS + 3
+WORLD_WALL_CENTER = WORLD_FIELDS + 5
+WORLD_WALL_HALF = WORLD_FIELDS + 7
+MIXED_WORLD_FIELDS = WORLD_FIELDS + 9
+# A warm-start slot of a point: the collider its cone held (-1 the ground, `NO_CONE` none, `WALL_COLLIDER - k` wall
+# `k`) and the cone's world force over the last step.
 WARM_COLLIDER = 0
 WARM_FORCE = 1
 WARM_FIELDS = 4
 NO_CONE = -2.0
+WALL_COLLIDER = -3
 
 
 @vd.params
@@ -467,7 +482,7 @@ def gather_mixed(
         inverse = m
         velocity = momentum * 0.0
         if live:
-            m = vd.max(total, settings[SET_LIGHTEST])
+            m = vd.max(total, worlds[world, WORLD_LIGHTEST])
             inverse = 1.0 / m
             velocity = momentum * inverse + h * gravity
         mass[g] = m
@@ -478,33 +493,19 @@ def gather_mixed(
 
 @vd.kernel(workgroup_size=(LANES, 1, 1))
 def solve_settings(
-    mass: vd.TensorView[REAL, (vd.dyn,), vd.read],
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
     mix_settings: vd.TensorView[REAL, (SETTINGS,), vd.read_write],
-    count: vd.i32,
     ring: vd.i32,
     regularization: REAL,
+    tolerance: REAL,
+    least: vd.i32,
     local: Annotated[
         vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
     ],
 ) -> None:
-    """The sweeps' settings: the nodes' total mass, the residual's scale `|g| h` (1 without gravity), Anderson's
-    regularization and its ring's slots. One workgroup."""
-    lane = vd.i32(local[0])
-    partial = vd.workgroup_storage(REAL, shape=(LANES,))
-    total = settings[SET_STEP] * 0.0
-    i = lane
-    while i < count:
-        total = total + mass[i]
-        i += LANES
-    partial[lane] = total
-    vd.workgroup_barrier()
-    for level in vd.static(range(REDUCE_LEVELS)):
-        width = (LANES // 2) >> level
-        if lane < width:
-            partial[lane] = partial[lane] + partial[lane + width]
-        vd.workgroup_barrier()
-    if lane == 0:
+    """The sweeps' settings: the residual's scale `|g| h` (1 without gravity), Anderson's regularization and its
+    ring's slots, and the tolerance a world stops below after its `least` sweeps."""
+    if local[0] == 0:
         gravity = vd.Vector(
             [
                 settings[SET_GRAVITY],
@@ -515,10 +516,11 @@ def solve_settings(
         scale = vd.sqrt(vd.dot(gravity, gravity)) * settings[SET_STEP]
         if scale <= 0.0:
             scale = scale * 0.0 + 1.0
-        vd.scatter(mix_settings, SET_TOTAL_MASS, partial[0])
         vd.scatter(mix_settings, SET_SCALE, scale)
         vd.scatter(mix_settings, SET_REGULARIZATION, regularization)
         vd.scatter(mix_settings, SET_RING, REAL(ring))
+        vd.scatter(mix_settings, SET_TOLERANCE, tolerance)
+        vd.scatter(mix_settings, SET_LEAST, REAL(least))
 
 
 @vd.kernel(workgroup_size=(LANES, 1, 1))
@@ -646,6 +648,55 @@ def world_ground(worlds, w):
     )
 
 
+@vd.func
+def world_wall(worlds, w, k):
+    """World `w`'s wall `k` (+x, -x, +y, -y of its axes) as its normal into the rectangle and its offset: a point
+    `x` lies `normal . x - offset` inside it."""
+    c = worlds[w, WORLD_WALL_AXIS]
+    s = worlds[w, WORLD_WALL_AXIS + 1]
+    zero = c * 0.0
+    sign = 1.0 - 2.0 * REAL(k % 2)
+    normal = vd.Vector([-sign * c, -sign * s, zero])
+    half = worlds[w, WORLD_WALL_HALF]
+    if k >= 2:
+        normal = vd.Vector([sign * s, -sign * c, zero])
+        half = worlds[w, WORLD_WALL_HALF + 1]
+    center = vd.Vector(
+        [worlds[w, WORLD_WALL_CENTER], worlds[w, WORLD_WALL_CENTER + 1], zero]
+    )
+    return normal, vd.dot(normal, center) - half
+
+
+@vd.func
+def wall_slots(xp, p, worlds, w, settings, contacts, found):
+    """The point `xp`'s (point `p`'s) frictionless slots with world `w`'s walls within the contact margin, after
+    the `found` it holds, keeping the deepest; returns how many it holds."""
+    held = found
+    if worlds[w, WORLD_WALLS] > 0.0:
+        margin = settings[SET_MARGIN]
+        zero = xp * 0.0
+        for k in vd.static(range(4)):
+            normal, offset = world_wall(worlds, w, k)
+            d = vd.dot(normal, xp) - offset
+            if d < margin:
+                slot = keep_slot(contacts, p, held, d)
+                if slot >= 0:
+                    write_slot(
+                        contacts,
+                        p,
+                        slot,
+                        WALL_COLLIDER - k,
+                        -1,
+                        normal,
+                        d,
+                        zero,
+                        zero,
+                        margin * 0.0,
+                    )
+                held = vd.min(held + 1, CONTACT_SLOTS)
+    return held
+
+
 @vd.kernel(workgroup_size=(LANES, 1, 1))
 def mixed_detect(
     state: MixedState,
@@ -661,7 +712,7 @@ def mixed_detect(
     slots: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Each point's contact slots with its world's ground and colliders where the step starts, within
+    """Each point's contact slots with its world's ground, colliders and walls where the step starts, within
     `mixed_mpm.CONTACT_REACH` spacings outside a surface or inside it; a point without a block makes none."""
     p = gid[0]
     if p < count:
@@ -685,6 +736,9 @@ def mixed_detect(
                 ground_friction,
                 w * slots,
                 (w + 1) * slots,
+            )
+            found = wall_slots(
+                state.x[p], p, worlds, w, settings, contacts, found
             )
         contacts.counts[p] = vd.u32(found)
 
@@ -801,6 +855,80 @@ def group_table(
             else:
                 high = middle
         vd.scatter(group_runs, g, vd.i32(low))
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def entry_worlds(
+    blocks: GridBlocks,
+    sorted_cells: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    cell_count: vd.TensorView[vd.u32, (1,), vd.read],
+    sorted_cones: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    cone_count: vd.TensorView[vd.u32, (1,), vd.read],
+    mix: Mix,
+    per_world: vd.u32,
+    nodes: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Each sorted cell's world, its block's, each sorted cone's, its point's, and each of the `nodes` nodes',
+    its active block's (-1 past them)."""
+    i = gid[0]
+    if i < cell_count[0]:
+        key = blocks.occupied[sorted_cells[i] >> 6]
+        vd.scatter(mix.cell_world, i, vd.i32(key >> BLOCK_BITS))
+    if i < cone_count[0]:
+        p = blocks.order[sorted_cones[i] // CONTACT_SLOTS]
+        vd.scatter(mix.cone_world, i, vd.i32(p // per_world))
+    if i < nodes:
+        world = vd.i32(-1)
+        if i < blocks.counts[1] * BLOCK_NODES:
+            world = vd.i32(blocks.active[i // BLOCK_NODES] >> BLOCK_BITS)
+        vd.scatter(mix.node_world, i, world)
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def world_starts(
+    blocks: GridBlocks,
+    cells: Cells,
+    cones: Cones,
+    mix: Mix,
+    worlds: vd.i32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """A lane per world `w` (to `worlds`, which closes the last) and color: its first cell and first cone among
+    the color's, which the points' world-major sort and the stable color sorts keep in world order; color 0's
+    also its first node, of the active blocks in key order and so in world order."""
+    t = vd.i32(gid[0])
+    w = t // COLORS
+    k = t % COLORS
+    if w <= worlds and k == 0:
+        low = vd.i32(0)
+        high = vd.i32(blocks.counts[1])
+        while low < high:
+            middle = (low + high) // 2
+            if vd.i32(blocks.active[middle] >> BLOCK_BITS) < w:
+                low = middle + 1
+            else:
+                high = middle
+        vd.scatter(mix.starts, (w, NODE_START), low * BLOCK_NODES)
+    if w <= worlds:
+        low = cells.starts[k]
+        high = cells.starts[k + 1]
+        while low < high:
+            middle = (low + high) // 2
+            if mix.cell_world[middle] < w:
+                low = middle + 1
+            else:
+                high = middle
+        vd.scatter(mix.starts, (w, k), low)
+        low = cones.group_cones[k]
+        high = cones.group_cones[k + 1]
+        while low < high:
+            middle = (low + high) // 2
+            if mix.cone_world[middle] < w:
+                low = middle + 1
+            else:
+                high = middle
+        vd.scatter(mix.starts, (w, COLORS + k), low)
 
 
 @vd.kernel(workgroup_size=(LANES, 1, 1))
@@ -1271,13 +1399,44 @@ def end_centers(
             )
 
 
+# The fields of the step's arguments that one of its Programs reads alone, under the same leaf names. A Program
+# declares no storage it does not read: the cook types a storage only by the calls that read it, and only by those
+# that pass its params whole.
+@vd.params
+class FrameOwners:
+    """`BodySolve.owner`."""
+
+    owner: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+
+
+@vd.params
+class PointMaterials:
+    """`ContinuumModel.material`."""
+
+    material: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+
+
+@vd.params
+class CellImpulses:
+    """`Cells.impulse`."""
+
+    impulse: vd.TensorView[REAL, (6, vd.dyn), vd.read_write]
+
+
+@vd.params
+class NodeVelocities:
+    """`Nodes.u`."""
+
+    u: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
+
+
 @vd.kernel(workgroup_size=(LANES, 1, 1))
 def mixed_points(
     state: MixedState,
     blocks: GridBlocks,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
-    u: vd.TensorView[REAL, (vd.dyn, 3), vd.read],
-    impulse: vd.TensorView[REAL, (6, vd.dyn), vd.read],
+    nodes: NodeVelocities,
+    cells: CellImpulses,
     cell_index: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     count: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
@@ -1300,7 +1459,9 @@ def mixed_points(
                 n = node_of(
                     blocks, k, sx + (a & 1), sy + ((a >> 1) & 1), sz + (a >> 2)
                 )
-                ua = u[vd.max(n, 0)] * vd.select(n >= 0, h * 0.0 + 1.0, h * 0.0)
+                ua = nodes.u[vd.max(n, 0)] * vd.select(
+                    n >= 0, h * 0.0 + 1.0, h * 0.0
+                )
                 velocity = velocity + corner_weight(f, a) * ua
                 grad = corner_gradient(f, a, spacing)
                 gradient = gradient + vd.Matrix(
@@ -1312,7 +1473,7 @@ def mixed_points(
                 )
             index = cell_index[cell]
             for r in vd.static(range(6)):
-                state.stress[p, r] = impulse[r, index] / h
+                state.stress[p, r] = cells.impulse[r, index] / h
             state.v[p] = velocity
             state.affine[p] = gradient
             state.x[p] = state.x[p] + h * velocity
@@ -1331,8 +1492,9 @@ def project_points(
     slots: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Moves each point that ends inside its world's ground or one of its colliders, where it is at the step's end,
-    to its surface, and removes its velocity into it relative to the surface's. An empty row stays."""
+    """Moves each point that ends inside its world's ground, past one of its walls or inside one of its colliders,
+    where it is at the step's end, to its surface, and removes its velocity into it relative to the surface's. An
+    empty row stays."""
     p = gid[0]
     if p < count and material[p] >= 0:
         w = vd.i32(p // per_world)
@@ -1345,6 +1507,13 @@ def project_points(
             if d < 0.0:
                 xp = xp - d * n
                 vp = vp - vd.min(vd.dot(vp, n), d * 0.0) * n
+        if worlds[w, WORLD_WALLS] > 0.0:
+            for k in vd.static(range(4)):
+                n, offset = world_wall(worlds, w, k)
+                d = vd.dot(n, xp) - offset
+                if d < 0.0:
+                    xp = xp - d * n
+                    vp = vp - vd.min(vd.dot(vp, n), d * 0.0) * n
         for c in range(w * slots, (w + 1) * slots):
             span = colliders.spans[c]
             r0, r1, r2, origin = end_frame(span)
@@ -1386,18 +1555,46 @@ def project_points(
         state.v[p] = vp
 
 
+@vd.params
+class SolveRows:
+    """What the step's assembly hands its results past the sweeps: the live cones' slots sorted by group, then cell
+    (`CONTACT_SLOTS p + s` of the sorted point `p`), their count, and by its block lane each live cell's place
+    among the sorted cells (`cell_slots`; the other lanes' are stale)."""
+
+    sorted_cones: vd.TensorView[vd.u32, (vd.dyn,), vd.read_write]
+    cone_count: vd.TensorView[vd.u32, (1,), vd.read_write]
+    cell_index: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+
+
 @vd.kernel(workgroup_size=(LANES, 1, 1))
-def mixed_stats(
-    stats: vd.TensorView[vd.u32, (STATS,), vd.read_write],
+def keep_count(
     count: vd.TensorView[vd.u32, (1,), vd.read],
-    sweeps: vd.u32,
+    kept: vd.TensorView[vd.u32, (1,), vd.read_write],
     local: Annotated[
         vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
     ],
 ) -> None:
     if local[0] == 0:
+        vd.scatter(kept, 0, count[0])
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def mixed_stats(
+    stats: vd.TensorView[vd.u32, (STATS,), vd.read_write],
+    count: vd.TensorView[vd.u32, (1,), vd.read],
+    mix: Mix,
+    worlds: vd.i32,
+    local: Annotated[
+        vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
+    ],
+) -> None:
+    """The most cones and the most sweeps any world's step took."""
+    if local[0] == 0:
         vd.scatter(stats, STAT_CONTACTS, vd.max(stats[STAT_CONTACTS], count[0]))
-        vd.scatter(stats, STAT_ITERATIONS, sweeps)
+        most = stats[STAT_ITERATIONS]
+        for w in range(worlds):
+            most = vd.max(most, vd.u32(mix.sweeps[w]))
+        vd.scatter(stats, STAT_ITERATIONS, most)
 
 
 # ---- the step ---------------------------------------------------------------------------------------------------------
@@ -1406,35 +1603,36 @@ def mixed_stats(
 @dataclass(frozen=True)
 class MixedContinuumOptions:
     """The ground is a plane (None for none) of friction `ground_friction`; a collider's friction is given with it.
-    Each step takes `iterations` Gauss-Seidel sweeps, each mixed with the `anderson` sweeps before it (0 for plain
-    sweeps); no cell compresses (`mixed_mpm.MixedOptions.packing` 0)."""
+    Each step takes at most `iterations` Gauss-Seidel sweeps, each mixed with the `anderson` sweeps before it (0 for
+    plain sweeps); a world stops once its residual is below `tolerance` after at least `least_iterations`. The
+    sweeps are cooked in chunks of `chunk`, whole rings of `anderson + 1`, which the step runs to the cap. No cell
+    compresses (`mixed_mpm.MixedOptions.packing` 0)."""
 
     gravity: tuple[float, float, float] = (0.0, 0.0, -GRAVITY)
     ground: Plane | None = FLAT_GROUND
     ground_friction: float = 0.5
     iterations: int = 100
     anderson: int = 5
+    tolerance: float = 0.0
+    least_iterations: int = 1
+    chunk: int = 12
 
 
-def mixed_settings(
-    spacing: float, origin, lightest: float, gravity, h: float
-) -> np.ndarray:
-    """The settings of a step of `h` on a grid of `spacing` from `origin`, its least node mass `lightest` and its
-    residual scaled by `gravity`."""
+def mixed_settings(spacing: float, origin, gravity, h: float) -> np.ndarray:
+    """The settings of a step of `h` on a grid of `spacing` from `origin`, its residual scaled by `gravity`."""
     settings = np.zeros(MIXED_SETTINGS)
     settings[SET_STEP] = h
     settings[SET_GRAVITY : SET_GRAVITY + 3] = gravity
     settings[SET_SPACING] = spacing
     settings[SET_ORIGIN : SET_ORIGIN + 3] = origin
     settings[SET_MARGIN] = CONTACT_REACH * spacing
-    settings[SET_LIGHTEST] = lightest
     return settings
 
 
 def world_row(
-    gravity, ground: Plane | None, ground_friction: float
+    gravity, ground: Plane | None, ground_friction: float, heaviest: float
 ) -> np.ndarray:
-    """A world's row (`WORLD_*`)."""
+    """A world's row (`WORLD_*`), its heaviest point of mass `heaviest`."""
     row = np.zeros(MIXED_WORLD_FIELDS)
     row[WORLD_GRAVITY : WORLD_GRAVITY + 3] = gravity
     if ground is not None:
@@ -1442,13 +1640,15 @@ def world_row(
         row[WORLD_PLANE_NORMAL : WORLD_PLANE_NORMAL + 3] = ground.normal
         row[WORLD_PLANE_OFFSET] = ground.offset
     row[WORLD_GROUND_FRICTION] = ground_friction
+    row[WORLD_LIGHTEST] = LIGHTEST * heaviest
     return row
 
 
 class MixedSubstep(vd.Module):
-    """One Mixed MPM step of `worlds` worlds of `points` points each on at most `capacity` blocks in all against
-    `colliders` colliders each, moving with `frames` frames of `systems` responding systems of at most `dofs` dofs
-    in all; `serial` sorts for the CPU."""
+    """The opening of a Mixed MPM step (`MixedStep`) of `worlds` worlds of `points` points each on at most
+    `capacity` blocks in all against `colliders` colliders each, moving with `frames` frames of `systems` responding
+    systems of at most `dofs` dofs in all: the grid, the cells and cones, their rows, and the solve's start
+    (`MixedSolveStart`); `serial` sorts for the CPU."""
 
     def __init__(
         self,
@@ -1481,7 +1681,6 @@ class MixedSubstep(vd.Module):
         self.frames = np.uint32(max(frames, 1))
         self.systems = np.uint32(systems)
         self.no_systems = np.uint32(0)
-        self.sweeps = np.uint32(options.iterations)
         self.ring = np.int32(options.anderson + 1)
         self.regularization = _NUMPY[real](ANDERSON_REGULARIZATION)
         cells = BLOCK_NODES * capacity
@@ -1492,7 +1691,6 @@ class MixedSubstep(vd.Module):
         self.cone_size = cones
         self.frame_size = max(frames, 1)
         self.system_size = max(systems, 1)
-        self.node_count = np.int32(cells)
         self.point_grid = (-(-points // LANES), 1, 1)
         self.cell_grid = (-(-cells // LANES), 1, 1)
         self.cone_grid = (-(-cones // LANES), 1, 1)
@@ -1500,6 +1698,9 @@ class MixedSubstep(vd.Module):
         self.collider_grid = (max(-(-colliders // CONTACT_LANES), 1), 1, 1)
         self.frame_grid = (-(-max(frames, systems, 1) // LANES), 1, 1)
         self.system_grid = (max(systems, 1), 1, 1)
+        self.world_count = np.int32(worlds)
+        self.entry_grid = (-(-max(cells, cones) // LANES), 1, 1)
+        self.starts_grid = (-(-((worlds + 1) * COLORS) // LANES), 1, 1)
         self.grid = BuildGrid(
             real,
             points,
@@ -1513,22 +1714,9 @@ class MixedSubstep(vd.Module):
         self.live_cones = lib.Compact(cones)
         self.cones_by_color = lib.CountedRadixSort(cones, 3, serial=serial)
         self.run_heads = lib.Compact(cones)
-        self.sweep = MixedSweeps(
-            real,
-            dofs,
-            options.anderson,
-            True,
-            options.iterations,
-            cells,
-            cones,
-            cells,
-            cells // COLORS,
-            cells // COLORS,
-            COLORS,
-            systems,
-        )
-        self.push_grid = self.sweep.push_grid
-        self.all_groups = (np.int32(0), np.int32(COLORS))
+        self.start = MixedSolveStart(real, dofs, cells, COLORS, systems, worlds)
+        self.tolerance = _NUMPY[real](options.tolerance)
+        self.least = np.int32(options.least_iterations)
 
     def forward(
         self,
@@ -1547,12 +1735,11 @@ class MixedSubstep(vd.Module):
         settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
         worlds: vd.TensorView[REAL, (vd.dyn, MIXED_WORLD_FIELDS), vd.read],
         stats: vd.TensorView[vd.u32, (STATS,), vd.read_write],
-        reactions: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
-        body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
-        body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         bodies: vd.TensorView[REAL, (vd.dyn, 19), vd.read_write],
-        body: BodySolve,
+        body: FrameOwners,
         system: SystemSolve,
+        rows: SolveRows,
+        grids: SweepGrids,
     ) -> None:
         if self.colliders:
             span_colliders(
@@ -1567,12 +1754,14 @@ class MixedSubstep(vd.Module):
         )
 
         # Cells: the live ones sorted by color, the nodes' free velocities, the cells' operators and warm impulses.
-        flags = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cells),))
-        live = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cells),))
-        colors = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cells),))
-        sorted_colors = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cells),))
-        sorted_cells = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cells),))
-        cell_index = vd.storage.zeros(dtype=vd.i32, shape=(int(self.cells),))
+        # The working storages start empty: each launch writes what the next reads, the flags over the capacity and
+        # the rest over the live count.
+        flags = vd.storage.empty(dtype=vd.u32, shape=(int(self.cells),))
+        live = vd.storage.empty(dtype=vd.u32, shape=(int(self.cells),))
+        colors = vd.storage.empty(dtype=vd.u32, shape=(int(self.cells),))
+        sorted_colors = vd.storage.empty(dtype=vd.u32, shape=(int(self.cells),))
+        sorted_cells = vd.storage.empty(dtype=vd.u32, shape=(int(self.cells),))
+        cell_index = rows.cell_index
         cell_flags(blocks, flags, self.cells, grid=self.cell_grid)
         cell_count = self.live_cells(flags, live)
         cell_colors(live, cell_count, colors, grid=self.cell_grid)
@@ -1602,12 +1791,12 @@ class MixedSubstep(vd.Module):
             specializations=self.real_specializations,
         )
         solve_settings(
-            nodes.mass,
             settings,
             mix.settings,
-            self.node_count,
             self.ring,
             self.regularization,
+            self.tolerance,
+            self.least,
             grid=(1, 1, 1),
             specializations=self.real_specializations,
         )
@@ -1644,13 +1833,13 @@ class MixedSubstep(vd.Module):
             grid=self.point_grid,
             specializations=self.real_specializations,
         )
-        slot_flags = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cones),))
-        held = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cones),))
-        cone_keys = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cones),))
-        sorted_keys = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cones),))
-        sorted_cones = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cones),))
-        heads = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cones),))
-        run_starts = vd.storage.zeros(dtype=vd.u32, shape=(int(self.cones),))
+        slot_flags = vd.storage.empty(dtype=vd.u32, shape=(int(self.cones),))
+        held = vd.storage.empty(dtype=vd.u32, shape=(int(self.cones),))
+        cone_keys = vd.storage.empty(dtype=vd.u32, shape=(int(self.cones),))
+        sorted_keys = vd.storage.empty(dtype=vd.u32, shape=(int(self.cones),))
+        sorted_cones = rows.sorted_cones
+        heads = vd.storage.empty(dtype=vd.u32, shape=(int(self.cones),))
+        run_starts = vd.storage.empty(dtype=vd.u32, shape=(int(self.cones),))
         cone_flags(
             blocks,
             contacts,
@@ -1660,6 +1849,7 @@ class MixedSubstep(vd.Module):
             specializations=self.real_specializations,
         )
         cone_count = self.live_cones(slot_flags, held)
+        keep_count(cone_count, rows.cone_count, grid=(1, 1, 1))
         cone_colors(
             state,
             blocks,
@@ -1697,6 +1887,27 @@ class MixedSubstep(vd.Module):
             cones.group_runs,
             cones.group_cones,
             grid=(1, 1, 1),
+        )
+        entry_worlds(
+            blocks,
+            sorted_cells,
+            cell_count,
+            sorted_cones,
+            cone_count,
+            mix,
+            self.per_world,
+            self.cells,
+            grid=self.entry_grid,
+            specializations=self.real_specializations,
+        )
+        world_starts(
+            blocks,
+            cells,
+            cones,
+            mix,
+            self.world_count,
+            grid=self.starts_grid,
+            specializations=self.real_specializations,
         )
         node_corners(
             blocks,
@@ -1780,30 +1991,61 @@ class MixedSubstep(vd.Module):
             grid=self.cone_grid,
             specializations=self.specializations,
         )
-        rebuild(
-            cells,
-            nodes,
-            cones,
-            motion,
-            self.sweep.node_count,
-            self.sweep.system_count,
-            grid=self.sweep.node_grid,
-            specializations=self.specializations,
-        )
-        if self.systems:
-            first, last = self.all_groups
-            system_push(
-                cones,
-                motion,
-                first,
-                last,
-                grid=self.push_grid,
-                specializations=self.specializations,
-            )
 
-        self.sweep(cells, nodes, cones, motion, mix, blocks.counts)
+        self.start(cells, nodes, cones, motion, mix, grids, blocks.counts)
 
-        # Results: the warm starts, the reactions, the systems' changes and the points' motion.
+
+# The step's layout `MixedResults` takes from its `MixedSubstep`.
+RESULT_CONSTANTS = (
+    "collider_count",
+    "collider_grid",
+    "colliders",
+    "cone_grid",
+    "frame_grid",
+    "frames",
+    "per_world",
+    "point_grid",
+    "points",
+    "real_specializations",
+    "slots",
+    "systems",
+    "world_count",
+)
+
+
+class MixedResults(vd.Module):
+    """What follows a Mixed MPM step's solve (`MixedSubstep`, `MixedSweeps`): the warm starts, the reactions, the
+    systems' changes and the points' motion, and the stats, of the step `layout` lays out."""
+
+    def __init__(self, layout: MixedSubstep) -> None:
+        super().__init__()
+        for name in RESULT_CONSTANTS:
+            setattr(self, name, getattr(layout, name))
+
+    def forward(
+        self,
+        state: MixedState,
+        model: PointMaterials,
+        blocks: GridBlocks,
+        cells: CellImpulses,
+        nodes: NodeVelocities,
+        cones: Cones,
+        motion: Systems,
+        mix: Mix,
+        colliders: ColliderRows,
+        normals: ColliderNormals,
+        contacts: PointContacts,
+        settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+        worlds: vd.TensorView[REAL, (vd.dyn, MIXED_WORLD_FIELDS), vd.read],
+        stats: vd.TensorView[vd.u32, (STATS,), vd.read_write],
+        reactions: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
+        body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        bodies: vd.TensorView[REAL, (vd.dyn, 19), vd.read_write],
+        body: BodySolve,
+        system: SystemSolve,
+        rows: SolveRows,
+    ) -> None:
         clear_warm(
             state,
             self.points,
@@ -1815,8 +2057,8 @@ class MixedSubstep(vd.Module):
             blocks,
             settings,
             contacts,
-            sorted_cones,
-            cone_count,
+            rows.sorted_cones,
+            rows.cone_count,
             cones,
             grid=self.cone_grid,
             specializations=self.real_specializations,
@@ -1871,8 +2113,8 @@ class MixedSubstep(vd.Module):
                 blocks,
                 contacts,
                 colliders,
-                sorted_cones,
-                cone_count,
+                rows.sorted_cones,
+                rows.cone_count,
                 cones,
                 reactions,
                 grid=(self.colliders, 1, 1),
@@ -1882,9 +2124,9 @@ class MixedSubstep(vd.Module):
             state,
             blocks,
             settings,
-            nodes.u,
-            cells.impulse,
-            cell_index,
+            nodes,
+            cells,
+            rows.cell_index,
             self.points,
             grid=self.point_grid,
             specializations=self.real_specializations,
@@ -1909,7 +2151,178 @@ class MixedSubstep(vd.Module):
                 grid=self.collider_grid,
                 specializations=self.real_specializations,
             )
-        mixed_stats(stats, cone_count, self.sweeps, grid=(1, 1, 1))
+        mixed_stats(
+            stats,
+            rows.cone_count,
+            mix,
+            self.world_count,
+            grid=(1, 1, 1),
+            specializations=self.real_specializations,
+        )
+
+
+class MixedStep:
+    """A Mixed MPM step's Programs (`MixedSubstep`'s arguments): `opening` assembles the solve and starts it,
+    `sweeps` runs a chunk of `options.chunk` sweeps, which the step runs `chunks` times to the cap of
+    `options.iterations`, and `results` moves the points and hands the systems their change."""
+
+    def __init__(
+        self,
+        real,
+        points: int,
+        capacity: int,
+        colliders: int,
+        frames: int,
+        systems: int,
+        dofs: int,
+        options: MixedContinuumOptions,
+        serial: bool,
+        worlds: int = 1,
+    ) -> None:
+        self.opening = MixedSubstep(
+            real,
+            points,
+            capacity,
+            colliders,
+            frames,
+            systems,
+            dofs,
+            options,
+            serial,
+            worlds,
+        )
+        cells = BLOCK_NODES * capacity
+        self.sweeps = MixedSweeps(
+            real,
+            dofs,
+            options.anderson,
+            options.chunk,
+            options.iterations,
+            cells,
+            CONTACT_SLOTS * worlds * points,
+            cells,
+            COLORS,
+            systems,
+            worlds,
+        )
+        self.results = MixedResults(self.opening)
+        self.chunks = -(-options.iterations // options.chunk)
+
+    @staticmethod
+    def opening_arguments(arguments: tuple) -> tuple:
+        """`MixedSubstep.forward`'s arguments of the step's `arguments`."""
+        return _program_arguments(MixedSubstep, arguments)
+
+    @staticmethod
+    def sweeps_arguments(arguments: tuple) -> tuple:
+        """`MixedSweeps.forward`'s arguments of the step's `arguments`."""
+        return _program_arguments(MixedSweeps, arguments)
+
+    @staticmethod
+    def results_arguments(arguments: tuple) -> tuple:
+        """`MixedResults.forward`'s arguments of the step's `arguments`."""
+        return _program_arguments(MixedResults, arguments)
+
+    def __call__(self, *arguments) -> None:
+        """The step over its `arguments`, in `STEP_NAMES` order."""
+        self.opening(*self.opening_arguments(arguments))
+        sweeps = self.sweeps_arguments(arguments)
+        grids = sweeps[SWEEPS_GRIDS]
+        for chunk in range(self.chunks):
+            self.sweeps(*sweeps)
+            # A chunk after every world stopped still pays its launches; one count read back, which waits for the
+            # queued work, costs less once worlds stop on their residuals.
+            if (
+                self.opening.tolerance > 0
+                and chunk + 1 < self.chunks
+                and grids.worlds.to_numpy()[0] == 0
+            ):
+                break
+        self.results(*self.results_arguments(arguments))
+
+
+# The step's arguments: every Program of `MixedStep` takes its own from them by name, a narrower params type taking
+# the fields it declares.
+STEP_NAMES = (
+    "state",
+    "model",
+    "blocks",
+    "nodes",
+    "cells",
+    "cones",
+    "motion",
+    "mix",
+    "colliders",
+    "normals",
+    "friction",
+    "contacts",
+    "settings",
+    "worlds",
+    "stats",
+    "reactions",
+    "body_offsets",
+    "body_members",
+    "bodies",
+    "body",
+    "system",
+    "rows",
+    "grids",
+)
+
+
+SWEEPS_GRIDS = (
+    list(inspect.signature(MixedSweeps.forward).parameters).index("grids") - 1
+)
+
+
+def _program_arguments(module: type, arguments: tuple) -> tuple:
+    named = dict(zip(STEP_NAMES, arguments, strict=True))
+    chosen = []
+    for name, parameter in list(
+        inspect.signature(module.forward, eval_str=True).parameters.items()
+    )[1:]:
+        value = named[name]
+        kind = parameter.annotation
+        if (
+            not isinstance(value, vd.storage.TensorStorage)
+            and type(value) is not kind
+        ):
+            value = kind(
+                **{
+                    field: getattr(value, field)
+                    for field in kind.__annotations__
+                }
+            )
+        chosen.append(value)
+    return tuple(chosen)
+
+
+def solve_rows(cells: int, cones: int) -> SolveRows:
+    """Empty solve rows of `cells` cells and `cones` cones."""
+    return SolveRows(
+        sorted_cones=vd.storage.zeros(dtype=vd.u32, shape=(cones,)),
+        cone_count=vd.storage.zeros(dtype=vd.u32, shape=(1,)),
+        cell_index=vd.storage.zeros(dtype=vd.i32, shape=(cells,)),
+    )
+
+
+def sweep_grids_storage() -> SweepGrids:
+    """Empty sweep grids (`mixed_device.sweep_grids` fills them)."""
+    return SweepGrids(
+        **{
+            name: vd.storage.zeros(dtype=vd.u32, shape=(3,))
+            for name in (
+                "corners",
+                "runs",
+                "pushes",
+                "worlds",
+                "dots",
+                "entries",
+                "nodes",
+                "blend",
+            )
+        }
+    )
 
 
 class MixedContinuumWorld(CoupledMaterial):
@@ -2017,6 +2430,7 @@ class MixedContinuumWorld(CoupledMaterial):
                 self.options.gravity,
                 self.options.ground,
                 self.options.ground_friction,
+                float(np.max(cooked.mass)),
             ).reshape(1, -1)
         )
         self._couple(
@@ -2047,15 +2461,23 @@ class MixedContinuumWorld(CoupledMaterial):
             g=zeros((ring, length)),
             partials=zeros((DOT_GROUPS, NORMAL_ENTRIES)),
             weights=zeros((ANDERSON_CAP,)),
-            history=zeros((max(self.options.iterations, 1),)),
+            history=zeros((max(self.options.iterations, 1), 1)),
             settings=zeros((SETTINGS,)),
+            cell_world=zeros((cell_capacity,), vd.i32),
+            cone_world=zeros((cone_capacity,), vd.i32),
+            node_world=zeros((cell_capacity,), vd.i32),
+            starts=zeros((2, STARTS), vd.i32),
+            running=zeros((1,), vd.i32),
+            sweeps=zeros((1,), vd.i32),
             done=zeros((1,), vd.i32),
         )
+        self.rows = solve_rows(cell_capacity, cone_capacity)
+        self.grids = sweep_grids_storage()
         self.h = 0.0
-        self.step_module: MixedSubstep | None = None
+        self.step_module: MixedStep | None = None
 
     def substep_arguments(self) -> tuple:
-        """The step Program's arguments, in `MixedSubstep.forward`'s order."""
+        """The step's arguments, in `STEP_NAMES` order."""
         return (
             self.state,
             self.model,
@@ -2078,13 +2500,15 @@ class MixedContinuumWorld(CoupledMaterial):
             self.bodies,
             self.body_solve,
             self.system_solve,
+            self.rows,
+            self.grids,
         )
 
-    def module(self) -> MixedSubstep:
+    def module(self) -> MixedStep:
         if self.step_module is None:
             session = vd.current_session()
             serial = session is not None and session.arch == vd.cpu
-            self.step_module = MixedSubstep(
+            self.step_module = MixedStep(
                 self.real,
                 self.cooked.points,
                 self.capacity_blocks,
@@ -2104,7 +2528,6 @@ class MixedContinuumWorld(CoupledMaterial):
             settings = mixed_settings(
                 cooked.spacing,
                 cooked.origin,
-                LIGHTEST * float(np.max(cooked.mass)),
                 self.options.gravity,
                 dt,
             )
@@ -2120,11 +2543,12 @@ class MixedContinuumWorld(CoupledMaterial):
     @property
     def residuals(self) -> np.ndarray:
         """The last step's sweeps' residuals, each the RMS change of the nodes' velocities over `|g| h`."""
-        return self.mix.history.to_numpy().astype(np.float64)
+        sweeps = int(self.mix.sweeps.to_numpy()[0])
+        return self.mix.history.to_numpy()[:sweeps, 0].astype(np.float64)
 
     def stats(self) -> dict[str, int]:
         """The most active blocks any step wanted, the points out of the grid's key range, the most cones any step
-        held and the sweeps a step takes, since the world was made."""
+        held and the most sweeps any step took, since the world was made."""
         s = self.stats_storage.to_numpy()
         return {
             "blocks": int(s[STAT_BLOCKS]),

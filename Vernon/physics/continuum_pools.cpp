@@ -10,10 +10,14 @@
 namespace vernon::physics {
 namespace {
 
-/// The point state a rebind carries over, with each row's reals.
-constexpr std::array<std::pair<const char *, usize>, 4> carried = {
-    std::pair{"state.x", 3}, std::pair{"state.v", 3}, std::pair{"state.affine", 9}, std::pair{"state.stress", 6}};
+/// The point state a rebind carries over, with each row's reals; a bed's empty rows are massless.
+constexpr std::array<std::pair<const char *, usize>, 6> carried = {
+    std::pair{"state.x", 3},      std::pair{"state.v", 3},    std::pair{"state.affine", 9},
+    std::pair{"state.stress", 6}, std::pair{"model.mass", 1}, std::pair{"model.volume", 1}};
 constexpr f64 pi = 3.14159265358979323846;
+
+/// The rows a robot-local bed of lattice `cells` holds beyond its points (continuum_pool.py `bed_slack`).
+u32 bedSlack(const std::array<u32, 3> &cells) { return 2 * (cells[0] + cells[1]) * cells[2]; }
 
 Result<ContinuumTier, std::string> tierOf(const std::filesystem::path &file) {
     auto document = readTierDocument(file);
@@ -108,6 +112,10 @@ Result<RegionLattice, std::string> regionLattice(const ContinuumRegion &region, 
 /// (continuum_tiers.py `layout`), each the index of its first value in its row.
 struct ContinuumPools::Layout {
     f64 lightest{};
+    /// The times a step runs its chunk of sweeps, which reach the cooked cap of sweeps.
+    u32 chunks{};
+    /// Whether a world can stop short of the cap, on its residual.
+    bool stops{};
     struct {
         u32 fields, interval, elapsed;
     } coupling{};
@@ -122,14 +130,19 @@ struct ContinuumPools::Layout {
         u32 fields, first, count;
     } clear{};
     struct {
+        u32 ints, first, count, material, cells, offset, shift, short_cells;
+        u32 reals, axis, center, pitch, mass, volume;
+    } bed{};
+    struct {
         u32 fields, kind, mu, lam, a;
         i32 sand;
     } material{};
     struct {
-        u32 fields, step, gravity, spacing, origin, margin, lightest;
+        u32 fields, step, gravity, spacing, origin, margin;
     } settings{};
     struct {
-        u32 fields, gravity, plane_normal, plane_offset, contact, ground_friction;
+        u32 fields, gravity, plane_normal, plane_offset, contact, ground_friction, lightest, walls, wall_axis,
+            wall_center, wall_half;
     } world{};
     struct {
         u32 fields, blocks, lost, iterations, contacts;
@@ -154,6 +167,8 @@ struct ContinuumPools::Layout {
         LayoutFields f(layout);
         Layout l;
         l.lightest = f.real("/lightest");
+        l.chunks = f("/options/chunks");
+        l.stops = f.real("/options/tolerance") > 0.0;
         l.coupling = {f("/coupling/fields"), f("/coupling/interval"), f("/coupling/elapsed")};
         l.kinds = {f.integer("/regions/box"), f.integer("/regions/sphere"), f.integer("/regions/capsule")};
         l.stage = {f("/stage/fields"),    f("/stage/first"),       f("/stage/count"),    f("/stage/cells"),
@@ -161,12 +176,17 @@ struct ContinuumPools::Layout {
                    f("/stage/rotation"),  f("/stage/translation"), f("/stage/velocity"), f("/stage/pitch"),
                    f("/stage/threshold"), f("/stage/mass"),        f("/stage/volume"),   f("/stage/row")};
         l.clear = {f("/clear/fields"), f("/clear/first"), f("/clear/count")};
+        l.bed = {f("/bed/ints"),   f("/bed/first"), f("/bed/count"), f("/bed/material"), f("/bed/cells"),
+                 f("/bed/offset"), f("/bed/shift"), f("/bed/short"), f("/bed/reals"),    f("/bed/axis"),
+                 f("/bed/center"), f("/bed/pitch"), f("/bed/mass"),  f("/bed/volume")};
         l.material = {f("/material/fields"), f("/material/kind"), f("/material/mu"),
                       f("/material/lam"),    f("/material/a"),    f.integer("/material/sand")};
-        l.settings = {f("/settings/fields"), f("/settings/step"),   f("/settings/gravity"), f("/settings/spacing"),
-                      f("/settings/origin"), f("/settings/margin"), f("/settings/lightest")};
-        l.world = {f("/world/fields"),       f("/world/gravity"), f("/world/plane_normal"),
-                   f("/world/plane_offset"), f("/world/contact"), f("/world/ground_friction")};
+        l.settings = {f("/settings/fields"),  f("/settings/step"),   f("/settings/gravity"),
+                      f("/settings/spacing"), f("/settings/origin"), f("/settings/margin")};
+        l.world = {f("/world/fields"),       f("/world/gravity"),  f("/world/plane_normal"),
+                   f("/world/plane_offset"), f("/world/contact"),  f("/world/ground_friction"),
+                   f("/world/lightest"),     f("/world/walls"),    f("/world/wall_axis"),
+                   f("/world/wall_center"),  f("/world/wall_half")};
         l.stats = {f("/stats/fields"), f("/stats/blocks"), f("/stats/lost"), f("/stats/iterations"),
                    f("/stats/contacts")};
         const u32 triangle_fields = f("/triangle/fields");
@@ -185,24 +205,32 @@ struct ContinuumPools::Layout {
             l.stage.fields <= std::max({l.stage.first, l.stage.count, l.stage.kind, l.stage.axial, l.stage.material}) ||
             l.stage.reals < l.stage.row + l.material.fields || l.stage.row < l.stage.volume + 1 ||
             l.clear.fields <= std::max(l.clear.first, l.clear.count) ||
+            l.bed.ints < std::max({l.bed.cells + 3, l.bed.offset + 2, l.bed.shift + 2}) ||
+            l.bed.ints <= std::max({l.bed.first, l.bed.count, l.bed.material, l.bed.short_cells}) ||
+            l.bed.reals < std::max({l.bed.axis + 2, l.bed.center + 3, l.bed.pitch + 3}) ||
+            l.bed.reals <= std::max(l.bed.mass, l.bed.volume) ||
             l.material.fields <= std::max({l.material.kind, l.material.mu, l.material.lam, l.material.a}) ||
             l.settings.fields < std::max({l.settings.gravity, l.settings.origin}) + 3 ||
-            l.settings.fields <=
-                std::max({l.settings.step, l.settings.spacing, l.settings.margin, l.settings.lightest}) ||
+            l.settings.fields <= std::max({l.settings.step, l.settings.spacing, l.settings.margin}) ||
             l.world.fields < std::max(l.world.gravity, l.world.plane_normal) + 3 ||
-            l.world.fields <= std::max({l.world.plane_offset, l.world.contact, l.world.ground_friction}) ||
+            l.world.fields <= std::max({l.world.plane_offset, l.world.contact, l.world.ground_friction,
+                                        l.world.lightest, l.world.walls}) ||
+            l.world.fields < std::max({l.world.wall_axis, l.world.wall_center, l.world.wall_half}) + 2 ||
             l.stats.fields <= std::max({l.stats.blocks, l.stats.lost, l.stats.iterations, l.stats.contacts})) {
             return Err(std::string("its layout's fields do not hold their rows"));
         }
         if (!(l.lightest > 0.0)) {
             return Err(std::string("its lightest node's share is not positive"));
         }
+        if (l.chunks == 0) {
+            return Err(std::string("its step runs no chunk of sweeps"));
+        }
         return Ok(std::move(l));
     }
 };
 
 /// A spawned region: its world, its material slot among the world's, its rows `[first, first + count)` (global), its
-/// points' mass and what it was spawned from, which a rebind spawns again.
+/// points' mass and volume, its lattice and what it was spawned from, which a rebind spawns again.
 struct ContinuumPools::Region {
     Id id{};
     u32 world{};
@@ -210,14 +238,21 @@ struct ContinuumPools::Region {
     u32 first{};
     u32 count{};
     f64 mass{};
+    f64 volume{};
     u32 cells{};
+    RegionLattice lattice;
     ContinuumSpawn spawn;
 };
 
-/// A world's free point rows and per material slot the region holding it.
+/// A world's free point rows, per material slot the region holding it, its bed, the body row the bed follows and its
+/// window as the host shifted it: its offset in cells from where it spawned and its last shift.
 struct ContinuumPools::World {
     RowRanges rows{0};
     std::vector<Option<Id>> slots;
+    Option<Id> bed;
+    i32 follow{-1};
+    std::array<i32, 2> offset{};
+    std::array<i32, 2> shift{};
 };
 
 ContinuumPools::~ContinuumPools() = default;
@@ -345,56 +380,13 @@ Result<Unit, std::string> ContinuumPools::setRigid(CoupledRigidRows rows) {
     return writeRigidRows(*batch_, rigid_);
 }
 
-Result<Unit, std::string> ContinuumPools::setTrees(std::vector<ContinuumTree> trees, u32 links) {
-    const u32 width = tier().width;
-    const usize packed = (static_cast<usize>(width) * (width + 1)) / 2;
-    links = std::max<u32>(links, 1);
-    for (const ContinuumTree &tree : trees) {
-        const usize n = tree.dofs;
-        const usize triangle = (n * (n + 1)) / 2;
-        if (tree.mass.size() != triangle || tree.inverse.size() != triangle || tree.columns.size() != n * 6 ||
-            tree.dof_links.size() != n * 2 || tree.roots.size() > links) {
-            return Err(std::string("an articulation's tables are not rows of its dofs and links"));
-        }
-    }
-    trees_ = std::move(trees);
-    tree_links_ = links;
-    const u64 rows = std::max<u64>(trees_.size(), 1);
-    std::vector<i32> dofs(rows, 0);
-    std::vector<f64> mass(rows * packed, 0.0);
-    std::vector<f64> inverse(rows * packed, 0.0);
-    std::vector<f64> columns(rows * width * 6, 0.0);
-    std::vector<i32> dof_links(rows * width * 2, 0);
-    std::vector<f64> roots(rows * links * 3, 0.0);
-    for (usize r = 0; r < trees_.size(); ++r) {
-        const ContinuumTree &tree = trees_[r];
-        // A tree of more dofs than a system's holds its frames still, so it keeps no tables.
-        if (tree.dofs > width) {
-            continue;
-        }
-        dofs[r] = static_cast<i32>(tree.dofs);
-        std::copy(tree.mass.begin(), tree.mass.end(), mass.begin() + static_cast<std::ptrdiff_t>(r * packed));
-        std::copy(tree.inverse.begin(), tree.inverse.end(), inverse.begin() + static_cast<std::ptrdiff_t>(r * packed));
-        std::copy(tree.columns.begin(), tree.columns.end(),
-                  columns.begin() + static_cast<std::ptrdiff_t>(r * width * 6));
-        std::copy(tree.dof_links.begin(), tree.dof_links.end(),
-                  dof_links.begin() + static_cast<std::ptrdiff_t>(r * width * 2));
-        for (usize k = 0; k < tree.roots.size(); ++k) {
-            putVector(roots, ((r * links) + k) * 3, tree.roots[k]);
-        }
-    }
-    for (const auto &[name, values, shape] : {std::tuple{"trees.mass", &mass, std::vector<u64>{rows, packed}},
-                                              std::tuple{"trees.inverse", &inverse, std::vector<u64>{rows, packed}},
-                                              std::tuple{"trees.columns", &columns, std::vector<u64>{rows, width, 6}},
-                                              std::tuple{"trees.roots", &roots, std::vector<u64>{rows, links, 3}}}) {
-        if (auto written = putRows(*batch_, name, *values, shape); !written) {
-            return written;
-        }
-    }
-    if (auto written = putRows(*batch_, "trees.dofs", dofs, {rows}); !written) {
+Result<Unit, std::string> ContinuumPools::setTrees(std::vector<CoupledTree> trees, u32 links) {
+    if (auto written = writeTreeTables(*batch_, trees, links, tier().width); !written) {
         return written;
     }
-    return putRows(*batch_, "trees.dof_links", dof_links, {rows, width, 2});
+    trees_ = std::move(trees);
+    tree_links_ = std::max<u32>(links, 1);
+    return Ok(unit);
 }
 
 Result<Unit, std::string> ContinuumPools::open(f64 interval) {
@@ -413,28 +405,102 @@ Result<Unit, std::string> ContinuumPools::open(f64 interval) {
     for (usize w = 0; w < worlds_.size(); ++w) {
         putVector(rows, (w * l.world.fields) + l.world.gravity, gravity_[w]);
     }
+    for (const Region &region : regions_) {
+        f64 &lightest = rows[(static_cast<usize>(region.world) * l.world.fields) + l.world.lightest];
+        lightest = std::max(lightest, l.lightest * region.mass);
+    }
+    bool shifted = false;
+    for (u32 w = 0; w < worlds_.size(); ++w) {
+        World &state = worlds_[w];
+        if (!state.bed) {
+            continue;
+        }
+        state.shift = {0, 0};
+        const Id id = *state.bed;
+        const Region &region =
+            *std::find_if(regions_.begin(), regions_.end(), [&](const Region &held) { return held.id == id; });
+        const auto body = static_cast<usize>(state.follow);
+        if (state.follow >= 0 && (body + 1) * 7 <= rigid_.q.size()) {
+            // A link's row holds where it was a substep ago; its pose as the step sensed it is its tree's.
+            Eigen::Vector2d origin(rigid_.q[(body * 7) + 4], rigid_.q[(body * 7) + 5]);
+            const i32 tree = rigid_.link[2 * body];
+            if (tree >= 0) {
+                const usize at = ((static_cast<usize>(tree) * rigid_.link_columns) +
+                                  static_cast<usize>(rigid_.link[(2 * body) + 1])) *
+                                 7;
+                origin = Eigen::Vector2d(rigid_.link_poses[at], rigid_.link_poses[at + 1]);
+            }
+            const std::array<f64, 6> frame = bedFrame(w);
+            const Eigen::Vector2d d = origin - Eigen::Vector2d(frame[2], frame[3]);
+            const std::array<f64, 2> local = {((frame[0] * d.x()) + (frame[1] * d.y())) / region.lattice.pitch[0],
+                                              ((frame[0] * d.y()) - (frame[1] * d.x())) / region.lattice.pitch[1]};
+            for (usize k = 0; k < 2; ++k) {
+                state.shift[k] = local[k] > 1.0 ? 1 : local[k] < -1.0 ? -1 : 0;
+                state.offset[k] += state.shift[k];
+                shifted = shifted || state.shift[k] != 0;
+            }
+        }
+        const std::array<f64, 6> frame = bedFrame(w);
+        const usize row = static_cast<usize>(w) * l.world.fields;
+        rows[row + l.world.walls] = 1.0;
+        rows[row + l.world.wall_axis] = frame[0];
+        rows[row + l.world.wall_axis + 1] = frame[1];
+        rows[row + l.world.wall_center] = frame[2];
+        rows[row + l.world.wall_center + 1] = frame[3];
+        rows[row + l.world.wall_half] = frame[4] - (0.5 * region.lattice.pitch[0]);
+        rows[row + l.world.wall_half + 1] = frame[5] - (0.5 * region.lattice.pitch[1]);
+    }
     if (auto written = batch_->writeReals("worlds", rows); !written) {
         return written;
     }
     if (auto written = batch_->writeRealRange("coupling.settings", l.coupling.interval, {interval}); !written) {
         return written;
     }
+    if (shifted) {
+        for (u32 w = 0; w < worlds_.size(); ++w) {
+            if (!worlds_[w].bed) {
+                continue;
+            }
+            const Id id = *worlds_[w].bed;
+            const Region &region =
+                *std::find_if(regions_.begin(), regions_.end(), [&](const Region &held) { return held.id == id; });
+            if (auto written = writeBed(w, &region); !written) {
+                return written;
+            }
+        }
+        if (auto ran = batch_->run("follow"); !ran) {
+            return ran;
+        }
+    }
     return batch_->run("open");
+}
+
+std::array<f64, 6> ContinuumPools::bedFrame(u32 world) const {
+    const World &state = worlds_[world];
+    const Id id = *state.bed;
+    const Region &region =
+        *std::find_if(regions_.begin(), regions_.end(), [&](const Region &held) { return held.id == id; });
+    const std::array<f64, 9> rotation = poseRotation(region.spawn.orientation);
+    const f64 c = rotation[0];
+    const f64 s = rotation[3];
+    const f64 along = state.offset[0] * region.lattice.pitch[0];
+    const f64 across = state.offset[1] * region.lattice.pitch[1];
+    return {c,
+            s,
+            region.spawn.position.x() + (c * along) - (s * across),
+            region.spawn.position.y() + (s * along) + (c * across),
+            0.5 * region.lattice.cells[0] * region.lattice.pitch[0],
+            0.5 * region.lattice.cells[1] * region.lattice.pitch[1]};
 }
 
 Result<Unit, std::string> ContinuumPools::writeSettings(f64 step) {
     const Layout &l = *layout_;
-    f64 heaviest = 0.0;
-    for (const Region &region : regions_) {
-        heaviest = std::max(heaviest, region.mass);
-    }
     settings_[l.settings.step] = step;
     settings_[l.settings.spacing] = spacing_;
     for (u32 k = 0; k < 3; ++k) {
         settings_[l.settings.origin + k] = 0.0;
     }
     settings_[l.settings.margin] = margin_share_ * spacing_;
-    settings_[l.settings.lightest] = l.lightest * heaviest;
     if (auto written = batch_->writeReals("settings", settings_); !written) {
         return written;
     }
@@ -462,7 +528,8 @@ Result<ContinuumPools::Id, std::string> ContinuumPools::spawn(u32 world, Continu
             return Err(std::move(lattice).unwrap_err());
         }
         const std::array<u32, 3> &cells = lattice.unwrap().cells;
-        const std::array<u32, 3> extra = {world, lattice.unwrap().inside, cells[0] * cells[1] * cells[2]};
+        const u32 rows = lattice.unwrap().inside + (spawn.follows ? bedSlack(cells) : 0);
+        const std::array<u32, 3> extra = {world, rows, cells[0] * cells[1] * cells[2]};
         if (auto moved = rebind(static_cast<u32>(worlds_.size()), extra); !moved) {
             return Err(std::move(moved).unwrap_err());
         }
@@ -490,18 +557,32 @@ Result<Option<Unit>, std::string> ContinuumPools::place(Id id, u32 world, const 
         return Err(std::string("the region holds no lattice cell"));
     }
     World &state = worlds_[world];
+    const std::array<f64, 9> rotation = poseRotation(spawn.orientation);
+    u32 rows = cells.inside;
+    if (spawn.follows) {
+        if (!std::holds_alternative<geometry::Box3f>(spawn.region)) {
+            return Err(std::string("a robot-local bed is a box"));
+        }
+        if (std::abs(rotation[2]) > 1e-9 || std::abs(rotation[5]) > 1e-9) {
+            return Err(std::string("a robot-local bed stands upright on its z"));
+        }
+        if (state.bed) {
+            return Err("world " + std::to_string(world) + " holds a robot-local bed");
+        }
+        rows += bedSlack(cells.cells);
+    }
     const auto free_slot =
         std::find_if(state.slots.begin(), state.slots.end(), [](const Option<Id> &held) { return !held; });
     if (count > t.lattice || free_slot == state.slots.end()) {
         return Ok(Option<Unit>());
     }
-    const Option<u32> start = state.rows.take(cells.inside);
+    const Option<u32> start = state.rows.take(rows);
     if (!start) {
         return Ok(Option<Unit>());
     }
     auto row = l.materialRow(spawn.material);
     if (!row) {
-        state.rows.give(*start, cells.inside);
+        state.rows.give(*start, rows);
         return Err(std::move(row).unwrap_err());
     }
     Region region;
@@ -509,15 +590,16 @@ Result<Option<Unit>, std::string> ContinuumPools::place(Id id, u32 world, const 
     region.world = world;
     region.slot = static_cast<u32>(free_slot - state.slots.begin());
     region.first = (world * t.points) + *start;
-    region.count = cells.inside;
+    region.count = rows;
     region.cells = count;
+    region.lattice = cells;
     region.spawn = spawn;
-    const f64 volume = cells.pitch[0] * cells.pitch[1] * cells.pitch[2];
-    region.mass = *spawn.material.density * volume;
+    region.volume = cells.pitch[0] * cells.pitch[1] * cells.pitch[2];
+    region.mass = *spawn.material.density * region.volume;
 
     std::vector<i32> counts(l.stage.fields, 0);
     counts[l.stage.first] = static_cast<i32>(region.first);
-    counts[l.stage.count] = static_cast<i32>(region.count);
+    counts[l.stage.count] = static_cast<i32>(cells.inside);
     for (u32 k = 0; k < 3; ++k) {
         counts[l.stage.cells + k] = static_cast<i32>(cells.cells[k]);
     }
@@ -528,17 +610,16 @@ Result<Option<Unit>, std::string> ContinuumPools::place(Id id, u32 world, const 
     counts[l.stage.axial] = cells.axial;
     counts[l.stage.material] = static_cast<i32>((world * t.regions) + region.slot);
     std::vector<f64> reals(l.stage.reals, 0.0);
-    const std::array<f64, 9> rotation = poseRotation(spawn.orientation);
     std::copy(rotation.begin(), rotation.end(), reals.begin() + l.stage.rotation);
     putVector(reals, l.stage.translation, spawn.position);
     putVector(reals, l.stage.velocity, spawn.velocity);
     putVector(reals, l.stage.pitch, Eigen::Vector3d(cells.pitch[0], cells.pitch[1], cells.pitch[2]));
     reals[l.stage.threshold] = cells.threshold;
     reals[l.stage.mass] = region.mass;
-    reals[l.stage.volume] = volume;
+    reals[l.stage.volume] = region.volume;
     std::copy(row.unwrap().begin(), row.unwrap().end(), reals.begin() + l.stage.row);
     const auto failed = [&](std::string error) -> Result<Option<Unit>, std::string> {
-        state.rows.give(*start, cells.inside);
+        state.rows.give(*start, rows);
         return Err(std::move(error));
     };
     if (auto written = batch_->write("staging.counts", counts.data(), counts.size() * sizeof(i32)); !written) {
@@ -549,6 +630,15 @@ Result<Option<Unit>, std::string> ContinuumPools::place(Id id, u32 world, const 
     }
     if (auto ran = batch_->run("spawn"); !ran) {
         return failed(std::move(ran).unwrap_err());
+    }
+    if (spawn.follows) {
+        state.offset = {0, 0};
+        state.shift = {0, 0};
+        state.follow = -1;
+        if (auto written = writeBed(world, &region); !written) {
+            return failed(std::move(written).unwrap_err());
+        }
+        state.bed = Option<Id>(id);
     }
     *free_slot = Option<Id>(id);
     const auto after = std::find_if(regions_.begin(), regions_.end(), [&](const Region &held) { return held.id > id; });
@@ -583,11 +673,87 @@ Result<Unit, std::string> ContinuumPools::despawn(Id id) {
         return ran;
     }
     World &state = worlds_[found->world];
+    if (state.bed && *state.bed == id) {
+        if (auto written = writeBed(found->world, nullptr); !written) {
+            return written;
+        }
+        state.bed = none;
+        state.follow = -1;
+        state.offset = {0, 0};
+        state.shift = {0, 0};
+    }
     state.rows.give(found->first - (found->world * tier().points), found->count);
     state.slots[found->slot] = none;
     regions_.erase(found);
     step_ = 0.0;
     return Ok(unit);
+}
+
+Result<Unit, std::string> ContinuumPools::writeBed(u32 world, const Region *region) {
+    const Layout &l = *layout_;
+    std::vector<i32> ints(l.bed.ints, 0);
+    std::vector<f64> reals(l.bed.reals, 0.0);
+    if (region != nullptr) {
+        const World &state = worlds_[world];
+        ints[l.bed.first] = static_cast<i32>(region->first);
+        ints[l.bed.count] = static_cast<i32>(region->count);
+        ints[l.bed.material] = static_cast<i32>((world * tier().regions) + region->slot);
+        for (u32 k = 0; k < 3; ++k) {
+            ints[l.bed.cells + k] = static_cast<i32>(region->lattice.cells[k]);
+            reals[l.bed.pitch + k] = region->lattice.pitch[k];
+        }
+        for (u32 k = 0; k < 2; ++k) {
+            ints[l.bed.offset + k] = state.offset[k];
+            ints[l.bed.shift + k] = state.shift[k];
+        }
+        const std::array<f64, 9> rotation = poseRotation(region->spawn.orientation);
+        reals[l.bed.axis] = rotation[0];
+        reals[l.bed.axis + 1] = rotation[3];
+        putVector(reals, l.bed.center, region->spawn.position);
+        reals[l.bed.mass] = region->mass;
+        reals[l.bed.volume] = region->volume;
+    }
+    if (auto written = batch_->writeRange("beds.ints", ints.data(), ints.size() * sizeof(i32),
+                                          static_cast<usize>(world) * l.bed.ints * sizeof(i32));
+        !written) {
+        return written;
+    }
+    return batch_->writeRealRange("beds.reals", static_cast<usize>(world) * l.bed.reals, reals);
+}
+
+Result<Unit, std::string> ContinuumPools::follow(u32 world, i32 body) {
+    if (world >= worlds_.size() || !worlds_[world].bed) {
+        return Err("world " + std::to_string(world) + " holds no robot-local bed");
+    }
+    if (body < -1) {
+        return Err("a bed follows a body row or none, not " + std::to_string(body));
+    }
+    worlds_[world].follow = body;
+    return Ok(unit);
+}
+
+Result<BedWindow, std::string> ContinuumPools::bedWindow(u32 world) const {
+    if (world >= worlds_.size() || !worlds_[world].bed) {
+        return Err("world " + std::to_string(world) + " holds no robot-local bed");
+    }
+    const Layout &l = *layout_;
+    i32 short_cells = 0;
+    if (auto read = batch_->readRange("beds.ints", &short_cells, sizeof(i32),
+                                      ((static_cast<usize>(world) * l.bed.ints) + l.bed.short_cells) * sizeof(i32));
+        !read) {
+        return Err(std::move(read).unwrap_err());
+    }
+    const World &state = worlds_[world];
+    BedWindow window;
+    window.offset = state.offset;
+    window.shift = state.shift;
+    window.short_cells = static_cast<u32>(short_cells);
+    const Id id = *state.bed;
+    const Region &region =
+        *std::find_if(regions_.begin(), regions_.end(), [&](const Region &held) { return held.id == id; });
+    const std::array<f64, 6> frame = bedFrame(world);
+    window.displacement = {frame[2] - region.spawn.position.x(), frame[3] - region.spawn.position.y(), 0.0};
+    return Ok(window);
 }
 
 Result<Unit, std::string> ContinuumPools::step(f64 time_step) {
@@ -602,7 +768,29 @@ Result<Unit, std::string> ContinuumPools::step(f64 time_step) {
     if (auto written = batch_->writeRealRange("coupling.settings", layout_->coupling.elapsed, {time_step}); !written) {
         return written;
     }
-    for (const char *program : {"close", "step", "respond"}) {
+    for (const char *program : {"close", "step"}) {
+        if (auto ran = batch_->run(program); !ran) {
+            return ran;
+        }
+    }
+    for (u32 chunk = 0; chunk < layout_->chunks; ++chunk) {
+        if (auto ran = batch_->run("sweeps"); !ran) {
+            return ran;
+        }
+        if (!layout_->stops || chunk + 1 == layout_->chunks) {
+            continue;
+        }
+        // A chunk after every world stopped still pays its launches; one count read back, which waits for the
+        // queued work, costs less once worlds stop on their residuals.
+        u32 sweeping = 0;
+        if (auto read = batch_->readRange("grids.worlds", &sweeping, sizeof(sweeping), 0); !read) {
+            return read;
+        }
+        if (sweeping == 0) {
+            break;
+        }
+    }
+    for (const char *program : {"results", "respond"}) {
         if (auto ran = batch_->run(program); !ran) {
             return ran;
         }
@@ -621,9 +809,18 @@ Result<std::vector<Eigen::Vector3d>, std::string> ContinuumPools::points(const s
     if (!values) {
         return Err(std::move(values).unwrap_err());
     }
-    std::vector<Eigen::Vector3d> points(found->count);
+    std::vector<i32> material(found->count, 0);
+    if (auto read = batch_->readRange("model.material", material.data(), material.size() * sizeof(i32),
+                                      static_cast<usize>(found->first) * sizeof(i32));
+        !read) {
+        return Err(std::move(read).unwrap_err());
+    }
+    std::vector<Eigen::Vector3d> points;
+    points.reserve(found->count);
     for (u32 p = 0; p < found->count; ++p) {
-        points[p] = vectorAt(values.unwrap(), 3 * static_cast<usize>(p));
+        if (material[p] >= 0) {
+            points.push_back(vectorAt(values.unwrap(), 3 * static_cast<usize>(p)));
+        }
     }
     return Ok(std::move(points));
 }
@@ -657,46 +854,14 @@ Result<Unit, std::string> ContinuumPools::setSlotRows(u32 world, const std::vect
 }
 
 Result<std::vector<BodyResponse>, std::string> ContinuumPools::responses() const {
-    auto responses = readResponses(*batch_, rigid_, tier().colliders.bodies, false);
-    if (!responses) {
-        return responses;
-    }
-    // A link responds through its articulation's system (`taken`).
-    std::vector<BodyResponse> free;
-    for (BodyResponse &response : responses.unwrap()) {
-        if (rigid_.link[2 * static_cast<usize>(response.body)] < 0) {
-            free.push_back(std::move(response));
-        }
-    }
-    return Ok(std::move(free));
+    return readResponses(*batch_, rigid_, tier().colliders.bodies);
 }
 
-Result<std::vector<ContinuumTaken>, std::string> ContinuumPools::taken() const {
-    std::vector<ContinuumTaken> taken;
-    const u32 width = tier().width;
-    if (tier().colliders.bodies == 0 || trees_.empty()) {
-        return Ok(std::move(taken));
+Result<std::vector<CoupledTaken>, std::string> ContinuumPools::taken() const {
+    if (tier().colliders.bodies == 0) {
+        return Ok(std::vector<CoupledTaken>());
     }
-    auto trees = batch_->read<i32>("pool_systems.tree");
-    auto took = batch_->readReals("system.taken");
-    auto moved = batch_->readReals("system.moved");
-    if (!trees || !took || !moved) {
-        return Err(std::string("cannot read the articulations' systems back"));
-    }
-    for (usize y = 0; y < trees.unwrap().size(); ++y) {
-        const i32 tree = trees.unwrap()[y];
-        if (tree < 0 || static_cast<usize>(tree) >= trees_.size()) {
-            continue;
-        }
-        const usize n = trees_[static_cast<usize>(tree)].dofs;
-        const auto first = static_cast<std::ptrdiff_t>(y * width);
-        ContinuumTaken &row = taken.emplace_back();
-        row.tree = static_cast<u32>(tree);
-        row.taken.assign(took.unwrap().begin() + first, took.unwrap().begin() + first + static_cast<std::ptrdiff_t>(n));
-        row.moved.assign(moved.unwrap().begin() + first,
-                         moved.unwrap().begin() + first + static_cast<std::ptrdiff_t>(n));
-    }
-    return Ok(std::move(taken));
+    return readTaken(*batch_, trees_, tier().width, "pool_systems.tree");
 }
 
 Result<ContinuumStats, std::string> ContinuumPools::stats() const {
@@ -744,6 +909,9 @@ Result<Unit, std::string> ContinuumPools::rebind(u32 worlds, const Option<std::a
     struct Held {
         Region region;
         std::vector<std::vector<f64>> state;
+        std::vector<i32> material;
+        Option<BedWindow> bed;
+        i32 follow{-1};
     };
     std::vector<Held> held;
     for (const Region &region : regions_) {
@@ -755,6 +923,21 @@ Result<Unit, std::string> ContinuumPools::rebind(u32 worlds, const Option<std::a
                 return Err(std::string("cannot read the continua back to move them"));
             }
             h.state.push_back(std::move(values).unwrap());
+        }
+        h.material.resize(region.count);
+        if (auto read = batch_->readRange("model.material", h.material.data(), h.material.size() * sizeof(i32),
+                                          static_cast<usize>(region.first) * sizeof(i32));
+            !read) {
+            return Err(std::string("cannot read the continua back to move them"));
+        }
+        const World &state = worlds_[region.world];
+        if (state.bed && *state.bed == region.id) {
+            auto window = bedWindow(region.world);
+            if (!window) {
+                return Err(std::move(window).unwrap_err());
+            }
+            h.bed = Option<BedWindow>(window.unwrap());
+            h.follow = state.follow;
         }
     }
     regions_.clear();
@@ -783,6 +966,25 @@ Result<Unit, std::string> ContinuumPools::rebind(u32 worlds, const Option<std::a
                 return written;
             }
         }
+        // The material row is the region's slot in the new tier; a bed's empty rows stay empty.
+        const i32 row = static_cast<i32>((moved.world * tier().regions) + moved.slot);
+        for (i32 &material : h.material) {
+            material = material >= 0 ? row : -1;
+        }
+        if (auto written = batch_->writeRange("model.material", h.material.data(), h.material.size() * sizeof(i32),
+                                              static_cast<usize>(moved.first) * sizeof(i32));
+            !written) {
+            return written;
+        }
+        if (h.bed) {
+            World &state = worlds_[moved.world];
+            state.offset = h.bed->offset;
+            state.shift = h.bed->shift;
+            state.follow = h.follow;
+            if (auto written = writeBed(moved.world, &moved); !written) {
+                return written;
+            }
+        }
     }
     if (interval_ > 0.0) {
         return open(interval_);
@@ -797,8 +999,34 @@ Result<Unit, std::string> ContinuumPools::validate() const {
         return Err(std::string("cannot read the point rows back"));
     }
     std::vector<i32> expected(static_cast<usize>(t.worlds) * t.points, -1);
+    std::vector<i32> held = std::move(material).unwrap();
+    const Layout &l = *layout_;
+    auto beds = batch_->read<i32>("beds.ints");
+    if (!beds || beds.unwrap().size() != static_cast<usize>(t.worlds) * l.bed.ints) {
+        return Err(std::string("cannot read the bed rows back"));
+    }
     for (u32 w = 0; w < worlds_.size(); ++w) {
         const World &state = worlds_[w];
+        const i32 *bed = beds.unwrap().data() + (static_cast<usize>(w) * l.bed.ints);
+        const auto region = state.bed ? std::find_if(regions_.begin(), regions_.end(),
+                                                     [&](const Region &found) { return found.id == *state.bed; })
+                                      : regions_.end();
+        if (state.bed && region == regions_.end()) {
+            return Err(utils::format("world {}'s bed is not one of its regions", w));
+        }
+        const bool matches = region == regions_.end()
+                                 ? bed[l.bed.count] == 0
+                                 : bed[l.bed.first] == static_cast<i32>(region->first) &&
+                                       bed[l.bed.count] == static_cast<i32>(region->count) &&
+                                       bed[l.bed.material] == static_cast<i32>((w * t.regions) + region->slot) &&
+                                       bed[l.bed.offset] == state.offset[0] && bed[l.bed.offset + 1] == state.offset[1];
+        if (!matches) {
+            return Err(utils::format("world {}'s bed row is not its bed's", w));
+        }
+        if (region != regions_.end()) {
+            const auto first = held.begin() + region->first;
+            std::replace(first, first + region->count, -1, bed[l.bed.material]);
+        }
         std::vector<std::pair<u32, u32>> spans = state.rows.free();
         for (u32 slot = 0; slot < state.slots.size(); ++slot) {
             if (!state.slots[slot]) {
@@ -824,7 +1052,7 @@ Result<Unit, std::string> ContinuumPools::validate() const {
             return Err(utils::format("world {}'s point rows cover {} of its {}", w, next, t.points));
         }
     }
-    if (material.unwrap() != expected) {
+    if (held != expected) {
         return Err(std::string("a point row's material is not its region's"));
     }
     return Ok(unit);

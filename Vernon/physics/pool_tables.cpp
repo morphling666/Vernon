@@ -295,8 +295,85 @@ Result<Unit, std::string> writeRigidRows(BatchPhysics &batch, const CoupledRigid
     return Ok(unit);
 }
 
+Result<Unit, std::string> writeTreeTables(BatchPhysics &batch, const std::vector<CoupledTree> &trees, u32 links,
+                                          u32 width) {
+    const usize packed = (static_cast<usize>(width) * (width + 1)) / 2;
+    links = std::max<u32>(links, 1);
+    for (const CoupledTree &tree : trees) {
+        const usize n = tree.dofs;
+        const usize triangle = (n * (n + 1)) / 2;
+        if (tree.mass.size() != triangle || tree.inverse.size() != triangle || tree.columns.size() != n * 6 ||
+            tree.dof_links.size() != n * 2 || tree.roots.size() > links) {
+            return Err(std::string("an articulation's tables are not rows of its dofs and links"));
+        }
+    }
+    const u64 rows = std::max<u64>(trees.size(), 1);
+    std::vector<i32> dofs(rows, 0);
+    std::vector<f64> mass(rows * packed, 0.0);
+    std::vector<f64> inverse(rows * packed, 0.0);
+    std::vector<f64> columns(rows * width * 6, 0.0);
+    std::vector<i32> dof_links(rows * width * 2, 0);
+    std::vector<f64> roots(rows * links * 3, 0.0);
+    for (usize r = 0; r < trees.size(); ++r) {
+        const CoupledTree &tree = trees[r];
+        if (tree.dofs > width) {
+            continue;
+        }
+        dofs[r] = static_cast<i32>(tree.dofs);
+        std::copy(tree.mass.begin(), tree.mass.end(), mass.begin() + static_cast<std::ptrdiff_t>(r * packed));
+        std::copy(tree.inverse.begin(), tree.inverse.end(), inverse.begin() + static_cast<std::ptrdiff_t>(r * packed));
+        std::copy(tree.columns.begin(), tree.columns.end(),
+                  columns.begin() + static_cast<std::ptrdiff_t>(r * width * 6));
+        std::copy(tree.dof_links.begin(), tree.dof_links.end(),
+                  dof_links.begin() + static_cast<std::ptrdiff_t>(r * width * 2));
+        for (usize k = 0; k < tree.roots.size(); ++k) {
+            putVector(roots, ((r * links) + k) * 3, tree.roots[k]);
+        }
+    }
+    for (const auto &[name, values, shape] : {std::tuple{"trees.mass", &mass, std::vector<u64>{rows, packed}},
+                                              std::tuple{"trees.inverse", &inverse, std::vector<u64>{rows, packed}},
+                                              std::tuple{"trees.columns", &columns, std::vector<u64>{rows, width, 6}},
+                                              std::tuple{"trees.roots", &roots, std::vector<u64>{rows, links, 3}}}) {
+        if (auto written = putRows(batch, name, *values, shape); !written) {
+            return written;
+        }
+    }
+    if (auto written = putRows(batch, "trees.dofs", dofs, {rows}); !written) {
+        return written;
+    }
+    return putRows(batch, "trees.dof_links", dof_links, {rows, width, 2});
+}
+
+Result<std::vector<CoupledTaken>, std::string>
+readTaken(const BatchPhysics &batch, const std::vector<CoupledTree> &trees, u32 width, const std::string &owners) {
+    std::vector<CoupledTaken> taken;
+    if (trees.empty() || batch.find(owners) == nullptr) {
+        return Ok(std::move(taken));
+    }
+    auto rows = batch.read<i32>(owners);
+    auto took = batch.readReals("system.taken");
+    auto moved = batch.readReals("system.moved");
+    if (!rows || !took || !moved) {
+        return Err(std::string("cannot read the articulations' systems back"));
+    }
+    for (usize y = 0; y < rows.unwrap().size(); ++y) {
+        const i32 tree = rows.unwrap()[y];
+        if (tree < 0 || static_cast<usize>(tree) >= trees.size()) {
+            continue;
+        }
+        const usize n = trees[static_cast<usize>(tree)].dofs;
+        const auto first = static_cast<std::ptrdiff_t>(y * width);
+        CoupledTaken &row = taken.emplace_back();
+        row.tree = static_cast<u32>(tree);
+        row.taken.assign(took.unwrap().begin() + first, took.unwrap().begin() + first + static_cast<std::ptrdiff_t>(n));
+        row.moved.assign(moved.unwrap().begin() + first,
+                         moved.unwrap().begin() + first + static_cast<std::ptrdiff_t>(n));
+    }
+    return Ok(std::move(taken));
+}
+
 Result<std::vector<BodyResponse>, std::string> readResponses(const BatchPhysics &batch, const CoupledRigidRows &rigid,
-                                                             u32 per_world, bool wrenches) {
+                                                             u32 per_world) {
     std::vector<BodyResponse> responses;
     if (per_world == 0 || rigid.rest.empty()) {
         return Ok(std::move(responses));
@@ -306,14 +383,13 @@ Result<std::vector<BodyResponse>, std::string> readResponses(const BatchPhysics 
     auto v = batch.readReals("rigid.v");
     auto rest = batch.readReals("rigid.rest");
     auto asleep = batch.read<i32>("rigid.asleep");
-    auto wrench = batch.readReals("coupling.wrench");
-    if (!rows || !q || !v || !rest || !asleep || !wrench) {
+    if (!rows || !q || !v || !rest || !asleep) {
         return Err(std::string("cannot read the responding bodies back"));
     }
     for (usize g = 0; g < rows.unwrap().size(); ++g) {
         const i32 body = rows.unwrap()[g];
         const usize b = static_cast<usize>(body);
-        if (body < 0 || b >= rigid.rest.size()) {
+        if (body < 0 || b >= rigid.rest.size() || rigid.link[2 * b] >= 0) {
             continue;
         }
         BodyResponse &response = responses.emplace_back();
@@ -323,11 +399,6 @@ Result<std::vector<BodyResponse>, std::string> readResponses(const BatchPhysics 
         std::copy_n(v.unwrap().begin() + static_cast<std::ptrdiff_t>(6 * b), 6, response.v.begin());
         response.rest = rest.unwrap()[b];
         response.asleep = asleep.unwrap()[b];
-        if (wrenches) {
-            for (Eigen::Index k = 0; k < 6; ++k) {
-                response.wrench[k] = wrench.unwrap()[(6 * g) + static_cast<usize>(k)];
-            }
-        }
     }
     return Ok(std::move(responses));
 }

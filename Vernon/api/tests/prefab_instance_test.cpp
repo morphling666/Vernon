@@ -1,10 +1,12 @@
 #include "api/c_values.h"
 #include "api/prefab_instance.h"
+#include "api/scene_batch.h"
 #include "api/scene_file.h"
 #include "app/asset_bootstrap.h"
 #include "env.h"
 #include "model/import/imported_scene.h"
 #include "model/model_asset_providers.h"
+#include "physics/articulation.h"
 #include "physics/physics_assets.h"
 #include "physics/physics_components.h"
 #include "render/material/asset/material_provider.h"
@@ -21,6 +23,7 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <unordered_map>
 
 namespace vernon::api {
 namespace {
@@ -264,6 +267,98 @@ TEST_F(PrefabInstanceTest, ARobotInstanceSpawnsSimulatedWhereItsInstanceIs) {
     auto again = loaded(text);
     expectPlaced(*world, *again, parts);
     EXPECT_EQ(saved(*again), text);
+}
+
+TEST_F(PrefabInstanceTest, ABatchLoadsWhatSimulatesOncePerWorldAndTheRestOnce) {
+    auto world = newWorld();
+    const auto [robot, parts] = instance(*world, 40, {{}, cartpole, true}, translation(0, 3, 0));
+    ASSERT_FALSE(parts.empty());
+    const world::Entity light = world->create(7).unwrap();
+    ASSERT_TRUE(world->set(light, world::Name{"light"}));
+    // A copy's reference to an entity it shares resolves to that entity.
+    const world::Entity marker = world->create(8).unwrap();
+    ASSERT_TRUE(world->set(marker, ParentFromLocal{robot, translation(0, 0, 1)}));
+    ASSERT_TRUE(world->set(marker, world::OwnedBy{light}));
+    ASSERT_TRUE(world->set(parts.begin()->second, world::Name{"renamed"}));
+    const std::string text = saved(*world);
+
+    auto batched = newWorld();
+    auto read = loadSceneBatch(*batched, text, {}, 3);
+    ASSERT_TRUE(read) << read.unwrap_err();
+    const SceneBatch &batch = read.unwrap();
+    ASSERT_EQ(batch.shared, std::vector<world::Entity>{*batched->find(7)});
+    ASSERT_EQ(batch.worlds.size(), 3U);
+    const auto top = [&](world::Entity entity) {
+        for (;;) {
+            if (const auto part = batched->get<PrefabPart>(entity)) {
+                entity = part->get().instance;
+                continue;
+            }
+            const auto parent = batched->get<ParentFromLocal>(entity);
+            if (!parent || !parent->get().parent.valid()) {
+                return entity;
+            }
+            entity = parent->get().parent;
+        }
+    };
+    std::unordered_map<world::Entity, usize> renamed;
+    batched->each<world::Name>([&](world::Entity entity, const world::Name &name) {
+        if (name.value == "renamed") {
+            ++renamed[top(entity)];
+        }
+    });
+    std::unordered_map<world::Entity, usize> markers;
+    batched->each<world::OwnedBy>([&](world::Entity entity, const world::OwnedBy &owned) {
+        if (owned.owner == batch.shared[0]) {
+            ++markers[top(entity)];
+        }
+    });
+    std::unordered_map<world::Entity, usize> articulations;
+    batched->each<physics::Articulation>([&](world::Entity entity, const physics::Articulation &articulation) {
+        ++articulations[top(entity)];
+        const u32 index = batched->get<physics::PhysicsWorld>(top(entity))->get().index;
+        for (const world::Entity link : articulation.links) {
+            ASSERT_TRUE(batched->get<physics::PhysicsWorld>(link));
+            EXPECT_EQ(batched->get<physics::PhysicsWorld>(link)->get().index, index);
+        }
+    });
+    for (u32 w = 0; w < 3; ++w) {
+        ASSERT_EQ(batch.worlds[w].size(), 1U);
+        const world::Entity root = batch.worlds[w][0];
+        EXPECT_EQ(root == *batched->find(40), w == 0);
+        EXPECT_EQ(batched->get<physics::PhysicsWorld>(root)->get().index, w);
+        EXPECT_TRUE(
+            translationOf(batched->get<WorldFromLocal>(root)->get().transform).isApprox(Eigen::Vector3d(0, 3, 0)));
+        EXPECT_EQ(renamed[root], 1U) << w;
+        EXPECT_EQ(markers[root], 1U) << w;
+        EXPECT_EQ(articulations[root], 1U) << w;
+    }
+    EXPECT_EQ(renamed.size(), 3U);
+    EXPECT_EQ(markers.size(), 3U);
+    EXPECT_EQ(articulations.size(), 3U);
+}
+
+TEST_F(PrefabInstanceTest, ARobotWeldedToTheWorldThroughoutIsStaticAndSharedByABatch) {
+    const std::string ground = vernon_base_dir + "assets/builtin/robotics/urdf/littledog/ground.urdf";
+    auto world = newWorld();
+    const auto [entity, parts] = instance(*world, 50, {{}, ground, true}, translation(0, 0, 0));
+    ASSERT_FALSE(parts.empty());
+    usize colliders = 0;
+    world->each<physics::Collider>([&](world::Entity part, const physics::Collider &) {
+        ++colliders;
+        EXPECT_FALSE(world->get<physics::BodyInertia>(part));
+    });
+    EXPECT_EQ(colliders, 1U);
+    world->each<physics::Articulation>([&](world::Entity, const physics::Articulation &) { ADD_FAILURE(); });
+
+    instance(*world, 40, {{}, cartpole, true}, translation(0, 3, 0));
+    auto batched = newWorld();
+    auto read = loadSceneBatch(*batched, saved(*world), {}, 3);
+    ASSERT_TRUE(read) << read.unwrap_err();
+    EXPECT_EQ(read.unwrap().shared, std::vector<world::Entity>{*batched->find(50)});
+    for (const std::vector<world::Entity> &roots : read.unwrap().worlds) {
+        EXPECT_EQ(roots.size(), 1U);
+    }
 }
 
 TEST_F(PrefabInstanceTest, TheDemoScenesPlaceTheCookedBuiltinDeformablePrefabs) {

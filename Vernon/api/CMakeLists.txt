@@ -15,6 +15,7 @@ add_library(
     impl/viewport_impl.cpp
     impl/world_impl.cpp
     prefab_instance.cpp
+    scene_batch.cpp
     scene_file.cpp)
 target_include_directories(VernonApi PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 # The C API's variable-size results are VernonDSL's owned results (VhList, VhAllocator from vernon_host/reflect.h), so

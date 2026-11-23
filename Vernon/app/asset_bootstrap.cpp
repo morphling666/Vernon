@@ -5,6 +5,7 @@
 #include "model/model_asset_providers.h"
 #include "physics/physics_assets.h"
 #include "program/core/program_provider.h"
+#include "render/material/asset/material_provider.h"
 #include "render/render_asset_providers.h"
 
 namespace vernon {
@@ -41,6 +42,28 @@ Result<asset::AssetServiceConfig, std::string> createEngineAssetConfig() {
                 return Err("Program graphics runtime is not initialized");
             }
             return Ok(backend::Runtime::programRuntimeState());
+        });
+    if (!program_providers) {
+        return Err(std::move(program_providers).unwrap_err());
+    }
+    if (auto scene_providers = addSceneAssetProviders(config); !scene_providers) {
+        return Err(std::move(scene_providers).unwrap_err());
+    }
+    if (auto physics_providers = physics::addPhysicsAssetProviders(config); !physics_providers) {
+        return Err(std::move(physics_providers).unwrap_err());
+    }
+    config.mounts = engineBuiltinAssetRoots();
+    return Ok(std::move(config));
+}
+
+Result<asset::AssetServiceConfig, std::string> createSimulationAssetConfig() {
+    asset::AssetServiceConfig config;
+    if (auto materials = render::material::addMaterialAssetProviders(config); !materials) {
+        return Err(std::move(materials).unwrap_err());
+    }
+    auto program_providers =
+        program::addProgramAssetProviders(config, []() -> Result<program::SharedProgramRuntime, std::string> {
+            return Err("a simulation without a renderer has no graphics Program runtime");
         });
     if (!program_providers) {
         return Err(std::move(program_providers).unwrap_err());

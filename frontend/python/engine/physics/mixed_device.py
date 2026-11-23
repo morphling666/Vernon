@@ -5,9 +5,9 @@ A sweep is a dispatch per cell color, then per cone group a dispatch of its cell
 pushes. A cell's 8 corners take 8 lanes, which sum its strain rate by subgroup shuffles and each update their own
 node. A cone group is a parity of cells, or a bilateral shape's nodes: one lane runs a cell's cones in order, as the
 reference's batches of one rank after another. The Anderson mix keeps its sweeps' impulses in two rings of vectors
-(the cells' 6 rows of capacity, then the cones' 3), solves its least squares from their differences' normal
-equations in one lane, and rebuilds the velocities from the projected mix, a lane per node gathering the impulses
-of the live cells it is a corner of and of their cones.
+(the cells' 6 rows of capacity, then the cones' 3), solves each world's least squares from the normal equations of
+that world's differences in one lane, and rebuilds the velocities from the projected mix, a lane per node gathering
+the impulses of the live cells it is a corner of and of their cones.
 
 The launches cover the storages' capacities and read their counts from the storages, so one traced program serves
 every step whose counts fit.
@@ -50,12 +50,18 @@ CONE_NORMAL_INVERSE = 15
 CONE_BILATERAL = 16
 CONE_FIELDS = 17
 
-# The settings: total node mass, the residual's scale `|g| h`, Anderson's regularization and its ring's slots.
-SET_TOTAL_MASS = 0
-SET_SCALE = 1
-SET_REGULARIZATION = 2
-SET_RING = 3
-SETTINGS = 4
+# The settings: the residual's scale `|g| h`, Anderson's regularization and its ring's slots, and the residual a
+# world stops below after its least sweeps.
+SET_SCALE = 0
+SET_REGULARIZATION = 1
+SET_RING = 2
+SET_TOLERANCE = 3
+SET_LEAST = 4
+SETTINGS = 5
+
+# `Mix.starts`' columns: per color its first cell, per group its first cone, then the world's first node.
+NODE_START = 2 * COLORS
+STARTS = 2 * COLORS + 1
 
 
 @vd.params
@@ -117,17 +123,63 @@ class Systems:
 
 @vd.params
 class Mix:
-    """Anderson's rings of the sweeps' starting impulses `x` and resulting impulses `g` by slot, its normal
-    equations' partial sums by workgroup (`ANDERSON_CAP` squared entries, then the right-hand side) and weights,
-    the residual of each sweep, the settings, and the sweeps done before the running chunk."""
+    """Anderson's rings of the sweeps' starting impulses `x` and resulting impulses `g` by slot; per world its
+    normal equations' partial sums by workgroup (row `DOT_GROUPS w + group`: `ANDERSON_CAP` squared entries, then
+    the right-hand side) and its weights (`ANDERSON_CAP w + j`); `history[k, w]` world `w`'s residual after sweep
+    `k`, the settings and the sweeps done before the running chunk. Each sorted cell's, cone's and node's world (-1
+    for a node past the active blocks), and `starts[w, k]` world `w`'s first cell of color `k` (`k < COLORS`), first
+    cone of group `k - COLORS` or first node (`NODE_START`), one row past the last world closing them: within a
+    color, cells and cones are in world order, and the nodes are. Per world, whether it still sweeps (1) and the
+    sweeps it took."""
 
     x: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
     g: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
-    partials: vd.TensorView[REAL, (DOT_GROUPS, NORMAL_ENTRIES), vd.read_write]
+    partials: vd.TensorView[REAL, (vd.dyn, NORMAL_ENTRIES), vd.read_write]
     weights: vd.TensorView[REAL, (vd.dyn,), vd.read_write]
-    history: vd.TensorView[REAL, (vd.dyn,), vd.read_write]
+    history: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
     settings: vd.TensorView[REAL, (SETTINGS,), vd.read]
-    done: vd.TensorView[vd.i32, (1,), vd.read]
+    done: vd.TensorView[vd.i32, (1,), vd.read_write]
+    cell_world: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    cone_world: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    node_world: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    starts: vd.TensorView[vd.i32, (vd.dyn, STARTS), vd.read_write]
+    running: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    sweeps: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+
+
+@vd.params
+class SweepGrids:
+    """The sweeps' workgroup counts, from the live counts while a world sweeps and zero once none does: a cell
+    color's corners (the most of any color), a cone group's runs (likewise), the systems' pushes, the worlds, the
+    normal equations' sums, the impulse vector's live entries and nodes, the nodes and systems, and the live cells
+    and cones."""
+
+    corners: vd.TensorView[vd.u32, (3,), vd.read_write]
+    runs: vd.TensorView[vd.u32, (3,), vd.read_write]
+    pushes: vd.TensorView[vd.u32, (3,), vd.read_write]
+    worlds: vd.TensorView[vd.u32, (3,), vd.read_write]
+    dots: vd.TensorView[vd.u32, (3,), vd.read_write]
+    entries: vd.TensorView[vd.u32, (3,), vd.read_write]
+    nodes: vd.TensorView[vd.u32, (3,), vd.read_write]
+    blend: vd.TensorView[vd.u32, (3,), vd.read_write]
+
+
+@vd.func
+def sweeping(mix: Mix, w: vd.i32):
+    """Whether world `w` (-1 for none) still sweeps."""
+    return w >= 0 and mix.running[vd.max(w, 0)] != 0
+
+
+@vd.func
+def ring_count(mix: Mix, sweep: vd.i32):
+    """The ring's entries after the running chunk's sweep `sweep`: the chunks start at multiples of its slots."""
+    return vd.min(mix.done[0] + sweep + 1, vd.i32(mix.settings[SET_RING] + 0.5))
+
+
+@vd.func
+def mixed(mix: Mix, sweep: vd.i32):
+    """Whether the running chunk's sweep `sweep` mixes (-1 for a rebuild or push outside a mix, which always run)."""
+    return sweep < 0 or ring_count(mix, sweep) >= 2
 
 
 # ---- local steps ------------------------------------------------------------------------------------------------------
@@ -199,18 +251,19 @@ def cone_frame(data, c):
 def cell_sweep(
     cells: Cells,
     nodes: Nodes,
+    mix: Mix,
     color: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """One color's cells: a lane per corner. The cell's strain rate `B u + offset` sums over its corners by
-    shuffles, each lane projects the same 6D De Saxce step and updates its own node."""
+    """One color's cells of the worlds still sweeping: a lane per corner. The cell's strain rate `B u + offset`
+    sums over its corners by shuffles, each lane projects the same 6D De Saxce step and updates its own node."""
     t = vd.i32(gid[0])
     begin = vd.workgroup_uniform(cells.starts[color])
     end = vd.workgroup_uniform(cells.starts[color + 1])
     if end > begin:
         a = t & 7
         c = vd.min(begin + (t >> 3), end - 1)
-        valid = begin + (t >> 3) < end
+        valid = begin + (t >> 3) < end and sweeping(mix, mix.cell_world[c])
         column = 8 * c + a
         n = cells.nodes[a, c]
         m = nodes.inverse_mass[n]
@@ -304,15 +357,18 @@ def cone_sweep(
     cones: Cones,
     nodes: Nodes,
     systems: Systems,
+    mix: Mix,
     group: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """One group's cones: a lane per cell runs its cones in order, each one 3D De Saxce step (a Newton step on the
-    normal for a bilateral one) at the systems' velocities from before the group."""
+    """One group's cones of the worlds still sweeping: a lane per cell runs its cones in order, each one 3D De
+    Saxce step (a Newton step on the normal for a bilateral one) at the systems' velocities from before the group."""
     run = cones.group_runs[group] + vd.i32(gid[0])
     if run < cones.group_runs[group + 1]:
         c = cones.runs[run]
         end = cones.runs[run + 1]
+        if not sweeping(mix, mix.cone_world[c]):
+            end = c
         while c < end:
             relative = vd.Vector(
                 [
@@ -388,21 +444,28 @@ def cone_sweep(
 def system_push(
     cones: Cones,
     systems: Systems,
+    mix: Mix,
     first_group: vd.i32,
     last_group: vd.i32,
+    per_world: vd.i32,
+    sweep: vd.i32,
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
         vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
     ],
 ) -> None:
-    """A workgroup per system: it takes the opposite of its cones' world impulses `delta` from the groups
-    `first_group` to `last_group` (exclusive), `qd -= sum A^-1 J^T delta`. The lanes' sums over the cones in order
-    reduce in a fixed tree."""
+    """A workgroup per system, world `s // per_world`'s while it sweeps: it takes the opposite of its cones' world
+    impulses `delta` from the groups `first_group` to `last_group` (exclusive), `qd -= sum A^-1 J^T delta`; after
+    the mix of the running chunk's sweep `sweep` only when it mixed (`mixed`). The lanes' sums over the cones in
+    order reduce in a fixed tree."""
     s = vd.i32(group[0])
     lane = vd.i32(local[0])
     partial = vd.workgroup_storage(REAL, shape=(REDUCE_LANES, SYSTEM_DOFS))
+    live = sweeping(mix, s // per_world) and mixed(mix, sweep)
     begin = cones.group_cones[first_group]
     end = cones.group_cones[last_group]
+    if not live:
+        end = begin
     sums = vd.tensor.zeros(REAL, (SYSTEM_DOFS,))
     c = begin + lane
     while c < end:
@@ -427,7 +490,7 @@ def system_push(
             for d in vd.static(range(SYSTEM_DOFS)):
                 partial[lane, d] = partial[lane, d] + partial[lane + width, d]
         vd.workgroup_barrier()
-    if lane == 0:
+    if lane == 0 and live:
         for d in vd.static(range(SYSTEM_DOFS)):
             vd.scatter(systems.qd, (s, d), systems.qd[s, d] - partial[0, d])
 
@@ -438,52 +501,179 @@ def system_push(
 @vd.kernel(workgroup_size=(LANES, 1, 1))
 def save_velocities(
     nodes: Nodes,
+    mix: Mix,
     count: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     i = vd.i32(gid[0])
     if i < count:
-        for k in vd.static(range(3)):
-            nodes.before[i, k] = nodes.u[i, k]
+        if sweeping(mix, mix.node_world[i]):
+            for k in vd.static(range(3)):
+                nodes.before[i, k] = nodes.u[i, k]
 
 
 @vd.kernel(workgroup_size=(RESIDUAL_LANES, 1, 1))
 def sweep_residual(
     nodes: Nodes,
     mix: Mix,
-    counts: vd.TensorView[vd.u32, (2,), vd.read],
     sweep: vd.i32,
+    group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
         vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
     ],
 ) -> None:
-    """The sweep's mass-weighted RMS change of the active nodes' velocities (`GridBlocks.counts`) over `|g| h`, in
-    one workgroup; `sweep` counts from the running chunk's first."""
+    """A workgroup per world still sweeping: the running chunk's sweep `sweep`'s mass-weighted RMS change of its
+    nodes' velocities over `|g| h`, 0 for a world without mass."""
+    w = vd.i32(group[0])
     lane = vd.i32(local[0])
-    partial = vd.workgroup_storage(REAL, shape=(RESIDUAL_LANES,))
-    total = mix.settings[SET_TOTAL_MASS] * 0.0
-    count = vd.i32(counts[1]) * BLOCK_NODES
-    i = lane
-    while i < count:
+    partial = vd.workgroup_storage(REAL, shape=(RESIDUAL_LANES, 2))
+    live = sweeping(mix, w)
+    total = mix.settings[SET_SCALE] * 0.0
+    mass = total
+    i = mix.starts[w, NODE_START] + lane
+    end = mix.starts[w + 1, NODE_START]
+    if not live:
+        end = i
+    while i < end:
         d0 = nodes.u[i, 0] - nodes.before[i, 0]
         d1 = nodes.u[i, 1] - nodes.before[i, 1]
         d2 = nodes.u[i, 2] - nodes.before[i, 2]
         total = total + nodes.mass[i] * (d0 * d0 + d1 * d1 + d2 * d2)
+        mass = mass + nodes.mass[i]
         i += RESIDUAL_LANES
-    partial[lane] = total
+    partial[lane, 0] = total
+    partial[lane, 1] = mass
     vd.workgroup_barrier()
     for level in vd.static(range(RESIDUAL_LEVELS)):
         width = (RESIDUAL_LANES // 2) >> level
         if lane < width:
-            partial[lane] = partial[lane] + partial[lane + width]
+            for e in vd.static(range(2)):
+                partial[lane, e] = partial[lane, e] + partial[lane + width, e]
         vd.workgroup_barrier()
+    if lane == 0 and live:
+        residual = partial[0, 0] * 0.0
+        if partial[0, 1] > 0.0:
+            residual = (
+                vd.sqrt(partial[0, 0] / partial[0, 1]) / mix.settings[SET_SCALE]
+            )
+        vd.scatter(mix.history, (mix.done[0] + sweep, w), residual)
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def converge(
+    mix: Mix,
+    grids: SweepGrids,
+    sweep: vd.i32,
+    worlds: vd.i32,
+    cap: vd.i32,
+    chunk: vd.i32,
+    local: Annotated[
+        vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
+    ],
+) -> None:
+    """One workgroup after the running chunk's sweep `sweep` and its mix: a world still sweeping has taken it, and
+    stops once its residual is below the tolerance after its least sweeps, or at `cap` sweeps; once none sweeps,
+    the sweeps' launches dispatch nothing. After the chunk's last sweep (`chunk` its sweeps, else 0) the chunk's
+    sweeps are done."""
+    lane = vd.i32(local[0])
+    alive = vd.workgroup_storage(vd.i32, shape=(LANES,))
+    done = mix.done[0]
+    taken = done + sweep + 1
+    least = vd.i32(mix.settings[SET_LEAST] + 0.5)
+    count = vd.i32(0)
+    w = lane
+    while w < worlds:
+        if mix.running[w] != 0:
+            vd.scatter(mix.sweeps, w, taken)
+            converged = (
+                taken >= least
+                and mix.history[done + sweep, w] < mix.settings[SET_TOLERANCE]
+            )
+            if converged or taken >= cap:
+                vd.scatter(mix.running, w, 0)
+            else:
+                count += 1
+        w += LANES
+    alive[lane] = count
+    vd.workgroup_barrier()
+    for level in vd.static(range(REDUCE_LEVELS)):
+        width = (LANES // 2) >> level
+        if lane < width:
+            alive[lane] = alive[lane] + alive[lane + width]
+        vd.workgroup_barrier()
+    if lane == 0 and chunk > 0:
+        vd.scatter(mix.done, 0, done + chunk)
+    if lane == 0 and alive[0] == 0:
+        for k in vd.static(range(3)):
+            vd.scatter(grids.corners, k, vd.u32(0))
+            vd.scatter(grids.runs, k, vd.u32(0))
+            vd.scatter(grids.pushes, k, vd.u32(0))
+            vd.scatter(grids.worlds, k, vd.u32(0))
+            vd.scatter(grids.dots, k, vd.u32(0))
+            vd.scatter(grids.entries, k, vd.u32(0))
+            vd.scatter(grids.nodes, k, vd.u32(0))
+            vd.scatter(grids.blend, k, vd.u32(0))
+
+
+@vd.func
+def groups_of(lanes, per):
+    return vd.u32((lanes + per - 1) // per)
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def sweep_grids(
+    cells: Cells,
+    cones: Cones,
+    mix: Mix,
+    grids: SweepGrids,
+    counts: vd.TensorView[vd.u32, (2,), vd.read],
+    worlds: vd.i32,
+    systems: vd.i32,
+    local: Annotated[
+        vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
+    ],
+) -> None:
+    """One workgroup before the sweeps: every world sweeps and has taken none, and the sweeps' launches cover the
+    live counts (`SweepGrids`), the nodes those of the active blocks (`GridBlocks.counts`)."""
+    lane = vd.i32(local[0])
     if lane == 0:
+        vd.scatter(mix.done, 0, 0)
+    w = lane
+    while w < worlds:
+        vd.scatter(mix.running, w, 1)
+        vd.scatter(mix.sweeps, w, 0)
+        w += LANES
+    if lane == 0:
+        widest = vd.i32(0)
+        runs = vd.i32(0)
+        for k in vd.static(range(COLORS)):
+            widest = vd.max(widest, cells.starts[k + 1] - cells.starts[k])
+            runs = vd.max(runs, cones.group_runs[k + 1] - cones.group_runs[k])
+        live_cells = cells.starts[COLORS]
+        live_cones = cones.group_cones[COLORS]
+        node_count = vd.i32(counts[1]) * BLOCK_NODES
+        entries = vd.max(node_count, 6 * live_cells + 3 * live_cones)
+        one = vd.u32(1)
+        for k in vd.static(range(1, 3)):
+            vd.scatter(grids.corners, k, one)
+            vd.scatter(grids.runs, k, one)
+            vd.scatter(grids.pushes, k, one)
+            vd.scatter(grids.worlds, k, one)
+            vd.scatter(grids.entries, k, one)
+            vd.scatter(grids.nodes, k, one)
+            vd.scatter(grids.blend, k, one)
+        vd.scatter(grids.corners, 0, groups_of(8 * widest, LANES))
+        vd.scatter(grids.runs, 0, groups_of(runs, LANES))
+        vd.scatter(grids.pushes, 0, vd.u32(systems))
+        vd.scatter(grids.worlds, 0, vd.u32(worlds))
+        vd.scatter(grids.dots, 0, vd.u32(DOT_GROUPS))
+        vd.scatter(grids.dots, 1, vd.u32(worlds))
+        vd.scatter(grids.dots, 2, one)
+        vd.scatter(grids.entries, 0, groups_of(entries, LANES))
         vd.scatter(
-            mix.history,
-            (mix.done[0] + sweep,),
-            vd.sqrt(partial[0] / mix.settings[SET_TOTAL_MASS])
-            / mix.settings[SET_SCALE],
+            grids.nodes, 0, groups_of(vd.max(node_count, systems), LANES)
         )
+        vd.scatter(grids.blend, 0, groups_of(live_cells + live_cones, LANES))
 
 
 @vd.kernel(workgroup_size=(LANES, 1, 1))
@@ -491,37 +681,43 @@ def snapshot(
     cells: Cells,
     cones: Cones,
     nodes: Nodes,
-    ring: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write],
+    mix: Mix,
+    result: vd.i32,
     slot: vd.i32,
     cell_capacity: vd.i32,
     cone_capacity: vd.i32,
     node_count: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """The `t`th live entry of the impulse vector into the ring's `slot` (`live_entry`): the cells' 6 rows of
+    """Of the worlds still sweeping, the `t`th live entry of the impulse vector into slot `slot` of the ring `x`
+    of the sweeps' starts (`result` 0) or `g` of their results (1) (`live_entry`): the cells' 6 rows of
     `cell_capacity`, then the cones' 3 rows of `cone_capacity`; and the first `node_count` nodes' velocities where
     the sweep starts (`save_velocities`)."""
     t = vd.i32(gid[0])
     if t < node_count:
-        for k in vd.static(range(3)):
-            nodes.before[t, k] = nodes.u[t, k]
+        if sweeping(mix, mix.node_world[t]):
+            for k in vd.static(range(3)):
+                nodes.before[t, k] = nodes.u[t, k]
     live_cells = cells.starts[COLORS]
     live_cones = cones.group_cones[COLORS]
     if t < 6 * live_cells + 3 * live_cones:
         i = live_entry(t, live_cells, live_cones, cell_capacity, cone_capacity)
+        value = mix.settings[SET_SCALE] * 0.0
+        live = False
         if t < 6 * live_cells:
-            vd.scatter(
-                ring,
-                (slot, i),
-                cells.impulse[i // cell_capacity, i % cell_capacity],
-            )
+            c = i % cell_capacity
+            live = sweeping(mix, mix.cell_world[c])
+            value = cells.impulse[i // cell_capacity, c]
         else:
             j = i - 6 * cell_capacity
-            vd.scatter(
-                ring,
-                (slot, i),
-                cones.impulse[j // cone_capacity, j % cone_capacity],
-            )
+            c = j % cone_capacity
+            live = sweeping(mix, mix.cone_world[c])
+            value = cones.impulse[j // cone_capacity, c]
+        if live:
+            if result == 0:
+                vd.scatter(mix.x, (slot, i), value)
+            else:
+                vd.scatter(mix.g, (slot, i), value)
 
 
 @vd.func
@@ -563,12 +759,56 @@ def live_entry(
     return i
 
 
+@vd.func
+def world_counts(mix: Mix, w: vd.i32):
+    """World `w`'s live cells and cones."""
+    cells = vd.i32(0)
+    cones = vd.i32(0)
+    for k in vd.static(range(COLORS)):
+        cells += mix.starts[w + 1, k] - mix.starts[w, k]
+        cones += mix.starts[w + 1, COLORS + k] - mix.starts[w, COLORS + k]
+    return cells, cones
+
+
+@vd.func
+def world_entry(
+    mix: Mix,
+    w: vd.i32,
+    t: vd.i32,
+    cells: vd.i32,
+    cones: vd.i32,
+    cell_capacity: vd.i32,
+    cone_capacity: vd.i32,
+):
+    """The impulse vector's index of world `w`'s `t`th entry, of its `cells` cells' 6 rows, then its `cones`
+    cones' 3, each row through the world's runs color by color; for a pool of one world, `live_entry`'s."""
+    row = t // vd.max(cells, 1)
+    rank = t % vd.max(cells, 1)
+    base = row * cell_capacity
+    first = 0
+    if t >= 6 * cells:
+        row = (t - 6 * cells) // vd.max(cones, 1)
+        rank = (t - 6 * cells) % vd.max(cones, 1)
+        base = 6 * cell_capacity + row * cone_capacity
+        first = COLORS
+    index = rank
+    found = vd.i32(0)
+    for k in vd.static(range(COLORS)):
+        begin = mix.starts[w, first + k]
+        run = mix.starts[w + 1, first + k] - begin
+        if found == 0:
+            if rank < run:
+                index = begin + rank
+                found = 1
+            else:
+                rank -= run
+    return base + index
+
+
 @vd.kernel(workgroup_size=(REDUCE_LANES, 1, 1))
 def anderson_dots(
-    cells: Cells,
-    cones: Cones,
     mix: Mix,
-    count: vd.i32,
+    sweep: vd.i32,
     newest: vd.i32,
     cell_capacity: vd.i32,
     cone_capacity: vd.i32,
@@ -577,20 +817,27 @@ def anderson_dots(
         vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
     ],
 ) -> None:
-    """`DOT_GROUPS` workgroups each sum their stride of the live entries into the normal equations' partials:
-    `DF^T DF` (j, k), then `DF^T f` (j), over the ring's `count` sweeps; entries past the differences are zero."""
-    w = vd.i32(group[0])
+    """Per world (the grid's second axis), `DOT_GROUPS` workgroups each sum their stride of its live entries into
+    its normal equations' partials: `DF^T DF` (j, k), then `DF^T f` (j), over the ring's sweeps after the running
+    chunk's sweep `sweep`; entries past the differences are zero. A world's sums read its entries alone in their
+    order, so it mixes as it would alone."""
+    g = vd.i32(group[0])
+    w = vd.i32(group[1])
     lane = vd.i32(local[0])
     partial = vd.workgroup_storage(REAL, shape=(REDUCE_LANES, NORMAL_ENTRIES))
+    count = ring_count(mix, sweep)
     m = count - 1
-    live_cells = cells.starts[COLORS]
-    live_cones = cones.group_cones[COLORS]
+    live_cells, live_cones = world_counts(mix, w)
     length = 6 * live_cells + 3 * live_cones
+    if not sweeping(mix, w):
+        length = 0
     zero = mix.settings[SET_SCALE] * 0.0
     sums = vd.tensor.zeros(REAL, (NORMAL_ENTRIES,))
-    t = w * REDUCE_LANES + lane
+    t = g * REDUCE_LANES + lane
     while t < length:
-        i = live_entry(t, live_cells, live_cones, cell_capacity, cone_capacity)
+        i = world_entry(
+            mix, w, t, live_cells, live_cones, cell_capacity, cone_capacity
+        )
         f = mix.g[newest, i] - mix.x[newest, i]
         d = vd.tensor.zeros(REAL, (ANDERSON_CAP,))
         for j in vd.static(range(ANDERSON_CAP)):
@@ -616,27 +863,30 @@ def anderson_dots(
         vd.workgroup_barrier()
     e = lane
     while e < NORMAL_ENTRIES:
-        vd.scatter(mix.partials, (w, e), partial[0, e])
+        vd.scatter(mix.partials, (w * DOT_GROUPS + g, e), partial[0, e])
         e += REDUCE_LANES
 
 
 @vd.kernel(workgroup_size=(2 * REDUCE_LANES, 1, 1))
 def anderson_solve(
     mix: Mix,
-    count: vd.i32,
+    sweep: vd.i32,
+    group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
         vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
     ],
 ) -> None:
-    """A lane per entry of the normal equations adds the workgroups' partials in their order; then lane 0 solves
-    the damped equations (`mixed_mpm.anderson_weights`) by Cholesky; the rows past the ring's differences hold
-    the identity."""
+    """A workgroup per world: a lane per entry of its normal equations adds its workgroups' partials in their
+    order; then lane 0 solves the damped equations (`mixed_mpm.anderson_weights`) by Cholesky; the rows past the
+    ring's differences hold the identity."""
+    w = vd.i32(group[0])
     lane = vd.i32(local[0])
+    count = ring_count(mix, sweep)
     normal = vd.workgroup_storage(REAL, shape=(NORMAL_ENTRIES,))
     if lane < NORMAL_ENTRIES:
         total = mix.settings[SET_SCALE] * 0.0
-        for w in range(DOT_GROUPS):
-            total = total + mix.partials[w, lane]
+        for g in range(DOT_GROUPS):
+            total = total + mix.partials[w * DOT_GROUPS + g, lane]
         normal[lane] = total
     vd.workgroup_barrier()
     if lane == 0:
@@ -691,18 +941,22 @@ def anderson_solve(
                 value / factor[(ANDERSON_CAP - 1 - jj) * (ANDERSON_CAP + 1)]
             )
         for j in vd.static(range(ANDERSON_CAP)):
-            vd.scatter(mix.weights, (j,), vd.select(j < m, y[j], zero))
+            vd.scatter(
+                mix.weights,
+                (w * ANDERSON_CAP + j,),
+                vd.select(j < m, y[j], zero),
+            )
 
 
 @vd.func
-def mixed_entry(mix: Mix, count: vd.i32, newest: vd.i32, i: vd.i32):
-    """`g[newest] - DG w` at entry `i`."""
+def mixed_entry(mix: Mix, count: vd.i32, newest: vd.i32, i: vd.i32, w: vd.i32):
+    """`g[newest] - DG w` at entry `i` of world `w`."""
     value = mix.g[newest, i]
     for j in vd.static(range(ANDERSON_CAP)):
         if j < count - 1:
             later = ring_slot(mix, j + 1, count, newest)
             earlier = ring_slot(mix, j, count, newest)
-            value = value - mix.weights[j] * (
+            value = value - mix.weights[w * ANDERSON_CAP + j] * (
                 mix.g[later, i] - mix.g[earlier, i]
             )
     return value
@@ -713,37 +967,45 @@ def anderson_blend(
     cells: Cells,
     cones: Cones,
     mix: Mix,
-    count: vd.i32,
+    sweep: vd.i32,
     newest: vd.i32,
     cell_capacity: vd.i32,
     cone_capacity: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """A lane per live cell, then per live cone: the mix projected back onto its cone, and a cone's whole impulse in
-    world axes in `delta` for the rebuild."""
+    """A lane per live cell, then per live cone, of the worlds still sweeping, after the running chunk's sweep
+    `sweep` when it mixes: the mix projected back onto its cone, and a cone's whole impulse in world axes in `delta`
+    for the rebuild."""
     t = vd.i32(gid[0])
-    c = t - cell_capacity
+    count = ring_count(mix, sweep)
+    blends = mixed(mix, sweep)
+    c = t - cells.starts[COLORS]
     if t < cells.starts[COLORS]:
+        w = mix.cell_world[t]
         r = vd.Vector(
             [
-                mixed_entry(mix, count, newest, 0 * cell_capacity + t),
-                mixed_entry(mix, count, newest, 1 * cell_capacity + t),
-                mixed_entry(mix, count, newest, 2 * cell_capacity + t),
-                mixed_entry(mix, count, newest, 3 * cell_capacity + t),
-                mixed_entry(mix, count, newest, 4 * cell_capacity + t),
-                mixed_entry(mix, count, newest, 5 * cell_capacity + t),
+                mixed_entry(mix, count, newest, 0 * cell_capacity + t, w),
+                mixed_entry(mix, count, newest, 1 * cell_capacity + t, w),
+                mixed_entry(mix, count, newest, 2 * cell_capacity + t, w),
+                mixed_entry(mix, count, newest, 3 * cell_capacity + t, w),
+                mixed_entry(mix, count, newest, 4 * cell_capacity + t, w),
+                mixed_entry(mix, count, newest, 5 * cell_capacity + t, w),
             ]
         )
         projected = project_cone6(r, cells.data[6, t])
-        for q in vd.static(range(6)):
-            cells.impulse[q, t] = projected[q]
-    elif c >= 0 and c < cones.group_cones[COLORS]:
+        if blends and sweeping(mix, w):
+            for q in vd.static(range(6)):
+                cells.impulse[q, t] = projected[q]
+    elif c < cones.group_cones[COLORS]:
         base = 6 * cell_capacity
+        w = mix.cone_world[c]
         r = vd.Vector(
             [
-                mixed_entry(mix, count, newest, base + c),
-                mixed_entry(mix, count, newest, base + cone_capacity + c),
-                mixed_entry(mix, count, newest, base + 2 * cone_capacity + c),
+                mixed_entry(mix, count, newest, base + c, w),
+                mixed_entry(mix, count, newest, base + cone_capacity + c, w),
+                mixed_entry(
+                    mix, count, newest, base + 2 * cone_capacity + c, w
+                ),
             ]
         )
         projected = project_cone3(r, cones.data[CONE_MU, c])
@@ -753,9 +1015,10 @@ def anderson_blend(
         world = (
             projected[0] * normal + projected[1] * first + projected[2] * second
         )
-        for k in vd.static(range(3)):
-            vd.scatter(cones.impulse, (k, c), projected[k])
-            vd.scatter(cones.delta, (k, c), world[k])
+        if blends and sweeping(mix, w):
+            for k in vd.static(range(3)):
+                vd.scatter(cones.impulse, (k, c), projected[k])
+                vd.scatter(cones.delta, (k, c), world[k])
 
 
 @vd.kernel(workgroup_size=(LANES, 1, 1))
@@ -764,15 +1027,21 @@ def rebuild(
     nodes: Nodes,
     cones: Cones,
     systems: Systems,
+    mix: Mix,
     node_count: vd.i32,
     system_count: vd.i32,
+    per_world: vd.i32,
+    sweep: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """A lane per node: its velocity rebuilt from the impulses of the live cells it is a corner of, then of their
-    cones' world impulses `delta`, `u = free + M^-1 (B^T impulse + sum pair delta)`; and each system's velocity
-    reset to its free one, which `system_push` then moves by its cones'."""
+    """A lane per node of a world still sweeping: its velocity rebuilt from the impulses of the live cells it is a
+    corner of, then of their cones' world impulses `delta`, `u = free + M^-1 (B^T impulse + sum pair delta)`; and
+    each system's velocity (world `s // per_world`'s) reset to its free one, which `system_push` then moves by its
+    cones'. After the running chunk's sweep `sweep` only when it mixed (`mixed`)."""
     i = vd.i32(gid[0])
-    if i < node_count:
+    rebuilds = mixed(mix, sweep)
+    node = mix.node_world[vd.min(i, node_count - 1)]
+    if rebuilds and i < node_count and sweeping(mix, node):
         m = nodes.inverse_mass[i]
         u = vd.Vector([nodes.free[i, 0], nodes.free[i, 1], nodes.free[i, 2]])
         for a in vd.static(range(8)):
@@ -809,7 +1078,7 @@ def rebuild(
                         k += 1
         for s in vd.static(range(3)):
             nodes.u[i, s] = u[s]
-    if i < system_count:
+    if rebuilds and i < system_count and sweeping(mix, i // per_world):
         for d in vd.static(range(SYSTEM_DOFS)):
             vd.scatter(systems.qd, (i, d), systems.free[i, d])
 
@@ -817,71 +1086,29 @@ def rebuild(
 # ---- the Module -------------------------------------------------------------------------------------------------------
 
 
-class MixedSweeps(vd.Module):
-    """A chunk of `sweeps` sweeps, mixing over `depth` sweeps before each (0 for plain sweeps), at the capacities and
-    counts the launches cover. A chunk starts at a multiple of the ring's `depth + 1` slots; the `opening` one starts
-    the solve, while its ring fills."""
+class MixedSolveStart(vd.Module):
+    """The solve's start of `worlds` worlds: every world sweeps, the sweeps' launches take their counts from the
+    live cells, cones and nodes (`sweep_grids`), and the velocities are rebuilt from the warm impulses. `systems`
+    systems of `dofs` dofs at most respond, each world's a slab of `systems // worlds`."""
 
     def __init__(
         self,
         real,
         dofs: int,
-        depth: int,
-        opening: bool,
-        sweeps: int,
-        cell_capacity: int,
-        cone_capacity: int,
         node_capacity: int,
-        color_capacity: int,
-        run_capacity: int,
         groups: int,
         systems: int,
+        worlds: int = 1,
     ) -> None:
         super().__init__()
-        self.real = real
-        self.dofs = dofs
-        self.depth = depth
-        self.opening = opening
-        self.sweeps = sweeps
-        self.cell_capacity = cell_capacity
-        self.cone_capacity = cone_capacity
-        self.node_capacity = node_capacity
-        self.color_capacity = color_capacity
-        self.run_capacity = run_capacity
-        self.groups = groups
         self.systems = systems
         self.specializations = {REAL: real, SYSTEM_DOFS: dofs}
-        # Module.forward() is interpreted without most builtins, so the launches' grids and scalars are laid out here.
-        length = 6 * cell_capacity + 3 * cone_capacity
-        self.length = np.int32(length)
-        self.cell_count = np.int32(cell_capacity)
-        self.cone_count = np.int32(cone_capacity)
         self.node_count = np.int32(node_capacity)
-        self.no_nodes = np.int32(0)
         self.system_count = np.int32(systems)
-        self.corner_grid = (-(-8 * color_capacity // LANES), 1, 1)
-        self.run_grid = (max(-(-run_capacity // LANES), 1), 1, 1)
-        self.node_grid = (-(-max(node_capacity, systems) // LANES), 1, 1)
-        self.vector_grid = (-(-length // LANES), 1, 1)
-        self.blend_grid = (-(-(cell_capacity + cone_capacity) // LANES), 1, 1)
-        self.push_grid = (max(systems, 1), 1, 1)
-        self.dots_grid = (DOT_GROUPS, 1, 1)
-        self.colors = tuple(np.int32(c) for c in range(COLORS))
-        self.cone_groups = tuple(
-            (np.int32(g), np.int32(g + 1)) for g in range(groups)
-        )
+        self.world_count = np.int32(worlds)
+        self.per_world = np.int32(max(systems // max(worlds, 1), 1))
         self.all_groups = (np.int32(0), np.int32(groups))
-        ring = depth + 1
-        # Per sweep: its index in the chunk, its ring slot, the ring's count after it, and whether it mixes.
-        self.plan = tuple(
-            (
-                np.int32(k),
-                np.int32(k % ring),
-                np.int32(min(k + 1, ring) if opening else ring),
-                depth > 0 and (k >= 1 or not opening),
-            )
-            for k in range(sweeps)
-        )
+        self.always = np.int32(-1)
 
     def forward(
         self,
@@ -890,61 +1117,173 @@ class MixedSweeps(vd.Module):
         cones: Cones,
         systems: Systems,
         mix: Mix,
+        grids: SweepGrids,
         counts: vd.TensorView[vd.u32, (2,), vd.read],
     ) -> None:
-        for k, slot, count, mixes in self.plan:
+        sweep_grids(
+            cells,
+            cones,
+            mix,
+            grids,
+            counts,
+            self.world_count,
+            self.system_count,
+            grid=(1, 1, 1),
+            specializations=self.specializations,
+        )
+        rebuild(
+            cells,
+            nodes,
+            cones,
+            systems,
+            mix,
+            self.node_count,
+            self.system_count,
+            self.per_world,
+            self.always,
+            grid=grids.nodes,
+            specializations=self.specializations,
+        )
+        if self.systems:
+            first, last = self.all_groups
+            system_push(
+                cones,
+                systems,
+                mix,
+                first,
+                last,
+                self.per_world,
+                self.always,
+                grid=grids.pushes,
+                specializations=self.specializations,
+            )
+
+
+class MixedSweeps(vd.Module):
+    """A chunk of `chunk` sweeps of the solve of `worlds` worlds (`MixedSolveStart`), each mixed with the `depth`
+    sweeps before it (0 for plain sweeps), of at most `cap` sweeps in all; the host runs the chunk until the cap.
+    A chunk starts at a multiple of the ring's `depth + 1` slots (`Mix.done`). A world stops after the sweep whose
+    residual falls below the tolerance after its least sweeps (`converge`), as it would alone, and the launches
+    dispatch nothing once every world stopped."""
+
+    def __init__(
+        self,
+        real,
+        dofs: int,
+        depth: int,
+        chunk: int,
+        cap: int,
+        cell_capacity: int,
+        cone_capacity: int,
+        node_capacity: int,
+        groups: int,
+        systems: int,
+        worlds: int = 1,
+    ) -> None:
+        super().__init__()
+        if chunk % (depth + 1):
+            raise ValueError(
+                f"a chunk of {chunk} sweeps does not hold whole rings of {depth + 1}"
+            )
+        self.depth = depth
+        self.systems = systems
+        self.specializations = {REAL: real, SYSTEM_DOFS: dofs}
+        # Module.forward() is interpreted without most builtins, so the launches' scalars are laid out here.
+        self.cell_count = np.int32(cell_capacity)
+        self.cone_count = np.int32(cone_capacity)
+        self.node_count = np.int32(node_capacity)
+        self.no_nodes = np.int32(0)
+        self.starts_ring = np.int32(0)
+        self.results_ring = np.int32(1)
+        self.system_count = np.int32(systems)
+        self.world_count = np.int32(worlds)
+        self.cap = np.int32(cap)
+        self.per_world = np.int32(max(systems // max(worlds, 1), 1))
+        self.always = np.int32(-1)
+        self.colors = tuple(np.int32(c) for c in range(COLORS))
+        self.cone_groups = tuple(
+            (np.int32(g), np.int32(g + 1)) for g in range(groups)
+        )
+        self.all_groups = (np.int32(0), np.int32(groups))
+        ring = depth + 1
+        # Per sweep: its index in the chunk, its ring slot, and its sweeps if it ends the chunk (else 0).
+        self.plan = tuple(
+            (
+                np.int32(k),
+                np.int32(k % ring),
+                np.int32(chunk if k + 1 == chunk else 0),
+            )
+            for k in range(chunk)
+        )
+
+    def forward(
+        self,
+        cells: Cells,
+        nodes: Nodes,
+        cones: Cones,
+        motion: Systems,
+        mix: Mix,
+        grids: SweepGrids,
+    ) -> None:
+        for k, slot, ends in self.plan:
             if self.depth:
                 snapshot(
                     cells,
                     cones,
                     nodes,
-                    mix.x,
+                    mix,
+                    self.starts_ring,
                     slot,
                     self.cell_count,
                     self.cone_count,
                     self.node_count,
-                    grid=self.vector_grid,
+                    grid=grids.entries,
                     specializations=self.specializations,
                 )
             else:
                 save_velocities(
                     nodes,
+                    mix,
                     self.node_count,
-                    grid=self.node_grid,
+                    grid=grids.nodes,
                     specializations=self.specializations,
                 )
             for color in self.colors:
                 cell_sweep(
                     cells,
                     nodes,
+                    mix,
                     color,
-                    grid=self.corner_grid,
+                    grid=grids.corners,
                     specializations=self.specializations,
                 )
             for begin, end in self.cone_groups:
                 cone_sweep(
                     cones,
                     nodes,
-                    systems,
+                    motion,
+                    mix,
                     begin,
-                    grid=self.run_grid,
+                    grid=grids.runs,
                     specializations=self.specializations,
                 )
                 if self.systems:
                     system_push(
                         cones,
-                        systems,
+                        motion,
+                        mix,
                         begin,
                         end,
-                        grid=self.push_grid,
+                        self.per_world,
+                        self.always,
+                        grid=grids.pushes,
                         specializations=self.specializations,
                     )
             sweep_residual(
                 nodes,
                 mix,
-                counts,
                 k,
-                grid=(1, 1, 1),
+                grid=grids.worlds,
                 specializations=self.specializations,
             )
             if self.depth:
@@ -952,60 +1291,74 @@ class MixedSweeps(vd.Module):
                     cells,
                     cones,
                     nodes,
-                    mix.g,
+                    mix,
+                    self.results_ring,
                     slot,
                     self.cell_count,
                     self.cone_count,
                     self.no_nodes,
-                    grid=self.vector_grid,
+                    grid=grids.entries,
                     specializations=self.specializations,
                 )
-            if mixes:
                 anderson_dots(
-                    cells,
-                    cones,
                     mix,
-                    count,
+                    k,
                     slot,
                     self.cell_count,
                     self.cone_count,
-                    grid=self.dots_grid,
+                    grid=grids.dots,
                     specializations=self.specializations,
                 )
                 anderson_solve(
                     mix,
-                    count,
-                    grid=(1, 1, 1),
+                    k,
+                    grid=grids.worlds,
                     specializations=self.specializations,
                 )
                 anderson_blend(
                     cells,
                     cones,
                     mix,
-                    count,
+                    k,
                     slot,
                     self.cell_count,
                     self.cone_count,
-                    grid=self.blend_grid,
+                    grid=grids.blend,
                     specializations=self.specializations,
                 )
                 rebuild(
                     cells,
                     nodes,
                     cones,
-                    systems,
+                    motion,
+                    mix,
                     self.node_count,
                     self.system_count,
-                    grid=self.node_grid,
+                    self.per_world,
+                    k,
+                    grid=grids.nodes,
                     specializations=self.specializations,
                 )
                 if self.systems:
                     first, last = self.all_groups
                     system_push(
                         cones,
-                        systems,
+                        motion,
+                        mix,
                         first,
                         last,
-                        grid=self.push_grid,
+                        self.per_world,
+                        k,
+                        grid=grids.pushes,
                         specializations=self.specializations,
                     )
+            converge(
+                mix,
+                grids,
+                k,
+                self.world_count,
+                self.cap,
+                ends,
+                grid=(1, 1, 1),
+                specializations=self.specializations,
+            )

@@ -23,23 +23,17 @@ from engine.physics.continuum_cook import (
     box_points,
     cook_continuum,
 )
-from engine.physics.cook import add_robot
 from engine.physics.coupling import Continuum, PoolCoupling
 from engine.physics.deformable_contact import BODY_CENTER
 from engine.physics.mpm import ContinuumOptions, ContinuumWorld
 from engine.physics.template import (
-    ACT_CONTROL,
-    ACT_KP,
-    ACT_KV,
     DOF_ARMATURE,
-    GRAVITY,
     JointType,
     Material,
-    MotorControl,
     ShapeKind,
     TemplateBuilder,
 )
-from physics_harness import ASSETS, Runner
+from physics_harness import Runner, quadruped
 
 SPACING = 0.05
 STEP = 0.002
@@ -433,19 +427,9 @@ def test_an_articulated_box_rests_on_sand():
     assert np.linalg.norm(np.mean(speeds, axis=0)) < 0.05
 
 
-LITTLEDOG = (
-    ASSETS
-    / "builtin"
-    / "robotics"
-    / "urdf"
-    / "littledog"
-    / "littledog.robot.json"
-)
-
-
 def test_articulation_tables_match_the_reference():
     builder = TemplateBuilder()
-    add_robot(builder, LITTLEDOG, position=(0.0, 0.0, 2.0))
+    quadruped(builder, position=(0.0, 0.0, 2.0))
     template = builder.build()
     runner = Runner(template, 1, dt=1e-6, substeps=1, real=vd.f64)
     rng = np.random.default_rng(3)
@@ -494,144 +478,3 @@ def test_articulation_tables_match_the_reference():
             reference.point_jacobian(template, kinematics, link, centers[f]),
             atol=1e-4,
         )
-
-
-SAND_SPACING = 0.03
-SAND_DEPTH = 0.12
-# LittleDog's 1 cm feet are sub-cell at this spacing and sink through the bed.
-FOOT_RADIUS = 0.03
-# Each rigid step runs without the sand's support; at 0.01 s that lag tips the dog over.
-DOG_STEP = 0.005
-STAND_SECONDS = 0.5
-TROT_PERIOD = 0.4
-DOG_KP = 20.0
-DOG_KV = 0.5
-STAND = {"hip_pitch": 0.6, "knee": -1.2}
-
-
-def leg_sign(leg: str) -> float:
-    """The sign of a leg's stance angles and knee lift: LittleDog's back knees bend the other way (they range over
-    [-1, 3.1], the front's over [-3.1, 1]), so their pose is the front's negated. Every hip pitches about +y, so a
-    trot's hip sweep keeps its sign."""
-    return -1.0 if leg.startswith("back") else 1.0
-
-
-BALANCE_GAIN = 1.5
-BALANCE_DAMPING = 0.1
-BALANCE_LIMIT = 0.5
-
-
-def balance(command, legs, q, v, gain=BALANCE_GAIN, damping=BALANCE_DAMPING):
-    """Adds to `command` each leg's extension against the trunk's tilt: legs on the low side (by roll and pitch, plus
-    `damping` seconds of their rates) extend and the high side's shorten, by `gain` radians per radian, at most
-    BALANCE_LIMIT. A leg extends by unfolding its knee and turning its hip back half as far, which keeps its foot
-    under the hip for equal links. The base's quaternion is `q[0:4]` (w first), its angular velocity `v[0:3]`."""
-    w, x, y, z = q[0:4]
-    roll = np.arctan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y))
-    pitch = np.arcsin(np.clip(2.0 * (w * y - z * x), -1.0, 1.0))
-    roll = roll + damping * v[0]
-    pitch = pitch + damping * v[1]
-    for leg, dofs in legs.items():
-        side = -1.0 if leg.endswith("right") else 1.0
-        end = 1.0 if leg.startswith("front") else -1.0
-        # Positive roll lowers the right side, positive pitch the front.
-        extension = gain * (-side * roll + end * pitch)
-        extension = float(np.clip(extension, -BALANCE_LIMIT, BALANCE_LIMIT))
-        sign = leg_sign(leg)
-        command[dofs["knee"]] += sign * extension
-        command[dofs["hip_pitch"]] -= sign * 0.5 * extension
-    return command
-
-
-def _dog_on_sand(walk_seconds: float):
-    """LittleDog standing on a bed of sand under position control, its lower legs the colliders, then trotting for
-    `walk_seconds`: per step the share of its weight the sand carries, its base's (x, z) and its uprightness, and
-    how far each sand point moved."""
-    builder = TemplateBuilder()
-    robot = add_robot(
-        builder, LITTLEDOG, position=(0.0, 0.0, SAND_DEPTH + 0.21)
-    )
-    template = builder.build()
-    for shape in template.shapes:
-        if shape.kind == ShapeKind.SPHERE:
-            shape.size = np.array([FOOT_RADIUS])
-    weight = GRAVITY * sum(link.mass for link in template.links)
-    runner = Runner(template, 1, dt=DOG_STEP, substeps=2, real=vd.f64)
-    actuators = runner.parameter("actuators")
-    actuated = actuators[:, :, ACT_CONTROL] == MotorControl.TORQUE
-    actuators[:, :, ACT_CONTROL][actuated] = MotorControl.POSITION
-    actuators[:, :, ACT_KP][actuated] = DOG_KP
-    actuators[:, :, ACT_KV][actuated] = DOG_KV
-    runner.write_parameter("actuators", actuators)
-    legs = {}
-    pose = runner.q[0].copy()
-    for name, link in robot.joints.items():
-        leg = name.rsplit(
-            "_", 2 if name.endswith(("hip_pitch", "hip_roll")) else 1
-        )[0]
-        joint = name[len(leg) + 1 :]
-        legs.setdefault(leg, {})[joint] = template.dof_starts[link]
-        pose[template.config_starts[link]] = leg_sign(leg) * STAND.get(
-            joint, 0.0
-        )
-    stand = np.zeros(template.dof_count)
-    for leg, dofs in legs.items():
-        for joint, angle in STAND.items():
-            stand[dofs[joint]] = leg_sign(leg) * angle
-    runner.set_state(q=pose)
-    shapes = [
-        i
-        for i, shape in enumerate(template.shapes)
-        if template.links[shape.link].name.endswith("lower_leg")
-    ]
-    points = box_points(
-        (-0.25, -0.15, 0.0), (0.55, 0.15, SAND_DEPTH), SAND_SPACING
-    )
-    cooked = cook_continuum([ContinuumBody(points, Sand())], SAND_SPACING)
-    coupling = PoolCoupling(
-        runner.scene,
-        [runner.shapes[0][i] for i in shapes],
-        Continuum(cooked),
-        substeps=2,
-    )
-    loads, bases = [], []
-    stand_steps = int(round(STAND_SECONDS / DOG_STEP))
-    for step in range(stand_steps + int(round(walk_seconds / DOG_STEP))):
-        command = stand.copy()
-        t = (step - stand_steps) * DOG_STEP
-        for leg, dofs in legs.items():
-            if t < 0.0:
-                break
-            phase = (
-                t / TROT_PERIOD
-                + (0.0 if leg in ("front_left", "back_right") else 0.5)
-            ) % 1.0
-            if phase < 0.5:
-                command[dofs["hip_pitch"]] += 0.3 * (1.0 - 4.0 * phase)
-                command[dofs["knee"]] -= (
-                    leg_sign(leg) * 0.4 * np.sin(2.0 * np.pi * phase)
-                )
-            else:
-                command[dofs["hip_pitch"]] += 0.3 * (4.0 * phase - 3.0)
-        runner.set_command(command)
-        coupling.step(DOG_STEP)
-        q = runner.q[0]
-        loads.append(
-            coupling.solver.reactions.to_numpy()[:, 5].sum() / DOG_STEP / weight
-        )
-        bases.append((q[4], q[6], 1.0 - 2.0 * (q[1] ** 2 + q[2] ** 2)))
-    moved = np.linalg.norm(coupling.solver.positions - cooked.positions, axis=1)
-    return np.array(loads), np.array(bases), moved, stand_steps
-
-
-def test_littledog_trots_on_sand():
-    loads, bases, moved, stand_steps = _dog_on_sand(1.0)
-    standing = slice(stand_steps - 20, stand_steps)
-    # Static friction under four planted feet converges slowest; the cones' reactions run above the weight there.
-    assert abs(loads[standing].mean() - 1.0) < 0.4
-    assert bases[standing, 1].min() > SAND_DEPTH + 0.05
-    assert bases[:, 2].min() > 0.9
-    # The open-loop trot slips on 30° sand and gains about 1.1 cm in a second.
-    assert bases[-1, 0] - bases[stand_steps, 0] > SAND_SPACING / 4
-    assert abs(loads[stand_steps:].mean() - 1.0) < 0.2
-    assert (moved > SAND_SPACING / 4).sum() > 20

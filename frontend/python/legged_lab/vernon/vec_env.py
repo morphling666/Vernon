@@ -1,30 +1,32 @@
 """Legged robots on flat ground tracking velocity commands, as an rsl_rl `VecEnv`.
 
-Each environment is one world of a Vernon physics scene, holding one robot on its own plane, and each environment
-step is one contact step (`islands.ContactStep`) of the scene's `dt`. The robots are the scene's articulation rows,
-row `i` in world `i`. On CUDA the policy reads observations from and writes actions into the rows' storages through
-torch views of the same memory (DLPack), so a step copies nothing between the simulator and torch. Torch runs on the
-legacy default stream, which orders after the step's launches and before the next without a host wait.
+Each environment is one world of a Vernon scene batch (`libvcore.physics.Worlds`): the scene spawns once per world
+what it simulates, one robot, and once for all of them the rest, its ground. The engine holds the worlds in the
+storages of its step, and the environment reads observations from and writes actions into the robots' tree rows
+through torch views of the same memory (DLPack), so a step copies nothing between the simulator and torch. On CUDA the
+step is cooked for the batch when the environment starts (`training_tier`), with `substeps` substeps of `dt` sharing
+one broadphase; on the CPU the engine's linked steps take one substep, so an environment step is `substeps` steps of
+`dt / substeps`. The engine's CUDA stream orders with torch's default stream, so neither waits on the host for the
+other.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 import torch
-import vernon_dsl as vd
-from engine.physics.bodies import Scene
-from engine.physics.islands import ContactStep
+from engine import libvcore
+from engine.physics import training_tier
 from engine.physics.template import (
     ACT_CONTROL,
     ACT_KP,
     ACT_KV,
+    MAT_FRICTION,
+    JointType,
     MotorControl,
-    WorldTemplate,
 )
-from engine.physics.tree_rows import CLASS_LANES
 from rsl_rl.env import VecEnv
 from tensordict import TensorDict
 
@@ -32,6 +34,15 @@ from tensordict import TensorDict
 # then the linear velocity of its origin, both along world axes. The joints follow, one coordinate each.
 BASE_CONFIGS = 7
 BASE_DOFS = 6
+# A link inertia row's rotational inertia about its center (`template.INERTIA_FIELDS`), after its mass and center.
+INERTIA_ROTATIONAL = slice(4, 10)
+SCENES = (
+    Path(__file__).resolve().parents[4]
+    / "assets"
+    / "builtin"
+    / "robotics"
+    / "scenes"
+)
 
 
 @dataclass
@@ -47,12 +58,23 @@ class RewardScales:
     termination: float = -10.0
 
 
+@dataclass(frozen=True)
+class RandomizationCfg:
+    """Per-world physics drawn uniformly once the worlds are held, as legged_gym's domain randomization: the sliding
+    friction of the robot's shapes, which a contact combines with the ground's by their materials' modes (by default
+    their average), and a mass added at the base's center of mass, its rotational inertia scaled in proportion. None
+    keeps the scene's values."""
+
+    friction: tuple[float, float] | None = (0.5, 1.25)
+    added_base_mass: tuple[float, float] | None = (-0.2, 0.3)
+
+
 @dataclass
 class LocomotionCfg:
-    """A robot template, its standing pose and its training task. `stance` gives each actuated joint's default angle
-    by joint name; actions are offsets from it, scaled by `action_scale`."""
+    """A scene holding one robot on its ground, the robot's standing pose and its training task. `stance` gives each
+    actuated joint's default angle by joint name suffix; actions are offsets from it, scaled by `action_scale`."""
 
-    template: Callable[[], WorldTemplate]
+    scene: Path
     stance: dict[str, float]
     base_height: float
     num_envs: int = 4096
@@ -71,6 +93,7 @@ class LocomotionCfg:
     terminate_on: tuple[str, ...] = ("body",)
     penalize_on: tuple[str, ...] = ("upper_leg", "hip")
     rewards: RewardScales = field(default_factory=RewardScales)
+    randomization: RandomizationCfg = field(default_factory=RandomizationCfg)
     seed: int = 0
 
 
@@ -84,77 +107,101 @@ def _rotate_inverse(
     return vector - w * twice + torch.cross(axis, twice, dim=1)
 
 
+def _hold(
+    cfg: LocomotionCfg, device: torch.device
+) -> tuple[libvcore.physics.Worlds, int]:
+    """The scene's worlds held on `device`, and the engine steps an environment step takes."""
+    worlds = libvcore.physics.Worlds(str(cfg.scene), cfg.num_envs, device.type)
+    if device.type == "cpu":
+        worlds.hold(cfg.dt / cfg.substeps)
+        return worlds, cfg.substeps
+    measured = worlds.measure()
+    measured["articulation_lanes"] = tuple(measured["articulation_lanes"])
+    tier = training_tier.tier_for(
+        training_tier.Measured(**measured), cfg.substeps
+    )
+    mount, tier_file = training_tier.cook(tier, device.type)
+    worlds.mount(str(mount))
+    worlds.use_tiers(str(tier_file))
+    worlds.hold(cfg.dt)
+    return worlds, 1
+
+
 class VernonVecEnv(VecEnv):
     def __init__(self, cfg: LocomotionCfg, device: str = "cuda") -> None:
         self.cfg = cfg
         self.device = torch.device(device)
-        self.num_envs = cfg.num_envs
-        self.shared = self.device.type == "cuda"
-        vd.init(arch=vd.cuda if self.shared else vd.cpu)
+        self.num_envs = n = cfg.num_envs
         self.generator = torch.Generator(device=self.device).manual_seed(
             cfg.seed
         )
+        self.worlds, self.engine_steps = _hold(cfg, self.device)
 
-        template = cfg.template()
-        self.template = template
-        self.link_names = [link.name for link in template.links]
-        if template.links[0].parent != -1 or template.dof_count < BASE_DOFS:
+        robots = sorted(
+            self.worlds.articulations(), key=lambda robot: robot["world"]
+        )
+        if [robot["world"] for robot in robots] != list(range(n)):
+            raise ValueError("each world holds one robot")
+        robot = robots[0]
+        rows = [entry["row"] for entry in robots]
+        if rows != list(range(rows[0], rows[0] + n)) or any(
+            (entry["configs"], entry["dofs"])
+            != (robot["configs"], robot["dofs"])
+            for entry in robots
+        ):
+            raise AssertionError(
+                "the worlds' robots are consecutive rows of one robot"
+            )
+        links = robot["links"]
+        if links[0]["type"] != JointType.FREE:
             raise ValueError(
                 "a locomotion robot's first link is its floating base"
             )
-        n = cfg.num_envs
-        widest = max(template.link_count, template.dof_count)
-        lanes = next(lane for lane in CLASS_LANES if lane >= widest)
-        # A robot's link shapes pair with its plane alone; they exclude each other (`bodies.LINK_GROUP`).
-        self.scene = Scene(
-            n,
-            real=vd.f32,
-            capacity=max(template.link_count, len(template.shapes) + 1) * n,
-            pair_capacity=len(template.shapes) * n,
-            articulation_classes=((lanes, n),),
+        self.link_names = [link["name"] for link in links]
+        configs, dofs = robot["configs"], robot["dofs"]
+        self.joints = np.array(
+            [link["dof"] for link in links if link["actuated"]]
         )
-        for world in range(n):
-            self.scene.attach_plane(world)
-            if self.scene.add_articulation(template, world).slot != world:
-                raise AssertionError("world i's robot is articulation row i")
-        self.rows = self.scene.articulations
-        dofs = template.dof_count
-        actuators = self.rows.parameters.actuators.to_numpy()
-        actuated = actuators[0, :dofs, ACT_CONTROL] != MotorControl.NONE
-        actuators[:, :dofs, ACT_CONTROL][:, actuated] = MotorControl.POSITION
-        actuators[:, :dofs, ACT_KP][:, actuated] = cfg.kp
-        actuators[:, :dofs, ACT_KV][:, actuated] = cfg.kv
-        self.rows.parameters.actuators.copy_from_numpy(
-            np.ascontiguousarray(actuators, dtype=np.float32)
-        )
-        self.joints = np.flatnonzero(actuated)
-        if not np.array_equal(
-            self.joints, np.arange(BASE_DOFS, template.dof_count)
-        ):
+        if not np.array_equal(self.joints, np.arange(BASE_DOFS, dofs)):
             raise ValueError(
                 "every joint below the base is actuated, one dof each, in dof order"
             )
         self.num_actions = self.joints.size
 
-        stance = np.zeros(self.num_actions)
-        for index, link in enumerate(template.links[1:], start=1):
-            for suffix, angle in cfg.stance.items():
-                if link.joint_name.endswith(suffix):
-                    stance[int(template.dof_starts[index]) - BASE_DOFS] = angle
-        self.stance = torch.tensor(
-            stance, dtype=torch.float32, device=self.device
-        )
-        rest = (
-            self.rows.state.q.to_numpy()[0, : template.config_count]
-            .astype(np.float32)
-            .copy()
-        )
-        rest[0:4] = (1.0, 0.0, 0.0, 0.0)
-        rest[4:7] = (0.0, 0.0, cfg.base_height)
-        rest[BASE_CONFIGS:] = stance
-        self.rest_q = torch.tensor(rest, device=self.device)
+        def view(name: str) -> torch.Tensor:
+            return torch.from_dlpack(self.worlds.storage(name))[
+                rows[0] : rows[0] + n
+            ]
 
-        def links(suffixes):
+        actuators = view("parameters.actuators")[:, BASE_DOFS:dofs]
+        actuators[..., ACT_CONTROL] = float(MotorControl.POSITION)
+        actuators[..., ACT_KP] = cfg.kp
+        actuators[..., ACT_KV] = cfg.kv
+        # The rows' storages hold the class's widest robot; the views keep this robot's entries.
+        self.q = view("tree_state.q")[:, :configs]
+        self.v = view("tree_state.v")[:, :dofs]
+        self.command_storage = view("control.command")[:, :dofs]
+        self.contact_forces = view("sensors.contact_forces")[:, : len(links)]
+        self._randomize(
+            [robot["links"][0]["body"] for robot in robots],
+            view("parameters.inertia")[:, 0],
+        )
+
+        stance = np.zeros(self.num_actions)
+        for link in links[1:]:
+            for suffix, angle in cfg.stance.items():
+                if link["joint"].endswith(suffix):
+                    stance[link["dof"] - BASE_DOFS] = angle
+        self.stance = torch.tensor(
+            stance, dtype=self.q.dtype, device=self.device
+        )
+        rest = self.q[0].clone()
+        rest[0:4] = torch.tensor((1.0, 0.0, 0.0, 0.0))
+        rest[4:7] = torch.tensor((0.0, 0.0, cfg.base_height))
+        rest[BASE_CONFIGS:] = self.stance
+        self.rest_q = rest
+
+        def matching(suffixes):
             return torch.tensor(
                 [
                     i
@@ -164,25 +211,8 @@ class VernonVecEnv(VecEnv):
                 device=self.device,
             )
 
-        self.terminal_links = links(cfg.terminate_on)
-        self.penalized_links = links(cfg.penalize_on)
-
-        self.scene.write_settings(cfg.dt, cfg.substeps)
-        self.step_module = ContactStep.for_scene(self.scene, cfg.substeps)
-        self.arguments = self.scene.step_arguments()
-        # The rows' storages hold the class's widest robot; the views keep this robot's entries.
-        self._shared = {
-            "q": self._view(self.rows.state.q),
-            "v": self._view(self.rows.state.v),
-            "command": self._view(self.rows.control.command),
-            "contact_forces": self._view(self.rows.sensors.contact_forces),
-        }
-        self.q = self._shared["q"][:, : template.config_count]
-        self.v = self._shared["v"][:, :dofs]
-        self.command_storage = self._shared["command"][:, :dofs]
-        self.contact_forces = self._shared["contact_forces"][
-            :, : template.link_count
-        ]
+        self.terminal_links = matching(cfg.terminate_on)
+        self.penalized_links = matching(cfg.penalize_on)
 
         self.max_episode_length = int(round(cfg.episode_seconds / cfg.dt))
         self.command_steps = int(round(cfg.command_seconds / cfg.dt))
@@ -200,32 +230,6 @@ class VernonVecEnv(VecEnv):
         self.reset_worlds(torch.arange(n, device=self.device))
         self._observe()
 
-    # ---- storages ----------------------------------------------------------------------------------------------------
-
-    def _view(self, storage) -> torch.Tensor:
-        """A torch tensor over `storage`: the storage's own memory on CUDA, a copy that `_upload` and `_download`
-        keep in step on the CPU."""
-        if self.shared:
-            return torch.from_dlpack(storage)
-        return torch.from_numpy(storage.to_numpy().copy())
-
-    def _upload(self) -> None:
-        if not self.shared:
-            self.rows.state.q.copy_from_numpy(self._shared["q"].numpy())
-            self.rows.state.v.copy_from_numpy(self._shared["v"].numpy())
-            self.rows.control.command.copy_from_numpy(
-                self._shared["command"].numpy()
-            )
-
-    def _download(self) -> None:
-        if not self.shared:
-            for name, storage in (
-                ("q", self.rows.state.q),
-                ("v", self.rows.state.v),
-                ("contact_forces", self.rows.sensors.contact_forces),
-            ):
-                self._shared[name].copy_(torch.from_numpy(storage.to_numpy()))
-
     # ---- episodes ----------------------------------------------------------------------------------------------------
 
     def _uniform(self, count: int, bounds: tuple[float, float]) -> torch.Tensor:
@@ -233,6 +237,49 @@ class VernonVecEnv(VecEnv):
         return low + (high - low) * torch.rand(
             count, device=self.device, generator=self.generator
         )
+
+    def _randomize(
+        self, base_bodies: list[int], base_inertia: torch.Tensor
+    ) -> None:
+        """Draws `cfg.randomization` per world into the held storages; `base_inertia` is the bases' link inertia rows,
+        in world order as `base_bodies`, their body rows."""
+        cfg = self.cfg.randomization
+        n = self.num_envs
+        self.friction = self.added_base_mass = None
+        if cfg.friction is not None:
+            self.friction = self._uniform(n, cfg.friction)
+
+            def storage(name: str) -> torch.Tensor:
+                return torch.from_dlpack(self.worlds.storage(name))
+
+            shape_world = storage("shapes.world").long()
+            robot = (storage("shapes.active") != 0) & (
+                storage("shapes.body") >= 0
+            )
+            robot &= (shape_world >= 0) & (shape_world < n)
+            # The engine gives each world's shapes material rows of their own, so a world's rows are only its.
+            rows = storage("shapes.material")[robot].long()
+            materials = storage("materials")
+            materials[rows, MAT_FRICTION] = self.friction[
+                shape_world[robot]
+            ].to(materials.dtype)
+        if cfg.added_base_mass is not None:
+            self.added_base_mass = self._uniform(n, cfg.added_base_mass)
+            mass = base_inertia[:, 0]
+            scale = ((mass + self.added_base_mass) / mass).to(
+                base_inertia.dtype
+            )
+            # A link's inertia is both its row's (the articulation's dynamics) and its body row's (contact and sleep).
+            body_inertia = torch.from_dlpack(
+                self.worlds.storage("model.inertia")
+            )
+            bodies = torch.tensor(base_bodies, device=self.device)
+            for inertia, at in (
+                (base_inertia, slice(None)),
+                (body_inertia, bodies),
+            ):
+                inertia[at, 0] *= scale
+                inertia[at, INERTIA_ROTATIONAL] *= scale[:, None]
 
     def resample_commands(self, ids: torch.Tensor) -> None:
         count = ids.numel()
@@ -256,7 +303,7 @@ class VernonVecEnv(VecEnv):
             )
             - 0.5
         )
-        q[:, BASE_CONFIGS:] += 0.2 * jitter
+        q[:, BASE_CONFIGS:] += 0.2 * jitter.to(q.dtype)
         self.q[ids] = q
         self.v[ids] = 0.0
         self.command_storage[ids] = 0.0
@@ -270,14 +317,14 @@ class VernonVecEnv(VecEnv):
     # ---- the VecEnv --------------------------------------------------------------------------------------------------
 
     def _observe(self) -> None:
-        q, v = self.q, self.v
+        q, v = self.q.float(), self.v.float()
         rotation = q[:, 0:4]
         down = torch.zeros(self.num_envs, 3, device=self.device)
         down[:, 2] = -1.0
         self.gravity_b = _rotate_inverse(rotation, down)
         self.ang_vel_b = _rotate_inverse(rotation, v[:, 0:3])
         self.lin_vel_b = _rotate_inverse(rotation, v[:, 3:6])
-        self.joint_q = q[:, BASE_CONFIGS:] - self.stance
+        self.joint_q = q[:, BASE_CONFIGS:] - self.stance.float()
         self.joint_v = v[:, BASE_DOFS:]
         policy = torch.cat(
             (
@@ -352,9 +399,7 @@ class VernonVecEnv(VecEnv):
         self.command_storage[:, BASE_DOFS:] = (
             self.stance + self.cfg.action_scale * self.actions
         )
-        self._upload()
-        self.step_module(*self.arguments)
-        self._download()
+        self.worlds.step(self.engine_steps)
         self.episode_length_buf += 1
 
         self._observe()

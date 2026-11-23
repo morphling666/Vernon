@@ -6,7 +6,6 @@ import numpy as np
 import vernon_dsl as vd
 from engine.physics import reference
 from engine.physics.bodies import Scene
-from engine.physics.cook import add_robot
 from engine.physics.ground import Heightmap
 from engine.physics.islands import ContactStep
 from engine.physics.template import (
@@ -16,21 +15,12 @@ from engine.physics.template import (
     ShapeKind,
     TemplateBuilder,
 )
-from physics_harness import ASSETS, Runner
-
-LITTLEDOG = (
-    ASSETS
-    / "builtin"
-    / "robotics"
-    / "urdf"
-    / "littledog"
-    / "littledog.robot.json"
-)
+from physics_harness import Runner, quadruped
 
 
 def test_link_poses_and_velocities_match_the_reference_kinematics():
     builder = TemplateBuilder()
-    add_robot(builder, LITTLEDOG, position=(0.0, 0.0, 5.0))
+    quadruped(builder, position=(0.0, 0.0, 5.0))
     template = builder.build()
     runner = Runner(template, worlds=2, dt=0.01)
     rng = np.random.default_rng(7)

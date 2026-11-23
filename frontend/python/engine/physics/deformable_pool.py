@@ -68,6 +68,8 @@ from .deformable_coupling import (
     CouplingRows,
     LibraryRows,
     RigidRows,
+    SystemOwners,
+    TreeRows,
 )
 from .elements import (
     HINGE_ANGLE,
@@ -694,9 +696,9 @@ def spawn_surface(
     heights: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """The self-contact tables offset into the pool (`SurfaceRows`): each particle's neighbor range and tree, empty
-    without self-contact; each face's row with its edges counted among the pool's edges, each edge's thirds, each
-    neighbor entry, each tree node's links and height. A lane takes one of each."""
+    """The self-contact tables offset into the pool (`SurfaceRows`): each particle's neighbor range and the
+    deformable's tree range, empty without self-contact; each face's row with its edges counted among the pool's
+    edges, each edge's thirds, each neighbor entry, each tree node's links and height. A lane takes one of each."""
     k = vd.i32(gid[0])
     c = staging.counts
     base = c[STAGE_PARTICLE_BASE]
@@ -705,23 +707,24 @@ def spawn_surface(
     edges = surface.edges
     neighbor_ranges = surface.neighbor_ranges
     neighbors = surface.neighbors
-    roots = surface.roots
     links = surface.links
     if k < c[STAGE_PARTICLES]:
         q = base + k
         first = 0
         last = 0
-        root = 0
-        end = 0
         if nodes > 0:
             first = c[STAGE_NEIGHBOR_BASE] + staging.neighbor_offsets[k]
             last = c[STAGE_NEIGHBOR_BASE] + staging.neighbor_offsets[k + 1]
-            root = c[STAGE_NODE_BASE]
-            end = root + nodes
         vd.scatter(neighbor_ranges, (q, 0), first)
         vd.scatter(neighbor_ranges, (q, 1), last)
-        vd.scatter(roots, (q, 0), root)
-        vd.scatter(roots, (q, 1), end)
+    if k == 0:
+        root = 0
+        end = 0
+        if nodes > 0:
+            root = c[STAGE_NODE_BASE]
+            end = root + nodes
+        vd.scatter(surface.trees, (c[STAGE_BLOCK], 0), root)
+        vd.scatter(surface.trees, (c[STAGE_BLOCK], 1), end)
     if nodes > 0:
         if k < c[STAGE_FACES]:
             f = c[STAGE_FACE_BASE] + k
@@ -775,6 +778,12 @@ def clear_block(
     entries, neighbors or tree and rest at the origin; its element rows' first corner is -1; its tree nodes have no
     height; its soft attachments no collider. A lane takes one row of each."""
     k = vd.i32(gid[0])
+    if k == 0 and ranges[CLEAR_PARTICLES + 1] > 0:
+        # Lane 0 reads the block before it clears the first particle's.
+        block = model.block[ranges[CLEAR_PARTICLES]]
+        if block >= 0:
+            for j in vd.static(range(2)):
+                vd.scatter(surface.trees, (block, j), 0)
     if k < ranges[CLEAR_PARTICLES + 1]:
         q = ranges[CLEAR_PARTICLES] + k
         zero = state.x[q] * 0.0
@@ -794,7 +803,6 @@ def clear_block(
             vd.scatter(adjacency.offsets, (q, j), 0)
         for j in vd.static(range(2)):
             vd.scatter(surface.neighbor_ranges, (q, j), 0)
-            vd.scatter(surface.roots, (q, j), 0)
     for r in vd.static(range(3)):
         if k < ranges[CLEAR_ROWS + 2 * r + 1]:
             vd.scatter(
@@ -1512,7 +1520,7 @@ class DeformablePool:
             edges=ints((rows(w * t.edges), EDGE_FIELDS)),
             neighbor_ranges=ints((rows(n), 2)),
             neighbors=ints((rows(w * t.neighbors),)),
-            roots=ints((rows(n), 2)),
+            trees=ints((rows(w * t.blocks), 2)),
             bounds=reals((rows(nodes), 6)),
             links=ints((rows(nodes), 2)),
             refit=ints((rows(nodes),)),
@@ -1599,7 +1607,17 @@ class DeformablePool:
             body_rows=ints((responders,), -1),
             counts=ints((responders + 1,)),
             members=ints((slots,)),
-            wrench=reals((responders, 6)),
+        )
+        self.owners = SystemOwners(
+            tree=ints((systems,), -1), body=ints((systems,), -1)
+        )
+        self.trees = TreeRows(
+            dofs=ints((1,)),
+            mass=reals((1, triangle)),
+            inverse=reals((1, triangle)),
+            columns=reals((1, width, 6)),
+            dof_links=ints((1, width, 2)),
+            roots=reals((1, 1, 3)),
         )
         self.rigid = RigidRows(
             q=reals((1, 7)),
@@ -2299,9 +2317,12 @@ class DeformablePool:
             self.rigid,
             self.coupling,
             self.colliders,
+            self.trees,
             self.body_offsets,
             self.body_members,
             self.bodies,
+            self.system_solve,
+            self.owners,
         )
 
     def respond_arguments(self) -> tuple:
@@ -2310,7 +2331,6 @@ class DeformablePool:
             self.rigid,
             self.coupling,
             self.colliders,
-            self.reactions,
             self.body_offsets,
             self.body_members,
             self.bodies,

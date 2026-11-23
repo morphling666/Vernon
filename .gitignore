@@ -44,6 +44,7 @@ cmake-build-debug
 cmake-build-release
 screenshots/*
 scratch/
+transient/
 applications/robot/terrain_data/*
 applications/robot/terrain_data_*/*
 applications/robot/terrain_data.*/

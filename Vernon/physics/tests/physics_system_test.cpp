@@ -5,16 +5,23 @@
 #include "geometry/surface_mesh/shapes.h"
 #include "physics/physics_system.h"
 #include "program/core/program_provider.h"
+#include "utils/file_io.h"
 #include "world/name.h"
 #include "world/transform_hierarchy.h"
 
 #include <Eigen/Geometry>
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
+#include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <limits>
+#include <map>
 #include <numeric>
+#include <set>
 
 #if defined(VERNON_PHYSICS_COOKED_ASSETS)
 
@@ -82,6 +89,7 @@ protected:
         options.deformable_tiers = cooked / "builtin" / "physics" / "deformables";
         options.continuum_device = device.device;
         options.continuum_tiers = cooked / "builtin" / "physics" / "continuum";
+        options_ = options;
         auto added = schedule_->add<PhysicsSystem>(world_, options);
         ASSERT_TRUE(added) << added.unwrap_err();
         system_ = &added.unwrap().get();
@@ -203,6 +211,7 @@ protected:
     world::World world_{world::WorldOptions{1}};
     std::unique_ptr<world::Schedule> schedule_ = std::make_unique<world::Schedule>();
     PhysicsSystem *system_{nullptr};
+    PhysicsOptions options_;
     f64 step_{0.0};
 };
 
@@ -931,6 +940,156 @@ TEST_P(PhysicsSystemTest, AnArticulationComesToRestOnStaticGround) {
     EXPECT_LT(articulation(root).v.norm(), 0.1);
 }
 
+TEST_P(PhysicsSystemTest, HeldWorldsStepOnTheDeviceAsTheSystemStepsThem) {
+    // A free box and an articulated one fall onto the ground, in this world and in another the System steps alone.
+    const auto build = [](world::World &world) {
+        const auto placed = [&](const Eigen::Vector3d &position, Entity parent = {}) {
+            const Entity entity = world.create();
+            EXPECT_TRUE(world.emplace(entity, ParentFromLocal{parent, Rigid::from(Rotation{}, position).unwrap()}));
+            return entity;
+        };
+        const geometry::Box3f box(Eigen::Vector3f::Constant(0.2f));
+        EXPECT_TRUE(world.emplace(placed(Eigen::Vector3d(0.0, 0.0, -0.5)),
+                                  Collider{geometry::Box3f(Eigen::Vector3f(10.0f, 10.0f, 1.0f)), {}}));
+        const Entity body = placed(Eigen::Vector3d(0.0, 0.0, 0.15));
+        EXPECT_TRUE(world.emplace(body, BodyInertia{1.0, Eigen::Matrix3d::Identity() / 150.0}));
+        EXPECT_TRUE(world.emplace(body, RigidMotion{}));
+        EXPECT_TRUE(world.emplace(body, Collider{box, {}}));
+        const Entity root = placed(Eigen::Vector3d(1.0, 0.0, 0.15));
+        const Entity link = placed(Eigen::Vector3d::Zero(), root);
+        EXPECT_TRUE(world.emplace(link, world::Name{"box"}));
+        EXPECT_TRUE(world.emplace(link, BodyInertia{1.0, Eigen::Matrix3d::Identity() / 150.0}));
+        EXPECT_TRUE(world.emplace(link, Collider{box, {}}));
+        EXPECT_TRUE(articulate(world, root, {link}));
+        return std::make_pair(body, root);
+    };
+    const auto [body, root] = build(world_);
+    world::World alone{world::WorldOptions{1}};
+    alone.addDerivation<TransformHierarchy>();
+    const auto [alone_body, alone_root] = build(alone);
+    world::Schedule schedule;
+    auto added = schedule.add<PhysicsSystem>(alone, options_);
+    ASSERT_TRUE(added) << added.unwrap_err();
+    const f64 dt = 0.01;
+    ASSERT_TRUE(schedule.setFixedStep(added.unwrap().get(), Duration{dt}));
+    for (int i = 0; i < 11; ++i) {
+        const auto ran = schedule.run(Duration{dt});
+        ASSERT_TRUE(ran) << ran.unwrap_err();
+    }
+
+    for (int i = 0; i < 3; ++i) {
+        step(dt);
+    }
+    PhysicsSystem::Context access(world_);
+    const auto measured = system_->measure(access);
+    ASSERT_TRUE(measured) << measured.unwrap_err();
+    EXPECT_EQ(measured.unwrap().bodies, 2U);
+    EXPECT_EQ(measured.unwrap().shapes, 3U);
+    EXPECT_EQ(measured.unwrap().static_shapes, 1U);
+    EXPECT_EQ(measured.unwrap().worlds, 1U);
+    ASSERT_EQ(measured.unwrap().articulations.size(), 1U);
+    EXPECT_EQ(measured.unwrap().articulations[0].first, root);
+    const auto held = system_->hold(access, dt);
+    ASSERT_TRUE(held) << held.unwrap_err();
+    ASSERT_TRUE(system_->heldRow(root));
+    ASSERT_NE(system_->heldBatch(), nullptr);
+    EXPECT_NE(system_->heldBatch()->find("tree_state.q"), nullptr);
+    const auto refused = tryStep(dt);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.unwrap_err().find("held"), std::string::npos) << refused.unwrap_err();
+    for (int i = 0; i < 5; ++i) {
+        const auto advanced = system_->advance();
+        ASSERT_TRUE(advanced) << advanced.unwrap_err();
+    }
+    const auto released = system_->release(access);
+    ASSERT_TRUE(released) << released.unwrap_err();
+    for (int i = 0; i < 3; ++i) {
+        step(dt);
+    }
+
+    const f64 close = std::max(1e-12, 10.0 * solved());
+    const Rigid &alone_pose =
+        transformAs<Rigid>(alone.get<ParentFromLocal>(alone_body)->get().transform).unwrap().get();
+    EXPECT_TRUE(pose(body).translation().isApprox(alone_pose.translation(), close))
+        << pose(body).translation().transpose() << " against " << alone_pose.translation().transpose();
+    EXPECT_LT((articulation(root).q - alone.get<Articulation>(alone_root)->get().q).norm(), close)
+        << articulation(root).q.transpose();
+    // The free box fell onto the ground, whose top is at 0.
+    EXPECT_LT(pose(body).translation().z(), 0.12);
+}
+
+TEST_P(PhysicsSystemTest, ShapesOfDifferentWorldsNeverShareAMaterialRowAndSharedStaticsShareOne) {
+    ground();
+    for (u32 w = 0; w < 2; ++w) {
+        for (int k = 0; k < 2; ++k) {
+            const Entity box = rigidBody(Eigen::Vector3d(k, 3.0 * w, 0.15));
+            collide(box, geometry::Box3f(Eigen::Vector3f::Constant(0.1f)));
+            ASSERT_TRUE(world_.emplace(box, PhysicsWorld{w}));
+        }
+    }
+    PhysicsSystem::Context access(world_);
+    const auto held = system_->hold(access, 0.01);
+    ASSERT_TRUE(held) << held.unwrap_err();
+    auto materials = system_->heldBatch()->read<i32>("shapes.material");
+    auto worlds = system_->heldBatch()->read<i32>("shapes.world");
+    auto bodies = system_->heldBatch()->read<i32>("shapes.body");
+    ASSERT_TRUE(materials && worlds && bodies);
+    // Per world, then the shared statics (-1), the material rows its shapes take.
+    std::map<i32, std::set<i32>> taken;
+    for (usize row = 0; row < 5; ++row) {
+        const i32 w = bodies.unwrap()[row] >= 0 ? worlds.unwrap()[row] : -1;
+        taken[w].insert(materials.unwrap()[row]);
+    }
+    ASSERT_EQ(taken.size(), 3U);
+    for (const auto &[w, rows] : taken) {
+        EXPECT_EQ(rows.size(), 1U) << "world " << w;
+    }
+    EXPECT_NE(*taken[0].begin(), *taken[1].begin());
+    EXPECT_NE(*taken[-1].begin(), *taken[0].begin());
+    EXPECT_NE(*taken[-1].begin(), *taken[1].begin());
+    const auto released = system_->release(access);
+    ASSERT_TRUE(released) << released.unwrap_err();
+}
+
+TEST_P(PhysicsSystemTest, TheMaterialsMeasureTheConeATierMustStepAndATierFileNamesTheConeItsStepsWereCookedFor) {
+    const Entity box = rigidBody(Eigen::Vector3d(0.0, 0.0, 0.15));
+    collide(box, geometry::Box3f(Eigen::Vector3f::Constant(0.1f)));
+    PhysicsSystem::Context access(world_);
+    const auto cone = [&]() {
+        const auto measured = system_->measure(access);
+        EXPECT_TRUE(measured) << measured.unwrap_err();
+        return measured ? measured.unwrap().cone : 0U;
+    };
+    EXPECT_EQ(cone(), 3U);
+    ContactMaterial spinning;
+    spinning.torsional_friction = 0.01;
+    ground(spinning);
+    EXPECT_EQ(cone(), 4U);
+    ContactMaterial rolling;
+    rolling.rolling_friction = 0.01;
+    collide(rigidBody(Eigen::Vector3d(1.0, 0.0, 0.15)), geometry::Sphere3f(0.1f), rolling);
+    EXPECT_EQ(cone(), 6U);
+
+    const std::filesystem::path cooked(VERNON_PHYSICS_COOKED_ASSETS);
+    auto text = utils::readFile(cooked / "builtin" / "physics" / "world_tiers.json");
+    ASSERT_TRUE(text) << text.unwrap_err();
+    nlohmann::json file = nlohmann::json::parse(text.unwrap());
+    ASSERT_EQ(file.at("cone"), 6);
+    file["cone"] = 3;
+    const std::filesystem::path narrow =
+        std::filesystem::temp_directory_path() / ("vernon_cone3_" + GetParam().name + ".tiers.json");
+    {
+        std::ofstream out(narrow);
+        out << file.dump();
+    }
+    const auto used = system_->useTiers(narrow);
+    ASSERT_TRUE(used) << used.unwrap_err();
+    const auto held = system_->hold(access, 0.01);
+    std::filesystem::remove(narrow);
+    ASSERT_FALSE(held);
+    EXPECT_NE(held.unwrap_err().find("cones of 3 rows"), std::string::npos) << held.unwrap_err();
+}
+
 TEST_P(PhysicsSystemTest, AFreeLinkTumblingAboutItsOffsetCenterFallsStraightAndKeepsItsSpin) {
     const Entity root = place(Eigen::Vector3d(0.0, 0.0, 10.0));
     const Eigen::Vector3d center(0.2, 0.0, 0.0);
@@ -1115,11 +1274,40 @@ TEST_P(PhysicsSystemTest, AHingedArmSweepingThroughACurtainLosesTheAngularMoment
     EXPECT_GT(nearest, 0.0) << "no particle enters the bar";
     EXPECT_GT(mean_y, 0.25 + 0.02) << "the bar pushes the curtain aside";
     EXPECT_LT(speeds.back(), 1.9);
-    // A link takes its reactions over the next step, so the last step's are not yet in its speed.
+    // A link takes its reactions within the step through its articulation's system.
     const f64 moment = boxInertia(mass, half)(2, 2) + mass * 0.3 * 0.3;
-    const f64 taken = std::accumulate(swings.begin(), swings.end() - 1, 0.0);
+    const f64 taken = std::accumulate(swings.begin(), swings.end(), 0.0);
     const f64 balance = GetParam().device == program::DeviceRole::Host ? 0.03 : 0.05;
     EXPECT_NEAR(moment * (speeds.back() - 2.0), taken, balance * std::abs(taken));
+}
+
+TEST_P(PhysicsSystemTest, TwoSelfCollidingDeformablesRestOneOnTheOther) {
+    // A free sheet dropped 5 cm onto the hammock's, a third of a cell aside so that their vertices do not align.
+    const Entity lower = hammock();
+    world_.write<Deformable>(lower)->get().self_contact = true;
+    const Entity upper = place(Eigen::Vector3d(0.0125, 0.0125, 0.05));
+    Deformable made = world_.get<Deformable>(lower)->get();
+    ASSERT_TRUE(world_.emplace(upper, std::move(made)));
+    for (int i = 0; i < 90; ++i) {
+        ASSERT_NO_FATAL_FAILURE(step(1.0 / 60.0));
+    }
+    const std::vector<Eigen::Vector3d> &below = world_.get<DeformableState>(lower)->get().positions;
+    const std::vector<Eigen::Vector3d> &above = world_.get<DeformableState>(upper)->get().positions;
+    // Over the hammock's middle the free sheet lies on it: above its nearest vertex, within a few contact radii.
+    usize checked = 0;
+    for (const Eigen::Vector3d &point : above) {
+        ASSERT_TRUE(point.allFinite());
+        if (point.head<2>().cwiseAbs().maxCoeff() > 0.2) {
+            continue;
+        }
+        const auto nearest = std::min_element(below.begin(), below.end(), [&](const auto &a, const auto &b) {
+            return (a - point).head<2>().squaredNorm() < (b - point).head<2>().squaredNorm();
+        });
+        EXPECT_GT(point.z(), nearest->z()) << "the free sheet rests on the hammock, not through it";
+        EXPECT_LT(point.z(), nearest->z() + 0.03) << "the free sheet lies on the hammock";
+        ++checked;
+    }
+    EXPECT_GT(checked, 100U);
 }
 
 TEST_P(PhysicsSystemTest, ADeformableMeetsTheCollidersNearItAndRestsOnThePlaneBelowIt) {
@@ -1313,6 +1501,33 @@ TEST_P(PhysicsSystemTest, ABoxDroppedOnASandBedComesToRestOnIt) {
     EXPECT_NEAR(push, mass * gravity_acc, 0.03 * mass * gravity_acc) << "the sand bears the box's weight";
 }
 
+// A measurement, not a check (world.md, Real-time budget): run with --gtest_also_run_disabled_tests.
+TEST_P(PhysicsSystemTest, DISABLED_ABoxRestingOnASandBedStepsInMeasuredTime) {
+    const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.06);
+    const f64 mass = 1.0;
+    const Entity box = place(Eigen::Vector3d(0.0, 0.0, bed_top + half.z() + 0.005));
+    ASSERT_TRUE(world_.emplace(box, BodyInertia{mass, boxInertia(mass, half)}));
+    ASSERT_TRUE(world_.emplace(box, RigidMotion{}));
+    collide(box, geometry::Box3f((2.0 * half).cast<f32>()));
+    collide(place(Eigen::Vector3d::Zero()),
+            geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+    const Entity bed = place(Eigen::Vector3d(0.0, 0.0, bed_top / 2.0));
+    ASSERT_TRUE(world_.emplace(bed, sandBed()));
+    for (int i = 0; i < 40; ++i) {
+        step(sand_step);
+    }
+    std::vector<f64> times;
+    for (int i = 0; i < 60; ++i) {
+        const auto start = std::chrono::steady_clock::now();
+        step(sand_step);
+        times.push_back(std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - start).count());
+    }
+    std::sort(times.begin(), times.end());
+    const ContinuumState &state = world_.get<ContinuumState>(bed)->get();
+    std::printf("[ timing ] %s: %zu points, %.2f ms median, %.2f ms least per %.0f ms step\n", GetParam().name.c_str(),
+                state.positions.size(), times[times.size() / 2], times.front(), sand_step * 1e3);
+}
+
 TEST_P(PhysicsSystemTest, AFootOnASliderSinksIntoASandBedUntilTheSandBearsIt) {
     const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.06);
     const f64 mass = 1.0;
@@ -1348,6 +1563,147 @@ TEST_P(PhysicsSystemTest, AFootOnASliderSinksIntoASandBedUntilTheSandBearsIt) {
     EXPECT_LT(std::abs(articulation(root).v(0)), 0.05);
     const f64 push = std::accumulate(pushes.begin(), pushes.end(), 0.0) / 20.0;
     EXPECT_NEAR(push, mass * gravity_acc, 0.03 * mass * gravity_acc) << "the sand bears the foot's weight";
+}
+
+TEST_P(PhysicsSystemTest, TwoContinuaOfOneWorldMeetOnItsGrid) {
+    collide(place(Eigen::Vector3d::Zero()),
+            geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+    const Entity bed = place(Eigen::Vector3d(0.0, 0.0, bed_top / 2.0));
+    ASSERT_TRUE(world_.emplace(bed, sandBed()));
+    const f64 half = 0.06;
+    const Entity heap = place(Eigen::Vector3d(0.0, 0.0, bed_top + half + 0.01));
+    ASSERT_TRUE(world_.emplace(heap, Continuum{geometry::Box3f(Eigen::Vector3f::Constant(static_cast<f32>(2.0 * half))),
+                                               asset::AssetId("physics/materials/sand"), Eigen::Vector3d::Zero()}));
+    const auto lowest = [](const ContinuumState &state) {
+        f64 low = std::numeric_limits<f64>::infinity();
+        for (const Eigen::Vector3d &point : state.positions) {
+            low = std::min(low, point.z());
+        }
+        return low;
+    };
+    step(sand_step);
+    const usize heap_points = world_.get<ContinuumState>(heap)->get().positions.size();
+    const usize bed_points = world_.get<ContinuumState>(bed)->get().positions.size();
+    ASSERT_GT(heap_points, 0u);
+    ASSERT_GT(bed_points, heap_points);
+    for (int i = 0; i < 80; ++i) {
+        step(sand_step);
+    }
+    const ContinuumState &rested = world_.get<ContinuumState>(heap)->get();
+    ASSERT_EQ(rested.positions.size(), heap_points) << "each continuum keeps its own points";
+    ASSERT_EQ(world_.get<ContinuumState>(bed)->get().positions.size(), bed_points);
+    for (const Eigen::Vector3d &point : rested.positions) {
+        ASSERT_TRUE(point.allFinite());
+    }
+    // The heap's lowest points start 2.5 cm above the bed's top points and land on them.
+    EXPECT_LT(lowest(rested), bed_top + 0.01) << "the heap falls onto the bed";
+    EXPECT_GT(lowest(rested), bed_top - 0.03) << "the bed holds the heap up";
+}
+
+TEST_P(PhysicsSystemTest, ABedFollowsItsBodyCellByCellAndStaysAtRest) {
+    collide(place(Eigen::Vector3d::Zero()),
+            geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+    // 12 x 8 x 4 cells of the default grid's 1.5 cm pitch, its bottom points on the plane, where it starts at rest.
+    const f64 pitch = 0.015;
+    const Eigen::Vector3d size(0.18, 0.12, 0.06);
+    const Entity body = rigidBody(Eigen::Vector3d(0.0, 0.0, 0.5));
+    const Entity bed = place(Eigen::Vector3d(0.0, 0.0, (size.z() - pitch) / 2.0));
+    ASSERT_TRUE(
+        world_.emplace(bed, Continuum{geometry::Box3f(size.cast<f32>()), asset::AssetId("physics/materials/sand"),
+                                      Eigen::Vector3d::Zero(), true, body}));
+    const auto hold = [&](f64 x) {
+        ASSERT_TRUE(
+            world_.set(body, ParentFromLocal{{}, Rigid::from(Rotation{}, Eigen::Vector3d(x, 0.0, 0.5)).unwrap()}));
+        ASSERT_TRUE(world_.set(body, RigidMotion{}));
+    };
+    const auto bounds = [&]() {
+        const ContinuumState &state = world_.get<ContinuumState>(bed)->get();
+        Eigen::Vector3d low = Eigen::Vector3d::Constant(std::numeric_limits<f64>::infinity());
+        Eigen::Vector3d high = -low;
+        f64 speed = 0.0;
+        for (usize p = 0; p < state.positions.size(); ++p) {
+            low = low.cwiseMin(state.positions[p]);
+            high = high.cwiseMax(state.positions[p]);
+            speed = std::max(speed, state.velocities[p].norm());
+        }
+        return std::tuple{low, high, speed, state.positions.size()};
+    };
+    hold(0.0);
+    step(sand_step);
+    const auto [low, high, speed, points] = bounds();
+    ASSERT_EQ(points, 12u * 8u * 4u);
+    EXPECT_NEAR(low.z(), 0.0, 1e-3) << "its bottom points stand on the plane";
+    // The body 10 cm along x: the window shifts a cell per interval until its center is within a cell, 6 cells on.
+    for (int i = 0; i < 10; ++i) {
+        hold(0.1);
+        step(sand_step);
+        const auto [moved_low, moved_high, moved_speed, moved_points] = bounds();
+        ASSERT_EQ(moved_points, points) << "the cells it enters fill as many rows as those it leaves free";
+        EXPECT_LT(moved_speed, 0.02) << "the sand stays at rest as the window shifts, interval " << i;
+    }
+    const auto [shifted_low, shifted_high, shifted_speed, shifted_points] = bounds();
+    EXPECT_NEAR(shifted_low.x(), low.x() + (6.0 * pitch), 1e-3);
+    EXPECT_NEAR(shifted_high.x(), high.x() + (6.0 * pitch), 1e-3);
+    EXPECT_NEAR(shifted_low.y(), low.y(), 1e-3) << "walls hold its sides";
+    EXPECT_NEAR(shifted_high.y(), high.y(), 1e-3);
+    EXPECT_NEAR(shifted_high.z(), high.z(), 1e-3) << "its edges do not slump";
+    // Following none, it stays where it is.
+    ASSERT_TRUE(world_.set(bed, Continuum{geometry::Box3f(size.cast<f32>()), asset::AssetId("physics/materials/sand"),
+                                          Eigen::Vector3d::Zero(), true, Entity{}}));
+    for (int i = 0; i < 3; ++i) {
+        hold(-0.2);
+        step(sand_step);
+    }
+    EXPECT_NEAR(std::get<0>(bounds()).x(), shifted_low.x(), 1e-3) << "a change of what it follows does not respawn it";
+}
+
+TEST_P(PhysicsSystemTest, AFootPloughingThroughABedThatFollowsItMeetsSandAllTheWay) {
+    collide(place(Eigen::Vector3d::Zero()),
+            geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+    // The bed of the cell-by-cell test; a 4 cm foot on a slider along x, its bottom 1.5 cm into the sand's top points.
+    const f64 pitch = 0.015;
+    const Eigen::Vector3d size(0.18, 0.12, 0.06);
+    const f64 half = 0.02;
+    const f64 top = size.z() - pitch;
+    const Entity root = place(Eigen::Vector3d::Zero());
+    const Entity slider = joint(root, "slider", kinematics::PrismaticJointParam(Eigen::Vector3f::UnitX()), {},
+                                Eigen::Vector3d(0.0, 0.0, top + half - pitch));
+    const Entity foot = link(slider, "foot", BodyInertia{1.0, boxInertia(1.0, Eigen::Vector3d::Constant(half))});
+    const Entity sole = place(Eigen::Vector3d::Zero(), foot);
+    collide(sole, geometry::Box3f(Eigen::Vector3f::Constant(static_cast<f32>(2.0 * half))));
+    ASSERT_TRUE(articulate(world_, root, {foot}));
+    const Entity bed = place(Eigen::Vector3d(0.0, 0.0, (size.z() - pitch) / 2.0));
+    ASSERT_TRUE(
+        world_.emplace(bed, Continuum{geometry::Box3f(size.cast<f32>()), asset::AssetId("physics/materials/sand"),
+                                      Eigen::Vector3d::Zero(), true, foot}));
+    // Set moving at 0.2 m/s each step for 0.75 s, the sand's drag slowing it within each, it ends about 13 cm on, its
+    // sole 2 cm past where the bed's sand spawned.
+    const f64 speed = 0.2;
+    std::vector<f64> drags;
+    for (int i = 0; i < 150; ++i) {
+        world_.write<Articulation>(root)->get().v(0) = speed;
+        step(sand_step);
+        const ContinuumState &state = world_.get<ContinuumState>(bed)->get();
+        for (const Eigen::Vector3d &point : state.positions) {
+            ASSERT_TRUE(point.allFinite());
+        }
+        if (i >= 50) {
+            ASSERT_EQ(state.colliders, std::vector<Entity>{sole}) << "the foot is in the sand, interval " << i;
+            drags.push_back(state.reactions[0][3] / sand_step);
+        }
+    }
+    const f64 reached = articulation(root).q(0);
+    EXPECT_GT(reached, size.x() / 2.0 + half + pitch);
+    const ContinuumState &state = world_.get<ContinuumState>(bed)->get();
+    f64 low = std::numeric_limits<f64>::infinity();
+    f64 high = -low;
+    for (const Eigen::Vector3d &point : state.positions) {
+        low = std::min(low, point.x());
+        high = std::max(high, point.x());
+    }
+    EXPECT_NEAR((low + high) / 2.0, reached, 2.0 * pitch) << "the window is centered on the foot";
+    const f64 drag = std::accumulate(drags.begin(), drags.end(), 0.0) / static_cast<f64>(drags.size());
+    EXPECT_LT(drag, 0.0) << "the sand drags against the foot's motion";
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, PhysicsSystemTest, ::testing::ValuesIn(testDevices()),

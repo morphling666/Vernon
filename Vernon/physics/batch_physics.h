@@ -4,6 +4,7 @@
 #include "backends/device_buffer.h"
 #include "program/core/program_asset.h"
 #include "program/core/program_binding.h"
+#include "program/core/program_invocation.h"
 #include "program/core/program_provider.h"
 #include "program/core/program_schedule.h"
 #include "utils/result.hpp"
@@ -91,6 +92,12 @@ public:
 
     /// Advances every world by one time step of `substeps()` substeps: one run of the first Program.
     Result<Unit, std::string> step();
+    /// `step` without waiting for it, so the host records the next step while the device runs this one. One step
+    /// stays in flight: submitting waits for the step before it once this one is recorded. A device that orders its
+    /// queue with the caller's (CUDA's legacy stream) sees writes the caller queued before the call.
+    Result<Unit, std::string> submit();
+    /// Waits for the step in flight, if any. Reading, writing, resizing, setting a value and running finish first.
+    Result<Unit, std::string> finish() const;
     /// One run of the Program `name`.
     Result<Unit, std::string> run(const std::string &name);
 
@@ -154,6 +161,8 @@ private:
     u32 substeps_{};
     f64 time_step_{};
     VernonDataType real_{VERNON_DATA_F64};
+    // Last, so that it is destroyed first: destroying a call waits for it, before the storages it runs on go.
+    mutable Option<program::ProgramScheduleCall> in_flight_;
 };
 
 } // namespace vernon::physics

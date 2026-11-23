@@ -103,7 +103,8 @@ enum class SimulationMesh : u8 { Triangles, Tets, Polyline };
 /// `DerivedDeformableAsset`, whose embeddings carry the entity's renderers in order; a member named `derived` would
 /// mark the component derived (`world/type.h`). Its material has a density and
 /// an elastic section, a cloth's a shell section too and a rod's a rod section; `mass` replaces the density's, and
-/// `drag` (1/s) relaxes each particle's velocity toward rest. With `self_contact` its surface collides with itself.
+/// `drag` (1/s) relaxes each particle's velocity toward rest. With `self_contact` its surface collides with itself and
+/// with the surfaces of the world's other self-colliding deformables.
 struct Deformable {
     SimulationMesh kind{SimulationMesh::Triangles};
     asset::AssetId mesh;
@@ -151,10 +152,19 @@ using ContinuumRegion = std::variant<geometry::Box3f, geometry::Sphere3f, geomet
 /// respawns it. Each step the points meet the colliders near them, as many as their pool's tier holds, nearest first,
 /// and the plane nearest them as their ground, each with its material's friction; the contact solve takes a free
 /// body's and an articulation's change of velocity as unknowns, which they take within the step.
+///
+/// A `bed` is its world's robot-local bed (continuum_pool.py `FollowBeds`): an upright box, at most one per world,
+/// between frictionless walls through its outer points that stand for the sand beyond them; it starts at rest with its
+/// bottom points' centers on its ground (its box half a pitch below it). Before each continuum interval its window
+/// shifts a lattice cell along each of its axes where `follow`'s origin (a body or a link; none stays) lies more than
+/// a cell from its center; the sand it leaves behind goes and the cells it enters fill as it spawned. Changing
+/// `follow` does not respawn it.
 struct Continuum {
     ContinuumRegion region{geometry::Box3f(Eigen::Vector3f::Ones())};
     asset::AssetId material;
     Eigen::Vector3d velocity{Eigen::Vector3d::Zero()};
+    bool bed{false};
+    world::Entity follow{};
 };
 
 /// What the physics System last stepped a `Continuum` to, in the world: per point its position, velocity and its

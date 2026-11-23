@@ -272,6 +272,7 @@ def layout(tier: DeformableTier, pool: DeformablePool) -> dict:
             "nodes": c.nodes,
             "neighbors": c.neighbors,
             "library": c.library,
+            "width": c.width,
         },
         "coupling": dict(
             fields=COUPLING_SETTINGS,

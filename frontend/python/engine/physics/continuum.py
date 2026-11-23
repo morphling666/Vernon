@@ -544,17 +544,19 @@ class BuildGrid(vd.Module):
         n = self.points
         count = np.uint32(n)
         point_grid = self.point_grid
-        cell_keys = vd.storage.zeros(dtype=vd.u32, shape=(n,))
-        block_keys = vd.storage.zeros(dtype=vd.u32, shape=(n,))
-        ids = vd.storage.zeros(dtype=vd.u32, shape=(n,))
-        by_cell_keys = vd.storage.zeros(dtype=vd.u32, shape=(n,))
-        by_cell = vd.storage.zeros(dtype=vd.u32, shape=(n,))
-        ordered = vd.storage.zeros(dtype=vd.u32, shape=(n,))
-        sorted_keys = vd.storage.zeros(dtype=vd.u32, shape=(n,))
-        flags = vd.storage.zeros(dtype=vd.u32, shape=(n,))
-        sorted_cells = vd.storage.zeros(dtype=vd.u32, shape=(n,))
+        # The working storages start empty where a launch writes what the next reads: every point's, or the
+        # counted ones'. The counts start at zero, since an empty grid launches no workgroup that writes them.
+        cell_keys = vd.storage.empty(dtype=vd.u32, shape=(n,))
+        block_keys = vd.storage.empty(dtype=vd.u32, shape=(n,))
+        ids = vd.storage.empty(dtype=vd.u32, shape=(n,))
+        by_cell_keys = vd.storage.empty(dtype=vd.u32, shape=(n,))
+        by_cell = vd.storage.empty(dtype=vd.u32, shape=(n,))
+        ordered = vd.storage.empty(dtype=vd.u32, shape=(n,))
+        sorted_keys = vd.storage.empty(dtype=vd.u32, shape=(n,))
+        flags = vd.storage.empty(dtype=vd.u32, shape=(n,))
+        sorted_cells = vd.storage.empty(dtype=vd.u32, shape=(n,))
         live = vd.storage.zeros(dtype=vd.u32, shape=(2,))
-        heads = vd.storage.zeros(dtype=vd.u32, shape=(n,))
+        heads = vd.storage.empty(dtype=vd.u32, shape=(n,))
         point_keys(
             x,
             material,
@@ -595,13 +597,13 @@ class BuildGrid(vd.Module):
             grid=groups,
         )
         reached = self.reached
-        keys = vd.storage.zeros(dtype=vd.u32, shape=(reached,))
-        values = vd.storage.zeros(dtype=vd.u32, shape=(reached,))
+        keys = vd.storage.empty(dtype=vd.u32, shape=(reached,))
+        values = vd.storage.empty(dtype=vd.u32, shape=(reached,))
         reached_count = vd.storage.zeros(dtype=vd.u32, shape=(1,))
-        sorted_reached = vd.storage.zeros(dtype=vd.u32, shape=(reached,))
-        sorted_values = vd.storage.zeros(dtype=vd.u32, shape=(reached,))
-        reached_flags = vd.storage.zeros(dtype=vd.u32, shape=(reached,))
-        active_heads = vd.storage.zeros(dtype=vd.u32, shape=(reached,))
+        sorted_reached = vd.storage.empty(dtype=vd.u32, shape=(reached,))
+        sorted_values = vd.storage.empty(dtype=vd.u32, shape=(reached,))
+        reached_flags = vd.storage.empty(dtype=vd.u32, shape=(reached,))
+        active_heads = vd.storage.empty(dtype=vd.u32, shape=(reached,))
         reached_keys(blocks, keys, values, reached_count, grid=groups)
         self.by_reached(
             keys, values, sorted_reached, sorted_values, reached_count

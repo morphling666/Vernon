@@ -165,8 +165,8 @@ def _sweep():
 
 
 def test_a_hinged_arm_sweeping_through_a_curtain_loses_the_angular_momentum_the_cloth_takes():
-    """An articulation's link pushes a curtain aside without a vertex entering it, and the link takes the
-    reactions as its wrench over the next step: the hinge loses the angular impulse they have about its axis."""
+    """An articulation's link pushes a curtain aside without a vertex entering it, its tree a block of the sweeps:
+    the hinge loses the angular impulse the cloth took about its axis."""
     rows, start, end = _sweep()
     speeds, swings, distances = rows.T
     assert distances.min() > 0.0

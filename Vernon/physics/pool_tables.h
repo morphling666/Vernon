@@ -116,8 +116,38 @@ struct CoupledRigidRows {
 /// Writes `rows` into a pool's rigid rows; a table without rows keeps one that no row names.
 Result<Unit, std::string> writeRigidRows(BatchPhysics &batch, const CoupledRigidRows &rows);
 
-/// A responding body after the last step: its world and body row, a free body's pose, velocity, rest time and sleep
-/// flag after its response, and a link's wrench over the next interval (torque about its center of mass, then force).
+/// An articulation's tables as the rigid step's last substep left them (deformable_coupling.py `TreeRows`): its dofs,
+/// its inertia `A` and `L^-1` for `A = L L^T` (packed lower triangles of its dofs), per dof its motion column (spin,
+/// then the push of its tree root's origin) and the links it moves `[first, end)`, and per link its tree root's origin.
+struct CoupledTree {
+    u32 dofs{};
+    std::vector<f64> mass;
+    std::vector<f64> inverse;
+    std::vector<f64> columns;
+    std::vector<i32> dof_links;
+    std::vector<Eigen::Vector3d> roots;
+};
+
+/// What an articulation's system took over the last step: its tree row, and per dof its change of velocity and the
+/// displacement that moved its links' colliders.
+struct CoupledTaken {
+    u32 tree{};
+    std::vector<f64> taken;
+    std::vector<f64> moved;
+};
+
+/// Writes `trees` into a pool's tree rows (`trees.*`), each at its tree row, for systems of `width` dofs and `links`
+/// links a tree at most. A tree of more dofs than `width` keeps no tables, so its system holds its frames.
+Result<Unit, std::string> writeTreeTables(BatchPhysics &batch, const std::vector<CoupledTree> &trees, u32 links,
+                                          u32 width);
+
+/// What each articulation's system took over the last step, its systems of `width` dofs naming the tree row they
+/// move in i32 storage `owners` (-1 for none).
+Result<std::vector<CoupledTaken>, std::string>
+readTaken(const BatchPhysics &batch, const std::vector<CoupledTree> &trees, u32 width, const std::string &owners);
+
+/// A free responding body after the last step: its world and body row, and its pose, velocity, rest time and sleep
+/// flag after its response.
 struct BodyResponse {
     u32 world{};
     i32 body{-1};
@@ -125,13 +155,13 @@ struct BodyResponse {
     std::array<f64, 6> v{};
     f64 rest{};
     i32 asleep{};
-    Eigen::Matrix<f64, 6, 1> wrench{Eigen::Matrix<f64, 6, 1>::Zero()};
 };
 
-/// Every responding body's response to the last step, `per_world` of them per world, read off the pool's rigid rows
-/// (`rigid` holding as many bodies); with `wrenches` a link's wrench too.
+/// Every free responding body's response to the last step, `per_world` responding bodies per world, read off the
+/// pool's rigid rows (`rigid` holding as many bodies). A link responds through its articulation's system
+/// (`readTaken`).
 Result<std::vector<BodyResponse>, std::string> readResponses(const BatchPhysics &batch, const CoupledRigidRows &rigid,
-                                                             u32 per_world, bool wrenches);
+                                                             u32 per_world);
 
 /// World `world`'s `count` rows of i32 storage `name`, -1 each where the storage has none.
 Result<std::vector<i32>, std::string> worldRows(const BatchPhysics &batch, const std::string &name, u32 world,

@@ -1379,6 +1379,7 @@ def collider_reactions(
     colliders: ColliderRows,
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
     factor: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    frames: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     impulses: vd.TensorView[REAL, (vd.dyn, 6), vd.write],
     reactions: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
     first_row: vd.u32,
@@ -1394,7 +1395,8 @@ def collider_reactions(
     ],
 ) -> None:
     """Each collider slot's impulse over the substep from its world's deformable contacts with it, at `x` with
-    friction from the substep's `starts`, scaled by its world's delivered share (`delivery_factor`): the torque
+    friction from the substep's `starts`, scaled by its world's delivered share (`delivery_factor`) unless the slot
+    has a responding frame (`frames`, `BodyRows.slots`), which took these forces in the sweeps: the torque
     about its origin where the substep ends, then the force, in `impulses` and added to `reactions`. The `faces`
     then the edges are the corner rows from `first_row`, `world_faces` and `world_edges` per world, and their contact
     rows follow the `particles` vertices', `per_world` per world. A workgroup per slot, an empty slot's impulse
@@ -1496,7 +1498,10 @@ def collider_reactions(
             partial[lane] = partial[lane] + partial[lane + width]
         vd.workgroup_barrier()
     if lane == 0:
-        total = h * factor[w] * partial[0]
+        share = factor[w]
+        if frames[c] >= 0:
+            share = share * 0.0 + 1.0
+        total = h * share * partial[0]
         for k in vd.static(range(6)):
             impulses[c, k] = total[k]
             reactions[c, k] = reactions[c, k] + total[k]
@@ -2674,9 +2679,11 @@ class ContactDetection(vd.Module):
                 surface,
                 contacts,
                 settings,
+                model.block,
                 first_row,
                 faces,
                 particles,
+                world_blocks,
                 grid=_groups(tier.all_particles, CONTACT_LANES),
                 specializations={REAL: self.real},
             )
@@ -2686,10 +2693,12 @@ class ContactDetection(vd.Module):
                 surface,
                 contacts,
                 settings,
+                model.block,
                 first_row,
                 faces,
                 edges,
                 particles,
+                world_blocks,
                 grid=_groups(surfaces, CONTACT_LANES),
                 specializations={REAL: self.real},
             )
@@ -2911,6 +2920,7 @@ class VbdSubstep(vd.Module):
                 colliders,
                 settings,
                 factor,
+                body.slots,
                 impulses,
                 reactions,
                 np.uint32(tier.first_row),

@@ -269,12 +269,16 @@ private:
         const SpawnedSkeleton &spawned = spawned_.skeletons[index];
         const std::vector<Option<BodyInertia>> &inertias = bone_bodies_[index];
         PhysicsPlan::Articulated articulated;
+        const usize planned_inertias = plan_.inertias.size();
+        const usize planned_joints = plan_.joints.size();
+        bool welded = true;
         for (usize bone = 0; bone < asset.bones.size(); ++bone) {
             if (!inertias[bone]) {
                 continue;
             }
             const std::string &name = asset.bones[bone].name;
             const SkeletonAsset::Joint &joint = asset.joints[bone];
+            welded = welded && joint.type == JointType::Fixed;
             if (name == kinematics::LinkTree::base_link) {
                 return Err("bone " + name + " is named as an articulation's base");
             }
@@ -310,6 +314,16 @@ private:
         }
         const bool free_root = std::any_of(plan_.free.begin(), plan_.free.end(),
                                            [&](const auto &body) { return body.first == articulated.root; });
+        const bool moving_root = free_root || world_.get<BodyInertia>(articulated.root) ||
+                                 std::any_of(plan_.inertias.begin(), plan_.inertias.end(),
+                                             [&](const auto &body) { return body.first == articulated.root; });
+        // Welded throughout to a root nothing moves, the skeleton's colliders are static shapes. An articulation
+        // without coordinates would be a body per world in a batch, and its links would not meet other articulations'.
+        if (welded && !moving_root) {
+            plan_.inertias.resize(planned_inertias);
+            plan_.joints.resize(planned_joints);
+            return Ok(unit);
+        }
         if (world_.get<Articulation>(articulated.root) || free_root || !roots.insert(articulated.root).second) {
             return Err(world::describe(articulated.root) + " is already the root of an articulation or a free body");
         }
@@ -414,7 +428,7 @@ private:
                        " needs a density, an elastic section and a granular section");
         }
         plan_.continua.emplace_back(spawned_.nodes[continuum.node],
-                                    Continuum{continuum.region, continuum.material, continuum.velocity});
+                                    Continuum{continuum.region, continuum.material, continuum.velocity, continuum.bed});
         return Ok(unit);
     }
 

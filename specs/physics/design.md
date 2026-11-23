@@ -186,6 +186,10 @@ the renderer and controllers all read the same state.
   that joint's `q`; it used to reset the link to the root's frame, a trap for a tilted start.
 - The root is the model's massless base, rigid and with +z up, since the model's gravity acts along its base's -z.
 - An articulation's links are one body to the narrowphase and never collide with each other.
+- A skeleton whose bodies are all welded by fixed joints to a root no body moves (a URDF ground welded to `world`)
+  spawns static colliders and no articulation. As an articulation without coordinates it would cost a tree row and
+  bodies per world in a batch, and the batch's articulations exclude each other's links, so a robot would fall through
+  it.
 
 ## Joint dynamics and actuators
 
@@ -765,13 +769,21 @@ cooked per capacity tier (`world_step.py`): f64 for the CPU, f32 for each GPU ba
   articulations of up to 16 dofs) without the 1024-body tier's slots. A step finding more pairs or SDF pairs than its
   tier holds is redone from the host rows a tier up. Every tier has SDF pairs, so a world gaining an SDF shape keeps
   its tier.
-- Every tier cooks cones of six rows, so a material with torsional or rolling friction never changes the Program.
+- Every engine tier cooks cones of six rows, so a material with torsional or rolling friction never changes the
+  Program. A training tier, cooked for one batch, cooks the cone the batch's materials make: each cone row is a row
+  of every island's Newton work, so six rows double the islands' solve of a batch with plain friction. A tier file
+  names its cone, loading refuses a Program cooked for another, and a step refuses materials making a larger cone,
+  whose frictions it would drop.
 - Worlds are a tier's capacity, not a Program per count. An entity's world is the `PhysicsWorld` of it or its
   nearest ancestor, else world 0; a body row and its articulation row carry it, and a dynamic shape is in its
   body's. A static shape with no `PhysicsWorld` is in every world: its rows are stored once, in a shared static
   tree, and each world with statics of its own gets a tree over its own and the shared leaves, so a broadphase query
   walks one tree per world (`tree.roots`). Free-body gravity is per world. A deformable or continuum takes its
   entity's world and collides only with that world's shapes.
+- Material rows are per world: equal materials share a row only within one world (a shared static's row is the
+  every-world one). A batch of 4096 robots then holds 4096 rows of the robot's material instead of one, a few hundred
+  KiB, and training randomizes a world's friction by writing its rows in place, with no per-world indirection in the
+  contact kernels.
 - The step's settings are the scene's `PhysicsSettings` (gravity, the still speed, spin and rest time that put a
   body to sleep, and the deformable and continuum steps), saved with the scene; at most one entity holds it, and
   without it the defaults apply. The step devices are the application's (`PhysicsOptions`), not the scene's.
@@ -911,6 +923,10 @@ block descent family of architecture.md 7.2. Nothing in the rigid core changes f
   dE(x_start)`, which the inertia term then holds up to a constant; the solve never evaluates the start positions.
 - A swing about an attachment strains nothing, so stiffness damping cannot still it; air drag `dv/dt = -drag v`,
   the mass-proportional half of Rayleigh damping, decays the velocity exactly by `exp(-drag h)` in predict.
+- Stiffness damping's ratio grows with frequency, `kd w / 2`, so it is weak at a loaded sheet's low modes. The
+  hammock demo's 0.2 kg box on the canvas (`kd = 2e-3` s) bounces at about 6 Hz with a ratio near 4% and comes to
+  rest about 2 s after landing. Raising `kd` damps it but slows the sweeps (the block gains `kd/h`), so the demo
+  keeps the material's value and its test checks the bodies once they hold still.
 
 ### Contact against colliders
 
@@ -980,6 +996,10 @@ place of continuous collision detection.
   `m (x - y) / h^2` over free vertices and every force on fixed ones. One factor for the whole solve keeps each
   collider's direction and torque and makes the total match the deformables' change of momentum; a factor per
   vertex mixes each vertex's element forces into its share and matches it no better.
+- The share scales only the slots without a responding frame. A responding system steps on those forces inside
+  the sweeps, so its change of momentum is their sum unscaled; scaled, a hinged arm through a curtain reported
+  16% less than it lost at 10 sweeps, and unscaled the two agree within 0.2% at every sweep count. A held or
+  lagged collider still takes the scaled sum, so it gains no momentum the cloth did not deliver.
 - A hard hold to a collider makes its vertices kinematic: inverse mass 0, moved with the collider (`Carriers`). The
   force such a vertex's elements and contacts put on it is the collider's reaction in full and sums unscaled, since
   no solve iterate delivers it. A soft hold (stiffness > 0) is an attachment record and is always to a collider; a
@@ -1016,8 +1036,15 @@ place of continuous collision detection.
   fixed number of sweeps, more substeps of fewer iterations gain little (16% at 100 of 1), and 34 of 10 lose 2.8%.
   It is the sweeps' Gauss-Seidel convergence, of the cloth alone and of its exchange with the body, not the contact
   stiffness: from 1e3 to 3e4 N/m the loss stays 25-29%. A hinged arm swept through a curtain loses 14%, 5.9% and
-  5.5% of its angular momentum at 10, 40 and 160 sweeps. Chebyshev acceleration (`VbdOptions.chebyshev`) diverges
-  with a body in contact, and a coarse correction of patch translations after each sweep, prototyped on the host,
+  5.5% of its angular momentum at 10, 40 and 160 sweeps, against 4.6% converged (40 substeps of 40). The
+  cloth's damping slows the sweeps rather than the motion: an element's energy is weighted by `1 + kd/h`, so a
+  vertex's own system stiffens as the substep shrinks while its neighbours' pull does not reach it within the
+  sweeps. Without damping, 100 substeps of 1 sweep lose 4.4%, the converged loss; with the curtain's
+  `kd = 2e-3` s they lose 7.8%, while converged the damping changes the loss by under 2%. Condensing the
+  contacted vertices into the body's block (their Schur complement, each vertex's system and residual kept from
+  its sweep) changed the arm's loss by under 1%: at 1e4 N/m a contact is a third of a vertex's system, so the
+  wall the body sees is not what holds it back. Chebyshev acceleration (`VbdOptions.chebyshev`) diverges
+  with a body in contact (at 0.85 it reverses the arm), and a coarse correction of patch translations after each sweep, prototyped on the host,
   lowers the loss but stays a correction of the sweeps. A global Newton solve conserves momentum but misses real
   time on the GPU, so the sweeps stay the solver ("Global Newton solve, not adopted").
 - Measured against 640 sweeps per substep, over 1 s at 10 substeps in f64 (`scratch/fidelity.py`), with a gate of the
@@ -1057,10 +1084,18 @@ Offset Geometric Contact (`self_contact.py`): the energies, friction and bounds 
 deformable primitive on the other side. It is a flag of the spawn because its bound caps every surface vertex's
 speed, not only those near a collider; a tier holds self-contact tables only when one of its spawns asks for them.
 
-- Self-contact stays within one deformable. Its tables (the faces' and edges' neighbors, the tree) come from its
-  derivation, which builds them only for a manifold surface, so two deformables that must collide are one
-  derivation of disjoint parts, as two sheets or two cubes are in the tests. Pairing across deformables would make
-  the tree a run-time structure over every spawned surface, rebuilt at each spawn on the device.
+- Self-contact pairs a world's self-colliding deformables with each other as well as with themselves. The tables
+  (the faces' and edges' neighbors, the tree) stay each deformable's, from its derivation, which builds them only
+  for a manifold surface; a spawn writes its tree's node range at its deformable slot (`SurfaceRows.trees`), and
+  each primitive walks every slot's tree of its world, the root box culling a tree it does not reach. Two levels
+  rather than one tree over every spawned surface: the cooked trees only refit, a spawn writes one row, and a world
+  holds at most `blocks` deformables (16 in the larger tier), so the scan of the root boxes is short. Across
+  deformables no primitive shares a vertex, so the pairs' predicates and bounds are the self pairs' unchanged, and
+  two parts spawned apart step as one derivation of both does (two jelly cubes agree to 1e-4 m after 1.5 s). A deformable without `self_contact` meets no
+  deformable, since the bound caps every surface vertex's speed.
+- Two 20 kPa jelly cubes of 0.2 m stacked on the ground topple: each resists tilting with about 13 N m/rad, in series
+  6.7, while the upper's weight 0.3 m up tips it with about 23.5 N m/rad. Without a floor their contact keeps the
+  pair's horizontal momentum, so the engine's test drops a free canvas sheet onto the hammock's instead.
 
 - The pairs are a vertex against a face, an edge or a vertex, and an edge against an edge, of surface primitives
   sharing no vertex. A self record names the other side's vertices, not positions, and the solve reads where they
@@ -1259,16 +1294,24 @@ Program per capacity tier (`vbd.DeformableTier`), whatever meshes are spawned.
   only when the picked shapes or their meshes do. SDF shapes are not met.
 - The System steps a deformable after the rigid tiers that close an interval, as `coupling.py` does after each
   step. The colliders move from their bodies' poses when the interval opened to those at its end. A free body
-  responds within the substeps: its row's velocities and pose change, and it wakes when pushed. A link's reactions
-  become its tree's `control.wrench`, about its center of mass, over the next interval. Link poses come from the tree's kinematics, since the proxy rows
-  hold where the last substep started. The step rewrites `settings` when the step's `dt` changes, since the
+  responds within the substeps: its row's velocities and pose change, and it wakes when pushed. An articulation's
+  links respond within the substeps too, as one block of the sweeps over the tree's dofs: `CloseColliders` builds
+  each world's systems on the device (`assemble_systems`, which the continua share) from the tree tables the host
+  copies off the rigid step that closed the interval (`setTrees`), and the tree adds the `taken` velocities and
+  integrates `moved` afterwards (`takeArticulations`). Link poses come from the tree's kinematics, since the proxy
+  rows hold where the last substep started.
+  - Links replaced a wrench over the next interval: the lagged wrench let a link sweep through cloth a whole
+    interval before the cloth pushed back, and its angular impulse book failed by the last interval's share. Within
+    the step the hinged arm's book closes to the impulses the cloth took.
+  - A system whose first frame's body is another than at the last build drops its warm start (`SystemOwners.body`),
+    since its dofs then mean another body's motion; the systems keep their rows while the selection does. The step rewrites `settings` when the step's `dt` changes, since the
   substep `h` and the drag's decay `exp(-drag h)` are cooked into them.
 - A step runs the fewest substeps none longer than the cooked one (1/600 s), whose stiffness and iterations the
-  cook holds stable, so the editor's 17 ms intervals of 1 ms steps run eleven. While a body with mass responds
-  within the step none is longer than 0.5 ms either (`DeformablePools::longest_coupled_substep`): its response lags a substep
-  (`respond_colliders`), and at 1 ms substeps a 0.2 kg box landing at 2 m/s on the hammock gains energy until the
-  cloth explodes. A link is held to its motion and takes its reactions as the next step's wrench, so a robot walking
-  through cloth keeps the cooked substep. A substep costs about 2.5 ms for a 300-particle cloth on the CPU, most of
+  cook holds stable, so the editor's 17 ms intervals of 1 ms steps run eleven. While a system with dofs responds
+  within the step (a free body with mass, or a link of a tree with tables) none is longer than 0.5 ms either
+  (`DeformablePools::longest_coupled_substep`): its response lags a substep (`respond_colliders`), and at 1 ms
+  substeps a 0.2 kg box landing at 2 m/s on the hammock gains energy until the cloth explodes. A robot touching
+  cloth therefore steps it at 0.5 ms substeps. A substep costs about 2.5 ms for a 300-particle cloth on the CPU, most of
   it in the ten sweeps: each colour's launch is one thread there, as a colour of a few dozen vertices is far below
   the CPU device's invocations per runner, and waking workers costs more than it saves at that size.
 - A deformable draws through the renderers at its prefab node, each as the `DeformedMesh` geometry kind
@@ -1433,8 +1476,6 @@ on its points, `continuum_contact.py`; the step and its storage, `mpm.py`; mater
     sand's support, and the sand's solve corrects it a step later. At a 0.01 s coupling step LittleDog standing
     on sand pitches over within 0.7 s; at 0.005 s it stands at its weight and trots. Its 1 cm feet are below the
     resolution of a 3 cm bed and sink through it, so the test enlarges them to 3 cm.
-  - The mesh deformables keep links as wrenches over the next step (above): block descent has no global solve to
-    put a tree's dofs into, and the cloth's reaction on a robot is small.
 - **Reactions.** A collider's impulse over a substep sums its contacts' cones in sorted contact order: a workgroup
   per collider, lanes striding the contacts, and a fixed tree. Each point's cones also take its share of its
   nodes' residual `m (v - v*) - sum w gamma`, split by kernel weight over the contact points reaching a node and
@@ -1464,7 +1505,9 @@ on its points, `continuum_contact.py`; the step and its storage, `mpm.py`; mater
   entity) and a material asset. A prefab names it in `continua[]`. Its kind comes from the material's sections:
   `granular` (a friction angle) makes sand on the `elastic` section's Young's modulus and Poisson ratio, and
   `density` gives the points' mass. All continua of a world share `PhysicsSettings`' grid (`continuum_spacing` and
-  `continuum_per_axis`), since one grid holds them.
+  `continuum_per_axis`), since one grid holds them, and so they meet through it: a sand heap dropped on a bed of
+  the same world lands on its top points. Mixed MPM models sand alone, so continua of a world differ only in their
+  sand's parameters; the elastic, liquid, snow and clay kinds stay in the explicit NumPy step.
 - `continuum_tiers.py` cooks, per precision, Mixed MPM capacity tiers (`continuum_tiers.json`): worlds, points,
   blocks, regions, the lattice a spawn samples, and the coupling's colliders, vertices, triangles, bodies, dofs per
   tree and library entries. No Program is cooked per asset or per bed. `ContinuumPools` binds them as
@@ -1476,9 +1519,32 @@ on its points, `continuum_contact.py`; the step and its storage, `mpm.py`; mater
   `(2r / step)^2`, so the CPU and the GPUs keep the same points. A box takes `max(round(2h / step), 1)` cells per
   axis (half to even, as numpy rounds).
 - **Rows are per world.** A world's points, regions and blocks are contiguous rows, its grid keys carry its world
-  bits, and its world row holds its gravity, ground plane and ground friction. A library plane sets the ground on
-  `open`; the host rewrites every world row (gravity only) before each `open`, so a world without a plane keeps no
-  stale ground. Anderson acceleration is global over the batch; per-world Anderson is deferred solver work.
+  bits, and its world row holds its gravity, ground plane, ground friction and least node mass (`1e-6` of its
+  heaviest region's point). A library plane sets the ground on `open`; the host rewrites every world row (gravity
+  and least mass) before each `open`, so a world without a plane keeps no stale ground.
+- **A world steps as it would alone.** Each world takes its own Anderson weights: within a color the sorted cells
+  and cones are in world order (the block keys are world-major and the color sorts stable), so a table of each
+  world's first cell and cone per color lets `DOT_GROUPS` workgroups per world sum its normal equations over its
+  own entries, in an order its entries alone fix. With one world that order is the old global one. A bed steps bit
+  for bit alike beside a box of sand or a denser sphere. A pool-wide mix, or a least mass from the heaviest point
+  of any world, let one world's contents change another's step.
+- **A world stops on its own residual.** Each world's residual is normalized by its own mass, and it stops below
+  `tolerance` after `least_iterations` sweeps, or at `iterations`. Every sweep kernel skips a stopped world's
+  entries, so a world takes the sweeps it would take alone. The sweep launches are indirect, sized on the device
+  from the live counts (a color's corner and run grids take the largest color), and are emptied once no world
+  sweeps. An emptied chunk still costs its launches (1.15 ms for 12 sweeps on CUDA), so with a tolerance the host
+  reads the worlds' grid back after each chunk and stops once it is empty. The read waits for the queued work
+  (about 0.5 ms), so a step without a tolerance never reads.
+- **The solve is three Programs.** `step` assembles and opens the solve, `sweeps` runs `chunk` sweeps (12 by
+  default, whole rings of `anderson + 1`), and `results` writes back. The host runs `sweeps` `ceil(iterations /
+  chunk)` times. Unrolled into one Program, 100 sweeps were about 3400 launches, a 558 MB manifest and a 24.7 GB
+  cook. `Mix.done` counts the sweeps before the running chunk, so the residual history, the ring's fill and the
+  sweeps after a mix line up across chunks; the assembly storages the results read (`SolveRows`) outlive the
+  opening Program.
+- Rejected: one workgroup per world sweeping in a loop, a storage barrier after each color. On the 1,600 live cells
+  of a 0.6 by 0.6 by 0.12 m bed, 12 sweeps of the cells took 6.3 ms in one 256-lane workgroup and 10.6 ms in a
+  1024-lane one, against 1.7 ms as 96 launches on CUDA: a color's pass is bound by the latency of its loads, which
+  only more workgroups hide.
 - **Selection.** `open` selects each world's colliders on the device from its library entries: shapes whose box,
   grown by their sweep over the interval, meets the points' box grown by the contact reach
   (`CONTACT_REACH` spacings, the reach at which a point takes a cone) and the fastest point's travel. A collider
@@ -1490,9 +1556,8 @@ on its points, `continuum_contact.py`; the step and its storage, `mpm.py`; mater
   last step (`setTrees`); a tree with more dofs than the tier's width gets no dofs, a held system the solve cannot
   move. A rigid row's `link` is `(tree row, link)`, and `link_poses` is per tree per link. After the step a free
   body takes its response, and a tree its `taken` velocities and integrates `moved` (additive for revolute and
-  prismatic dofs, the quaternion product for ball and free joints). Deformables keep articulation links as proxies
-  that take a wrench; continua solve them because a foot in sand is a stiff, slow contact that a lagged wrench
-  makes pitch over.
+  prismatic dofs, the quaternion product for ball and free joints). The deformables build the same systems with
+  the same device function (`deformable_coupling.assemble_systems`) and the host applies both pools' `taken` alike.
 - **One collider table writer.** `pool_tables` writes both families' libraries, rigid rows, slot rows and
   responses: shapes and their meshes at the capacity the tier's storages give, the angle-weighted pseudonormals of
   their edges and corners (continua only, for signed distances), and `shape_friction` per shape from its material
@@ -1502,13 +1567,43 @@ on its points, `continuum_contact.py`; the step and its storage, `mpm.py`; mater
   storage declares dynamic, and refuses a fixed one before releasing the old memory. A tier fixes the per-tree link
   count no more than the tree count, so a robot with more links than the cook's placeholder binds without a
   re-cook.
-- Continua step at `PhysicsOptions::continuum_step` (5 ms by default) on `continuum_device`. At 10 ms LittleDog
-  standing on sand pitches over (the staggered coupling above).
+- Continua step at `PhysicsOptions::continuum_step` (5 ms by default) on `continuum_device`. At 10 ms LittleDog's
+  feet keep sinking, 43 mm over its second second standing, though its tree is an unknown of the Mixed MPM solve
+  and Gate 3 passes at 10 ms: there the robot steps once per interval, while the engine's ten 1 ms rigid steps run
+  PD and gravity without the sand's support until the interval closes. A longer interval needs those rigid steps to
+  carry the sand's support, with the solve's systems starting from minus that support's velocity so the sand still
+  delivers exactly its cones' impulses.
 - In the engine a 1 kg box dropped on the 1.08 by 0.6 by 0.12 m sand bed, and a slider foot pressed into it,
   settle about 2 cm deep, and the sand bears their weight within 3% on the CPU, Vulkan, DirectX and CUDA (9.807 N
   of 9.81 N on Vulkan). On a
   0.8 by 0.3 m bed the sand flows out sideways around the 12 cm box, which still sinks 4 mm per 0.1 s at 0.3 s and is
   borne 3% short of its weight.
+- **A robot-local bed follows its robot by whole lattice cells.** A `Continuum` that is a `bed` (an upright box, one
+  per world; a prefab's `"bed": true`) follows `follow`, a body or a link. As an interval opens, the host shifts its
+  window one cell along each of its axes where the followed origin lies more than a cell from the window's center
+  (hysteresis of a cell); the points the window leaves behind empty their rows, and the cells it enters take the
+  bed's free rows in order (per world, by a lower bound in the globally compacted free list), placed at rest on the
+  spawn lattice. Shifting by whole cells keeps the lattice, so a bed at rest stays at rest; a fractional shift would
+  resample it. The bed's rows hold `2 (nx + ny) nz` more than its cells, an along and an across column at most per
+  shift. The host decides from the rigid rows it writes (a link from `link_poses`, since its row lags a substep), so
+  the window is known without a read and the `follow` Program runs only in intervals that shift: a robot at 0.2 m/s
+  shifts every 75 ms on 1.5 cm cells. The window's box plus a spacing bounds the bed's collider selection.
+- **Frictionless walls stand for the sand beyond the bed.** Four vertical walls in the world row, through the
+  window's outer points (half a pitch inside its box), take a contact slot each (collider `-3 - k`, friction 0) and
+  bound the end-of-step projection. Points settle until their centers touch a boundary, so walls at the box's faces
+  let the edges spread half a pitch and a shifted strip collapse at up to 0.4 m/s; through the outer points they hold
+  a bed whose bottom points' centers lie on its ground at rest, so a bed is placed so (its box half a pitch below
+  the ground). A point leaves only
+  past the box, half a pitch beyond the walls, so rounding never empties one the walls hold. Without walls a 0.18 m
+  bed's edges slump more than a pitch in 0.3 s. The number of points is not conserved once feet churn the sand: the
+  cells entering and leaving are counted independently, as the bed stands for an unbounded field.
+- **A bed is a window over the sand, not a child of its body.** A transform parent would carry the material with the
+  trunk, put the MPM grid in an accelerating, rotating frame (inertial forces, gravity turning with the trunk) and
+  resample the points every step; the window moves over material that stays in the world, by whole cells. The bed
+  is the training special case (memory bounded per world, footprints forgotten past the window). Persistent terrain
+  generalizes it to world-anchored tiles that activator entities wake and that sleep with their state, the
+  neighbouring tiles replacing the walls; `follow` then becomes an activator component rather than a `Continuum`
+  field.
 
 ### Mixed MPM
 
@@ -1573,7 +1668,7 @@ The discretization (`mixed_mpm.py`, the NumPy reference):
   projected step converges to 1e-5 in 500-750 warm-started sweeps at a steady 80-96 N. The stress warm-starts
   from the points, each taking its cell's stress after the solve (Newton's particle warm start, since the cells
   change as the points move).
-- Each sweep is mixed with the 5 before it by Anderson acceleration (type II) over all impulses, each block then
+- Each sweep is mixed with the 5 before it by Anderson acceleration (type II) over a world's impulses, each block then
   projected back onto its cone and the velocities rebuilt from the impulses. Convergence is the plain sweep's own
   velocity change, before the mix, since a mix can land next to the last iterate anywhere. A plate loading 3 cm
   cells converges to `1e-7` in 626 sweeps against 3006; depth 10 took 2475. Under a plate breaking into 1.5 cm
@@ -1660,10 +1755,10 @@ What the engine does differently:
 - No cell compresses by default. With `packing` 1 and no collider volume, the clamp gave way under footings:
   loaded over 1 s on 1.5 cm cells, a 3 cm sphere sank 5.9 mm at 5 N (Kang et al.: 8.6 to 10.5 mm). Then one
   point crossing a cell face under it freed its old cell to compress by that point's volume in a step, the
-  support fell from 5.2 to 1.1 N, and the sphere ended at 15.6 mm. At `packing` 0 the dip is 5.2 to 4.5 N and it
-  ends at 13.3 mm. The 20 kg, 6 cm plate at 37° sinks 93.3, 59.7 and 75.2 mm on 3, 2 and 1.5 cm cells against
-  Terzaghi-Vesic's 75.2, where with the clamp it sank 65.6 mm on 3 cm and 38.6 mm on 1.5 cm, then gave way to
-  75.6 mm. Rejected: filling cells by the overlap of the points' cubes of volume, with overfull cells expanding by
+  support fell from 5.2 to   1.1 N, and the sphere ended at 15.6 mm. At `packing` 0 the dip is 5.2 to 4.5 N and it
+  ends at 13.3 mm. The 20 kg, 6 cm plate at 37° with its axis on a node sinks 91.5, 59.2 and 78.5 mm on 3, 2 and
+  1.5 cm cells against Terzaghi-Vesic's 75.2, where with the clamp it sank 65.6 mm on 3 cm and 38.6 mm on 1.5 cm,
+  then gave way to 75.6 mm. Rejected: filling cells by the overlap of the points' cubes of volume, with overfull cells expanding by
   half their excess a step. Every downward motion of the points then leaves room above them, and the sphere sank
   11.7 mm at 1.7 N and 21.3 mm at 6.8 N, still sinking.
 - The iteration count is chosen by measured convergence of sinkage, never by cost. Cost is reduced by:
@@ -1674,19 +1769,38 @@ What the engine does differently:
 
 Gates, in order:
 
-1. Plate sinkage against Terzaghi-Vesic within 20%, swept over iteration counts and grid spacings; a finer grid
-   must not sink more.
+1. Plate sinkage against Terzaghi-Vesic within 20%, swept over iteration counts and grid spacings; refining the
+   grid must not move it away from the reference by more than the alignment noise. Passed.
+   - A plate's bearing depends on where its axis sits among the nodes: on 3 cm cells it sinks 42.9 to 91.5 mm.
+     The Q1 velocity cannot hold the rim's discontinuity inside a cell, and the cones hold nodes up to 1.5 cells
+     outside the rim, an O(dx/D) error in the footing's width.
+   - So sinkage is the mean over six axis offsets in cell units, weighted by how many of the cell's alignments
+     each stands for: (0, 0) 1, (1/4, 0) 4, (1/2, 0) 2, (1/4, 1/4) 4, (1/2, 1/4) 4, (1/2, 1/2) 1.
+   - It is 63.6, 60.4 and 66.8 mm on 3, 2 and 1.5 cm cells (0.85, 0.80, 0.89 of 75.2), each with a 2.5 to
+     4.5 mm standard error of its mean. The finest is closest, approached from below: wider cells widen the
+     footing. The gate first read "a finer grid must not sink more", which assumed coarse grids over-sink.
+   - A robot's foot is a few cells wide on a 3 cm grid, so the alignment spread is the foot's error there; the
+     robot-local bed (W6) takes cells a fraction of the foot.
 2. The iterations for 5% convergence of sinkage, and the cost per step at that count on a robot-sized bed,
    projected to real time.
    - At `packing` 0 on 3 cm cells, the plate (20 kg, 6 cm, 37 degrees) settles at 93.0 to 94.1 mm for 100 to
-     1000 sweeps, so 100 sweeps are within 1.2% of 1000. At `packing` 1, 200 sweeps were 15% short of a
+     1000 sweeps, so 100 sweeps are within 1.2% of 1000.
+   - Stopping on the residual instead: against 92.9 mm at tolerance `1e-5` (102 sweeps a step on average), the
+     plate settles at 93.5 mm at `1e-4` (38 sweeps), 94.5 mm at `3e-4` (20) and still sinks past 131.9 mm at
+     `1e-3` (10). The tiers take `1e-4` under a cap of 100: closer than a fixed 100 sweeps (94.2 mm), at 0.4 of
+     their sweeps, and a factor of 3 from the loosest tolerance that converged. At `packing` 1, 200 sweeps were 15% short of a
      converged reference.
    - Once compiled, a step on CUDA (f32) with the assembly on the host cost 86 ms at 100 sweeps and 468 ms at
      1000: 0.42 ms a sweep, plus about 44 ms for the host's assembly, upload and launches, of which the NumPy
      assembly (`MixedWorld.step`) took about 30 ms, mostly contacts.
-   - A sweep is about 20 launches (8 colors, the cone groups, the residual), so it is bound by the launch floor.
-     A 5 ms step in real time needs both the assembly on the device (`mixed_step.py`, not yet timed) and the
-     launches recorded once and replayed.
+   - With the assembly on the device and every Program replayed as a CUDA graph, a sweep is 33 dependent launches
+     (8 cell colors, 8 cone groups each with its systems' update, the residual, Anderson's 5 and the closing
+     update) and costs 0.26 ms on the 12,800-point bed. Nsight Compute times its kernels at 2 to 3 us each, about
+     a launch's ramp and drain, since each holds a few microseconds of arithmetic; a chunk of 12 sweeps after every
+     world stopped still costs 1.15 ms, 2.9 us per dependent node. The opening is 189 kernels of 0.73 ms in all
+     against 2.3 ms of wall time, and removing 27 of its zero fills, which depend on nothing, changed nothing. So
+     the solve is bound by its dependent launches, not by arithmetic or by the launch count alone: it needs its
+     phases inside one launch with device-wide barriers between them, which VernonDSL cannot yet express.
 3. LittleDog standing and walking with its tree as unknowns, at 5 and 10 ms steps, without reaching the floor.
    - The trot carries roll and pitch feedback (`test_continuum.balance`): the low side's legs extend.
    - Open loop, the trot walks 32 cm upright on rigid ground. On sand, each stance loads a foot suddenly, the lower

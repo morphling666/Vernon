@@ -1,5 +1,5 @@
 """The deformables' coupling on the device (deformable_coupling.py): selection from a world's collider library,
-the colliders' motion over an interval, the responding rows and a link's wrench."""
+the colliders' motion over an interval, the responding rows and the systems the sweeps solve."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from engine.physics.deformable_coupling import (
     OpenColliders,
     RespondColliders,
     RigidRows,
+    TreeRows,
 )
 from engine.physics.deformable_pool import DeformablePool
 from engine.physics.deformable_tiers import TIERS
@@ -189,8 +190,33 @@ def test_a_fast_shape_reaches_the_deformables_over_the_interval_it_sweeps():
     )
 
 
-def test_closing_moves_each_collider_to_its_body_and_a_link_takes_its_impulses_as_a_wrench():
+def _hinge(pool: DeformablePool) -> None:
+    """Tree row 0 a hinge about z through (0, 0, 0.4) moving both its links, of inertia 0.5 about it."""
+    width = pool.tier.colliders.width
+    triangle = width * (width + 1) // 2
+    mass = np.zeros((1, triangle))
+    inverse = np.zeros((1, triangle))
+    mass[0, 0] = 0.5
+    inverse[0, 0] = 1.0 / np.sqrt(0.5)
+    columns = np.zeros((1, width, 6))
+    columns[0, 0, 2] = 1.0
+    dof_links = np.zeros((1, width, 2), np.int32)
+    dof_links[0, 0] = (0, 2)
+    roots = np.zeros((1, 2, 3))
+    roots[0, :] = (0.0, 0.0, 0.4)
+    pool.trees = TreeRows(
+        dofs=vd.storage.from_numpy(np.array([1], np.int32)),
+        mass=vd.storage.from_numpy(mass),
+        inverse=vd.storage.from_numpy(inverse),
+        columns=vd.storage.from_numpy(columns),
+        dof_links=vd.storage.from_numpy(dof_links),
+        roots=vd.storage.from_numpy(roots),
+    )
+
+
+def test_closing_moves_each_collider_to_its_body_and_builds_a_system_per_tree_and_per_free_body():
     pool = _pool()
+    _hinge(pool)
     _open(pool)
     q = pool.rigid.q.to_numpy()
     q[0, 4] += 0.01
@@ -205,15 +231,53 @@ def test_closing_moves_each_collider_to_its_body_and_a_link_takes_its_impulses_a
     )
     bodies = pool.bodies.to_numpy()
     assert bodies[0, BODY_INVERSE_MASS] == 0.5
-    assert bodies[1, BODY_INVERSE_MASS] == 0.0, "a link holds to its motion"
-
-    reactions = np.zeros((2 * SLOTS, 6))
-    reactions[1] = (0.0, 0.0, 0.0, 0.0, 0.0, 2.0)
-    reactions[2] = (0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-    pool.reactions[0 : 2 * SLOTS] = reactions
-    RespondColliders(vd.f64, pool.tier)(*pool.respond_arguments())
-    wrench = pool.coupling.wrench.to_numpy()
-    np.testing.assert_allclose(
-        wrench[1], [0.0, 0.0, 0.0, 0.0, 0.0, 200.0], atol=1e-9
+    assert bodies[1, BODY_INVERSE_MASS] == 0.5, (
+        "a link responds through its tree"
     )
-    np.testing.assert_array_equal(wrench[0], np.zeros(6))
+
+    system = pool.system_solve
+    # World 0: the hinge's system of the link's frame, then the free body's; world 1 one holding its spare frames.
+    np.testing.assert_array_equal(system.offsets.to_numpy(), [0, 1, 2, 4, 4])
+    np.testing.assert_array_equal(system.members.to_numpy(), [1, 0, 2, 3])
+    np.testing.assert_array_equal(system.dofs.to_numpy(), [1, 6, 0, 0])
+    np.testing.assert_array_equal(system.free.to_numpy(), [-1, 1, -1, -1])
+    np.testing.assert_array_equal(pool.owners.tree.to_numpy(), [0, -1, -1, -1])
+    np.testing.assert_array_equal(pool.owners.body.to_numpy(), [1, 0, -1, -1])
+    assert system.mass.to_numpy()[0, 0] == 0.5
+    jacobian = system.jacobian.to_numpy()[1, :, 0]
+    np.testing.assert_allclose(
+        jacobian, [0.0, 0.0, 1.0, 0.0, 0.28, 0.0], atol=1e-12
+    )
+
+    rigid = pool.rigid.q.to_numpy()
+    RespondColliders(vd.f64, pool.tier)(*pool.respond_arguments())
+    np.testing.assert_array_equal(
+        pool.rigid.q.to_numpy()[1],
+        rigid[1],
+        "a link's articulation responds on the host",
+    )
+
+
+def test_a_system_whose_first_frame_changes_body_starts_cold():
+    pool = _pool()
+    _hinge(pool)
+    _open(pool)
+    close = CloseColliders(vd.f64, pool.tier)
+    close(*pool.close_arguments())
+    warm = np.ones((2 * BODIES, pool.tier.colliders.width))
+    pool.system_solve.warm[0 : warm.shape[0]] = warm
+    pool.system_solve.change[0 : warm.shape[0]] = warm
+    close(*pool.close_arguments())
+    np.testing.assert_array_equal(
+        pool.system_solve.warm.to_numpy()[0:2],
+        1.0,
+        "the same bodies keep their start",
+    )
+    # The free body leaves: its system now holds the frames left, the hinge's keeps its link.
+    rows = pool.coupling.body_rows.to_numpy()
+    rows[0] = -1
+    pool.coupling.body_rows[0 : rows.size] = rows
+    close(*pool.close_arguments())
+    np.testing.assert_array_equal(pool.system_solve.warm.to_numpy()[0], 1.0)
+    np.testing.assert_array_equal(pool.system_solve.warm.to_numpy()[1], 0.0)
+    np.testing.assert_array_equal(pool.system_solve.change.to_numpy()[1], 0.0)

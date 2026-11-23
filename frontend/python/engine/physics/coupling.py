@@ -457,11 +457,7 @@ class PoolCoupling:
         )
         # The interval's length, both as it opens and as it closes (`deformable_coupling.CPL_*`).
         self._timing = vd.storage.zeros(dtype=real, shape=(COUPLING_SETTINGS,))
-        # The links' wrenches `respond_bodies` zeroes, since an articulation's system takes its links' impulses, and
-        # the selection's rows, which a coupling of fixed shapes does without.
-        self._wrench = vd.storage.zeros(
-            dtype=real, shape=(max(len(self._bodies), 1), 6)
-        )
+        # The selection's rows, which a coupling of fixed shapes does without.
         self._unselected = {
             name: vd.storage.zeros(dtype=vd.i32, shape=(1,))
             for name in ("pins", "holders", "counts", "members")
@@ -510,7 +506,6 @@ class PoolCoupling:
             slot_shapes=shape_rows,
             starts=self.starts,
             body_rows=group_rows,
-            wrench=self._wrench,
             **self._unselected,
         )
 
@@ -682,11 +677,9 @@ class PoolCoupling:
                 rigid,
                 coupling,
                 self.solver.colliders,
-                self.solver.reactions,
                 self.solver.bodies,
                 self._offsets,
                 self._members,
-                np.int32(0),
                 np.uint32(groups),
                 grid=group_grid,
                 specializations=specializations,

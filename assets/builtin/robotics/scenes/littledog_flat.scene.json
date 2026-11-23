@@ -1,0 +1,54 @@
+{
+  "format": "vernon.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": 4611686018427387921,
+      "components": {
+        "vernon:Name": {
+          "value": "ground"
+        },
+        "vernon:ParentFromLocal": {
+          "parent": 0,
+          "transform": {
+            "kind": "rigid",
+            "rotation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            "uniform_scale": 0,
+            "scale": [0, 0, 0],
+            "linear": [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+            "translation": [0, 0, 0]
+          }
+        },
+        "vernon:PrefabInstance": {
+          "asset": "physics/prefabs/flat_ground",
+          "path": "",
+          "fixed_base": false
+        }
+      }
+    },
+    {
+      "id": 4611686018427387922,
+      "components": {
+        "vernon:Name": {
+          "value": "littledog"
+        },
+        "vernon:ParentFromLocal": {
+          "parent": 0,
+          "transform": {
+            "kind": "rigid",
+            "rotation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            "uniform_scale": 0,
+            "scale": [0, 0, 0],
+            "linear": [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+            "translation": [0, 0, 0.2]
+          }
+        },
+        "vernon:PrefabInstance": {
+          "asset": "robots/littledog",
+          "path": "",
+          "fixed_base": false
+        }
+      }
+    }
+  ]
+}

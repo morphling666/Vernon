@@ -10,7 +10,15 @@ import vernon_dsl as vd
 from engine.physics.bodies import Scene, SolverOptions
 from engine.physics.ground import FLAT_GROUND, Heightmap, Plane
 from engine.physics.islands import ContactStep
-from engine.physics.template import NO_SENSORS, SensorOptions, WorldTemplate
+from engine.physics.template import (
+    NO_SENSORS,
+    JointDynamics,
+    JointType,
+    SensorOptions,
+    ShapeKind,
+    TemplateBuilder,
+    WorldTemplate,
+)
 from engine.physics.tree_rows import CLASS_LANES
 
 ASSETS = Path(__file__).resolve().parents[5] / "assets"
@@ -192,3 +200,68 @@ class Runner:
                 raise AssertionError("a step overflowed the pair buffer")
             if each is not None:
                 each(index)
+
+
+# A quadruped's legs by where their hips sit on the trunk.
+LEGS = {
+    "front_left": (0.1, 0.04),
+    "front_right": (0.1, -0.04),
+    "back_left": (-0.1, 0.04),
+    "back_right": (-0.1, -0.04),
+}
+
+
+def quadruped(builder: TemplateBuilder, position=(0.0, 0.0, 0.0)) -> int:
+    """Adds a LittleDog-sized quadruped to `builder` and returns its trunk's link: a floating trunk and per leg of LEGS
+    a rolling hip, a pitching upper leg and a knee to a lower leg with a spherical foot, the joints limited and with
+    armature, so its tree branches four ways on joints of two axes."""
+    trunk = builder.add_link(
+        "body",
+        -1,
+        JointType.FREE,
+        mass=1.8,
+        inertia=(0.004, 0.012, 0.014),
+        center=(0.005, 0.0, 0.0),
+        initial=(1.0, 0.0, 0.0, 0.0, *position),
+    )
+    builder.add_shape(trunk, ShapeKind.BOX, (0.12, 0.05, 0.025))
+    geared = JointDynamics(armature=0.0005)
+    for leg, (x, y) in LEGS.items():
+        hip = builder.add_link(
+            f"{leg}_hip",
+            trunk,
+            JointType.REVOLUTE,
+            mass=0.062,
+            inertia=(2e-5, 2e-5, 2e-5),
+            axis=(1, 0, 0),
+            position=(x, y, 0.0),
+            dynamics=geared,
+            limit=(-0.6, 0.6),
+        )
+        upper = builder.add_link(
+            f"{leg}_upper_leg",
+            hip,
+            JointType.REVOLUTE,
+            mass=0.128,
+            inertia=(1e-4, 1e-4, 1e-5),
+            center=(0.0, 0.0, -0.04),
+            axis=(0, 1, 0),
+            dynamics=geared,
+            limit=(-3.1, 3.1),
+        )
+        lower = builder.add_link(
+            f"{leg}_lower_leg",
+            upper,
+            JointType.REVOLUTE,
+            mass=0.046,
+            inertia=(4e-5, 4e-5, 1e-6),
+            center=(0.0, 0.0, -0.045),
+            axis=(0, 1, 0),
+            position=(0.0, 0.0, -0.08),
+            dynamics=geared,
+            limit=(-3.1, 3.1),
+        )
+        builder.add_shape(
+            lower, ShapeKind.SPHERE, (0.01,), position=(0.0, 0.0, -0.09)
+        )
+    return trunk

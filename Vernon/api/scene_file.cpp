@@ -662,9 +662,9 @@ bool places(const PendingComponent &pending) {
 
 // Whether the instance and the entities whose space it is in have their place loaded, so spawning finds the instance
 // where the file has it. `waiting` holds the entities with a pending component that `places`.
-bool placed(const world::World &world, world::Entity instance, const std::unordered_set<world::StableId> &waiting) {
+bool placed(const world::World &world, world::Entity instance, const std::unordered_set<world::Entity> &waiting) {
     for (world::Entity entity = instance; entity.valid();) {
-        if (waiting.count(*world.id(entity)) != 0) {
+        if (waiting.count(entity) != 0) {
             return false;
         }
         auto parent = world.get<ParentFromLocal>(entity);
@@ -673,12 +673,13 @@ bool placed(const world::World &world, world::Entity instance, const std::unorde
     return true;
 }
 
-// Spawns the instance's parts, adds them to `loaded`, destroys those the file destroyed, and queues the file's edits
-// of the others.
+// Spawns the instance's parts, adds them to `loaded` under the ids the file gives them (derived from the file's id of
+// the instance, which a fresh load does not give the instance), destroys those the file destroyed, and queues the
+// file's edits of the others.
 Result<Unit, std::string> spawnLoaded(world::World &world, SceneReader &in, const PendingInstance &instance,
                                       std::unordered_map<world::StableId, world::Entity> &loaded,
                                       std::vector<PendingComponent> &pending,
-                                      std::unordered_set<world::StableId> &waiting) {
+                                      std::unordered_set<world::Entity> &waiting) {
     const world::Entity entity = loaded.at(instance.id);
     in.beginComponents(instance.id);
 
@@ -705,8 +706,7 @@ Result<Unit, std::string> spawnLoaded(world::World &world, SceneReader &in, cons
             if (!edit.is_object()) {
                 return Err(in.error("expected an object or null"));
             }
-            const Option<world::StableId> part = world.id(found->second);
-            if (!part) {
+            if (!world.alive(found->second)) {
                 in.pop();
                 continue;
             }
@@ -715,9 +715,9 @@ Result<Unit, std::string> spawnLoaded(world::World &world, SceneReader &in, cons
                 if (component == nullptr) {
                     return Err(in.error(utils::format("unknown component type \"{}\"", item.key())));
                 }
-                pending.push_back({*part, component, &item.value(), {}});
+                pending.push_back({partId(instance.id, path), component, &item.value(), {}});
                 if (places(pending.back())) {
-                    waiting.insert(pending.back().entity);
+                    waiting.insert(found->second);
                 }
             }
             in.pop();
@@ -726,7 +726,7 @@ Result<Unit, std::string> spawnLoaded(world::World &world, SceneReader &in, cons
     }
     for (const auto &[path, part] : parts) {
         if (world.alive(part)) {
-            loaded.emplace(*world.id(part), part);
+            loaded.emplace(partId(instance.id, path), part);
         }
     }
     return Ok(unit);
@@ -807,17 +807,27 @@ Result<std::string, std::string> saveScene(const world::World &world, const std:
 
 Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
                                     const std::filesystem::path &directory) {
+    auto loaded = loadScene(world, text, directory, SceneLoad{});
+    if (!loaded) {
+        return Err(std::move(loaded).unwrap_err());
+    }
+    return Ok(unit);
+}
+
+Result<std::unordered_map<world::StableId, world::Entity>, std::string>
+loadScene(world::World &world, std::string_view text, const std::filesystem::path &directory, const SceneLoad &load) {
+    using Loaded = std::unordered_map<world::StableId, world::Entity>;
     nlohmann::json file;
     try {
         file = nlohmann::json::parse(text.begin(), text.end());
     } catch (const nlohmann::json::parse_error &error) {
         return Err(utils::format("not JSON: {}", error.what()));
     }
-    std::unordered_map<world::StableId, world::Entity> loaded;
+    Loaded loaded = load.given;
     SceneReader in(loaded, directory);
     auto top = in.expectFields(file, {"format", "version", "entities"});
     if (!top) {
-        return top;
+        return Err(std::move(top).unwrap_err());
     }
     if (file["format"] != std::string(scene_format)) {
         return Err(utils::format("format {} is not \"{}\"", file["format"].dump(), scene_format));
@@ -833,6 +843,7 @@ Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
     // Every entity exists before any component is read, so references resolve in any order.
     std::vector<PendingComponent> pending;
     std::vector<PendingInstance> instances;
+    std::unordered_set<world::StableId> read_ids;
     for (usize index = 0; index < entities.size(); ++index) {
         const nlohmann::json &entity = entities[index];
         in.beginComponents(0);
@@ -841,21 +852,28 @@ Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
         auto fields = edits ? in.expectFields(entity, {"id", "components", "parts"})
                             : in.expectFields(entity, {"id", "components"});
         if (!fields) {
-            return fields;
+            return Err(std::move(fields).unwrap_err());
         }
         world::StableId id = 0;
         auto read = readField(in, entity, "id", id);
         if (!read) {
-            return read;
+            return Err(std::move(read).unwrap_err());
         }
-        if (id == 0 || loaded.count(id) != 0) {
+        if (id == 0 || !read_ids.insert(id).second) {
             return Err(in.error(id == 0 ? "id 0 names no entity" : utils::format("entity {} appears twice", id)));
         }
-        auto created = world.create(id);
-        if (!created) {
-            return Err(in.error(created.unwrap_err()));
+        if (load.given.count(id) != 0) {
+            continue;
         }
-        loaded.emplace(id, created.unwrap());
+        if (load.fresh_ids) {
+            loaded.emplace(id, world.create());
+        } else {
+            auto created = world.create(id);
+            if (!created) {
+                return Err(in.error(created.unwrap_err()));
+            }
+            loaded.emplace(id, created.unwrap());
+        }
         in.pop();
         in.beginComponents(id);
         const nlohmann::json &components = entity["components"];
@@ -893,7 +911,7 @@ Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
                                                    : component.component->load(in, *component.value, world, entity);
             if (!read) {
                 if (!in.takeUnresolved()) {
-                    return read;
+                    return Err(std::move(read).unwrap_err());
                 }
                 component.error = std::move(read).unwrap_err();
                 unresolved.push_back(std::move(component));
@@ -902,10 +920,11 @@ Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
             progressed = true;
         }
         pending = std::move(unresolved);
-        std::unordered_set<world::StableId> waiting;
+        std::unordered_set<world::Entity> waiting;
         for (const PendingComponent &component : pending) {
-            if (places(component)) {
-                waiting.insert(component.entity);
+            const auto found = loaded.find(component.entity);
+            if (places(component) && found != loaded.end()) {
+                waiting.insert(found->second);
             }
         }
         std::vector<PendingInstance> unspawned;
@@ -916,7 +935,7 @@ Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
             }
             auto spawned = spawnLoaded(world, in, instance, loaded, pending, waiting);
             if (!spawned) {
-                return spawned;
+                return Err(std::move(spawned).unwrap_err());
             }
             progressed = true;
         }
@@ -926,7 +945,13 @@ Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
             return Err(pending.front().error);
         }
     }
-    return buildProceduralMeshes(world);
+    if (auto built = buildProceduralMeshes(world); !built) {
+        return Err(std::move(built).unwrap_err());
+    }
+    for (const auto &[id, entity] : load.given) {
+        loaded.erase(id);
+    }
+    return Ok(std::move(loaded));
 }
 Result<Unit, std::string> writeSceneFile(const world::World &world, const std::filesystem::path &path) {
     auto text = saveScene(world, std::filesystem::absolute(path).parent_path());

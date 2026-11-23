@@ -270,6 +270,19 @@ Result<std::string, std::string> saveScene(const world::World &world, const std:
 Result<Unit, std::string> loadScene(world::World &world, std::string_view text,
                                     const std::filesystem::path &directory = {});
 
+/// How `loadScene` adds a file's entities to a world that may hold them already.
+struct SceneLoad {
+    /// The file's entities not to load, by their ids in the file, each with the entity a reference to it resolves to.
+    std::unordered_map<world::StableId, world::Entity> given;
+    /// Whether the loaded entities take ids of their own rather than the file's, so a file loads more than once. A
+    /// prefab part's id derives from its instance's, so its id in the file still names it.
+    bool fresh_ids{false};
+};
+
+/// `loadScene` as `load` says; returns the entities it loaded by their ids in the file, the prefab parts included.
+Result<std::unordered_map<world::StableId, world::Entity>, std::string>
+loadScene(world::World &world, std::string_view text, const std::filesystem::path &directory, const SceneLoad &load);
+
 /// Saves to the file at `path`, prefab instances naming their files relative to its directory.
 Result<Unit, std::string> writeSceneFile(const world::World &world, const std::filesystem::path &path);
 Result<Unit, std::string> readSceneFile(world::World &world, const std::filesystem::path &path);

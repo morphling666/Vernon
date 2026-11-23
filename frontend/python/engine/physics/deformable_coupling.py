@@ -4,9 +4,11 @@ When a coupling interval opens, `OpenColliders` bounds each world's deformables 
 and their colliders from the world's collider library (`select_colliders`), records where each collider's body starts
 (`capture_starts`) and sets the colliders at rest there (`rest_colliders`), so a spawn's holds read their frames. When
 it closes, after the rigid steps, `CloseColliders` moves each collider from its start to where its body ends
-(`shape_motion`) and loads the responding bodies' rows (`load_bodies`). After the deformables' substeps
-`RespondColliders` gives a free body the pose and the change of velocity it ended with and a link the wrench of its
-colliders' impulses over the next interval (`respond_bodies`), which its tree takes as `control.wrench`.
+(`shape_motion`), loads the responding bodies' rows (`load_bodies`) and builds each world's systems, the unknowns of
+the sweeps' blocks (`world_systems`): per articulation its links' frames, its tables (`TreeRows`) as the rigid step
+left them, and per free body its own. After the deformables' substeps `RespondColliders` gives a free body the pose
+and the change of velocity it ended with (`respond_bodies`); the host adds what each articulation's system took to
+its state.
 
 The rigid rows (`RigidRows`) are the rigid step's storages under its names; the host copies them in and out only when
 the rigid step runs on another device. The collider library holds every coupled shape's collider mesh in the collider
@@ -33,6 +35,7 @@ from .deformable_contact import (
     BODY_PUSHED,
     BODY_TURNED,
     ColliderRows,
+    free_system,
 )
 from .particles import (
     SET_CONTACT_QUERY,
@@ -52,6 +55,7 @@ from .spatial import (
     symmetric_inverse,
 )
 from .template import PARTICLE, ShapeKind
+from .vbd import SystemRows
 
 COUPLING_LANES = 64
 # A collider's body pose where the interval starts: rotation (w, x, y, z), then origin.
@@ -112,9 +116,9 @@ class CouplingRows:
     """The coupling's own rows. Per slot (world-major): the library entry a hold pins to it (-1 for none), its shape
     row (-1 for an empty slot) and its body's pose where the interval started. Per block (world-major) the body rows
     it is held to, a slot's count of them padded with -1, whose colliders it does not meet. Per world its
-    deformables' extent. Per responding body (world-major) its body row (-1 for a spare one), its colliders' count
-    (one more entry, 0, closes the scan into `body_offsets`) and a link's wrench over the next interval (torque about
-    its center, then force), and per world a slab of `SLOTS` entries holding its bodies' colliders in order."""
+    deformables' extent. Per responding body (world-major) its body row (-1 for a spare one) and its colliders'
+    count (one more entry, 0, closes the scan into `body_offsets`), and per world a slab of `SLOTS` entries holding
+    its bodies' colliders in order."""
 
     settings: vd.TensorView[REAL, (COUPLING_SETTINGS,), vd.read]
     pins: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
@@ -125,7 +129,30 @@ class CouplingRows:
     body_rows: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
     counts: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
     members: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
-    wrench: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write]
+
+
+@vd.params
+class TreeRows:
+    """The articulations' tables as the rigid step's last substep left them, per tree row (`RigidRows.link`'s first
+    column): its dofs, its inertia `A` and `L^-1` for `A = L L^T` (packed lower triangles), per dof its motion column
+    (spin, then the push of the tree root's origin) and the links it moves (first, end), and per link its tree
+    root's origin."""
+
+    dofs: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    mass: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read]
+    inverse: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read]
+    columns: vd.TensorView[REAL, (vd.dyn, vd.dyn, 6), vd.read]
+    dof_links: vd.TensorView[vd.i32, (vd.dyn, vd.dyn, 2), vd.read]
+    roots: vd.TensorView[REAL, (vd.dyn, vd.dyn, 3), vd.read]
+
+
+@vd.params
+class SystemOwners:
+    """Per system of the deformables the tree row it moves (-1 for none) and the body row of its first frame where
+    the systems were last built (-1 for none): a system whose first frame's body changed starts cold."""
+
+    tree: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    body: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
 
 
 @vd.func
@@ -649,7 +676,7 @@ def load_bodies(
 ) -> None:
     """Each responding body's row (`write_responding_row`) over the interval that closes, from where its first
     collider's body started. A link's row holds it to its motion unless `links_respond`, when its articulation's
-    system (`coupling.load_articulations`) takes its place; a spare body's row is empty."""
+    system (`assemble_systems`) moves it; a spare body's row is empty."""
     g = gid[0]
     if g < count:
         b = coupling.body_rows[g]
@@ -673,27 +700,191 @@ def load_bodies(
                 bodies[g, k] = REAL(0.0)
 
 
+@vd.func
+def clear_system(system, free, owners, y, width):
+    vd.scatter(system.dofs, y, 0)
+    vd.scatter(free, y, -1)
+    vd.scatter(owners, y, -1)
+    for e in range(width):
+        vd.scatter(system.taken, (y, e), REAL(0.0))
+        vd.scatter(system.moved, (y, e), REAL(0.0))
+
+
+@vd.func
+def assemble_systems(
+    rigid, coupling, trees, bodies, system, free, owners, width, w
+):
+    """World `w`'s systems over its rows `[w BODIES, (w + 1) BODIES)` and its frames' slab of members: per tree among
+    its responding bodies one system of its links' frames, its tables from `trees` and each frame's Jacobian from
+    the dofs' columns about its center; then per free body with mass one (`free_system`); then one without dofs
+    holding the frames left, held to their motion, and empty ones to the slab's end. A tree of no dofs or more
+    than `width` holds its frames. Per system `free` marks a free body's (1, else -1) and `owners` the tree row it
+    moves (-1 for none); every system's `taken` and `moved` clear."""
+    first = w * BODIES
+    end = first + BODIES
+    y = first
+    m = first
+    vd.scatter(system.offsets, first, first)
+    assigned = vd.tensor.zeros(vd.i32, (BODIES,))
+    for g in range(BODIES):
+        b = coupling.body_rows[first + g]
+        tree = -1
+        if b >= 0:
+            tree = rigid.link[b, 0]
+        n = 0
+        if tree >= 0 and assigned[g] == 0:
+            n = trees.dofs[tree]
+        if n > 0 and n <= width:
+            clear_system(system, free, owners, y, width)
+            vd.scatter(system.dofs, y, n)
+            vd.scatter(owners, y, tree)
+            for e in range(n * (n + 1) // 2):
+                vd.scatter(system.mass, (y, e), trees.mass[tree, e])
+                vd.scatter(system.inverse, (y, e), trees.inverse[tree, e])
+            for h in range(g, BODIES):
+                f = first + h
+                other = coupling.body_rows[f]
+                joined = False
+                if other >= 0:
+                    joined = rigid.link[other, 0] == tree
+                if joined:
+                    assigned = assigned.at[h].set(1)
+                    vd.scatter(system.members, m, f)
+                    m += 1
+                    link = rigid.link[other, 1]
+                    root = trees.roots[tree, link]
+                    arm = vd.Vector(
+                        [
+                            bodies[f, BODY_CENTER],
+                            bodies[f, BODY_CENTER + 1],
+                            bodies[f, BODY_CENTER + 2],
+                        ]
+                    ) - vd.Vector([root[0], root[1], root[2]])
+                    for e in range(width):
+                        column = trees.columns[tree, 0] * 0.0
+                        if e < n:
+                            if (
+                                link >= trees.dof_links[tree, e, 0]
+                                and link < trees.dof_links[tree, e, 1]
+                            ):
+                                column = trees.columns[tree, e]
+                        spin = vd.Vector([column[0], column[1], column[2]])
+                        push = vd.Vector(
+                            [column[3], column[4], column[5]]
+                        ) + vd.cross(spin, arm)
+                        for k in vd.static(range(3)):
+                            vd.scatter(system.jacobian, (f, k, e), spin[k])
+                            vd.scatter(system.jacobian, (f, 3 + k, e), push[k])
+            y += 1
+            vd.scatter(system.offsets, y, m)
+        elif tree >= 0 and assigned[g] == 0:
+            for h in range(g, BODIES):
+                other = coupling.body_rows[first + h]
+                if other >= 0:
+                    if rigid.link[other, 0] == tree:
+                        assigned = assigned.at[h].set(2)
+    for g in range(BODIES):
+        f = first + g
+        b = coupling.body_rows[f]
+        loose = False
+        if b >= 0 and assigned[g] == 0:
+            loose = rigid.link[b, 0] < 0 and bodies[f, BODY_INVERSE_MASS] > 0.0
+        if loose:
+            assigned = assigned.at[g].set(1)
+            vd.scatter(system.members, m, f)
+            m += 1
+            vd.scatter(system.offsets, y + 1, m)
+            vd.scatter(owners, y, -1)
+            vd.scatter(free, y, 1)
+            free_system(
+                bodies,
+                free,
+                system.offsets,
+                system.members,
+                system.dofs,
+                system.mass,
+                system.inverse,
+                system.jacobian,
+                system.taken,
+                system.moved,
+                width,
+                y,
+            )
+            y += 1
+    for g in range(BODIES):
+        if assigned[g] != 1:
+            vd.scatter(system.members, m, first + g)
+            m += 1
+    for r in range(BODIES):
+        row = first + r
+        if row >= y:
+            clear_system(system, free, owners, row, width)
+            vd.scatter(system.offsets, row + 1, end)
+
+
+@vd.func
+def first_body(coupling, system, y):
+    """The body row of system `y`'s first frame, -1 for none."""
+    body = vd.i32(-1)
+    if system.offsets[y] < system.offsets[y + 1]:
+        body = coupling.body_rows[system.members[system.offsets[y]]]
+    return body
+
+
+@vd.kernel(workgroup_size=(COUPLING_LANES, 1, 1))
+def world_systems(
+    rigid: RigidRows,
+    coupling: CouplingRows,
+    trees: TreeRows,
+    bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
+    system: SystemRows,
+    owners: SystemOwners,
+    width: vd.i32,
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """World `w`'s deformables' systems (`assemble_systems`). A system whose first frame's body is another than
+    where they were last built drops the displacement it would start its first substep from (`warm_systems`)."""
+    w = vd.i32(gid[0])
+    if w < vd.i32(count):
+        assemble_systems(
+            rigid,
+            coupling,
+            trees,
+            bodies,
+            system,
+            system.free,
+            owners.tree,
+            width,
+            w,
+        )
+        for g in range(BODIES):
+            y = w * BODIES + g
+            body = first_body(coupling, system, y)
+            if body != owners.body[y]:
+                vd.scatter(owners.body, y, body)
+                for e in range(width):
+                    vd.scatter(system.change, (y, e), REAL(0.0))
+                    vd.scatter(system.warm, (y, e), REAL(0.0))
+
+
 @vd.kernel(workgroup_size=(COUPLING_LANES, 1, 1))
 def respond_bodies(
     rigid: RigidRows,
     coupling: CouplingRows,
     colliders: ColliderRows,
-    reactions: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
     bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
     body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
-    links_wrench: vd.i32,
     count: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """A free body takes the pose its first collider ends the material's step at and the change of velocity its
-    responding row took up, and wakes while pushed. With `links_wrench` a link takes its colliders' impulses about
-    its center of mass where the interval ends, over the interval, as its wrench over the next one, since its joints
-    share them; without, its articulation's system took them within the step. Every other body's wrench is zero."""
+    responding row took up, and wakes while pushed. A link's articulation took its colliders' impulses within the
+    step through its system, which the host adds to its state."""
     g = gid[0]
     if g < count:
         b = coupling.body_rows[g]
-        total = vd.tensor.zeros(REAL, (6,))
         if b >= 0:
             pose = rigid.q[b]
             props = rigid.inertia[b]
@@ -737,20 +928,6 @@ def respond_bodies(
                 if vd.dot(pushed, pushed) > 0.0:
                     vd.scatter(rigid.rest, (b,), REAL(0.0))
                     vd.scatter(rigid.asleep, (b,), vd.i32(0))
-            elif links_wrench != 0:
-                end = body_pose(rigid, b)
-                center = end[4:7] + quaternion_matrix(end[0:4]) @ props[1:4]
-                for at in range(first, body_offsets[g + 1]):
-                    c = body_members[at]
-                    impulse = reactions[c]
-                    force = impulse[3:6]
-                    m = colliders.motion[c]
-                    moment = impulse[0:3] + vd.cross(m[9:12] - center, force)
-                    for k in vd.static(range(3)):
-                        total = total.at[k].add(moment[k])
-                        total = total.at[3 + k].add(force[k])
-                total = total / coupling.settings[CPL_ELAPSED]
-        coupling.wrench[g] = total
 
 
 def _groups(count: int) -> tuple[int, int, int]:
@@ -844,22 +1021,26 @@ class OpenColliders(vd.Module):
 
 
 class CloseColliders(vd.Module):
-    """A coupling interval closes, before the deformables' substeps: each collider's motion over it and each
-    responding body's row."""
+    """A coupling interval closes, before the deformables' substeps: each collider's motion over it, each
+    responding body's row (a link's too, its articulation's system responding for it) and every world's systems."""
 
     def __init__(self, real, tier) -> None:
         super().__init__()
         self.real = real
         self.tier = tier
+        self.specializations = {REAL: real, BODIES: tier.colliders.bodies}
 
     def forward(
         self,
         rigid: RigidRows,
         coupling: CouplingRows,
         colliders: ColliderRows,
+        trees: TreeRows,
         body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read_write],
+        system: SystemRows,
+        owners: SystemOwners,
     ) -> None:
         tier = self.tier
         slots = tier.worlds * tier.colliders.colliders
@@ -879,16 +1060,28 @@ class CloseColliders(vd.Module):
                 body_offsets,
                 body_members,
                 bodies,
-                np.int32(0),
+                np.int32(1),
                 np.uint32(systems),
                 grid=_groups(systems),
                 specializations={REAL: self.real},
             )
+            world_systems(
+                rigid,
+                coupling,
+                trees,
+                bodies,
+                system,
+                owners,
+                np.int32(tier.colliders.width),
+                np.uint32(tier.worlds),
+                grid=_groups(tier.worlds),
+                specializations=self.specializations,
+            )
 
 
 class RespondColliders(vd.Module):
-    """After the deformables' substeps: the free bodies' poses and velocities and the links' wrenches
-    (`respond_bodies`)."""
+    """After the deformables' substeps: the free bodies' poses and velocities (`respond_bodies`); a link's
+    articulation takes what its system took on the host."""
 
     def __init__(self, real, tier) -> None:
         super().__init__()
@@ -900,7 +1093,6 @@ class RespondColliders(vd.Module):
         rigid: RigidRows,
         coupling: CouplingRows,
         colliders: ColliderRows,
-        reactions: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
         body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
@@ -912,11 +1104,9 @@ class RespondColliders(vd.Module):
                 rigid,
                 coupling,
                 colliders,
-                reactions,
                 bodies,
                 body_offsets,
                 body_members,
-                np.int32(1),
                 np.uint32(systems),
                 grid=_groups(systems),
                 specializations={REAL: self.real},

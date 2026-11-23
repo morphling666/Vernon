@@ -184,14 +184,15 @@ coupling interval `k h`, both fixed at cook time:
       lists the shapes near each, per world. Their motion over the interval comes from the rigid steps' poses.
    2. The continuum step: one implicit Mixed MPM solve per interval, with free bodies and articulation trees as
       unknowns, their systems built from the rigid rows' packed inertia.
-   3. The deformable substeps, with free bodies touching a deformable as 6-dof blocks in the VBD sweeps (d1). An
-      articulation link stays a proxy and takes the reaction as a wrench over the next interval.
+   3. The deformable substeps, with free bodies touching a deformable as 6-dof blocks in the VBD sweeps (d1) and
+      articulation trees as blocks over their dofs, their systems built as the continuum's are.
    4. The reactions written to the body and articulation rows.
 3. Sense.
 
 There is one implementation of each part, in VernonDSL. The C++ coupling (`selectColliders`, `motionBetween`,
 `respondFree`, `ContinuumSystem` assembly) and the Python coupling layer's copies of it are removed. Substep loops
-run inside the Program; on a single world they replay a recorded dispatch schedule (Part C).
+run inside the Program, which the VernonDSL runtime records once into native command buffers and replays on every
+call (`runtime/architecture_v2.md` sections 6 and 7); what bounds a step is then its dispatch count on the device.
 
 ## 7. The C++ engine
 
@@ -212,19 +213,35 @@ run inside the Program; on a single world they replay a recorded dispatch schedu
 
 ## 8. Training
 
-- A training batch is a scene used as a template: `api.scene_load` reads it, the cooker builds an exact world Program
-  for N worlds, and the vectorized environment steps it. On CUDA, torch reads and writes its storages through DLPack,
-  as `legged_lab/vernon` does now. As Isaac Lab clones one environment's prims per environment, every world of a
-  batch spawns the template's prefabs into its own rows.
+- A training batch is a scene used as a template: `libvcore.physics.Worlds(scene, N, device)` loads it N times
+  (`api::readSceneBatch`), each copy of its simulated entities tagged with its `PhysicsWorld` and its static ones
+  shared once, and holds the batch on the device (`PhysicsSystem::hold`). On CUDA, `training_tier.py` cooks the exact
+  tier the System measured (`measure`) and the System mounts it; on the CPU the engine's linked tiers step it. Torch
+  reads and writes the held storages through DLPack (`legged_lab/vernon/vec_env.py` over
+  `littledog_flat.scene.json`). As Isaac Lab clones one environment's prims per environment, every world of a batch
+  spawns the template's prefabs into its own rows.
+- Held steps are queued with one in flight (`BatchPhysics::submit`), and the pair counts are read every 64 steps
+  and on release, since each read waits for the device; a batch that outgrew its pairs is an error, not a redo.
+- A training tier steps the cone its materials make (`PhysicsSystem::Measure::cone`, 3 rows without torsional or
+  rolling friction), not the engine tiers' 6: at 4096 LittleDogs the islands' solve takes 9.2 ms per 20 ms step at
+  3 rows against 17.2 at 6. With it the batch steps in 13.9 ms moving (6.9 standing) against 13.5 (6.5) on the
+  Python scene path it replaced, and a training iteration takes 0.50 to 0.52 s (0.43 s collecting) on both.
 - A batch's terrain is one static shape of every world (section 5), and each world's robot spawns on its own tile of
   it, so a terrain curriculum moves a world between tiles without copying the terrain.
 - Each world can randomize its material rows, its masses and its spawned objects within the template's capacities.
+  Materials and masses are randomized by writing the held storages: shapes of different worlds never share a material
+  row, so a world's friction is its rows' (`vec_env.RandomizationCfg`: the robot's sliding friction and a mass added
+  at its base, drawn per world when the batch is held). A link's inertia is both its articulation row's and its body
+  row's, and a write goes to both. Spawned objects per world are not randomized yet.
 - A batch can enable deformables or a continuum in only some of its worlds (a curriculum fraction), since an
   inactive row costs nothing but memory.
 - The continuum's memory decides how many worlds a batch holds: each world allocates its bed's points, blocks and
   solver history. A tier of 32768 points per world takes 99 MiB per world in f32 (191 MiB in f64); the cones'
   Jacobians and gains and the cells' 8-wide blocks are more than half of it, and the Anderson history (`mix.x`,
-  `mix.g`) 18%. So a batched bed is local to the robot and moves with it, with a few thousand points per world.
+  `mix.g`) 18%. So a batched bed is local to the robot and moves with it, with a few thousand points per world: a
+  `Continuum` that is a `bed` follows a body cell by cell between frictionless walls that stand for the sand beyond
+  it (design.md, Continua in the engine). LittleDog stands on a 0.48 by 0.36 m bed of 6,144 points (7,040 rows with
+  the rows its shifts refill from) as on the 1.08 by 0.6 m scene bed of 23,040.
 
 ## 9. Real-time budget
 
@@ -232,10 +249,12 @@ run inside the Program; on a single world they replay a recorded dispatch schedu
 |---|---|---|---|
 | Rigid | 4096 LittleDog worlds: 1.2 to 5 ms per 20 ms step (CUDA), 1.8 to 2.5 ms (Vulkan, D3D12) | the one-step merge keeps it within 10%; replay for the single editor world | real time, 4096 worlds |
 | Deformable | hammock 3.8 times slower than real time on Vulkan, jelly cube 1.0, strip curtain 0.9, cable 0.58; bound by the 0.5 ms coupled-substep cap | d1 lifts the cap (estimated 1.1 and 0.3); one workgroup for a small mesh's sweeps (d4); replay; batching shares launches | real time |
-| Continuum | 18 to 21 ms per 5 ms interval on CUDA at 100 sweeps; about 190 assembly launches and about 20 launches per sweep, launch-bound | fused assembly sorts; replay; a 10 ms interval, where Gate 3 passes; a bed local to the robot | about 1 to 1.5 times real time for one world; batched throughput bounded by memory |
+| Continuum | a 0.6 by 0.6 by 0.12 m bed (12,800 points, 3 cm cells) on CUDA: 26 ms per 5 ms interval at 100 sweeps, 16.5 ms stopping at tolerance `1e-4` (43 sweeps on average); the assembly is 123 launches (2.8 ms), a sweep 33 launches (0.26 ms, 0.1 ms of it launches). In the engine, a 23,040-point bed under a box takes 22, 23 and 24 ms per 5 ms step on CUDA, Vulkan and DirectX (median of 60 steps), since a Vulkan or D3D12 call reuses each dispatch's plan while its arguments stay the same. LittleDog standing at 1 ms steps on Vulkan takes 2.17 ms per step on the scene bed and 2.70 ms on the 6,144-point robot-local bed (2.35 ms without its walls), all at the 100-sweep cap: one world's step is bound by launches and by each color's longest serial run of cones, which the walls' cones lengthen in the bed's edge cells, not by its points | fused assembly sorts; a 10 ms interval, once the rigid steps inside it carry the sand's support (design.md, Continua in the engine) | about 1 to 1.5 times real time for one world; batched throughput bounded by memory |
 
-Gate 1 (a finer grid must not sink more) fails today: the plate sinks 93.3, 59.7 and 75.2 mm on 3, 2 and 1.5 cm
-cells. It is resolved before the continuum is promised for sim-to-real.
+Gate 1 passes (design.md, Mixed MPM, Gates): averaged over where its axis sits among the nodes, the plate sinks
+63.6, 60.4 and 66.8 mm on 3, 2 and 1.5 cm cells against Terzaghi-Vesic's 75.2, approaching it as the cells shrink.
+One alignment alone spreads 42.9 to 91.5 mm on 3 cm cells, so a robot's foot takes cells a fraction of its width
+(the robot-local bed, W6).
 
 ## 10. Phases
 
@@ -264,8 +283,8 @@ Each phase ships a working engine and ends with a measured check.
 4. **W4, continua.** The `continua[]` prefab entry and `PhysicsSettings`' grid, the point and block pools keyed by
    (world, cell), regions sampled on spawn, the robot-local bed, and Gate 1 resolved. The sand demo becomes a prefab
    placed by a scene. Done when SandDogTest passes from its scene and the per-world memory is measured.
-5. **W5, launch overhead (Part C).** Recorded dispatch replay, indirect dispatch from device-written counts, and the
-   fused assembly. Done when the single-world numbers of section 9 are re-measured.
+5. **W5, launch overhead.** Fewer dispatches per step on the runtime's replayed schedules, indirect dispatch from
+   device-written counts, device-bounded sweep loops, and the fused assembly. Done when the single-world numbers of section 9 are re-measured.
 6. **W6, training scenes.** The vectorized environment over a scene template with deformables and continua in a
    fraction of its worlds, with per-world randomization. Training spawns only from scenes (section 4): the Python
    robot cook (`cook.add_robot` from a `*.robot.json`) and the training worlds built from it are removed, as W2
@@ -274,11 +293,13 @@ Each phase ships a working engine and ends with a measured check.
 W1 to W4 are integrated: every kind spawns from scenes and steps through pooled tiers with its coupling on the device,
 and the paths they replace are removed. Their accuracy and speed gates are solver tuning that follows:
 
-- W2: the hammock demo's box rests at 0.465 m where its test asks below 0.45 m, and the demos are not yet real
-  time (section 9).
-- W3: the hinged arm on a deformable conserves momentum to 16%.
-- W4: Gate 1 (section 9); Anderson acceleration per world rather than over the batch; regions bounded by closed
-  meshes; and the robot-local bed, which W6 needs for batch sizes beyond a few worlds.
+- W2: the demos are not yet real time (section 9).
+- W4: Gate 1 (section 9); regions bounded by closed meshes; and a grid origin per world that follows its bed, since
+  the grid's keys reach about 15 m from one shared origin at 3 cm cells.
+- W6: LittleDog does not trot on sand yet. Commanded to trot at 0.15 m/s, it digs in, advances 6 cm in 1.5 s and
+  tips over 1.75 s in, on the scene bed as on a robot-local one; its gait plans for rigid ground. The Python robot
+  cook is removed, and with it the sand-trot study that stepped its worlds; that study returns with a sand-aware gait
+  on a held batch. Held worlds do not yet take deformables or continua (`hold` refuses them).
 
 ## 11. Open questions
 

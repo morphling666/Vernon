@@ -326,6 +326,9 @@ BatchPhysics::Bound *BatchPhysics::findProgram(const std::string &name) {
 
 Result<Unit, std::string> BatchPhysics::readRange(const std::string &name, void *data, usize size,
                                                   usize byte_offset) const {
+    if (auto finished = finish(); !finished) {
+        return finished;
+    }
     const BatchStorage *storage = find(name);
     if (storage == nullptr) {
         return Err("the batch has no storage " + name);
@@ -346,6 +349,9 @@ Result<Unit, std::string> BatchPhysics::readRange(const std::string &name, void 
 
 Result<Unit, std::string> BatchPhysics::writeRange(const std::string &name, const void *data, usize size,
                                                    usize byte_offset) {
+    if (auto finished = finish(); !finished) {
+        return finished;
+    }
     BatchStorage *storage = findMutable(name);
     if (storage == nullptr) {
         return Err("the batch has no storage " + name);
@@ -366,6 +372,9 @@ Result<Unit, std::string> BatchPhysics::writeRange(const std::string &name, cons
 
 Result<Unit, std::string> BatchPhysics::resize(const std::string &name, std::vector<u64> shape, const void *data,
                                                usize size) {
+    if (auto finished = finish(); !finished) {
+        return finished;
+    }
     BatchStorage *storage = findMutable(name);
     if (storage == nullptr) {
         return Err("the batch has no storage " + name);
@@ -406,6 +415,9 @@ Result<Unit, std::string> BatchPhysics::resize(const std::string &name, std::vec
 }
 
 Result<Unit, std::string> BatchPhysics::setValue(const std::string &name, u32 value) {
+    if (auto finished = finish(); !finished) {
+        return finished;
+    }
     const bool read = std::any_of(programs_.begin(), programs_.end(), [&](const Bound &program) {
         const program::ProgramParameter *parameter = program.executable->findParameter(name);
         return parameter != nullptr && scalarValue(*parameter);
@@ -437,6 +449,9 @@ Result<Unit, std::string> BatchPhysics::setValue(const std::string &name, u32 va
 }
 
 Result<Unit, std::string> BatchPhysics::invoke(Bound &program) {
+    if (auto finished = finish(); !finished) {
+        return finished;
+    }
     program::ProgramInvocation invocation(*program.bindings);
     auto called = invocation.call(*program.schedule);
     if (!called) {
@@ -446,6 +461,33 @@ Result<Unit, std::string> BatchPhysics::invoke(Bound &program) {
 }
 
 Result<Unit, std::string> BatchPhysics::step() { return invoke(programs_.front()); }
+
+Result<Unit, std::string> BatchPhysics::submit() {
+    Bound &program = programs_.front();
+    program::ProgramInvocation invocation(*program.bindings);
+    auto called = invocation.call(*program.schedule);
+    if (!called) {
+        return Err(program.name + ": " + std::move(called).unwrap_err());
+    }
+    // The step before is waited for only after this one is recorded, so the device never idles between them.
+    Option<program::ProgramScheduleCall> before = std::move(in_flight_);
+    in_flight_ = std::move(called).unwrap();
+    if (before) {
+        if (auto waited = before->wait(); !waited) {
+            return Err(program.name + ": " + std::move(waited).unwrap_err());
+        }
+    }
+    return Ok(unit);
+}
+
+Result<Unit, std::string> BatchPhysics::finish() const {
+    if (!in_flight_) {
+        return Ok(unit);
+    }
+    Option<program::ProgramScheduleCall> call = std::move(in_flight_);
+    in_flight_ = none;
+    return call->wait();
+}
 
 Result<Unit, std::string> BatchPhysics::run(const std::string &name) {
     Bound *program = findProgram(name);

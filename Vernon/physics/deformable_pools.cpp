@@ -55,11 +55,12 @@ Result<DeformableTier, std::string> tierOf(const std::filesystem::path &file) {
         ColliderCapacity{field("/colliders/colliders"), field("/colliders/vertices"),  field("/colliders/triangles"),
                          field("/colliders/nodes"),     field("/colliders/neighbors"), field("/colliders/bodies")};
     tier.library = field("/colliders/library");
+    tier.width = field("/colliders/width");
     if (!field.missing().empty()) {
         return Err(file.string() + ": its layout has no " + field.missing());
     }
-    if (tier.worlds == 0 || tier.particles == 0) {
-        return Err(file.string() + ": a tier holds a world and a particle");
+    if (tier.worlds == 0 || tier.particles == 0 || tier.width == 0) {
+        return Err(file.string() + ": a tier holds a world, a particle and a system's dofs");
     }
     return Ok(std::move(tier));
 }
@@ -327,8 +328,7 @@ Result<Unit, std::string> DeformablePools::load(usize tier) {
         world.pins.assign(c.colliders, -1);
     }
     worlds_ = std::move(worlds);
-    responds_ = false;
-    return writeSystemTables();
+    return Ok(unit);
 }
 
 void DeformablePools::record(nlohmann::json event) {
@@ -506,61 +506,46 @@ Result<Unit, std::string> DeformablePools::runOpen() {
     if (auto written = batch_->writeRealRange("coupling.settings", l.coupling.interval, {interval_}); !written) {
         return written;
     }
-    if (auto ran = batch_->run("open"); !ran) {
-        return ran;
+    return batch_->run("open");
+}
+
+Result<Unit, std::string> DeformablePools::setTrees(std::vector<CoupledTree> trees, u32 links) {
+    nlohmann::json dofs = nlohmann::json::array();
+    for (const CoupledTree &tree : trees) {
+        dofs.push_back(tree.dofs);
     }
-    // A free body with mass responds within the step; a link, a particle and a body without mass after it.
+    record({{"op", "trees"}, {"dofs", std::move(dofs)}, {"links", links}});
+    if (auto written = writeTreeTables(*batch_, trees, links, tier().width); !written) {
+        return written;
+    }
+    trees_ = std::move(trees);
+    tree_links_ = std::max<u32>(links, 1);
+    return Ok(unit);
+}
+
+Result<bool, std::string> DeformablePools::respondsWithin() const {
+    if (tier().colliders.bodies == 0) {
+        return Ok(false);
+    }
     auto rows = batch_->read<i32>("coupling.body_rows");
     if (!rows) {
         return Err(std::move(rows).unwrap_err());
     }
-    responds_ = false;
     for (const i32 body : rows.unwrap()) {
         const usize b = static_cast<usize>(body);
-        if (body >= 0 && b < rigid_.rest.size() && rigid_.link[2 * b] == -1 && rigid_.inertia[10 * b] > 0.0) {
-            responds_ = true;
+        if (body < 0 || b >= rigid_.rest.size() || !(rigid_.inertia[10 * b] > 0.0)) {
+            continue;
+        }
+        const i32 tree = rigid_.link[2 * b];
+        if (tree == -1) {
+            return Ok(true);
+        }
+        if (tree >= 0 && static_cast<usize>(tree) < trees_.size() && trees_[static_cast<usize>(tree)].dofs > 0 &&
+            trees_[static_cast<usize>(tree)].dofs <= tier().width) {
+            return Ok(true);
         }
     }
-    return Ok(unit);
-}
-
-Result<Unit, std::string> DeformablePools::writeSystemTables() {
-    const DeformableTier &t = tier();
-    const u32 systems = t.worlds * t.colliders.bodies;
-    if (systems == 0) {
-        return Ok(unit);
-    }
-    const auto sized = [&](const char *name) -> usize {
-        const BatchStorage *storage = batch_->find(name);
-        return storage == nullptr ? 0 : storage->bytes / (storage->dtype == VERNON_DATA_F64 ? 8 : 4);
-    };
-    // System `y` is responding body `y` alone, free; its tables (`free_pool_systems`) are written on the device from
-    // its row, none for a body without mass, as a link's proxy and a responding body no shape fills are.
-    std::vector<i32> offsets(sized("system.offsets"), 0);
-    std::vector<i32> members(sized("system.members"), 0);
-    std::vector<i32> free(sized("system.free"), -1);
-    if (offsets.size() < systems + 1 || members.size() < systems || free.size() < systems) {
-        return Err("the tier's system tables hold fewer than its " + std::to_string(systems) + " systems");
-    }
-    for (u32 y = 0; y < systems; ++y) {
-        offsets[y + 1] = static_cast<i32>(y + 1);
-        members[y] = static_cast<i32>(y);
-        free[y] = 1;
-    }
-    std::fill(offsets.begin() + systems + 1, offsets.end(), offsets[systems]);
-    std::vector<i32> dofs(sized("system.dofs"), 0);
-    for (const auto &[name, values] : {std::pair{"system.offsets", &offsets}, std::pair{"system.members", &members},
-                                       std::pair{"system.free", &free}, std::pair{"system.dofs", &dofs}}) {
-        if (auto written = batch_->write(name, values->data(), values->size() * sizeof(i32)); !written) {
-            return written;
-        }
-    }
-    for (const char *name : {"system.change", "system.warm"}) {
-        if (auto written = batch_->writeReals(name, std::vector<f64>(sized(name), 0.0)); !written) {
-            return written;
-        }
-    }
-    return Ok(unit);
+    return Ok(false);
 }
 
 Result<DeformablePools::Id, std::string> DeformablePools::spawn(u32 world, DeformableSpawn spawn) {
@@ -887,7 +872,11 @@ Result<Unit, std::string> DeformablePools::step(f64 time_step) {
         return Err(std::string("a deformable step is of a positive time"));
     }
     const Layout &l = *layout_;
-    const f64 longest = responds_ ? std::min(l.longest_substep, longest_coupled_substep) : l.longest_substep;
+    auto responds = respondsWithin();
+    if (!responds) {
+        return Err(std::move(responds).unwrap_err());
+    }
+    const f64 longest = responds.unwrap() ? std::min(l.longest_substep, longest_coupled_substep) : l.longest_substep;
     // A relative slack keeps a step the longest substep's multiple from rounding up to one more substep.
     const u32 substeps = std::max(1U, static_cast<u32>(std::ceil(time_step / longest * (1.0 - 1e-9))));
     const f64 substep = time_step / substeps;
@@ -982,7 +971,14 @@ Result<Unit, std::string> DeformablePools::setSlotRows(u32 world, const std::vec
 }
 
 Result<std::vector<BodyResponse>, std::string> DeformablePools::responses() const {
-    return readResponses(*batch_, rigid_, tier().colliders.bodies, true);
+    return readResponses(*batch_, rigid_, tier().colliders.bodies);
+}
+
+Result<std::vector<CoupledTaken>, std::string> DeformablePools::taken() const {
+    if (tier().colliders.bodies == 0) {
+        return Ok(std::vector<CoupledTaken>());
+    }
+    return readTaken(*batch_, trees_, tier().width, "owners.tree");
 }
 
 Result<std::vector<Option<DeformableExtent>>, std::string> DeformablePools::extents() const {
@@ -1086,6 +1082,9 @@ Result<Unit, std::string> DeformablePools::rebind(u32 worlds, const Option<std::
         return written;
     }
     if (auto written = writeRigidRows(*batch_, rigid_); !written) {
+        return written;
+    }
+    if (auto written = writeTreeTables(*batch_, trees_, tree_links_, tier().width); !written) {
         return written;
     }
     for (usize w = 0; w < kept.size(); ++w) {
