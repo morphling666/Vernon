@@ -106,6 +106,8 @@ void decode(ArtifactDecoder &in, BodyAsset &body);
 /// `density`, `elastic: {young, poisson, damping}` (damping optional), `shell: {thickness, bending}`,
 /// `rod: {radius, bending}` and `granular: {friction_angle}`.
 Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysicsMaterial(const nlohmann::json &json);
+/// The document `parsePhysicsMaterial` reads as `material`, every contact field written.
+nlohmann::ordered_json physicsMaterialJson(const asset::AssetId &id, const PhysicsMaterialAsset &material);
 /// `{schema_version, type: "motor", id, control: "torque" | "position" | "velocity"}` with any of `kp`, `kv`,
 /// `effort_limit`, `rotor_inertia`, and `dc: {saturation_effort, velocity_limit}`.
 Result<std::pair<asset::AssetId, MotorAsset>, std::string> parseMotor(const nlohmann::json &json);

@@ -219,3 +219,28 @@ def test_scene_height_scan_follows_its_link_over_a_heightmap_ramp():
     np.testing.assert_allclose(
         plant.read("heights"), slope * (origin[0] + turned), atol=1e-10
     )
+
+
+def test_scene_height_scan_sees_every_shape_but_its_own_articulation():
+    """Rays over a static box, a resting free box and the robot's own box, on the plane: the scan reads the boxes'
+    tops and passes through its own links."""
+    origins = np.array([[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [-1.0, 0.0, 1.0]])
+    plant = ScenePlant(_box(0.1), SensorOptions(ray_link="box", rays=origins))
+    scene = plant.scene
+    scene.attach_shape(
+        None,
+        ShapeKind.BOX,
+        (0.2, 0.2, 0.15),
+        world=0,
+        position=(1.0, 0.0, 0.15),
+    )
+    free = scene.spawn_body(
+        0, mass=1.0, inertia=[0.01, 0.01, 0.01], position=(-1.0, 0.0, 0.1)
+    )
+    scene.attach_shape(free, ShapeKind.BOX, (0.1, 0.1, 0.1))
+    plant.step = ContactStep.for_scene(scene, 1)
+    plant.arguments = scene.step_arguments()
+    plant.run(50)
+    np.testing.assert_allclose(
+        plant.read("heights"), (0.0, 0.3, 0.2), atol=2e-3
+    )

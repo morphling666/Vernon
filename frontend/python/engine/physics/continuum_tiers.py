@@ -49,6 +49,7 @@ from engine.physics.continuum_pool import (
     BED_CENTER,
     BED_COUNT,
     BED_FIRST,
+    BED_FOLLOW,
     BED_INTS,
     BED_MASS,
     BED_MATERIAL,
@@ -122,6 +123,7 @@ from engine.physics.mixed_mpm import LIGHTEST
 from engine.physics.mixed_step import (
     MIXED_SETTINGS,
     MIXED_WORLD_FIELDS,
+    SURFACE_ROW_BITS,
     WORLD_GROUND_FRICTION,
     WORLD_LIGHTEST,
     WORLD_WALL_AXIS,
@@ -306,6 +308,7 @@ def layout(tier: ContinuumTier) -> dict:
             "chunks": -(-TIERS.options.iterations // TIERS.options.chunk),
         },
         "lightest": LIGHTEST,
+        "surface_row_bits": SURFACE_ROW_BITS,
         "coupling": dict(
             fields=COUPLING_SETTINGS,
             interval=CPL_INTERVAL,
@@ -349,6 +352,7 @@ def layout(tier: ContinuumTier) -> dict:
             offset=BED_OFFSET,
             shift=BED_SHIFT,
             short=BED_SHORT,
+            follow=BED_FOLLOW,
             reals=BED_REALS,
             axis=BED_AXIS,
             center=BED_CENTER,

@@ -21,10 +21,11 @@ from engine.physics.continuum_pool import (
     LibraryShape,
 )
 from engine.physics.deformable_contact import ColliderCapacity, box_collider
-from engine.physics.deformable_coupling import RigidRows
+from engine.physics.deformable_coupling import RigidRows, TreeRows
 from engine.physics.ground import Plane
+from engine.physics.kernels import PRISMATIC
 from engine.physics.mixed_step import MixedContinuumOptions, MixedContinuumWorld
-from engine.physics.template import GRAVITY, ShapeKind
+from engine.physics.template import GRAVITY, MAT_FIELDS, ShapeKind
 
 SPACING = 0.03
 STEP = 0.01
@@ -251,7 +252,8 @@ def _rigid(pool: ContinuumPool, z: float, mass: float, link) -> None:
             np.array([int(ShapeKind.BOX)], np.int32)
         ),
         geometry=vd.storage.from_numpy(geometry),
-        shape_friction=vd.storage.from_numpy(np.array([0.5])),
+        shape_material=vd.storage.from_numpy(np.zeros(1, np.int32)),
+        materials=vd.storage.from_numpy(np.full((1, MAT_FIELDS), 0.5)),
     )
     pool.set_library([], [[], [LibraryShape(0, box_collider((BOX,) * 3))]])
 
@@ -295,25 +297,35 @@ def test_a_free_box_falling_on_sand_is_pushed_by_it():
 
 def test_an_articulated_link_responds_through_its_system():
     """A box link on one vertical prismatic dof pressed into the bed over the interval: its system's tables come
-    from the tree rows, it takes the sand's push within the step as its change of velocity, and its link's row is
-    left to its articulation."""
+    from the tree rows, it takes the sand's push within the step as its change of velocity, which its articulation
+    takes, and its link's row is left to its articulation."""
     pool = _pool(iterations=20)
     for w in range(2):
         pool.spawn(w, _bed())
     mass = 1500.0 * (2 * BOX) ** 3
     z = DEPTH + BOX - 0.004
     _rigid(pool, z, mass, (0, 0))
-    trees = pool.trees
-    trees.dofs[0:1] = np.array([1], np.int32)
-    trees.mass[0:1, 0:1] = np.array([[mass]])
-    trees.inverse[0:1, 0:1] = np.array([[1.0 / np.sqrt(mass)]])
-    columns = np.zeros((1, pool.tier.width, 6))
+    poses = np.zeros((1, 1, 12))
+    poses[0, 0, 9:12] = (0.0, 0.0, z)
+    columns = np.zeros((1, 1, 6))
     columns[0, 0, 5] = 1.0
-    trees.columns[0:1] = columns
-    links = np.zeros((1, pool.tier.width, 2), np.int32)
-    links[0, 0] = (0, 1)
-    trees.dof_links[0:1] = links
-    trees.roots[0:1] = np.array([[[0.0, 0.0, z]]])
+    frames = np.zeros((1, 1, 10))
+    frames[0, 0, 0:7] = (0.0, 0.0, 1.0, 0.0, 0.0, z, 1.0)
+    pool.trees = TreeRows(
+        sizes=vd.storage.from_numpy(np.array([[1, 1, 1, 0]], np.int32)),
+        joints=vd.storage.from_numpy(
+            np.array([[[-1, PRISMATIC, 0, 0, 0]]], np.int32)
+        ),
+        frames=vd.storage.from_numpy(frames),
+        spans=vd.storage.from_numpy(np.array([[1]], np.int32)),
+        dof_links=vd.storage.from_numpy(np.array([[0]], np.int32)),
+        mass=vd.storage.from_numpy(np.array([[mass]])),
+        inverse=vd.storage.from_numpy(np.array([[1.0 / np.sqrt(mass)]])),
+        poses=vd.storage.from_numpy(poses),
+        columns=vd.storage.from_numpy(columns),
+        q=vd.storage.from_numpy(np.zeros((1, 1))),
+        v=vd.storage.from_numpy(np.zeros((1, 1))),
+    )
     pool.open(STEP)
     poses = pool.rigid.link_poses.to_numpy()
     poses[0, 0, 2] -= 0.5 * STEP
@@ -325,7 +337,16 @@ def test_an_articulated_link_responds_through_its_system():
     np.testing.assert_array_equal(system.offsets.to_numpy(), [0, 1, 2])
     jacobian = system.jacobian.to_numpy()[1]
     np.testing.assert_allclose(jacobian[:, 0], [0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
-    assert system.taken.to_numpy()[1, 0] > 0.0, (
-        "the sand pushed the sunken link up"
-    )
+    taken = system.taken.to_numpy()[1, 0]
+    assert taken > 0.0, "the sand pushed the sunken link up"
     np.testing.assert_array_equal(pool.rigid.v.to_numpy(), 0.0)
+    np.testing.assert_allclose(pool.trees.v.to_numpy(), [[taken]], rtol=1e-12)
+    np.testing.assert_allclose(
+        pool.trees.q.to_numpy(), system.moved.to_numpy()[1:2, 0:1], rtol=1e-12
+    )
+    np.testing.assert_allclose(
+        pool.rigid.link_poses.to_numpy()[0, 0],
+        (0.0, 0.0, z + pool.trees.q.to_numpy()[0, 0], 1.0, 0.0, 0.0, 0.0),
+        atol=1e-12,
+        err_msg="the response senses the link where the configuration it took places it",
+    )

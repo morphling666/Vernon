@@ -112,6 +112,11 @@ public:
     /// Reallocates storage `name` at `shape`, holding `data`, which has exactly its bytes, and binds it in place of the
     /// old one. The rank stays; an axis changes only where every Program that reads the storage declares it dynamic.
     Result<Unit, std::string> resize(const std::string &name, std::vector<u64> shape, const void *data, usize size);
+    /// Binds each of `shared`, another batch's storage on this batch's device, as this batch's storage of its `name`,
+    /// so both batches' Programs read and write one memory. A storage keeps its cell type and rank, and changes shape
+    /// as `resize` allows; one bound to that memory at that shape already stays. Neither batch orders its Programs
+    /// after the other's submitted step (`submit`): the caller finishes it before the other runs.
+    Result<Unit, std::string> share(const std::vector<BatchStorage> &shared);
     /// Sets the scalar parameter `name` of every Program that reads it.
     Result<Unit, std::string> setValue(const std::string &name, u32 value);
     /// Real storage `name`'s values, widened from `real()`.
@@ -149,6 +154,8 @@ private:
     BatchStorage *findMutable(const std::string &name);
     Bound *findProgram(const std::string &name);
     Result<BatchStorage::Memory, std::string> allocate(const void *data, usize size) const;
+    /// Whether every Program that reads storage `name` reads it at `shape`'s rank and fixed extents.
+    Result<Unit, std::string> checkShape(const std::string &name, const std::vector<u64> &shape) const;
     /// Binds every storage and value afresh, since a binding set binds each parameter once.
     Result<Unit, std::string> bindAll();
     Result<Unit, std::string> invoke(Bound &program);

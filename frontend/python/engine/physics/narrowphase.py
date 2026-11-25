@@ -13,7 +13,8 @@ capsule a segment grown by the radius, the others their own core. Per pair, in s
 
 The pairs are sorted by their two kinds so that neighboring lanes take the same path; each pair's manifold is written
 to the pair's own slot, so the output order is the pair order with no atomics. A manifold's normal points from B
-toward A, `witness_b = witness_a - distance * normal`, and only points within `MARGIN_SPEED * h` are kept. Each point
+toward A, `witness_b = witness_a - distance * normal`, and only points within the pair's speculative limit (the
+distance its surfaces can close in a step, at least `MARGIN_SPEED * h`) are kept. Each point
 record holds its normal, which every point of one manifold shares.
 
 An SDF pair (`sdf_contacts`) samples surface points against distances instead, each point with its own normal. A pair
@@ -28,7 +29,7 @@ from typing import Annotated
 import vernon_dsl as vd
 from vernon_dsl import lib
 
-from .broadphase import ShapeRows, StaticTree
+from .broadphase import ShapeRows, StaticTree, shape_extent
 from .kernels import MARGIN_SPEED, SET_STEP, SETTINGS
 from .sdf import BRICK, POINT_CHUNK, SAMPLES
 from .spatial import REAL, column, quaternion_matrix, transposed_times
@@ -1637,6 +1638,39 @@ def shape_pose(shapes, q, row):
     return rotation, center
 
 
+@vd.func
+def surface_speed(shapes, q, v, row):
+    """A bound on how fast shape row `row`'s surface moves: its center's speed plus its body's spin times its reach
+    (`shape_extent`); 0 for a static shape or a mesh triangle (`row` < 0)."""
+    speed = REAL(0.0)
+    if row >= 0:
+        body = shapes.body[row]
+        if body >= 0:
+            geometry = shapes.geometry[row]
+            body_rotation = quaternion_matrix(q[body][0:4])
+            offset = body_rotation @ geometry[3:6]
+            twist = v[body]
+            spin = twist[0:3]
+            unused_extent, reach = shape_extent(
+                shapes.kind[row],
+                geometry[0:3],
+                body_rotation @ quaternion_matrix(geometry[6:10]),
+            )
+            speed = (
+                vd.norm(twist[3:6] + vd.cross(spin, offset))
+                + vd.norm(spin) * reach
+            )
+    return speed
+
+
+@vd.func
+def speculative_limit(shapes, q, v, settings, a, b):
+    """The farthest gap at which pair (a, b) keeps a point: what the pair may close over the substep, at least
+    `MARGIN_SPEED` times it, so a pair closing faster than that still meets within the substep it would pass in."""
+    closing = surface_speed(shapes, q, v, a) + surface_speed(shapes, q, v, b)
+    return settings[SET_STEP] * vd.max(REAL(MARGIN_SPEED), closing)
+
+
 # ---- kernels ---------------------------------------------------------------------------------------------------------
 
 
@@ -1675,6 +1709,7 @@ def pair_contacts(
     surfaces: SurfaceTriangles,
     hulls: HullTable,
     q: vd.TensorView[REAL, (vd.dyn, 7), vd.read],
+    v: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
     settings: vd.TensorView[REAL, (SETTINGS,), vd.read],
     pairs: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
     pair_counts: vd.TensorView[vd.u32, (2,), vd.read],
@@ -1715,7 +1750,7 @@ def pair_contacts(
         b_origin = transposed_times(a_rotation, b_center - a_center)
         a_margin = margin(a_kind, a_size)
         b_margin = margin(b_kind, b_size)
-        max_distance = MARGIN_SPEED * settings[SET_STEP]
+        max_distance = speculative_limit(shapes, q, v, settings, a, b)
         identity = vd.tensor.eye(REAL, 3)
         zero = REAL(0.0) * b_origin
         on_a = vd.tensor.zeros(REAL, (CANDIDATES, 3))
@@ -2806,6 +2841,7 @@ def sdf_contacts(
     sdfs: SdfTable,
     materials: vd.TensorView[REAL, (vd.dyn, MAT_FIELDS), vd.read],
     q: vd.TensorView[REAL, (vd.dyn, 7), vd.read],
+    v: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
     settings: vd.TensorView[REAL, (SETTINGS,), vd.read],
     pairs: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
     pair_counts: vd.TensorView[vd.u32, (2,), vd.read],
@@ -2872,6 +2908,7 @@ def sdf_contacts(
         pair = vd.i32(order[start + block])
         field_row = pairs[pair, 0]
         other = pairs[pair, 1]
+        limit = speculative_limit(shapes, q, v, settings, field_row, other)
         if other >= 0:
             if shapes.kind[other] == SDF and shapes.kind[field_row] != SDF:
                 field_row = pairs[pair, 1]
@@ -3387,6 +3424,7 @@ class NarrowPhase(vd.Module):
         tree: StaticTree,
         materials: vd.TensorView[REAL, (vd.dyn, MAT_FIELDS), vd.read],
         q: vd.TensorView[REAL, (vd.dyn, 7), vd.read],
+        v: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
         settings: vd.TensorView[REAL, (SETTINGS,), vd.read],
         pairs: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
         pair_counts: vd.TensorView[vd.u32, (2,), vd.read],
@@ -3419,6 +3457,7 @@ class NarrowPhase(vd.Module):
             surfaces,
             hulls,
             q,
+            v,
             settings,
             pairs,
             pair_counts,
@@ -3464,6 +3503,7 @@ class NarrowPhase(vd.Module):
                 sdfs,
                 materials,
                 q,
+                v,
                 settings,
                 pairs,
                 pair_counts,

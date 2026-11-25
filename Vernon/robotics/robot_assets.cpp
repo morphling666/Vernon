@@ -2,25 +2,19 @@
 
 #include "asset/asset_document.h"
 #include "geometry/algorithm/convex_decompose.h"
-#include "geometry/surface_mesh/shapes.h"
 #include "model/import/importer.h"
-#include "model/mesh_build.h"
 #include "model/model.h"
 #include "model/model_asset_providers.h"
 #include "model/prefab_physics.h"
 #include "render/material/asset/material_provider.h"
-#include "render/scene/mesh_geometry.h"
-#include "utils/fnv_hash.h"
+#include "robotics/robot_build.h"
 #include "utils/format.hpp"
 #include "utils/log.h"
 #include "world/owned_by.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <map>
-#include <regex>
-#include <set>
 #include <system_error>
 
 namespace vernon {
@@ -92,47 +86,43 @@ Result<SkeletonAsset::Joint, std::string> skeletonJoint(const Model::Joint &join
     return Ok(std::move(converted));
 }
 
-/// A whole-name matcher of each group's `joints`.
-Result<std::vector<std::regex>, std::string> compileGroups(const std::vector<ActuatorGroup> &groups) {
-    std::vector<std::regex> compiled;
-    for (const ActuatorGroup &group : groups) {
-        try {
-            compiled.emplace_back(group.joints, std::regex::ECMAScript);
-        } catch (const std::regex_error &error) {
-            return Err("actuator group '" + group.joints + "' is not a regular expression: " + error.what());
-        }
+physics::ColliderShape primitiveShape(const Model::Geometry &geometry) {
+    if (const auto *box = std::get_if<Model::Box>(&geometry)) {
+        return geometry::Box3f(box->size.cast<f32>());
     }
-    return Ok(std::move(compiled));
+    if (const auto *cylinder = std::get_if<Model::Cylinder>(&geometry)) {
+        return geometry::Cylinderf(static_cast<f32>(cylinder->length), static_cast<f32>(cylinder->radius));
+    }
+    if (const auto *capsule = std::get_if<Model::Capsule>(&geometry)) {
+        return geometry::Capsule3f(static_cast<f32>(capsule->length), static_cast<f32>(capsule->radius));
+    }
+    return geometry::Sphere3f(static_cast<f32>(std::get<Model::Sphere>(geometry).radius));
 }
 
-class RobotSplitter {
+class UrdfSplitter {
 public:
-    RobotSplitter(const Model &urdf, const asset::AssetId &id, const RobotOptions &options,
-                  const std::vector<ActuatorGroup> &groups, const RobotSources &sources)
-        : urdf_(urdf), id_(id), options_(options), groups_(groups), sources_(sources) {}
+    UrdfSplitter(const Model &urdf, const RobotOptions &options, RobotBuild build)
+        : urdf_(urdf), options_(options), build_(std::move(build)) {}
 
     Result<RobotAssets, std::string> split() && {
-        if (options_.base != JointType::Free && options_.base != JointType::Fixed) {
+        const JointType base = options_.base.value_or(JointType::Free);
+        if (base != JointType::Free && base != JointType::Fixed) {
             return Err(std::string("a robot's base is free or fixed"));
         }
-        robot_.prefab.nodes.push_back({urdf_.name, std::monostate{}, JointPose{}, {}});
         for (auto step :
-             {&RobotSplitter::skeleton, &RobotSplitter::links, &RobotSplitter::frames, &RobotSplitter::actuators}) {
+             {&UrdfSplitter::skeleton, &UrdfSplitter::links, &UrdfSplitter::frames, &UrdfSplitter::actuators}) {
             if (auto done = (this->*step)(); !done) {
                 return Err("robot " + urdf_.name + ": " + done.unwrap_err());
             }
         }
-        if (auto valid = robot_.prefab.validate(); !valid) {
-            return Err("robot " + urdf_.name + ": " + valid.unwrap_err());
+        auto robot = std::move(build_).finish();
+        if (!robot) {
+            return Err("robot " + urdf_.name + ": " + robot.unwrap_err());
         }
-        return Ok(std::move(robot_));
+        return robot;
     }
 
 private:
-    asset::AssetId part(std::string_view directory, std::string_view leaf) const {
-        return asset::AssetId(id_.string() + "/" + std::string(directory) + "/" + std::string(leaf));
-    }
-
     PrefabAsset::Place place(const std::string &link) const {
         if (link == Model::world_link) {
             return usize{0};
@@ -181,7 +171,7 @@ private:
                     moving = converted.unwrap();
                 } else {
                     moving.name = "world_to_" + (*link)->name;
-                    moving.type = options_.base;
+                    moving.type = options_.base.value_or(JointType::Free);
                     if (urdf_.joint(moving.name) != nullptr) {
                         return Err("its base joint " + moving.name + " would share a URDF joint's name");
                     }
@@ -195,29 +185,21 @@ private:
                 return Err("link " + pending.front()->name + " is in a cycle of joints");
             }
         }
-        if (auto valid = skeleton.validate(); !valid) {
-            return Err(std::move(valid).unwrap_err());
-        }
-        const asset::AssetId skeleton_id = part("skeletons", "skeleton");
-        robot_.prefab.skeletons.push_back({skeleton_id, usize{0}});
-        robot_.skeletons.emplace_back(skeleton_id, std::move(skeleton));
-        return Ok(unit);
+        return build_.skeleton(std::move(skeleton), false);
     }
 
     Result<Unit, std::string> links() {
         for (const Model::Link &link : urdf_.links) {
             if (link.name != Model::world_link) {
-                physics::BodyAsset body;
+                physics::BodyInertia inertia;
                 if (link.inertial) {
-                    auto inertia = linkInertia(*link.inertial);
-                    if (!inertia) {
-                        return Err("link " + link.name + ": " + inertia.unwrap_err());
+                    auto converted = linkInertia(*link.inertial);
+                    if (!converted) {
+                        return Err("link " + link.name + ": " + converted.unwrap_err());
                     }
-                    body.inertia = inertia.unwrap();
+                    inertia = converted.unwrap();
                 }
-                const asset::AssetId body_id = part("bodies", body_leaves_.take(link.name, "body"));
-                robot_.prefab.bodies.push_back({place(link.name), Option<asset::AssetId>(body_id)});
-                robot_.bodies.emplace_back(body_id, std::move(body));
+                build_.body(place(link.name), link.name, inertia);
             }
             for (usize index = 0; index < link.visuals.size(); ++index) {
                 const Model::Visual &visual = link.visuals[index];
@@ -246,100 +228,6 @@ private:
         return Ok(unit);
     }
 
-    Result<asset::AssetId, std::string> material(const Model::Material &material) {
-        std::string key = material.texture ? material.texture->generic_string() : std::string();
-        const Eigen::Vector4d rgba = material.rgba.value_or(Eigen::Vector4d::Ones());
-        for (const f64 channel : rgba) {
-            key += utils::format(" {}", channel);
-        }
-        if (const auto found = materials_.find(key); found != materials_.end()) {
-            return Ok(found->second);
-        }
-        // URDF rgba.w is opacity (1 = opaque).
-        ImportedMaterial imported{material.name.empty() ? "material" : material.name,
-                                  render::material::phongLitMaterial(rgba.cast<f32>()),
-                                  {}};
-        if (material.texture) {
-            imported.maps.base_color = ImportedTexture::file(*material.texture, render::TextureContent::Color);
-        }
-        auto id = sources_.material(imported);
-        if (!id) {
-            return Err(std::move(id).unwrap_err());
-        }
-        materials_.emplace(key, id.unwrap());
-        return id;
-    }
-
-    /// The prefab of a mesh visual's model file, split once per content.
-    Result<const PrefabAsset *, std::string> model(const std::filesystem::path &file) {
-        u64 hash = utils::fnv_offset;
-        if (!utils::fnvFile(hash, file)) {
-            return Err("cannot read " + file.string());
-        }
-        if (const auto found = models_.find(hash); found != models_.end()) {
-            return Ok(static_cast<const PrefabAsset *>(&found->second));
-        }
-        auto scene = sources_.import(file);
-        if (!scene) {
-            return Err(std::move(scene).unwrap_err());
-        }
-        std::vector<asset::AssetId> material_ids;
-        for (const ImportedMaterial &imported : scene.unwrap().materials) {
-            auto id = sources_.material(imported);
-            if (!id) {
-                return Err(std::move(id).unwrap_err());
-            }
-            material_ids.push_back(id.unwrap());
-        }
-        auto split =
-            splitScene(scene.unwrap(), part("models", model_leaves_.take(file.stem().string(), "model")), material_ids);
-        if (!split) {
-            return Err(file.string() + ": " + split.unwrap_err());
-        }
-        ModelAssets &assets = split.unwrap();
-        for (const auto &[mesh_id, mesh] : assets.meshes) {
-            std::set<u32> &slots = slots_[mesh_id.string()];
-            for (const render::GeometrySection &section : mesh.geometry.sections) {
-                slots.insert(section.slot);
-            }
-        }
-        robot_.meshes.insert(robot_.meshes.end(), assets.meshes.begin(), assets.meshes.end());
-        robot_.skeletons.insert(robot_.skeletons.end(), assets.skeletons.begin(), assets.skeletons.end());
-        robot_.animations.insert(robot_.animations.end(), assets.animations.begin(), assets.animations.end());
-        return Ok(static_cast<const PrefabAsset *>(&models_.emplace(hash, std::move(assets.prefab)).first->second));
-    }
-
-    /// The mesh of a primitive shape, made once per shape.
-    Result<asset::AssetId, std::string> primitive(const std::string &key, std::string_view leaf,
-                                                  geometry::SurfaceMesh mesh) {
-        if (const auto found = primitives_.find(key); found != primitives_.end()) {
-            return Ok(found->second);
-        }
-        auto geometry = buildGeometry(std::move(mesh));
-        if (!geometry) {
-            return Err(std::move(geometry).unwrap_err());
-        }
-        const asset::AssetId mesh_id = part("meshes", mesh_leaves_.take(leaf, "mesh"));
-        std::set<u32> &slots = slots_[mesh_id.string()];
-        for (const render::GeometrySection &section : geometry.unwrap().sections) {
-            slots.insert(section.slot);
-        }
-        robot_.meshes.emplace_back(mesh_id, MeshAsset{std::move(geometry).unwrap(), {}, none});
-        primitives_.emplace(key, mesh_id);
-        return Ok(mesh_id);
-    }
-
-    /// Material ids replacing every slot of `mesh` with `material`; none for none.
-    std::map<u32, asset::AssetId> override(const asset::AssetId &mesh, const Option<asset::AssetId> &material) const {
-        std::map<u32, asset::AssetId> materials;
-        if (material) {
-            for (const u32 slot : slots_.at(mesh.string())) {
-                materials.emplace(slot, *material);
-            }
-        }
-        return materials;
-    }
-
     Result<Unit, std::string> visual(const std::string &link, const std::string &name, const Model::Visual &visual) {
         auto pose = originPose(visual.origin);
         if (!pose) {
@@ -347,112 +235,23 @@ private:
         }
         Option<asset::AssetId> material;
         if (visual.material) {
-            auto id = this->material(*visual.material);
+            auto id = build_.material({visual.material->name, visual.material->rgba.value_or(Eigen::Vector4d::Ones()),
+                                       visual.material->texture});
             if (!id) {
                 return Err(std::move(id).unwrap_err());
             }
             material = id.unwrap();
         }
         if (const auto *mesh = std::get_if<Model::Mesh>(&visual.geometry)) {
-            auto scaled = utils::VectorScaleTransform<f64, 3>::from(pose.unwrap().rotation(), mesh->scale,
-                                                                    pose.unwrap().translation());
-            if (!scaled) {
-                return Err(std::string("its mesh scale is not invertible"));
-            }
-            auto imported = model(mesh->file);
-            if (!imported) {
-                return Err(std::move(imported).unwrap_err());
-            }
-            PrefabAsset drawn = *imported.unwrap();
-            for (PrefabAsset::Node &node : drawn.nodes) {
-                for (PrefabAsset::Renderer &renderer : node.renderers) {
-                    if (material) {
-                        renderer.materials = override(renderer.mesh, material);
-                    }
-                }
-            }
-            robot_.prefab.nodes.push_back({name, parent(link), std::move(scaled).unwrap(), {}});
-            appendPrefab(robot_.prefab, drawn, robot_.prefab.nodes.size() - 1);
-            return Ok(unit);
+            return build_.drawModel(parent(link), name, pose.unwrap(), mesh->file, mesh->scale, material);
         }
-
-        // URDF cylinders and capsules lie along z, the meshes along y.
-        const JointPose y_to_z =
-            JointPose::from(utils::Rotation<f64, 3>::from(
-                                Eigen::AngleAxisd(EIGEN_PI / 2, Eigen::Vector3d::UnitX()).toRotationMatrix())
-                                .expect("a quarter turn is a rotation"),
-                            Eigen::Vector3d::Zero())
-                .expect("a rotation is finite");
-        JointPose at = pose.unwrap();
-        Result<asset::AssetId, std::string> mesh_id = Err(std::string());
-        if (const auto *box = std::get_if<Model::Box>(&visual.geometry)) {
-            mesh_id = primitive(utils::format("box {} {} {}", box->size.x(), box->size.y(), box->size.z()), "box",
-                                geometry::boxMesh(box->size.cast<f32>()));
-        } else if (const auto *cylinder = std::get_if<Model::Cylinder>(&visual.geometry)) {
-            mesh_id = primitive(
-                utils::format("cylinder {} {}", cylinder->length, cylinder->radius), "cylinder",
-                geometry::cylinderMesh(static_cast<f32>(cylinder->length), static_cast<f32>(cylinder->radius)));
-            at = at * y_to_z;
-        } else if (const auto *capsule = std::get_if<Model::Capsule>(&visual.geometry)) {
-            mesh_id =
-                primitive(utils::format("capsule {} {}", capsule->length, capsule->radius), "capsule",
-                          geometry::capsuleMesh(static_cast<f32>(capsule->length), static_cast<f32>(capsule->radius)));
-            at = at * y_to_z;
-        } else {
-            const f64 radius = std::get<Model::Sphere>(visual.geometry).radius;
-            mesh_id =
-                primitive(utils::format("sphere {}", radius), "sphere", geometry::sphereMesh(static_cast<f32>(radius)));
-        }
-        if (!mesh_id) {
-            return Err(std::move(mesh_id).unwrap_err());
-        }
-        PrefabAsset::Renderer renderer{name, mesh_id.unwrap(), override(mesh_id.unwrap(), material), none};
-        robot_.prefab.nodes.push_back({name, parent(link), at, {std::move(renderer)}});
-        return Ok(unit);
-    }
-
-    /// Every surface the mesh file draws as one mesh, placed by its nodes and scaled as the collision is.
-    Result<geometry::SurfaceMesh, std::string> collisionSurface(const Model::Mesh &mesh) {
-        auto scene = sources_.import(mesh.file);
-        if (!scene) {
-            return Err(std::move(scene).unwrap_err());
-        }
-        const ImportedScene &imported = scene.unwrap();
-        std::vector<Eigen::Vector3f> positions;
-        std::vector<u32> face_sizes;
-        std::vector<geometry::PointIndex> corners;
-        for (usize node = 0; node < imported.nodes.size(); ++node) {
-            for (const ImportedRenderer &renderer : imported.nodes[node].renderers) {
-                const auto input = imported.meshes[renderer.mesh].geometry.inputAs<render::MeshInput>();
-                if (!input) {
-                    return Err(mesh.file.string() + " draws a collision mesh that is not a surface mesh");
-                }
-                const geometry::SurfaceMesh &surface = *input->get().mesh;
-                const u32 first = static_cast<u32>(positions.size());
-                for (const Eigen::Vector3f &position : surface.positions()) {
-                    Eigen::Vector3d point = position.cast<f64>();
-                    for (Option<usize> at = node; at; at = imported.nodes[*at].parent) {
-                        point = utils::mapPoint(imported.nodes[*at].parent_from_local, point);
-                    }
-                    positions.push_back(mesh.scale.cwiseProduct(point).cast<f32>());
-                }
-                for (const geometry::FaceIndex face : surface.faces()) {
-                    u32 size = 0;
-                    for (const geometry::CornerIndex corner : surface.faceCorners(face)) {
-                        corners.push_back(geometry::PointIndex(first + surface.cornerPoint(corner).value));
-                        ++size;
-                    }
-                    face_sizes.push_back(size);
-                }
-            }
-        }
-        return geometry::SurfaceMesh::fromPolygons(std::move(positions), face_sizes, std::move(corners));
+        return build_.drawPrimitive(parent(link), name, pose.unwrap(), primitiveShape(visual.geometry), material);
     }
 
     /// The convex pieces standing in for a mesh collision. A flat mesh is thickened to 1 mm or 1% of its size,
     /// whichever is more.
     Result<geometry::ConvexPieces, std::string> meshPieces(const Model::Mesh &mesh) {
-        auto surface = collisionSurface(mesh);
+        auto surface = build_.surface(mesh.file, mesh.scale);
         if (!surface) {
             return Err(std::move(surface).unwrap_err());
         }
@@ -475,41 +274,23 @@ private:
         if (!pose) {
             return Err(std::move(pose).unwrap_err());
         }
-        std::vector<physics::ColliderShape> shapes;
-        if (const auto *box = std::get_if<Model::Box>(&collision.geometry)) {
-            shapes.emplace_back(geometry::Box3f(box->size.cast<f32>()));
-        } else if (const auto *sphere = std::get_if<Model::Sphere>(&collision.geometry)) {
-            shapes.emplace_back(geometry::Sphere3f(static_cast<f32>(sphere->radius)));
-        } else if (const auto *cylinder = std::get_if<Model::Cylinder>(&collision.geometry)) {
-            shapes.emplace_back(
-                geometry::Cylinderf(static_cast<f32>(cylinder->length), static_cast<f32>(cylinder->radius)));
-        } else if (const auto *capsule = std::get_if<Model::Capsule>(&collision.geometry)) {
-            shapes.emplace_back(
-                geometry::Capsule3f(static_cast<f32>(capsule->length), static_cast<f32>(capsule->radius)));
-        } else {
-            auto pieces = meshPieces(std::get<Model::Mesh>(collision.geometry));
+        std::vector<physics::ColliderAsset::Shape> shapes;
+        if (const auto *mesh = std::get_if<Model::Mesh>(&collision.geometry)) {
+            auto pieces = meshPieces(*mesh);
             if (!pieces) {
                 return Err(std::move(pieces).unwrap_err());
             }
             if (const Option<f64> thickness = pieces.unwrap().thickened) {
-                robot_.warnings.push_back(utils::format(
-                    "collision {} of link {} is a flat mesh; it is thickened to {} m", name, link, *thickness));
+                build_.warn(utils::format("collision {} of link {} is a flat mesh; it is thickened to {} m", name, link,
+                                          *thickness));
             }
             for (geometry::ConvexHullf &hull : pieces.unwrap().hulls) {
-                shapes.emplace_back(std::move(hull));
+                shapes.push_back({std::move(hull), pose.unwrap(), none});
             }
+        } else {
+            shapes.push_back({primitiveShape(collision.geometry), pose.unwrap(), none});
         }
-        physics::ColliderAsset collider;
-        for (physics::ColliderShape &shape : shapes) {
-            collider.shapes.push_back({std::move(shape), pose.unwrap(), none});
-        }
-        if (auto valid = collider.validate(); !valid) {
-            return Err(std::move(valid).unwrap_err());
-        }
-        const asset::AssetId collider_id = part("colliders", collider_leaves_.take(name, "collider"));
-        robot_.prefab.collisions.push_back({name, place(link), collider_id});
-        robot_.colliders.emplace_back(collider_id, std::move(collider));
-        return Ok(unit);
+        return build_.collide(place(link), name, std::move(shapes), {});
     }
 
     Result<Unit, std::string> frames() {
@@ -518,7 +299,7 @@ private:
             if (!pose) {
                 return Err("frame " + frame.name + ": " + pose.unwrap_err());
             }
-            robot_.prefab.nodes.push_back({frame.name, parent(frame.link), pose.unwrap(), {}});
+            build_.prefab().nodes.push_back({frame.name, parent(frame.link), pose.unwrap(), {}});
         }
         return Ok(unit);
     }
@@ -538,8 +319,8 @@ private:
                            ", which the robot does not have");
             }
             if (!actuatable(joint->type)) {
-                robot_.warnings.push_back("transmission " + label + " drives joint " + joint->name +
-                                          ", which is not revolute or prismatic; it is left out");
+                build_.warn("transmission " + label + " drives joint " + joint->name +
+                            ", which is not revolute or prismatic; it is left out");
                 continue;
             }
             if (!driven.emplace(joint->name, &transmission).second) {
@@ -550,76 +331,47 @@ private:
     }
 
     Result<Unit, std::string> actuators() {
-        auto patterns = compileGroups(groups_);
         auto driven = transmissions();
-        if (!patterns || !driven) {
-            return Err(patterns ? driven.unwrap_err() : patterns.unwrap_err());
+        if (!driven) {
+            return Err(std::move(driven).unwrap_err());
         }
-        std::vector<usize> matches(groups_.size(), 0);
         for (const Model::Joint &joint : urdf_.joints) {
             if (!actuatable(joint.type)) {
                 continue;
             }
-            Option<usize> group;
-            for (usize index = 0; index < groups_.size(); ++index) {
-                if (!std::regex_match(joint.name, patterns.unwrap()[index])) {
-                    continue;
-                }
-                if (group) {
-                    return Err("joint " + joint.name + " matches actuator groups '" + groups_[*group].joints +
-                               "' and '" + groups_[index].joints + "'");
-                }
-                group = index;
-                ++matches[index];
+            auto group = build_.group(joint.name);
+            if (!group) {
+                return Err(std::move(group).unwrap_err());
             }
             const auto transmission = driven.unwrap().find(joint.name);
             const Model::Transmission *drive = transmission == driven.unwrap().end() ? nullptr : transmission->second;
-            if (!group && drive == nullptr) {
+            if (group.unwrap() == nullptr && drive == nullptr) {
                 continue;
             }
             PrefabAsset::Actuator actuator;
             actuator.name = drive != nullptr && !drive->actuators.empty() ? drive->actuators.front() : joint.name;
             actuator.joint = joint.name;
             const f64 reduction = drive != nullptr ? drive->mechanical_reduction.value_or(1.0) : 1.0;
-            if (group) {
-                actuator.motor = groups_[*group].motor;
-                actuator.gear = groups_[*group].gear.value_or(reduction);
-                actuator.control_range = groups_[*group].control_range;
+            if (const ActuatorGroup *driving = group.unwrap()) {
+                actuator.motor = driving->motor;
+                actuator.gear = driving->gear.value_or(reduction);
+                actuator.control_range = driving->control_range;
             } else {
                 physics::MotorAsset motor;
                 actuator.gear = reduction;
                 if (joint.effort) {
                     motor.effort_limit = std::abs(*joint.effort / reduction);
                 }
-                actuator.motor = part("motors", motor_leaves_.take(joint.name, "motor"));
-                robot_.motors.emplace_back(actuator.motor, motor);
+                actuator.motor = build_.motor(joint.name, motor);
             }
-            robot_.prefab.actuators.push_back(std::move(actuator));
-        }
-        for (usize index = 0; index < groups_.size(); ++index) {
-            if (matches[index] == 0) {
-                return Err("actuator group '" + groups_[index].joints + "' matches no revolute or prismatic joint");
-            }
+            build_.prefab().actuators.push_back(std::move(actuator));
         }
         return Ok(unit);
     }
 
     const Model &urdf_;
-    const asset::AssetId &id_;
     const RobotOptions &options_;
-    const std::vector<ActuatorGroup> &groups_;
-    const RobotSources &sources_;
-    RobotAssets robot_;
-    std::map<std::string, asset::AssetId> materials_;
-    std::map<u64, PrefabAsset> models_;
-    std::map<std::string, asset::AssetId> primitives_;
-    /// The material slots of each mesh the robot draws, by id.
-    std::map<std::string, std::set<u32>> slots_;
-    LeafNames body_leaves_;
-    LeafNames collider_leaves_;
-    LeafNames mesh_leaves_;
-    LeafNames model_leaves_;
-    LeafNames motor_leaves_;
+    RobotBuild build_;
 };
 
 Result<Unit, std::string> takeGroups(const nlohmann::json &json, std::vector<ActuatorGroup> &groups) {
@@ -664,9 +416,6 @@ Result<Unit, std::string> takeGroups(const nlohmann::json &json, std::vector<Act
         }
         groups.push_back(std::move(group));
     }
-    if (auto patterns = compileGroups(groups); !patterns) {
-        return Err(std::move(patterns).unwrap_err());
-    }
     return Ok(unit);
 }
 
@@ -694,12 +443,46 @@ Result<Unit, std::string> insertAll(const std::vector<std::pair<asset::AssetId, 
     return Ok(unit);
 }
 
+Result<RobotAssets, std::string> splitDescription(const RobotDescription &robot, const asset::AssetId &id,
+                                                  const RobotOptions &options,
+                                                  const std::vector<ActuatorGroup> &actuators,
+                                                  const RobotSources &sources) {
+    return std::visit([&](const auto &model) { return splitRobot(model, id, options, actuators, sources); }, robot);
+}
+
 } // namespace
 
 Result<RobotAssets, std::string> splitRobot(const UrdfModel &urdf, const asset::AssetId &id,
                                             const RobotOptions &options, const std::vector<ActuatorGroup> &actuators,
                                             const RobotSources &sources) {
-    return RobotSplitter(urdf, id, options, actuators, sources).split();
+    auto build = RobotBuild::create(urdf.name, id, sources, actuators);
+    if (!build) {
+        return Err("robot " + urdf.name + ": " + build.unwrap_err());
+    }
+    return UrdfSplitter(urdf, options, std::move(build).unwrap()).split();
+}
+
+Result<RobotDescription, std::string> readRobot(const std::filesystem::path &path) {
+    const std::string extension = path.extension().string();
+    if (extension == ".urdf") {
+        auto urdf = UrdfModel::read(path);
+        if (!urdf) {
+            return Err(std::move(urdf).unwrap_err());
+        }
+        return Ok(RobotDescription(std::move(urdf).unwrap()));
+    }
+    if (extension == ".xml") {
+        auto mjcf = MjcfModel::read(path);
+        if (!mjcf) {
+            return Err(std::move(mjcf).unwrap_err());
+        }
+        return Ok(RobotDescription(std::move(mjcf).unwrap()));
+    }
+    return Err(path.string() + " is not a URDF (.urdf) or MJCF (.xml) file");
+}
+
+std::vector<std::filesystem::path> robotFiles(const RobotDescription &robot) {
+    return std::visit([](const auto &model) { return model.files(); }, robot);
 }
 
 Result<RobotManifest, std::string> RobotManifest::parse(const std::filesystem::path &manifest_path) {
@@ -725,7 +508,7 @@ Result<RobotManifest, std::string> RobotManifest::parse(const std::filesystem::p
     manifest.id = std::move(id).unwrap();
     const auto source = json.find("source");
     if (source == json.end() || !source->is_string() || source->get<std::string>().empty()) {
-        return fail("source must be a URDF file relative to the manifest");
+        return fail("source must be a URDF or MJCF file relative to the manifest");
     }
     manifest.source = (manifest_path.parent_path() / source->get<std::string>()).lexically_normal();
     if (!std::filesystem::is_regular_file(manifest.source)) {
@@ -734,7 +517,9 @@ Result<RobotManifest, std::string> RobotManifest::parse(const std::filesystem::p
     if (const auto base = json.find("base"); base != json.end()) {
         if (*base == "fixed") {
             manifest.options.base = JointType::Fixed;
-        } else if (*base != "free") {
+        } else if (*base == "free") {
+            manifest.options.base = JointType::Free;
+        } else {
             return fail("base must be 'free' or 'fixed'");
         }
     }
@@ -757,28 +542,29 @@ CookKind robotCookKind() {
     kind.type = "robot";
     kind.outputs = {{ArtifactType<physics::ColliderAsset>::extension, readArtifactHash<physics::ColliderAsset>},
                     {ArtifactType<physics::BodyAsset>::extension, readArtifactHash<physics::BodyAsset>},
+                    {DocumentType<physics::PhysicsMaterialAsset>::suffix},
                     {DocumentType<physics::MotorAsset>::suffix}};
     kind.parse = [](const std::filesystem::path &manifest_path) -> Result<CookJob, std::string> {
         auto manifest = RobotManifest::parse(manifest_path);
         if (!manifest) {
             return Err(std::move(manifest).unwrap_err());
         }
-        auto urdf = UrdfModel::read(manifest.unwrap().source);
-        if (!urdf) {
-            return Err(manifest_path.string() + ": " + urdf.unwrap_err());
+        auto description = readRobot(manifest.unwrap().source);
+        if (!description) {
+            return Err(manifest_path.string() + ": " + description.unwrap_err());
         }
         CookJob job;
         job.id = manifest.unwrap().id;
         job.manifest_path = manifest_path;
         job.inputs = {manifest.unwrap().source.parent_path()};
-        for (const std::filesystem::path &file : urdf.unwrap().files()) {
+        for (const std::filesystem::path &file : robotFiles(description.unwrap())) {
             job.inputs.push_back(file.parent_path());
         }
         job.cook = [manifest = manifest.unwrap(),
-                    urdf = urdf.unwrap()](CookWriter &writer) -> Result<Unit, std::string> {
+                    description = description.unwrap()](CookWriter &writer) -> Result<Unit, std::string> {
             const RobotSources sources{[&](const ImportedMaterial &material) { return writer.material(material); },
                                        [](const std::filesystem::path &path) { return importFile(path); }};
-            auto split = splitRobot(urdf, writer.id(), manifest.options, manifest.actuators, sources);
+            auto split = splitDescription(description, writer.id(), manifest.options, manifest.actuators, sources);
             if (!split) {
                 return Err(std::move(split).unwrap_err());
             }
@@ -801,6 +587,13 @@ CookKind robotCookKind() {
             if (auto written = writeAll(writer, robot.bodies); !written) {
                 return written;
             }
+            for (const auto &[id, material] : robot.physics_materials) {
+                if (auto written = writer.writeJson(id, DocumentType<physics::PhysicsMaterialAsset>::suffix,
+                                                    physics::physicsMaterialJson(id, material));
+                    !written) {
+                    return written;
+                }
+            }
             for (const auto &[id, motor] : robot.motors) {
                 if (auto written =
                         writer.writeJson(id, DocumentType<physics::MotorAsset>::suffix, physics::motorJson(id, motor));
@@ -820,15 +613,15 @@ Result<asset::AssetHandle<PrefabAsset>, std::string> importRobot(const std::file
     std::error_code error;
     const std::filesystem::path canonical = std::filesystem::weakly_canonical(path, error);
     const std::string key = (error ? path.lexically_normal() : canonical).generic_string() + "|" +
-                            std::to_string(static_cast<u32>(options.base)) + "|" +
+                            (options.base ? std::to_string(static_cast<u32>(*options.base)) : std::string("-")) + "|" +
                             std::to_string(static_cast<u32>(options.collision_from_visuals));
     const asset::AssetId id("transient/robot/" + std::to_string(std::hash<std::string>{}(key)));
     if (auto imported = asset::AssetService::load<PrefabAsset>(id)) {
         return imported;
     }
-    auto urdf = UrdfModel::read(path);
-    if (!urdf) {
-        return Err(std::move(urdf).unwrap_err());
+    auto description = readRobot(path);
+    if (!description) {
+        return Err(std::move(description).unwrap_err());
     }
     auto instances = asset::AssetService::provider<render::material::MaterialInstanceProvider>();
     if (!instances) {
@@ -846,13 +639,13 @@ Result<asset::AssetHandle<PrefabAsset>, std::string> importRobot(const std::file
                                    return Ok(inserted.unwrap().id());
                                },
                                [](const std::filesystem::path &file) { return importFile(file); }};
-    auto split = splitRobot(urdf.unwrap(), id, options, {}, sources);
+    auto split = splitDescription(description.unwrap(), id, options, {}, sources);
     if (!split) {
         return Err(std::move(split).unwrap_err());
     }
     const RobotAssets &robot = split.unwrap();
     for (const std::string &warning : robot.warnings) {
-        VLogging.getLogger("URDF").VWarning("{}: {}", path, warning);
+        VLogging.getLogger("Robot").VWarning("{}: {}", path, warning);
     }
     const std::function<Result<Unit, std::string>()> inserts[] = {
         [&] { return insertAll<MeshAssetProvider>(robot.meshes); },
@@ -860,6 +653,7 @@ Result<asset::AssetHandle<PrefabAsset>, std::string> importRobot(const std::file
         [&] { return insertAll<AnimationAssetProvider>(robot.animations); },
         [&] { return insertAll<physics::ColliderProvider>(robot.colliders); },
         [&] { return insertAll<physics::BodyProvider>(robot.bodies); },
+        [&] { return insertAll<physics::PhysicsMaterialProvider>(robot.physics_materials); },
         [&] { return insertAll<physics::MotorProvider>(robot.motors); }};
     for (const auto &insert : inserts) {
         if (auto inserted = insert(); !inserted) {

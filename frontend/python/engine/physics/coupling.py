@@ -38,11 +38,15 @@ from .deformable_coupling import (
     START_FIELDS,
     CouplingRows,
     RigidRows,
+    SystemTaken,
+    SystemTrees,
+    TreeRows,
     capture_starts,
     load_bodies,
     respond_bodies,
     rest_colliders,
     shape_motion,
+    take_articulations,
 )
 from .deformable_pool import (
     DeformableBlock,
@@ -53,13 +57,8 @@ from .deformable_pool import (
 from .ground import FLAT_GROUND, Plane
 from .islands import ContactStep
 from .kernels import (
-    BALL,
-    CONFIGS,
     DOF_CAP,
-    FREE,
     LINKS,
-    PRISMATIC,
-    REVOLUTE,
     TRIANGLE,
     WORLDS,
     Dynamics,
@@ -70,21 +69,18 @@ from .kernels import (
     row_sizes,
     sense,
 )
-from .kernels import State as TreeState
 from .mixed_step import MixedContinuumOptions, MixedContinuumWorld
 from .mpm import ContinuumOptions, ContinuumWorld
 from .pools import Handle
-from .spatial import DOFS, REAL, quaternion_product
-from .template import GRAVITY, MAT_FRICTION, ShapeKind
+from .spatial import DOFS, REAL
+from .template import GRAVITY, ShapeKind
 from .tree_rows import numpy_dtype, sensor_storages
 from .vbd import VbdOptions
 
 # Segments around a cylinder's and points over a capsule's collider hull.
 ROUND_SEGMENTS = 32
 ROUND_POINTS = 200
-# The rigid step's specializations `take_articulations` and `load_articulations` read; a kernel takes only those it
-# reaches.
-TAKE_SPECIALIZATIONS = (REAL, LINKS, DOFS, CONFIGS)
+# The rigid step's specializations `load_articulations` reads; a kernel takes only those it reaches.
 LOAD_SPECIALIZATIONS = (REAL, LINKS, DOFS, TRIANGLE, WORLDS, DOF_CAP)
 
 
@@ -305,65 +301,6 @@ def load_articulations(
                             vd.scatter(jacobian, (f, 3 + k, e), linear[k])
 
 
-@vd.kernel(workgroup_size=(COUPLING_LANES, 1, 1))
-def take_articulations(
-    topology: Topology,
-    state: TreeState,
-    taken: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read],
-    moved: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read],
-    rows: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
-    systems: vd.u32,
-    row_start: vd.u32,
-    row_count: vd.u32,
-    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
-) -> None:
-    """Each articulation's row of this launch takes the change of velocity its system took over the deformables'
-    step, and its configuration the displacement that moved its colliders, by the rigid step's integration, so the
-    next step starts where the deformables left its colliders."""
-    y = gid[0]
-    if y < systems:
-        w = rows[y]
-        if w >= vd.i32(row_start) and w < vd.i32(row_start + row_count):
-            links, dofs, unused_configs, unused_loops = row_sizes(topology, w)
-            for e in range(dofs):
-                vd.scatter(state.v, (w, e), state.v[w, e] + taken[y, e])
-            for link in range(links):
-                joint = topology.joints[w, link]
-                kind = joint[1]
-                d = joint[2]
-                c = joint[3]
-                if kind == REVOLUTE or kind == PRISMATIC:
-                    vd.scatter(state.q, (w, c), state.q[w, c] + moved[y, d])
-                elif kind == BALL or kind == FREE:
-                    rotation = vd.Vector(
-                        [
-                            state.q[w, c],
-                            state.q[w, c + 1],
-                            state.q[w, c + 2],
-                            state.q[w, c + 3],
-                        ]
-                    )
-                    spin = vd.Vector(
-                        [
-                            REAL(0.0),
-                            moved[y, d],
-                            moved[y, d + 1],
-                            moved[y, d + 2],
-                        ]
-                    )
-                    turned = rotation + 0.5 * quaternion_product(spin, rotation)
-                    turned = turned / vd.norm(turned)
-                    for k in vd.static(range(4)):
-                        vd.scatter(state.q, (w, c + k), turned[k])
-                    if kind == FREE:
-                        for k in vd.static(range(3)):
-                            vd.scatter(
-                                state.q,
-                                (w, c + 4 + k),
-                                state.q[w, c + 4 + k] + moved[y, d + 3 + k],
-                            )
-
-
 class PoolCoupling:
     """`deformables` in world `world` of `scene`, coupled with the scene's `shapes`, which are their colliders in
     order, by staggered exchange (module docstring). It owns the contact step of the scene's rigid side, the poses
@@ -450,11 +387,6 @@ class PoolCoupling:
             rays=vd.storage.zeros(dtype=real, shape=(rows, 1, 3)),
         )
         self.dt = 0.0
-        self._shape_friction = vd.storage.from_numpy(
-            scene.materials.to_numpy()[
-                scene.shapes.storages["material"].to_numpy(), MAT_FRICTION
-            ].astype(numpy_dtype(real))
-        )
         # The interval's length, both as it opens and as it closes (`deformable_coupling.CPL_*`).
         self._timing = vd.storage.zeros(dtype=real, shape=(COUPLING_SETTINGS,))
         # The selection's rows, which a coupling of fixed shapes does without.
@@ -494,7 +426,8 @@ class PoolCoupling:
             shape_body=shapes["body"],
             shape_kind=shapes["kind"],
             geometry=shapes["geometry"],
-            shape_friction=self._shape_friction,
+            shape_material=shapes["material"],
+            materials=self.scene.materials,
         )
 
     def _coupling(self) -> CouplingRows:
@@ -657,21 +590,26 @@ class PoolCoupling:
         if systems:
             trees = scene.articulations
             system = self.solver.system_solve
-            for start, rows, cooked in self.rigid.launches:
-                take_articulations(
-                    trees.topology,
-                    trees.state,
-                    system.taken,
-                    system.moved,
-                    self._tree_table,
-                    systems,
-                    np.uint32(start),
-                    np.uint32(rows),
-                    grid=system_grid,
-                    specializations=tree_specializations(
-                        cooked, TAKE_SPECIALIZATIONS
-                    ),
-                )
+            take_articulations(
+                TreeRows(
+                    sizes=trees.topology.sizes,
+                    joints=trees.topology.joints,
+                    frames=trees.topology.frames,
+                    spans=trees.topology.spans,
+                    dof_links=trees.topology.dof_links,
+                    mass=trees.dynamics.mass,
+                    inverse=trees.dynamics.inverse,
+                    poses=trees.dynamics.poses,
+                    columns=trees.dynamics.columns,
+                    q=trees.state.q,
+                    v=trees.state.v,
+                ),
+                SystemTaken(taken=system.taken, moved=system.moved),
+                SystemTrees(tree=self._tree_table),
+                systems,
+                grid=system_grid,
+                specializations=specializations,
+            )
         if groups:
             respond_bodies(
                 rigid,

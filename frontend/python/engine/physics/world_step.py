@@ -1,5 +1,6 @@
 """The engine world's step Programs: a `ContactStep` per capacity tier of `assets/builtin/physics/world_tiers.json`
-(architecture.md 11, design.md "The world's step").
+and beside it the tier's `SceneQueries`, over the same storages (architecture.md 11, design.md "The world's step",
+"Scene queries").
 
 A tier fixes the pools' capacities, its world count and its articulation rows' classes. The C++ physics System reads the
 same tier file, takes the smallest tier that holds the world's worlds, bodies, shapes, pairs, SDF pairs and
@@ -19,6 +20,7 @@ import vernon_dsl as vd
 
 from engine.physics.broadphase import ALL_PAIRS_LIMIT
 from engine.physics.islands import ContactStep
+from engine.physics.queries import SceneQueries
 from engine.physics.tree_rows import RowLayout
 
 TIER_FILE = (
@@ -91,6 +93,15 @@ class Tier:
             serial=_SERIAL[real],
         )
 
+    def queries(self, real) -> SceneQueries:
+        return SceneQueries(
+            real,
+            self.shapes,
+            self.worlds,
+            hierarchy=self.hierarchy,
+            serial=_SERIAL[real],
+        )
+
 
 def load_tiers(path: Path = TIER_FILE) -> tuple[Tier, ...]:
     document = json.loads(path.read_text())
@@ -122,9 +133,18 @@ def asset_name(tier: Tier, real) -> str:
     return f"{tier.name}_{_REALS[real]}"
 
 
+def queries_name(tier: Tier, real) -> str:
+    """The tier's queries Program, which the System names by the step's with `_queries` before the real."""
+    return f"{tier.name}_queries_{_REALS[real]}"
+
+
 for _tier in TIERS:
     for _real in _REALS:
         globals()[asset_name(_tier, _real)] = vd.program_asset(
             id=f"physics/world/{asset_name(_tier, _real)}",
             program=_tier.step(_real),
+        )
+        globals()[queries_name(_tier, _real)] = vd.program_asset(
+            id=f"physics/world/{queries_name(_tier, _real)}",
+            program=_tier.queries(_real),
         )

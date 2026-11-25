@@ -96,9 +96,10 @@ class Nodes:
 class Cones:
     """Cones sorted by group, then cell, then rank. Each holds `sum pair[a] u[nodes[a]]`; `system` responds (-1 for
     none) through `jacobian[3 d + i]` (world axis i of the cone's velocity per dof d) and `gain[3 d + i]` (dof d's
-    change per world impulse along i, `A^-1 J^T`). `impulse` is in the cone's frame, `delta` the last change (or, in
-    a rebuild, the whole impulse) in world axes. `runs` start each cell's cones, `group_runs` each group's runs and
-    `group_cones` each group's cones."""
+    change per world impulse along i, `A^-1 J^T`); a deformable's surface responds through the touched vertices
+    `vertex[k]` (`SurfaceVertices`, -1 for none), its velocity their changes' blend by `weight[k]`. `impulse` is in
+    the cone's frame, `delta` the last change (or, in a rebuild, the whole impulse) in world axes. `runs` start each
+    cell's cones, `group_runs` each group's runs and `group_cones` each group's cones."""
 
     nodes: vd.TensorView[vd.i32, (8, vd.dyn), vd.read_write]
     pair: vd.TensorView[REAL, (8, vd.dyn), vd.read_write]
@@ -106,11 +107,30 @@ class Cones:
     system: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
     jacobian: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
     gain: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    vertex: vd.TensorView[vd.i32, (3, vd.dyn), vd.read_write]
+    weight: vd.TensorView[REAL, (3, vd.dyn), vd.read_write]
     impulse: vd.TensorView[REAL, (3, vd.dyn), vd.read_write]
     delta: vd.TensorView[REAL, (3, vd.dyn), vd.read_write]
     runs: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
     group_runs: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
     group_cones: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+
+
+@vd.params
+class SurfaceVertices:
+    """The deformables' surface vertices the cones touch, unknowns of the solve as a system is (architecture.md
+    7.4): their count, and per touched vertex its particle row in the deformable pool, its entries' range among
+    `entries` (an entry `3 c + k` is corner `k` of cone `c`; sorted by particle row, then cone), their weights summed
+    per cone group, its inverse mass (0 for a pinned or carried vertex, which holds to its motion) and its
+    change of velocity over the step relative to its given motion."""
+
+    count: vd.TensorView[vd.u32, (1,), vd.read_write]
+    row: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+    ranges: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
+    entries: vd.TensorView[vd.u32, (vd.dyn,), vd.read_write]
+    shares: vd.TensorView[REAL, (vd.dyn, COLORS), vd.read_write]
+    inverse_mass: vd.TensorView[REAL, (vd.dyn,), vd.read_write]
+    u: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
 
 
 @vd.params
@@ -150,7 +170,8 @@ class Mix:
 @vd.params
 class SweepGrids:
     """The sweeps' workgroup counts, from the live counts while a world sweeps and zero once none does: a cell
-    color's corners (the most of any color), a cone group's runs (likewise), the systems' pushes, the worlds, the
+    color's corners (the most of any color), a cone group's runs (likewise), the systems' and touched vertices'
+    pushes, the worlds, the
     normal equations' sums, the impulse vector's live entries and nodes, the nodes and systems, and the live cells
     and cones."""
 
@@ -357,12 +378,14 @@ def cone_sweep(
     cones: Cones,
     nodes: Nodes,
     systems: Systems,
+    vertices: SurfaceVertices,
     mix: Mix,
     group: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """One group's cones of the worlds still sweeping: a lane per cell runs its cones in order, each one 3D De
-    Saxce step (a Newton step on the normal for a bilateral one) at the systems' velocities from before the group."""
+    Saxce step (a Newton step on the normal for a bilateral one) at the systems' and the touched vertices'
+    velocities from before the group."""
     run = cones.group_runs[group] + vd.i32(gid[0])
     if run < cones.group_runs[group + 1]:
         c = cones.runs[run]
@@ -393,6 +416,12 @@ def cone_sweep(
                             cones.jacobian[3 * d + 1, c],
                             cones.jacobian[3 * d + 2, c],
                         ]
+                    )
+            for k in vd.static(range(3)):
+                t = cones.vertex[k, c]
+                if t >= 0:
+                    relative = relative - cones.weight[k, c] * vd.Vector(
+                        [vertices.u[t, 0], vertices.u[t, 1], vertices.u[t, 2]]
                     )
             normal, first, second = cone_frame(cones.data, c)
             gamma = vd.Vector(
@@ -444,11 +473,14 @@ def cone_sweep(
 def system_push(
     cones: Cones,
     systems: Systems,
+    vertices: SurfaceVertices,
     mix: Mix,
     first_group: vd.i32,
     last_group: vd.i32,
     per_world: vd.i32,
     sweep: vd.i32,
+    system_count: vd.i32,
+    whole: vd.i32,
     group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
     local: Annotated[
         vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
@@ -457,11 +489,16 @@ def system_push(
     """A workgroup per system, world `s // per_world`'s while it sweeps: it takes the opposite of its cones' world
     impulses `delta` from the groups `first_group` to `last_group` (exclusive), `qd -= sum A^-1 J^T delta`; after
     the mix of the running chunk's sweep `sweep` only when it mixed (`mixed`). The lanes' sums over the cones in
-    order reduce in a fixed tree."""
+    order reduce in a fixed tree. The workgroups past the `system_count` systems take a touched vertex per lane,
+    its world's its cones', likewise: `u -= m sum w delta` over its entries in order, from zero when `whole` (a
+    rebuild's, `delta` the whole impulses)."""
     s = vd.i32(group[0])
     lane = vd.i32(local[0])
     partial = vd.workgroup_storage(REAL, shape=(REDUCE_LANES, SYSTEM_DOFS))
-    live = sweeping(mix, s // per_world) and mixed(mix, sweep)
+    responding = s < system_count
+    live = sweeping(mix, vd.select(responding, s // per_world, -1)) and mixed(
+        mix, sweep
+    )
     begin = cones.group_cones[first_group]
     end = cones.group_cones[last_group]
     if not live:
@@ -493,6 +530,33 @@ def system_push(
     if lane == 0 and live:
         for d in vd.static(range(SYSTEM_DOFS)):
             vd.scatter(systems.qd, (s, d), systems.qd[s, d] - partial[0, d])
+    t = (s - system_count) * REDUCE_LANES + lane
+    if not responding and t < vd.i32(vertices.count[0]):
+        first = vertices.ranges[t, 0]
+        last = vertices.ranges[t, 1]
+        w = mix.cone_world[vd.i32(vertices.entries[first] // 3)]
+        if sweeping(mix, w) and mixed(mix, sweep):
+            low = cones.group_cones[first_group]
+            high = cones.group_cones[last_group]
+            m = vertices.inverse_mass[t]
+            u = vd.Vector(
+                [vertices.u[t, 0], vertices.u[t, 1], vertices.u[t, 2]]
+            )
+            if whole != 0:
+                u = u * 0.0
+            for e in range(first, last):
+                entry = vd.i32(vertices.entries[e])
+                c = entry // 3
+                if c >= low and c < high:
+                    u = u - (m * cones.weight[entry % 3, c]) * vd.Vector(
+                        [
+                            cones.delta[0, c],
+                            cones.delta[1, c],
+                            cones.delta[2, c],
+                        ]
+                    )
+            for k in vd.static(range(3)):
+                vd.scatter(vertices.u, (t, k), u[k])
 
 
 # ---- the residual and the mix ----------------------------------------------------------------------------------------
@@ -624,6 +688,7 @@ def groups_of(lanes, per):
 def sweep_grids(
     cells: Cells,
     cones: Cones,
+    vertices: SurfaceVertices,
     mix: Mix,
     grids: SweepGrids,
     counts: vd.TensorView[vd.u32, (2,), vd.read],
@@ -634,7 +699,8 @@ def sweep_grids(
     ],
 ) -> None:
     """One workgroup before the sweeps: every world sweeps and has taken none, and the sweeps' launches cover the
-    live counts (`SweepGrids`), the nodes those of the active blocks (`GridBlocks.counts`)."""
+    live counts (`SweepGrids`), the nodes those of the active blocks (`GridBlocks.counts`), the pushes the systems
+    and then the touched vertices (`system_push`)."""
     lane = vd.i32(local[0])
     if lane == 0:
         vd.scatter(mix.done, 0, 0)
@@ -664,7 +730,12 @@ def sweep_grids(
             vd.scatter(grids.blend, k, one)
         vd.scatter(grids.corners, 0, groups_of(8 * widest, LANES))
         vd.scatter(grids.runs, 0, groups_of(runs, LANES))
-        vd.scatter(grids.pushes, 0, vd.u32(systems))
+        vd.scatter(
+            grids.pushes,
+            0,
+            vd.u32(systems)
+            + groups_of(vd.i32(vertices.count[0]), REDUCE_LANES),
+        )
         vd.scatter(grids.worlds, 0, vd.u32(worlds))
         vd.scatter(grids.dots, 0, vd.u32(DOT_GROUPS))
         vd.scatter(grids.dots, 1, vd.u32(worlds))
@@ -1109,6 +1180,7 @@ class MixedSolveStart(vd.Module):
         self.per_world = np.int32(max(systems // max(worlds, 1), 1))
         self.all_groups = (np.int32(0), np.int32(groups))
         self.always = np.int32(-1)
+        self.whole = np.int32(1)
 
     def forward(
         self,
@@ -1116,6 +1188,7 @@ class MixedSolveStart(vd.Module):
         nodes: Nodes,
         cones: Cones,
         systems: Systems,
+        vertices: SurfaceVertices,
         mix: Mix,
         grids: SweepGrids,
         counts: vd.TensorView[vd.u32, (2,), vd.read],
@@ -1123,6 +1196,7 @@ class MixedSolveStart(vd.Module):
         sweep_grids(
             cells,
             cones,
+            vertices,
             mix,
             grids,
             counts,
@@ -1144,19 +1218,21 @@ class MixedSolveStart(vd.Module):
             grid=grids.nodes,
             specializations=self.specializations,
         )
-        if self.systems:
-            first, last = self.all_groups
-            system_push(
-                cones,
-                systems,
-                mix,
-                first,
-                last,
-                self.per_world,
-                self.always,
-                grid=grids.pushes,
-                specializations=self.specializations,
-            )
+        first, last = self.all_groups
+        system_push(
+            cones,
+            systems,
+            vertices,
+            mix,
+            first,
+            last,
+            self.per_world,
+            self.always,
+            self.system_count,
+            self.whole,
+            grid=grids.pushes,
+            specializations=self.specializations,
+        )
 
 
 class MixedSweeps(vd.Module):
@@ -1200,6 +1276,8 @@ class MixedSweeps(vd.Module):
         self.cap = np.int32(cap)
         self.per_world = np.int32(max(systems // max(worlds, 1), 1))
         self.always = np.int32(-1)
+        self.part = np.int32(0)
+        self.whole = np.int32(1)
         self.colors = tuple(np.int32(c) for c in range(COLORS))
         self.cone_groups = tuple(
             (np.int32(g), np.int32(g + 1)) for g in range(groups)
@@ -1222,6 +1300,7 @@ class MixedSweeps(vd.Module):
         nodes: Nodes,
         cones: Cones,
         motion: Systems,
+        vertices: SurfaceVertices,
         mix: Mix,
         grids: SweepGrids,
     ) -> None:
@@ -1262,23 +1341,26 @@ class MixedSweeps(vd.Module):
                     cones,
                     nodes,
                     motion,
+                    vertices,
                     mix,
                     begin,
                     grid=grids.runs,
                     specializations=self.specializations,
                 )
-                if self.systems:
-                    system_push(
-                        cones,
-                        motion,
-                        mix,
-                        begin,
-                        end,
-                        self.per_world,
-                        self.always,
-                        grid=grids.pushes,
-                        specializations=self.specializations,
-                    )
+                system_push(
+                    cones,
+                    motion,
+                    vertices,
+                    mix,
+                    begin,
+                    end,
+                    self.per_world,
+                    self.always,
+                    self.system_count,
+                    self.part,
+                    grid=grids.pushes,
+                    specializations=self.specializations,
+                )
             sweep_residual(
                 nodes,
                 mix,
@@ -1339,19 +1421,21 @@ class MixedSweeps(vd.Module):
                     grid=grids.nodes,
                     specializations=self.specializations,
                 )
-                if self.systems:
-                    first, last = self.all_groups
-                    system_push(
-                        cones,
-                        motion,
-                        mix,
-                        first,
-                        last,
-                        self.per_world,
-                        k,
-                        grid=grids.pushes,
-                        specializations=self.specializations,
-                    )
+                first, last = self.all_groups
+                system_push(
+                    cones,
+                    motion,
+                    vertices,
+                    mix,
+                    first,
+                    last,
+                    self.per_world,
+                    k,
+                    self.system_count,
+                    self.whole,
+                    grid=grids.pushes,
+                    specializations=self.specializations,
+                )
             converge(
                 mix,
                 grids,

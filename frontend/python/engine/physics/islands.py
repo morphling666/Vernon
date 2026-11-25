@@ -54,7 +54,15 @@ from .bodies import (
     predict_bodies,
     symmetric_inverse,
 )
-from .broadphase import BroadPhase, ShapeRows, StaticTree
+from .broadphase import (
+    HIERARCHY,
+    IndexRefit,
+    PairFinding,
+    ShapeIndex,
+    ShapeIndexing,
+    ShapeRows,
+    StaticTree,
+)
 from .elements import (
     TET_DAMPING,
     scaled_identity,
@@ -110,6 +118,7 @@ from .narrowphase import (
     POINT_FIELDS,
     POINT_NORMAL,
     POINT_STIFFNESS,
+    PRECISE,
     SDF_SLOTS,
     HullTable,
     NarrowPhase,
@@ -118,7 +127,14 @@ from .narrowphase import (
     lower_bound,
     slot_count,
 )
-from .sensing import cast_rays, link_contact_forces
+from .queries import RAYS
+from .sensing import (
+    ContactReport,
+    cast_rays,
+    clear_report,
+    link_contact_forces,
+    report_contacts,
+)
 from .solids import SolidElements, element_corner, incident_elements
 from .spatial import (
     BODY_DOFS,
@@ -138,6 +154,7 @@ from .template import (
     MAT_FRICTION,
     MAT_FRICTION_COMBINE,
     MAT_HYDRO_DISSIPATION,
+    MAT_PRIORITY,
     MAT_RESTITUTION,
     MAT_RESTITUTION_COMBINE,
     MAT_ROLLING,
@@ -414,29 +431,39 @@ def contact_rows(
                 material_b = materials[shapes.material[b]]
                 friction_mode_a = material_a[MAT_FRICTION_COMBINE]
                 friction_mode_b = material_b[MAT_FRICTION_COMBINE]
+                priority_a = material_a[MAT_PRIORITY]
+                priority_b = material_b[MAT_PRIORITY]
                 friction = combined(
                     material_a[MAT_FRICTION],
                     material_b[MAT_FRICTION],
                     friction_mode_a,
                     friction_mode_b,
+                    priority_a,
+                    priority_b,
                 )
                 torsional = combined(
                     material_a[MAT_TORSIONAL],
                     material_b[MAT_TORSIONAL],
                     friction_mode_a,
                     friction_mode_b,
+                    priority_a,
+                    priority_b,
                 )
                 rolling = combined(
                     material_a[MAT_ROLLING],
                     material_b[MAT_ROLLING],
                     friction_mode_a,
                     friction_mode_b,
+                    priority_a,
+                    priority_b,
                 )
                 restitution = combined(
                     material_a[MAT_RESTITUTION],
                     material_b[MAT_RESTITUTION],
                     material_a[MAT_RESTITUTION_COMBINE],
                     material_b[MAT_RESTITUTION_COMBINE],
+                    priority_a,
+                    priority_b,
                 )
                 ka = material_a[MAT_STIFFNESS]
                 kb = material_b[MAT_STIFFNESS]
@@ -4334,13 +4361,16 @@ class ContactStep(vd.Module):
         self.cone_size = int(cone_size)
         self.pair_capacity = int(pair_capacity)
         self.sdf_capacity = int(sdf_capacity)
-        self.broadphase = BroadPhase(
-            real,
-            shape_capacity,
-            pair_capacity,
-            worlds,
-            hierarchy=hierarchy,
-            serial=serial,
+        self.shape_capacity = int(shape_capacity)
+        self.worlds = int(worlds)
+        self.index = ShapeIndexing(
+            real, shape_capacity, worlds, hierarchy=hierarchy, serial=serial
+        )
+        self.find_pairs = PairFinding(
+            real, shape_capacity, pair_capacity, worlds, hierarchy=hierarchy
+        )
+        self.refit = IndexRefit(
+            real, shape_capacity, worlds, hierarchy=hierarchy, serial=serial
         )
         self.narrowphase = NarrowPhase(
             real, pair_capacity, sdf_capacity, serial=serial
@@ -4370,11 +4400,18 @@ class ContactStep(vd.Module):
         }
         self.tree_links = trees.worlds * trees.sizes["links"]
         self.link_grid = _groups(self.tree_links)
-        self.ray_capacity = trees.sizes["rays"]
-        self.ray_count = trees.worlds * self.ray_capacity
-        self.ray_specializations = {REAL: real, LINKS: trees.sizes["links"]}
+        self.ray_grid = (trees.worlds, 1, 1)
+        self.tree_count = trees.worlds
+        self.ray_specializations = {
+            REAL: real,
+            LINKS: trees.sizes["links"],
+            PRECISE: int(real == vd.f64),
+            HIERARCHY: int(bool(hierarchy)),
+            RAYS: 1,
+        }
         self.force_specializations = {
-            **self.ray_specializations,
+            REAL: real,
+            LINKS: trees.sizes["links"],
             CONE_SIZE: self.cone_size,
         }
 
@@ -4422,7 +4459,6 @@ class ContactStep(vd.Module):
         gravity: vd.TensorView[REAL, (vd.dyn, 3), vd.read],
         materials: vd.TensorView[REAL, (vd.dyn, MAT_FIELDS), vd.read],
         settings: vd.TensorView[REAL, (SETTINGS,), vd.read],
-        bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
         pairs: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write],
         pair_counts: vd.TensorView[vd.u32, (2,), vd.read_write],
         contact_counts: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write],
@@ -4444,6 +4480,7 @@ class ContactStep(vd.Module):
         links: vd.TensorView[REAL, (vd.dyn, 2, CONE_SIZE, 6), vd.read_write],
         sensor_layout: SensorLayout,
         sensors: Sensors,
+        report: ContactReport,
         body_rows: vd.u32,
         shape_rows: vd.u32,
         body_groups: vd.u32,
@@ -4454,6 +4491,23 @@ class ContactStep(vd.Module):
             dtype=self.real, shape=(self.body_capacity, 6)
         )
         clear_stats(stats, grid=(1, 1, 1))
+        index = ShapeIndex(
+            keys=vd.storage.zeros(dtype=vd.u32, shape=(self.shape_capacity,)),
+            order=vd.storage.zeros(dtype=vd.u32, shape=(self.shape_capacity,)),
+            ranges=vd.storage.zeros(dtype=vd.i32, shape=(self.worlds, 2)),
+            bounds=vd.storage.zeros(
+                dtype=self.real, shape=(self.shape_capacity, 6)
+            ),
+            children=vd.storage.zeros(
+                dtype=vd.i32, shape=(self.shape_capacity, 2)
+            ),
+            spans=vd.storage.zeros(
+                dtype=vd.i32, shape=(self.shape_capacity, 2)
+            ),
+            nodes=vd.storage.zeros(
+                dtype=self.real, shape=(self.shape_capacity, 6)
+            ),
+        )
         for substep in self.substeps:
             if self.articulated:
                 for start, count, specialized in self.launches:
@@ -4492,13 +4546,14 @@ class ContactStep(vd.Module):
                     specializations=self.pose_specializations,
                 )
             if substep == 0:
-                self.broadphase(
+                self.index(
+                    shapes, state.q, state.v, settings, index, shape_rows
+                )
+                self.find_pairs(
                     shapes,
-                    state.q,
-                    state.v,
-                    settings,
+                    model.link,
+                    index,
                     tree,
-                    bounds,
                     pairs,
                     pair_counts,
                     shape_rows,
@@ -4521,6 +4576,7 @@ class ContactStep(vd.Module):
                 tree,
                 materials,
                 state.q,
+                state.v,
                 settings,
                 pairs,
                 pair_counts,
@@ -4621,6 +4677,22 @@ class ContactStep(vd.Module):
                 grid=(body_groups, 1, 1),
                 specializations={REAL: self.real},
             )
+        clear_report(report, grid=(1, 1, 1), specializations={REAL: self.real})
+        report_contacts(
+            shapes,
+            tree.owners,
+            pairs,
+            pair_counts,
+            contact_slots,
+            contact_points,
+            rows.frames,
+            impulses,
+            live.slots,
+            settings,
+            report,
+            grid=slot_groups,
+            specializations={REAL: self.real, CONE_SIZE: self.cone_size},
+        )
         if self.articulated:
             # The rays read the link poses `sense` writes, and the forces the last substep's cones and incidence.
             for start, count, specialized in self.launches:
@@ -4649,16 +4721,23 @@ class ContactStep(vd.Module):
                 grid=self.link_grid,
                 specializations=self.force_specializations,
             )
+            # The scan keeps the step's sort, valid since no shape changes world or activity within a step, and refits
+            # its boxes at the end poses over the swept ones, which no pair search reads after the first substep.
+            self.refit(shapes, state.q, state.v, settings, index, shape_rows)
             cast_rays(
                 sensor_layout,
                 sensors,
                 model.world,
+                model.link,
                 link_rows,
                 shapes,
+                state.q,
                 surfaces,
+                hulls,
+                sdfs,
                 tree,
-                self.ray_capacity,
-                self.ray_count,
-                grid=_groups(self.ray_count),
+                index,
+                self.tree_count,
+                grid=self.ray_grid,
                 specializations=self.ray_specializations,
             )

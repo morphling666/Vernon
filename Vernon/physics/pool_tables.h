@@ -87,81 +87,44 @@ struct ColliderLibrary {
 Result<Unit, std::string> writeLibraryTables(BatchPhysics &batch, const ColliderLibrary &library, u32 worlds,
                                              u32 per_world, bool normals);
 
-/// The rigid rows the coupling reads and writes (deformable_coupling.py `RigidRows`), laid out as the rigid step's:
-/// per body its pose (w, x, y, z, origin), velocity (spin, then the origin's), rest time, sleep flag, inertia row and
-/// link (a row of `link_poses` and its column, -1 for a free body, `particle_link` for a particle); per row
-/// `link_columns` sensed link poses (origin, w, x, y, z); per shape its body (-1 static), kind, geometry and its
-/// material's friction.
-struct CoupledRigidRows {
-    /// template.py `PARTICLE`.
-    static constexpr i32 particle_link = -2;
-
-    std::vector<f64> q;
-    std::vector<f64> v;
-    std::vector<f64> rest;
-    std::vector<i32> asleep;
-    std::vector<f64> inertia;
-    std::vector<i32> link;
-    std::vector<f64> link_poses;
-    u32 link_columns{1};
-    std::vector<i32> shape_body;
-    std::vector<i32> shape_kind;
-    std::vector<f64> geometry;
-    std::vector<f64> shape_friction;
-
-    /// Every table holds a row per body or per shape, and the link poses whole rows of `link_columns`.
-    Result<Unit, std::string> validate() const;
+/// A pool storage that is a storage of another batch: its name in each, and whether the pool's Programs write it.
+struct StorageView {
+    const char *pool;
+    const char *source;
+    bool written;
 };
 
-/// Writes `rows` into a pool's rigid rows; a table without rows keeps one that no row names.
-Result<Unit, std::string> writeRigidRows(BatchPhysics &batch, const CoupledRigidRows &rows);
+/// Every rigid step storage a pool reads (deformable_coupling.py `RigidRows`, `TreeRows`). The pool's own copy of each
+/// holds a row that no row names.
+extern const std::array<StorageView, 23> rigid_views;
+/// Every deformable pool storage a continuum meets their surfaces by (mixed_step.py `DeformableSurfaces`). The
+/// continuum's own copy of each holds one row and a layout of no worlds, so that its points meet no surface.
+extern const std::array<StorageView, 12> surface_views;
 
-/// An articulation's tables as the rigid step's last substep left them (deformable_coupling.py `TreeRows`): its dofs,
-/// its inertia `A` and `L^-1` for `A = L L^T` (packed lower triangles of its dofs), per dof its motion column (spin,
-/// then the push of its tree root's origin) and the links it moves `[first, end)`, and per link its tree root's origin.
-struct CoupledTree {
-    u32 dofs{};
-    std::vector<f64> mass;
-    std::vector<f64> inverse;
-    std::vector<f64> columns;
-    std::vector<i32> dof_links;
-    std::vector<Eigen::Vector3d> roots;
+/// Another batch a pool's Programs read and write through `views`: its storages, which the pool binds as they are
+/// when both run on one device, or else mirrors, copying them into its own before its Programs read them and those
+/// they wrote back after. The batch outlives each call that reads it; its owner binds it again before each.
+class StorageSource {
+public:
+    template <usize N>
+    explicit StorageSource(const std::array<StorageView, N> &views) : views_(views.begin(), views.end()) {}
+
+    /// Binds `source`, none for none, which runs on the pool's device when `shared`.
+    void bind(BatchPhysics *source, bool shared) {
+        source_ = source;
+        shared_ = shared;
+    }
+    BatchPhysics *source() const { return source_; }
+    /// Before the pool's Programs read the source's storages.
+    Result<Unit, std::string> pull(BatchPhysics &pool) const;
+    /// After the pool's Programs wrote them.
+    Result<Unit, std::string> push(const BatchPhysics &pool) const;
+
+private:
+    std::vector<StorageView> views_;
+    BatchPhysics *source_{};
+    bool shared_{};
 };
-
-/// What an articulation's system took over the last step: its tree row, and per dof its change of velocity and the
-/// displacement that moved its links' colliders.
-struct CoupledTaken {
-    u32 tree{};
-    std::vector<f64> taken;
-    std::vector<f64> moved;
-};
-
-/// Writes `trees` into a pool's tree rows (`trees.*`), each at its tree row, for systems of `width` dofs and `links`
-/// links a tree at most. A tree of more dofs than `width` keeps no tables, so its system holds its frames.
-Result<Unit, std::string> writeTreeTables(BatchPhysics &batch, const std::vector<CoupledTree> &trees, u32 links,
-                                          u32 width);
-
-/// What each articulation's system took over the last step, its systems of `width` dofs naming the tree row they
-/// move in i32 storage `owners` (-1 for none).
-Result<std::vector<CoupledTaken>, std::string>
-readTaken(const BatchPhysics &batch, const std::vector<CoupledTree> &trees, u32 width, const std::string &owners);
-
-/// A free responding body after the last step: its world and body row, and its pose, velocity, rest time and sleep
-/// flag after its response.
-struct BodyResponse {
-    u32 world{};
-    i32 body{-1};
-    std::array<f64, 7> q{};
-    std::array<f64, 6> v{};
-    f64 rest{};
-    i32 asleep{};
-};
-
-/// Every free responding body's response to the last step, `per_world` responding bodies per world, read off the
-/// pool's rigid rows (`rigid` holding as many bodies). A link responds through its articulation's system
-/// (`readTaken`).
-Result<std::vector<BodyResponse>, std::string> readResponses(const BatchPhysics &batch, const CoupledRigidRows &rigid,
-                                                             u32 per_world);
 
 /// World `world`'s `count` rows of i32 storage `name`, -1 each where the storage has none.
 Result<std::vector<i32>, std::string> worldRows(const BatchPhysics &batch, const std::string &name, u32 world,
@@ -172,6 +135,23 @@ Result<std::vector<i32>, std::string> worldRows(const BatchPhysics &batch, const
 /// nothing.
 Result<Unit, std::string> writeSlotRows(BatchPhysics &batch, u32 world, const ColliderCapacity &capacity,
                                         const std::vector<i32> &shapes, const std::vector<i32> &bodies);
+
+/// A world's points' box and their fastest speed (deformable_coupling.py `EXTENT_*`), where the pool's last opening or
+/// response left them.
+struct CoupledExtent {
+    Eigen::Vector3d low{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d high{Eigen::Vector3d::Zero()};
+    f64 speed{};
+};
+
+/// Where a row of `coupling.extents` holds its box's corners and its speed.
+struct ExtentFields {
+    u32 fields, low, high, speed;
+};
+
+/// Per world of the `worlds` its extent (`coupling.extents`), none for a world without points.
+Result<std::vector<Option<CoupledExtent>>, std::string> readExtents(const BatchPhysics &batch,
+                                                                    const ExtentFields &fields, usize worlds);
 
 /// Per slot of world `world` its impulse from the pool over the last step (`reactions`): the torque about its origin
 /// where the step ended, then the force.

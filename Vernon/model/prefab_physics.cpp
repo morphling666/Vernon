@@ -35,6 +35,7 @@ struct PhysicsPlan {
     struct Articulated {
         Entity root;
         std::vector<Entity> links;
+        bool self_collision{false};
     };
     std::vector<std::pair<Entity, BodyInertia>> inertias;
     /// Node bodies with their world poses, which they keep when they leave their parents.
@@ -63,6 +64,8 @@ JointParam jointParam(const SkeletonAsset::Joint &joint) {
         return kinematics::PrismaticJointParam(axis, limit);
     case JointType::Free:
         return kinematics::FloatingJointParam{};
+    case JointType::Ball:
+        return kinematics::SphericalJointParam{};
     case JointType::Fixed:
     case JointType::Affine:
         break;
@@ -181,7 +184,7 @@ private:
             }
             plan_.colliders.push_back(
                 {entity, shapes.size() == 1 ? collision.name : utils::format("{}_{}", collision.name, index),
-                 shapes[index].pose, Collider{shapes[index].shape, material}});
+                 shapes[index].pose, Collider{shapes[index].shape, material, collision.filter}});
             shapes_at_[entity].emplace_back(shapes[index], density);
         }
         return Ok(unit);
@@ -303,7 +306,7 @@ private:
                 spawned.joints[bone],
                 Joint{jointParam(joint),
                       JointDynamics{joint.damping, joint.frictionloss, joint.stiffness, joint.springref,
-                                    armature == armatures_.end() ? 0.0 : armature->second}});
+                                    joint.armature + (armature == armatures_.end() ? 0.0 : armature->second)}});
             articulated.links.push_back(spawned.bones[bone]);
         }
         if (articulated.links.empty()) {
@@ -327,6 +330,7 @@ private:
         if (world_.get<Articulation>(articulated.root) || free_root || !roots.insert(articulated.root).second) {
             return Err(world::describe(articulated.root) + " is already the root of an articulation or a free body");
         }
+        articulated.self_collision = prefab_.skeletons[index].self_collision;
         plan_.articulations.push_back(std::move(articulated));
         return Ok(unit);
     }
@@ -466,6 +470,9 @@ void apply(world::World &world, const PhysicsPlan &plan) {
     }
     for (const PhysicsPlan::Articulated &articulated : plan.articulations) {
         articulate(world, articulated.root, articulated.links).expect("a planned skeleton articulates");
+        if (articulated.self_collision) {
+            world.set(articulated.root, SelfCollision{}).expect("an articulated root is alive");
+        }
     }
     for (const auto &[entity, deformable] : plan.deformables) {
         world.set(entity, deformable).expect("a spawned node is alive");

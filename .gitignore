@@ -15,6 +15,7 @@ Makefile
 *.pro.user
 *log
 *.log.*
+logs/*
 *.vscode
 .qtc_clangd
 .cache

@@ -60,6 +60,9 @@ class ParticleState:
     inertial: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
     # The last substep's acceleration, which sets the next substep's initial guess.
     acceleration: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
+    # The acceleration a continuum's response holds over the coupling interval it met the particle in
+    # (`mixed_step.surface_take`), zero once the next opens (`deformable_coupling.open_surfaces`).
+    pushed: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
     # A position solver's position two iterations back, which its Chebyshev acceleration extrapolates from.
     lagged: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
 
@@ -95,9 +98,9 @@ def predict_particles(
     per_world: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """The inertial target and the initial guess of VBD (Chen et al. 2024, section 3.6): the guess takes gravity
-    only as far as the last substep's acceleration followed it, clamped to [0, 1], so a resting vertex starts where
-    it rests rather than a substep's fall below it."""
+    """The inertial target and the initial guess of VBD (Chen et al. 2024, section 3.6) under gravity and the
+    particle's push: the guess takes them only as far as the last substep's acceleration followed them, clamped to
+    [0, 1], so a resting vertex starts where it rests rather than a substep's fall below it."""
     i = gid[0]
     if i < count:
         h = settings[SET_STEP]
@@ -108,12 +111,15 @@ def predict_particles(
         else:
             w = i // per_world
             v = vd.exp(-model.drag[i] * h) * state.v[i]
-            g = vd.Vector(
-                [
-                    worlds[w, WORLD_GRAVITY],
-                    worlds[w, WORLD_GRAVITY + 1],
-                    worlds[w, WORLD_GRAVITY + 2],
-                ]
+            g = (
+                vd.Vector(
+                    [
+                        worlds[w, WORLD_GRAVITY],
+                        worlds[w, WORLD_GRAVITY + 1],
+                        worlds[w, WORLD_GRAVITY + 2],
+                    ]
+                )
+                + state.pushed[i]
             )
             gg = vd.dot(g, g)
             share = gg * 0.0

@@ -575,17 +575,22 @@ monolithic. Two kinds of cross-family coupling remain:
   Otherwise the exchange runs once per substep. It runs twice when the
   rigid body's mass is less than a tenth of the deformable mass it touches,
   which is the case that jitters.
-- **Mesh deformables and MPM** couple by the same staggered exchange, with
-  a deformable's surface as an MPM collider whose motion is per vertex
-  rather than a rigid frame:
-  1. A collider is a triangle mesh moving over the step, either by a
-     rigid frame or by its vertices' positions at the step's start and end;
-     MPM's contacts, cones and solve are the same for both.
-  2. A contact's boundary velocity is the barycentric blend of its
-     triangle's vertex velocities, and its impulse splits onto those
-     vertices by the same weights, summed per vertex in sorted order.
-  3. The mesh solver takes its vertices' impulses as external forces over
-     its next step.
+- **Mesh deformables and MPM** couple once per continuum step, which is
+  then the deformables' interval too. The continuum steps first, then the
+  deformables (built; design.md "Deformables meeting continua"):
+  1. Each deformable's surface opens over the step. A face moves from its
+     vertices' positions to where gravity and their velocities carry them
+     at the step's end, and its surface tree's boxes cover that sweep.
+  2. MPM's points meet the faces as speculative contacts. A contact's
+     boundary velocity is the barycentric blend of its face's vertex
+     velocities. The touched vertices are unknowns of the Mixed solve, at
+     the effective mass of a push held over the coming step, so momentum
+     books exactly across the exchange.
+  3. A touched vertex takes its share of the response as an acceleration
+     held over the deformable step's substeps. Block descent then balances
+     the contact against the elastic forces every substep, so a stiff
+     cloth comes to rest on sand instead of resolving a kink in one
+     substep.
 
   Unifying the representations instead (cloth as MPM particles with mesh
   forces, Jiang et al. 2017; one IPC contact for every solid) would give up
@@ -746,8 +751,10 @@ How the planned physics map onto this:
   - contact forces summed per body (foot contact sensors), from the solved
     contact impulses;
   - IMU readings (linear acceleration and angular velocity) at link frames;
-  - raycasts batched per world against the static BVH, heightfields and the
-    step's dynamic shapes, for the height scans of legged training.
+  - height scans: rays cast down against every shape of the world, static
+    and dynamic, but the robot's own (design.md "Sensors");
+  - scene queries: batched rays, shape casts and overlaps against every
+    shape kind, a Program beside each step tier (design.md "Scene queries").
 - **Transfer to hardware.** Policies and controllers trained here run on
   real robots, so each family is measured against hardware, not only
   against itself:
@@ -839,7 +846,8 @@ Each phase ships something usable and builds the core the next one needs.
    the training settings come with it.
 4. **Continuum.** MPM with elastic, liquid, sand, snow and clay materials,
    the sparse block grid, the convex rigid coupling, then mesh deformables
-   as MPM colliders (7.4). The explicit engine and its C++ port exist; sand,
+   meeting MPM (7.4, built: cloth lies on sand in Python and the engine). The
+   explicit engine and its C++ port exist; sand,
    snow and clay move to Mixed MPM (7.3) behind three gates:
    - plate sinkage within 20% of Terzaghi-Vesic, stable across iteration
      counts and grid spacings, where a finer grid must not sink more;

@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -106,27 +107,27 @@ protected:
     f64 exact() const { return GetParam().exact; }
 
     Entity place(const Eigen::Vector3d &position, Entity parent = {}) {
-        const Entity entity = world_.create();
-        EXPECT_TRUE(world_.emplace(entity, ParentFromLocal{parent, Rigid::from(Rotation{}, position).unwrap()}));
+        const Entity entity = scene_->create();
+        EXPECT_TRUE(scene_->emplace(entity, ParentFromLocal{parent, Rigid::from(Rotation{}, position).unwrap()}));
         return entity;
     }
 
     Entity rigidBody(const Eigen::Vector3d &position, f64 mass = 1.0) {
         const Entity body = place(position);
-        EXPECT_TRUE(world_.emplace(body, BodyInertia{mass, Eigen::Matrix3d::Identity() * mass * 0.1}));
-        EXPECT_TRUE(world_.emplace(body, RigidMotion{}));
+        EXPECT_TRUE(scene_->emplace(body, BodyInertia{mass, Eigen::Matrix3d::Identity() * mass * 0.1}));
+        EXPECT_TRUE(scene_->emplace(body, RigidMotion{}));
         return body;
     }
 
     Entity particle(const Eigen::Vector3d &position, f64 mass = 1.0) {
         const Entity body = place(position);
-        EXPECT_TRUE(world_.emplace(body, BodyInertia{mass}));
-        EXPECT_TRUE(world_.emplace(body, PointMotion{}));
+        EXPECT_TRUE(scene_->emplace(body, BodyInertia{mass}));
+        EXPECT_TRUE(scene_->emplace(body, PointMotion{}));
         return body;
     }
 
     void collide(Entity entity, ColliderShape shape, ContactMaterial material = {}) {
-        EXPECT_TRUE(world_.emplace(entity, Collider{std::move(shape), material}));
+        EXPECT_TRUE(scene_->emplace(entity, Collider{std::move(shape), material}));
     }
 
     Entity ground(ContactMaterial material = {}) {
@@ -167,32 +168,32 @@ protected:
     Entity joint(Entity parent, const std::string &name, kinematics::JointParam param, JointDynamics dynamics = {},
                  const Eigen::Vector3d &position = Eigen::Vector3d::Zero()) {
         const Entity entity = place(position, parent);
-        EXPECT_TRUE(world_.emplace(entity, world::Name{name}));
-        EXPECT_TRUE(world_.emplace(entity, Joint{std::move(param), dynamics}));
+        EXPECT_TRUE(scene_->emplace(entity, world::Name{name}));
+        EXPECT_TRUE(scene_->emplace(entity, Joint{std::move(param), dynamics}));
         return entity;
     }
 
     Entity link(Entity parent, const std::string &name, BodyInertia inertia,
                 const Eigen::Vector3d &position = Eigen::Vector3d::Zero()) {
         const Entity entity = place(position, parent);
-        EXPECT_TRUE(world_.emplace(entity, world::Name{name}));
-        EXPECT_TRUE(world_.emplace(entity, std::move(inertia)));
+        EXPECT_TRUE(scene_->emplace(entity, world::Name{name}));
+        EXPECT_TRUE(scene_->emplace(entity, std::move(inertia)));
         return entity;
     }
 
     const Articulation &articulation(Entity root) const { return world_.get<Articulation>(root)->get(); }
 
     /// The cooked deformable `part` of the prefab `prefab` (assets/builtin/physics/prefabs) of canvas, as the prefab's
-    /// spawn makes it, at the origin and held by `attachments`.
-    Entity deformable(const std::string &prefab, const std::string &part,
-                      std::vector<DeformableAttachment> attachments) {
-        const Entity entity = place(Eigen::Vector3d::Zero());
+    /// spawn makes it, at `position` and held by `attachments`.
+    Entity deformable(const std::string &prefab, const std::string &part, std::vector<DeformableAttachment> attachments,
+                      const Eigen::Vector3d &position = Eigen::Vector3d::Zero()) {
+        const Entity entity = place(position);
         Deformable made;
         made.derivation = asset::AssetId("physics/prefabs/" + prefab + "/derived/" + part);
         made.material = asset::AssetId("physics/materials/canvas");
         made.drag = 1.0;
-        EXPECT_TRUE(world_.emplace(entity, std::move(made)));
-        EXPECT_TRUE(world_.emplace(entity, DeformableAttachments{std::move(attachments)}));
+        EXPECT_TRUE(scene_->emplace(entity, std::move(made)));
+        EXPECT_TRUE(scene_->emplace(entity, DeformableAttachments{std::move(attachments)}));
         return entity;
     }
 
@@ -208,7 +209,47 @@ protected:
     /// What has a closed form, the rows' step matches to its solver's tolerance.
     f64 solved() const { return GetParam().device == program::DeviceRole::Host ? 1e-9 : 1e-4; }
 
+    /// A scene a Schedule stepped alone, and the entities its build returned, which name the same in `world_`.
+    struct Alone {
+        std::unique_ptr<world::World> world;
+        std::vector<Entity> made;
+    };
+
+    /// Builds `build`'s scene into a world a Schedule steps alone `steps` times by `dt`, and into `world_`, which the
+    /// System holds on the device over as many steps and then releases.
+    Alone stepHeldAndAlone(const std::function<std::vector<Entity>()> &build, f64 dt, int steps) {
+        Alone alone{std::make_unique<world::World>(world::WorldOptions{1}), {}};
+        alone.world->addDerivation<TransformHierarchy>();
+        scene_ = alone.world.get();
+        alone.made = build();
+        scene_ = &world_;
+        EXPECT_EQ(build(), alone.made);
+        world::Schedule schedule;
+        auto added = schedule.add<PhysicsSystem>(*alone.world, options_);
+        EXPECT_TRUE(added) << added.unwrap_err();
+        if (!added) {
+            return alone;
+        }
+        EXPECT_TRUE(schedule.setFixedStep(added.unwrap().get(), Duration{dt}));
+        for (int i = 0; i < steps; ++i) {
+            const auto ran = schedule.run(Duration{dt});
+            EXPECT_TRUE(ran) << ran.unwrap_err();
+        }
+        PhysicsSystem::Context access(world_);
+        const auto held = system_->hold(access, dt);
+        EXPECT_TRUE(held) << held.unwrap_err();
+        for (int i = 0; held && i < steps; ++i) {
+            const auto advanced = system_->advance(access);
+            EXPECT_TRUE(advanced) << advanced.unwrap_err();
+        }
+        const auto released = system_->release(access);
+        EXPECT_TRUE(released) << released.unwrap_err();
+        return alone;
+    }
+
     world::World world_{world::WorldOptions{1}};
+    /// The world the helpers build in.
+    world::World *scene_{&world_};
     std::unique_ptr<world::Schedule> schedule_ = std::make_unique<world::Schedule>();
     PhysicsSystem *system_{nullptr};
     PhysicsOptions options_;
@@ -940,6 +981,186 @@ TEST_P(PhysicsSystemTest, AnArticulationComesToRestOnStaticGround) {
     EXPECT_LT(articulation(root).v.norm(), 0.1);
 }
 
+constexpr u32 no_triangle = std::numeric_limits<u32>::max();
+
+SceneQuery ray(const Eigen::Vector3d &origin, const Eigen::Vector3d &direction, f64 distance) {
+    SceneQuery query;
+    query.origin = origin;
+    query.direction = direction;
+    query.distance = distance;
+    return query;
+}
+
+TEST_P(PhysicsSystemTest, SceneQueriesMeetTheNearestShapeTheySeeAlongTheirPath) {
+    EXPECT_FALSE(system_->query({ray(Eigen::Vector3d::Zero(), -Eigen::Vector3d::UnitZ(), 1.0)}));
+    const Entity floor = ground();
+    const Entity ball = place(Eigen::Vector3d(3.0, 0.0, 0.5));
+    collide(ball, geometry::Sphere3f(0.5f));
+    const Entity box = rigidBody(Eigen::Vector3d(0.0, 3.0, 1.0));
+    collide(box, geometry::Box3f(Eigen::Vector3f::Constant(0.5f)));
+    step(1e-4);
+    const f64 top = pose(box).translation().z() + 0.25;
+
+    SceneQuery cast = ray(Eigen::Vector3d(0.0, 3.0, 3.0), -Eigen::Vector3d::UnitZ(), 5.0);
+    cast.kind = SceneQuery::Kind::Sphere;
+    cast.size = Eigen::Vector3d(0.1, 0.0, 0.0);
+    SceneQuery overlap = ray(Eigen::Vector3d(0.0, 0.0, 0.05), Eigen::Vector3d::UnitZ(), 0.0);
+    overlap.kind = SceneQuery::Kind::Box;
+    overlap.size = Eigen::Vector3d::Constant(0.1);
+    SceneQuery passing = ray(Eigen::Vector3d(0.0, 3.0, 3.0), -Eigen::Vector3d::UnitZ(), 5.0);
+    passing.ignore_body = box;
+    SceneQuery masked = ray(Eigen::Vector3d(0.0, 0.0, 2.0), -Eigen::Vector3d::UnitZ(), 5.0);
+    masked.mask = 2;
+    auto hits = system_->query({ray(Eigen::Vector3d(0.0, 0.0, 2.0), -Eigen::Vector3d::UnitZ(), 5.0),
+                                ray(Eigen::Vector3d(3.0, 0.0, 3.0), -Eigen::Vector3d::UnitZ(), 5.0), cast, overlap,
+                                ray(Eigen::Vector3d(0.0, 0.0, 2.0), Eigen::Vector3d::UnitZ(), 5.0), passing, masked});
+    ASSERT_TRUE(hits) << hits.unwrap_err();
+    const std::vector<SceneHit> &found = hits.unwrap();
+    ASSERT_EQ(found.size(), 7U);
+    const f64 tolerance = 1e3 * exact();
+    EXPECT_EQ(found[0].collider.value_or(Entity{}), floor);
+    EXPECT_NEAR(found[0].distance, 2.0, tolerance);
+    EXPECT_TRUE(found[0].normal.isApprox(Eigen::Vector3d::UnitZ(), tolerance));
+    EXPECT_LT(found[0].point.norm(), tolerance);
+    EXPECT_EQ(found[1].collider.value_or(Entity{}), ball);
+    EXPECT_NEAR(found[1].distance, 2.0, tolerance);
+    EXPECT_EQ(found[2].collider.value_or(Entity{}), box);
+    EXPECT_NEAR(found[2].distance, 3.0 - top - 0.1, 1e-3);
+    EXPECT_NEAR(found[2].point.z(), top, 1e-3);
+    EXPECT_EQ(found[3].collider.value_or(Entity{}), floor);
+    EXPECT_EQ(found[3].distance, 0.0);
+    EXPECT_FALSE(found[4].collider);
+    EXPECT_EQ(found[4].distance, 5.0);
+    EXPECT_EQ(found[5].collider.value_or(Entity{}), floor);
+    EXPECT_NEAR(found[5].distance, 3.0, tolerance);
+    EXPECT_FALSE(found[6].collider);
+
+    // More queries than the batch held grow it.
+    std::vector<SceneQuery> many(100, ray(Eigen::Vector3d(3.0, 0.0, 3.0), -Eigen::Vector3d::UnitZ(), 5.0));
+    auto grown = system_->query(many);
+    ASSERT_TRUE(grown) << grown.unwrap_err();
+    for (const SceneHit &hit : grown.unwrap()) {
+        EXPECT_EQ(hit.collider.value_or(Entity{}), ball);
+        EXPECT_NEAR(hit.distance, 2.0, tolerance);
+    }
+}
+
+TEST_P(PhysicsSystemTest, ARayOntoAMeshNamesTheTriangleItMeets) {
+    const std::vector<Eigen::Vector3f> positions{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f},
+                                                 {2.0f, 0.0f, 0.5f}, {3.0f, 0.0f, 0.5f}, {2.0f, 1.0f, 0.5f}};
+    const std::vector<geometry::PointIndex> corners{geometry::PointIndex(0), geometry::PointIndex(1),
+                                                    geometry::PointIndex(2), geometry::PointIndex(3),
+                                                    geometry::PointIndex(4), geometry::PointIndex(5)};
+    auto mesh = geometry::SurfaceMesh::fromPolygons(positions, std::vector<u32>(2, 3), corners);
+    ASSERT_TRUE(mesh);
+    const Entity surface = place(Eigen::Vector3d::Zero());
+    collide(surface, geometry::TriangleMeshf(std::move(mesh).unwrap()));
+    // The System steps, and so answers queries, once a world has a body.
+    rigidBody(Eigen::Vector3d(10.0, 10.0, 10.0));
+    step(0.01);
+
+    auto hits = system_->query({ray(Eigen::Vector3d(2.2, 0.2, 2.0), -Eigen::Vector3d::UnitZ(), 5.0),
+                                ray(Eigen::Vector3d(0.2, 0.2, 2.0), -Eigen::Vector3d::UnitZ(), 5.0)});
+    ASSERT_TRUE(hits) << hits.unwrap_err();
+    EXPECT_EQ(hits.unwrap()[0].collider.value_or(Entity{}), surface);
+    EXPECT_EQ(hits.unwrap()[0].triangle.value_or(no_triangle), 1U);
+    EXPECT_NEAR(hits.unwrap()[0].distance, 1.5, 1e3 * exact());
+    EXPECT_EQ(hits.unwrap()[1].triangle.value_or(no_triangle), 0U);
+    EXPECT_NEAR(hits.unwrap()[1].distance, 2.0, 1e3 * exact());
+}
+
+TEST_P(PhysicsSystemTest, AHeightScanReadsTheShapesUnderItsHeadingButNotItsOwnLinks) {
+    ground();
+    collide(place(Eigen::Vector3d(0.0, 1.0, 0.15)), geometry::Box3f(Eigen::Vector3f(0.4f, 0.4f, 0.3f)));
+    const Rotation yawed =
+        Rotation::from(Eigen::AngleAxisd(0.5 * EIGEN_PI, Eigen::Vector3d::UnitZ()).toRotationMatrix()).unwrap();
+    const Entity root = scene_->create();
+    ASSERT_TRUE(world_.emplace(root, ParentFromLocal{{}, Rigid::from(yawed, Eigen::Vector3d(0, 0, 2)).unwrap()}));
+    const Entity body = link(root, "body", BodyInertia{1.0, Eigen::Matrix3d::Identity() * 1e-2});
+    collide(place(Eigen::Vector3d::Zero(), body), geometry::Sphere3f(0.2f));
+    ASSERT_TRUE(articulate(world_, root, {body}));
+    // Turned by the root's heading, +x points along world +y, over the box; -30 x is past the ground.
+    ASSERT_TRUE(world_.emplace(root, HeightScan{body, {{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {-30.0, 0.0, 0.0}}, {}}));
+
+    step(0.01);
+    // The colliders' sizes are f32.
+    const f64 tolerance = std::max(1e3 * exact(), 1e-6);
+    const std::vector<f64> &heights = world_.get<HeightScan>(root)->get().heights;
+    ASSERT_EQ(heights.size(), 3U);
+    EXPECT_NEAR(heights[0], 0.0, tolerance);
+    EXPECT_NEAR(heights[1], 0.3, tolerance);
+    EXPECT_LT(heights[2], -1e29);
+
+    // Moved off the box, the scan follows.
+    ASSERT_TRUE(world_.set(root, ParentFromLocal{{}, Rigid::from(yawed, Eigen::Vector3d(0, -3, 2)).unwrap()}));
+    step(0.01);
+    EXPECT_NEAR(world_.get<HeightScan>(root)->get().heights[1], 0.0, tolerance);
+}
+
+TEST_P(PhysicsSystemTest, CollidersMeetUnlessTheirFiltersKeepThemApart) {
+    ground();
+    const geometry::Box3f box(Eigen::Vector3f::Constant(0.2f));
+    const CollisionFilter loner{2, ~2U};
+    const Entity under = rigidBody(Eigen::Vector3d(0.0, 0.0, 0.1));
+    EXPECT_TRUE(scene_->emplace(under, Collider{box, {}, loner}));
+    const Entity over = rigidBody(Eigen::Vector3d(0.0, 0.0, 0.35));
+    EXPECT_TRUE(scene_->emplace(over, Collider{box, {}, loner}));
+    // Two articulations' links meet each other, as other colliders do.
+    Entity upper;
+    for (const f64 z : {0.1, 0.35}) {
+        const Entity root = place(Eigen::Vector3d(1.0, 0.0, z));
+        upper = link(root, "body", BodyInertia{1.0, Eigen::Matrix3d::Identity() * 0.1});
+        collide(upper, box);
+        ASSERT_TRUE(articulate(world_, root, {upper}));
+    }
+    for (int i = 0; i < 100; ++i) {
+        step(0.01);
+    }
+    // The upper box falls through the lower one, whose group its mask leaves out, onto the ground.
+    EXPECT_NEAR(pose(over).translation().z(), 0.1, 1e-2);
+    EXPECT_NEAR(pose(under).translation().z(), 0.1, 1e-2);
+    // The upper link hangs from its root at 0.35.
+    EXPECT_NEAR(pose(upper).translation().z() + 0.35, 0.3, 1e-2) << "the upper link rests on the lower one";
+}
+
+TEST_P(PhysicsSystemTest, AContactReportTellsWhatItsColliderTouchesAndWhenTouchesBeginAndEnd) {
+    const Entity floor = ground();
+    const f64 mass = 2.0;
+    const Entity body = rigidBody(Eigen::Vector3d(0.0, 0.0, 0.1), mass);
+    collide(body, geometry::Box3f(Eigen::Vector3f::Constant(0.2f)));
+    ASSERT_TRUE(scene_->emplace(body, ContactReport{}));
+
+    step(0.01);
+    const ContactReport *report = &world_.get<ContactReport>(body)->get();
+    ASSERT_EQ(report->touches.size(), 1U);
+    EXPECT_EQ(report->touches[0].other, floor);
+    EXPECT_TRUE(report->touches[0].began);
+    EXPECT_TRUE(report->ended.empty());
+
+    for (int i = 0; i < 50; ++i) {
+        step(0.01);
+    }
+    report = &world_.get<ContactReport>(body)->get();
+    ASSERT_EQ(report->touches.size(), 1U);
+    const ContactTouch &touch = report->touches[0];
+    EXPECT_FALSE(touch.began);
+    EXPECT_GE(touch.points, 4U);
+    EXPECT_NEAR(touch.point.z(), 0.0, 2e-3);
+    EXPECT_NEAR(touch.normal.z(), 1.0, 1e-4);
+    const f64 weight = mass * PhysicsSettings{}.gravity.norm();
+    EXPECT_NEAR(touch.force.z(), weight, 1e-2 * weight) << "the ground holds the box's weight";
+    EXPECT_NEAR(touch.force.head<2>().norm(), 0.0, 1e-2 * weight);
+
+    // Lifted off the ground, the box touches nothing and its touch ends once.
+    ASSERT_TRUE(world_.set(body, ParentFromLocal{{}, Rigid::from(Rotation{}, Eigen::Vector3d(0, 0, 3)).unwrap()}));
+    step(0.01);
+    report = &world_.get<ContactReport>(body)->get();
+    EXPECT_TRUE(report->touches.empty());
+    EXPECT_EQ(report->ended, std::vector<Entity>{floor});
+    step(0.01);
+    EXPECT_TRUE(world_.get<ContactReport>(body)->get().ended.empty());
+}
+
 TEST_P(PhysicsSystemTest, HeldWorldsStepOnTheDeviceAsTheSystemStepsThem) {
     // A free box and an articulated one fall onto the ground, in this world and in another the System steps alone.
     const auto build = [](world::World &world) {
@@ -998,7 +1219,7 @@ TEST_P(PhysicsSystemTest, HeldWorldsStepOnTheDeviceAsTheSystemStepsThem) {
     ASSERT_FALSE(refused);
     EXPECT_NE(refused.unwrap_err().find("held"), std::string::npos) << refused.unwrap_err();
     for (int i = 0; i < 5; ++i) {
-        const auto advanced = system_->advance();
+        const auto advanced = system_->advance(access);
         ASSERT_TRUE(advanced) << advanced.unwrap_err();
     }
     const auto released = system_->release(access);
@@ -1526,6 +1747,21 @@ TEST_P(PhysicsSystemTest, DISABLED_ABoxRestingOnASandBedStepsInMeasuredTime) {
     const ContinuumState &state = world_.get<ContinuumState>(bed)->get();
     std::printf("[ timing ] %s: %zu points, %.2f ms median, %.2f ms least per %.0f ms step\n", GetParam().name.c_str(),
                 state.positions.size(), times[times.size() / 2], times.front(), sand_step * 1e3);
+    // Held, the steps queue on the device, so their time is the whole run's, waited for by the release.
+    PhysicsSystem::Context access(world_);
+    ASSERT_TRUE(system_->hold(access, sand_step));
+    const int held_steps = 120;
+    const auto start = std::chrono::steady_clock::now();
+    for (int i = 0; i < held_steps; ++i) {
+        const auto advanced = system_->advance(access);
+        ASSERT_TRUE(advanced) << advanced.unwrap_err();
+    }
+    const auto finished = system_->heldBatch()->finish();
+    ASSERT_TRUE(finished) << finished.unwrap_err();
+    const f64 held = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - start).count();
+    ASSERT_TRUE(system_->release(access));
+    std::printf("[ timing ] %s held: %.2f ms per %.0f ms step\n", GetParam().name.c_str(), held / held_steps,
+                sand_step * 1e3);
 }
 
 TEST_P(PhysicsSystemTest, AFootOnASliderSinksIntoASandBedUntilTheSandBearsIt) {
@@ -1598,6 +1834,43 @@ TEST_P(PhysicsSystemTest, TwoContinuaOfOneWorldMeetOnItsGrid) {
     // The heap's lowest points start 2.5 cm above the bed's top points and land on them.
     EXPECT_LT(lowest(rested), bed_top + 0.01) << "the heap falls onto the bed";
     EXPECT_GT(lowest(rested), bed_top - 0.03) << "the bed holds the heap up";
+}
+
+TEST_P(PhysicsSystemTest, AClothDroppedOnASandBedComesToRestOnIt) {
+    collide(place(Eigen::Vector3d::Zero()),
+            geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+    const Entity bed = place(Eigen::Vector3d(0.0, 0.0, bed_top / 2.0));
+    ASSERT_TRUE(world_.emplace(bed, sandBed()));
+    const Entity sheet = deformable("hammock", "sheet", {}, Eigen::Vector3d(0.0, 0.0, bed_top + 0.02));
+    for (int i = 0; i < 100; ++i) {
+        ASSERT_NO_FATAL_FAILURE(step(sand_step));
+    }
+    const DeformableState &cloth = world_.get<DeformableState>(sheet)->get();
+    const ContinuumState &sand = world_.get<ContinuumState>(bed)->get();
+    EXPECT_TRUE(cloth.colliders.empty() && sand.colliders.empty()) << "a cloth meets sand as no collider";
+    const auto middle = [](const Eigen::Vector3d &point) { return point.head<2>().cwiseAbs().maxCoeff() < 0.2; };
+    f64 top = -std::numeric_limits<f64>::infinity();
+    for (const Eigen::Vector3d &point : sand.positions) {
+        ASSERT_TRUE(point.allFinite());
+        if (middle(point)) {
+            top = std::max(top, point.z());
+        }
+    }
+    // Without the coupling the cloth falls through the bed onto the plane, 12 cm down. The bed's points lie 1.5 cm
+    // apart.
+    usize checked = 0;
+    for (usize i = 0; i < cloth.positions.size(); ++i) {
+        const Eigen::Vector3d &point = cloth.positions[i];
+        ASSERT_TRUE(point.allFinite());
+        if (!middle(point)) {
+            continue;
+        }
+        EXPECT_GT(point.z(), top - 0.0075) << "the sand holds the cloth up";
+        EXPECT_LT(point.z(), top + 0.015) << "the cloth lies on the sand";
+        EXPECT_LT(cloth.velocities[i].norm(), 0.05) << "the cloth rests";
+        ++checked;
+    }
+    EXPECT_GT(checked, 100U);
 }
 
 TEST_P(PhysicsSystemTest, ABedFollowsItsBodyCellByCellAndStaysAtRest) {
@@ -1706,6 +1979,219 @@ TEST_P(PhysicsSystemTest, AFootPloughingThroughABedThatFollowsItMeetsSandAllTheW
     EXPECT_LT(drag, 0.0) << "the sand drags against the foot's motion";
 }
 
+/// The farthest a point of `a` is from its point of `b`, infinite when they differ in count.
+f64 farthest(const std::vector<Eigen::Vector3d> &a, const std::vector<Eigen::Vector3d> &b) {
+    if (a.size() != b.size()) {
+        return std::numeric_limits<f64>::infinity();
+    }
+    f64 far = 0.0;
+    for (usize i = 0; i < a.size(); ++i) {
+        far = std::max(far, (a[i] - b[i]).norm());
+    }
+    return far;
+}
+
+TEST_P(PhysicsSystemTest, HeldWorldsTakeTheComponentsForcesForOneStepAsTheSystemDoes) {
+    const auto build = [&] {
+        const Entity body = rigidBody(Eigen::Vector3d::Zero());
+        scene_->write<RigidMotion>(body)->get().force = Eigen::Vector3d(4.0, 0.0, 0.0);
+        const Entity root = place(Eigen::Vector3d(1.0, 0.0, 0.0));
+        const Entity slide = joint(root, "slide", kinematics::PrismaticJointParam(Eigen::Vector3f::UnitX()));
+        const Entity link = this->link(slide, "link", BodyInertia{1.0, Eigen::Matrix3d::Identity() * 1e-4});
+        EXPECT_TRUE(articulate(*scene_, root, {link}));
+        scene_->write<Articulation>(root)->get().tau = Eigen::VectorXd::Constant(1, 2.0);
+        return std::vector<Entity>{body, root};
+    };
+    const f64 dt = 0.01;
+    const Alone alone = stepHeldAndAlone(build, dt, 4);
+    ASSERT_EQ(alone.made.size(), 2U);
+    const auto [body, root] = std::pair{alone.made[0], alone.made[1]};
+    EXPECT_NEAR(motion(body).linear_velocity.x(), 4.0 * dt, solved()) << "the body's force acts for one step";
+    EXPECT_NEAR(motion(body).linear_velocity.x(), alone.world->get<RigidMotion>(body)->get().linear_velocity.x(),
+                solved());
+    EXPECT_NEAR(articulation(root).v(0), 2.0 * dt, solved()) << "the joint's force acts for one step";
+    EXPECT_NEAR(articulation(root).v(0), alone.world->get<Articulation>(root)->get().v(0), solved());
+}
+
+TEST_P(PhysicsSystemTest, AHeldBoxSinksIntoASandBedAsTheSystemStepsIt) {
+    const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.06);
+    const auto build = [&] {
+        const Entity box = place(Eigen::Vector3d(0.0, 0.0, bed_top + half.z() + 0.005));
+        EXPECT_TRUE(scene_->emplace(box, BodyInertia{1.0, boxInertia(1.0, half)}));
+        EXPECT_TRUE(scene_->emplace(box, RigidMotion{}));
+        collide(box, geometry::Box3f((2.0 * half).cast<f32>()));
+        collide(place(Eigen::Vector3d::Zero()),
+                geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+        const Entity bed = place(Eigen::Vector3d(0.0, 0.0, bed_top / 2.0));
+        EXPECT_TRUE(scene_->emplace(bed, sandBed()));
+        return std::vector<Entity>{box, bed};
+    };
+    const Alone alone = stepHeldAndAlone(build, sand_step, 40);
+    ASSERT_EQ(alone.made.size(), 2U);
+    const auto [box, bed] = std::pair{alone.made[0], alone.made[1]};
+    ASSERT_TRUE(world_.get<ContinuumState>(bed) && alone.world->get<ContinuumState>(bed));
+    const Rigid &alone_box = transformAs<Rigid>(alone.world->get<ParentFromLocal>(box)->get().transform).unwrap().get();
+    const f64 close = std::max(1e-9, 10.0 * solved());
+    EXPECT_LT((pose(box).translation() - alone_box.translation()).norm(), close)
+        << pose(box).translation().transpose() << " against " << alone_box.translation().transpose();
+    EXPECT_LT(pose(box).translation().z(), bed_top + half.z() - 0.005) << "the box sank into the sand";
+    const ContinuumState &state = world_.get<ContinuumState>(bed)->get();
+    const ContinuumState &alone_state = alone.world->get<ContinuumState>(bed)->get();
+    EXPECT_LT(farthest(state.positions, alone_state.positions), close);
+    EXPECT_EQ(state.colliders, alone_state.colliders);
+}
+
+TEST_P(PhysicsSystemTest, HeldWorldsOfWhichOneHoldsASandBedStepAsTheSystemStepsThem) {
+    // A box over the shared plane in each of three worlds, the middle one's on a sand bed of its own.
+    const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.06);
+    const auto build = [&] {
+        collide(place(Eigen::Vector3d::Zero()),
+                geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+        std::vector<Entity> made;
+        for (u32 w = 0; w < 3; ++w) {
+            const Entity box = place(Eigen::Vector3d(0.0, 0.0, bed_top + half.z() + 0.005));
+            EXPECT_TRUE(scene_->emplace(box, BodyInertia{1.0, boxInertia(1.0, half)}));
+            EXPECT_TRUE(scene_->emplace(box, RigidMotion{}));
+            EXPECT_TRUE(scene_->emplace(box, PhysicsWorld{w}));
+            collide(box, geometry::Box3f((2.0 * half).cast<f32>()));
+            made.push_back(box);
+        }
+        const Entity bed = place(Eigen::Vector3d(0.0, 0.0, bed_top / 2.0));
+        EXPECT_TRUE(scene_->emplace(bed, sandBed()));
+        EXPECT_TRUE(scene_->emplace(bed, PhysicsWorld{1}));
+        made.push_back(bed);
+        return made;
+    };
+    const Alone alone = stepHeldAndAlone(build, sand_step, 60);
+    ASSERT_EQ(alone.made.size(), 4U);
+    const Entity bed = alone.made[3];
+    ASSERT_TRUE(world_.get<ContinuumState>(bed) && alone.world->get<ContinuumState>(bed));
+    const f64 close = std::max(1e-9, 10.0 * solved());
+    for (u32 w = 0; w < 3; ++w) {
+        const Entity box = alone.made[w];
+        const Rigid &alone_box =
+            transformAs<Rigid>(alone.world->get<ParentFromLocal>(box)->get().transform).unwrap().get();
+        EXPECT_LT((pose(box).translation() - alone_box.translation()).norm(), close)
+            << "world " << w << ": " << pose(box).translation().transpose() << " against "
+            << alone_box.translation().transpose();
+        if (w == 1) {
+            EXPECT_GT(pose(box).translation().z(), bed_top + half.z() - 0.04) << "the sand holds the box up";
+        } else {
+            EXPECT_NEAR(pose(box).translation().z(), half.z(), 0.01) << "world " << w << "'s box rests on the plane";
+        }
+    }
+    const ContinuumState &state = world_.get<ContinuumState>(bed)->get();
+    const ContinuumState &alone_state = alone.world->get<ContinuumState>(bed)->get();
+    EXPECT_LT(farthest(state.positions, alone_state.positions), close);
+    EXPECT_EQ(state.colliders, std::vector<Entity>{alone.made[1]}) << "only its own world's box meets the sand";
+    EXPECT_EQ(state.colliders, alone_state.colliders);
+}
+
+TEST_P(PhysicsSystemTest, AHeldFootPloughsThroughABedThatFollowsItAsTheSystemStepsIt) {
+    // The ploughing test's foot and following bed, its slider's servo driving it at the speed that test sets.
+    const f64 pitch = 0.015;
+    const Eigen::Vector3d size(0.18, 0.12, 0.06);
+    const f64 half = 0.02;
+    const f64 top = size.z() - pitch;
+    const auto build = [&] {
+        collide(place(Eigen::Vector3d::Zero()),
+                geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+        const Entity root = place(Eigen::Vector3d::Zero());
+        const Entity slider = joint(root, "slider", kinematics::PrismaticJointParam(Eigen::Vector3f::UnitX()), {},
+                                    Eigen::Vector3d(0.0, 0.0, top + half - pitch));
+        Actuator servo;
+        servo.motor.control = MotorControl::Velocity;
+        servo.motor.kv = 200.0;
+        servo.gear = 1.0;
+        servo.control = 0.2;
+        EXPECT_TRUE(scene_->emplace(slider, servo));
+        const Entity foot = link(slider, "foot", BodyInertia{1.0, boxInertia(1.0, Eigen::Vector3d::Constant(half))});
+        const Entity sole = place(Eigen::Vector3d::Zero(), foot);
+        collide(sole, geometry::Box3f(Eigen::Vector3f::Constant(static_cast<f32>(2.0 * half))));
+        EXPECT_TRUE(articulate(*scene_, root, {foot}));
+        const Entity bed = place(Eigen::Vector3d(0.0, 0.0, (size.z() - pitch) / 2.0));
+        EXPECT_TRUE(
+            scene_->emplace(bed, Continuum{geometry::Box3f(size.cast<f32>()), asset::AssetId("physics/materials/sand"),
+                                           Eigen::Vector3d::Zero(), true, foot}));
+        return std::vector<Entity>{root, sole, bed};
+    };
+    const Alone alone = stepHeldAndAlone(build, sand_step, 100);
+    ASSERT_EQ(alone.made.size(), 3U);
+    const Entity root = alone.made[0];
+    const Entity bed = alone.made[2];
+    ASSERT_TRUE(world_.get<ContinuumState>(bed) && alone.world->get<ContinuumState>(bed));
+    const Articulation &alone_tree = alone.world->get<Articulation>(root)->get();
+    const f64 close = std::max(1e-9, 10.0 * solved());
+    EXPECT_LT((articulation(root).q - alone_tree.q).norm(), close)
+        << articulation(root).q.transpose() << " against " << alone_tree.q.transpose();
+    EXPECT_LT((articulation(root).v - alone_tree.v).norm(), close);
+    EXPECT_GT(articulation(root).q(0), 2.0 * pitch) << "the bed followed the foot more than a cell";
+    const ContinuumState &state = world_.get<ContinuumState>(bed)->get();
+    const ContinuumState &alone_state = alone.world->get<ContinuumState>(bed)->get();
+    EXPECT_LT(farthest(state.positions, alone_state.positions), close);
+    EXPECT_EQ(state.colliders, (std::vector<Entity>{alone.made[1]}));
+    EXPECT_EQ(state.colliders, alone_state.colliders);
+}
+
+TEST_P(PhysicsSystemTest, AHeldBoxFallsOntoAHammockAsTheSystemStepsIt) {
+    const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.05);
+    const auto build = [&] {
+        const Entity box = place(Eigen::Vector3d(0.0, 0.0, 0.1));
+        EXPECT_TRUE(scene_->emplace(box, BodyInertia{0.2, boxInertia(0.2, half)}));
+        EXPECT_TRUE(scene_->emplace(box, RigidMotion{}));
+        collide(box, geometry::Box3f((2.0 * half).cast<f32>()));
+        return std::vector<Entity>{box, hammock()};
+    };
+    const Alone alone = stepHeldAndAlone(build, 1.0 / 60.0, 40);
+    ASSERT_EQ(alone.made.size(), 2U);
+    const auto [box, sheet] = std::pair{alone.made[0], alone.made[1]};
+    ASSERT_TRUE(world_.get<DeformableState>(sheet) && alone.world->get<DeformableState>(sheet));
+    const Rigid &alone_box = transformAs<Rigid>(alone.world->get<ParentFromLocal>(box)->get().transform).unwrap().get();
+    const f64 close = std::max(1e-9, 10.0 * solved());
+    EXPECT_LT((pose(box).translation() - alone_box.translation()).norm(), close)
+        << pose(box).translation().transpose() << " against " << alone_box.translation().transpose();
+    EXPECT_LT(pose(box).translation().z(), 0.05) << "the box fell onto the sheet";
+    const DeformableState &state = world_.get<DeformableState>(sheet)->get();
+    const DeformableState &alone_state = alone.world->get<DeformableState>(sheet)->get();
+    EXPECT_LT(farthest(state.positions, alone_state.positions), close);
+    EXPECT_EQ(state.colliders, std::vector<Entity>{box});
+    EXPECT_EQ(state.colliders, alone_state.colliders);
+}
+
+TEST_P(PhysicsSystemTest, AHeldClothFallsOntoASandBedAsTheSystemStepsIt) {
+    const auto build = [&] {
+        collide(place(Eigen::Vector3d::Zero()),
+                geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+        const Entity bed = place(Eigen::Vector3d(0.0, 0.0, bed_top / 2.0));
+        EXPECT_TRUE(scene_->emplace(bed, sandBed()));
+        // Held worlds hold a body.
+        const Eigen::Vector3d half = Eigen::Vector3d::Constant(0.05);
+        const Entity box = place(Eigen::Vector3d(0.8, 0.0, half.z()));
+        EXPECT_TRUE(scene_->emplace(box, BodyInertia{0.2, boxInertia(0.2, half)}));
+        EXPECT_TRUE(scene_->emplace(box, RigidMotion{}));
+        collide(box, geometry::Box3f((2.0 * half).cast<f32>()));
+        return std::vector<Entity>{deformable("hammock", "sheet", {}, Eigen::Vector3d(0.0, 0.0, bed_top + 0.02)), bed};
+    };
+    const Alone alone = stepHeldAndAlone(build, sand_step, 40);
+    ASSERT_EQ(alone.made.size(), 2U);
+    const auto [sheet, bed] = std::pair{alone.made[0], alone.made[1]};
+    ASSERT_TRUE(world_.get<DeformableState>(sheet) && alone.world->get<DeformableState>(sheet));
+    ASSERT_TRUE(world_.get<ContinuumState>(bed) && alone.world->get<ContinuumState>(bed));
+    const f64 close = std::max(1e-9, 10.0 * solved());
+    const DeformableState &cloth = world_.get<DeformableState>(sheet)->get();
+    EXPECT_LT(farthest(cloth.positions, alone.world->get<DeformableState>(sheet)->get().positions), close);
+    EXPECT_LT(farthest(world_.get<ContinuumState>(bed)->get().positions,
+                       alone.world->get<ContinuumState>(bed)->get().positions),
+              close);
+    f64 lowest = std::numeric_limits<f64>::infinity();
+    for (const Eigen::Vector3d &point : cloth.positions) {
+        if (point.head<2>().cwiseAbs().maxCoeff() < 0.2) {
+            lowest = std::min(lowest, point.z());
+        }
+    }
+    EXPECT_GT(lowest, bed_top - 0.03) << "the sand holds the cloth's middle up";
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, PhysicsSystemTest, ::testing::ValuesIn(testDevices()),
                          [](const ::testing::TestParamInfo<TestDevice> &info) { return info.param.name; });
 INSTANTIATE_TEST_SUITE_P(Devices, RestingBoxTest, ::testing::ValuesIn(testDevices()),
@@ -1747,11 +2233,16 @@ TEST(StaticTreeTest, HoldsEveryLeafOnceUnderBoxesHoldingTheirChildren) {
     rows.hull.push_back(-1);
     rows.sdf.push_back(-1);
     rows.static_shapes = 31;
-    rows.materials.assign(10, 0.0);
+    for (u32 row = 0; row < rows.static_shapes; ++row) {
+        rows.filter.insert(rows.filter.end(), {1, -1, -1});
+        rows.report.push_back(0);
+    }
+    rows.materials.assign(WorldRows::material_width, 0.0);
     for (int t = 0; t < 7; ++t) {
         rows.triangles.insert(rows.triangles.end(), 10, 0.0);
         rows.triangle_edges.push_back(7);
         rows.triangle_owners.push_back(30);
+        rows.triangle_numbers.push_back(static_cast<u32>(t));
     }
     const auto valid = rows.validate();
     EXPECT_TRUE(valid) << valid.unwrap_err();

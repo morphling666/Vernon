@@ -86,6 +86,11 @@ FACE_FIELDS = 10
 # A surface edge: the third vertices of its faces, -1 past a border.
 EDGE_THIRDS = 0
 EDGE_FIELDS = 2
+# A deformable slot's tree: its nodes' range, empty for none, and 1 when it self-collides.
+TREE_ROOT = 0
+TREE_END = 1
+TREE_SELF = 2
+TREE_FIELDS = 3
 
 
 @vd.params
@@ -93,19 +98,62 @@ class SurfaceRows:
     """The self-contact tables of the pooled surfaces (`physics::SelfContactTables`, offset to pool rows): per
     surface face its `FACE_*` row and per surface edge its `EDGE_THIRDS`, in the faces' and edges' corner-row order;
     per particle its surface neighbors' range of `neighbors`, empty for a particle that does not self-collide; per
-    deformable slot (`ParticleModel.block`) its tree nodes' range, empty for none. `links` are each deformable's tree
-    over its faces, a leaf's face a surface face index; `refit` lists the nodes by height, height `k`'s from
-    `levels[k]`, so a refit of each height in turn finds its children's boxes done."""
+    deformable slot (`ParticleModel.block`) its tree (`TREE_*`). `links` are each deformable's tree over its faces,
+    a leaf's face a surface face index; `refit` lists the nodes by height, height `k`'s from `levels[k]`, so a refit
+    of each height in turn finds its children's boxes done. A deformable holds a tree when its derivation has the
+    tables and the tier holds trees, whether or not it self-collides: a continuum meets its surface by it."""
 
     faces: vd.TensorView[vd.i32, (vd.dyn, FACE_FIELDS), vd.read_write]
     edges: vd.TensorView[vd.i32, (vd.dyn, EDGE_FIELDS), vd.read_write]
     neighbor_ranges: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
     neighbors: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
-    trees: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
+    trees: vd.TensorView[vd.i32, (vd.dyn, TREE_FIELDS), vd.read_write]
     bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write]
     links: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read_write]
     refit: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
     levels: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+
+
+@vd.func
+def refit_node(start, end, corners, surface, bounds, first_row, height, k):
+    """The box over `start` and `end` of the `k`th tree node of one height into `bounds`, its children's boxes
+    there done; the faces are the corner rows from `first_row`."""
+    first = surface.levels[height]
+    if k < surface.levels[height + 1] - first:
+        node = surface.refit[first + k]
+        face = surface.links[node, 1]
+        low = start[0] * 0.0
+        high = low
+        if face >= 0:
+            row = vd.i32(first_row) + face
+            a = start[corners[row, 0]]
+            b = start[corners[row, 1]]
+            c = start[corners[row, 2]]
+            low = vd.min(vd.min(a, b), c)
+            high = vd.max(vd.max(a, b), c)
+            a = end[corners[row, 0]]
+            b = end[corners[row, 1]]
+            c = end[corners[row, 2]]
+            low = vd.min(low, vd.min(vd.min(a, b), c))
+            high = vd.max(high, vd.max(vd.max(a, b), c))
+        else:
+            left = node + 1
+            right = surface.links[left, 0]
+            low = vd.min(
+                vd.Vector([bounds[left, 0], bounds[left, 1], bounds[left, 2]]),
+                vd.Vector(
+                    [bounds[right, 0], bounds[right, 1], bounds[right, 2]]
+                ),
+            )
+            high = vd.max(
+                vd.Vector([bounds[left, 3], bounds[left, 4], bounds[left, 5]]),
+                vd.Vector(
+                    [bounds[right, 3], bounds[right, 4], bounds[right, 5]]
+                ),
+            )
+        for e in vd.static(range(3)):
+            vd.scatter(bounds, (node, e), low[e])
+            vd.scatter(bounds, (node, 3 + e), high[e])
 
 
 @vd.kernel(workgroup_size=(CONTACT_LANES, 1, 1))
@@ -117,60 +165,18 @@ def refit_surface(
     height: vd.u32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """The boxes at the substep's start of the tree nodes of one height; the faces are the corner rows from
-    `first_row`. The launch covers the nodes' capacity and its lanes past the height's count stay idle."""
-    k = vd.i32(gid[0])
-    first = surface.levels[height]
-    if k < surface.levels[height + 1] - first:
-        node = surface.refit[first + k]
-        face = surface.links[node, 1]
-        low = previous[0] * 0.0
-        high = low
-        if face >= 0:
-            row = vd.i32(first_row) + face
-            a = previous[corners[row, 0]]
-            b = previous[corners[row, 1]]
-            c = previous[corners[row, 2]]
-            low = vd.min(vd.min(a, b), c)
-            high = vd.max(vd.max(a, b), c)
-        else:
-            left = node + 1
-            right = surface.links[left, 0]
-            low = vd.min(
-                vd.Vector(
-                    [
-                        surface.bounds[left, 0],
-                        surface.bounds[left, 1],
-                        surface.bounds[left, 2],
-                    ]
-                ),
-                vd.Vector(
-                    [
-                        surface.bounds[right, 0],
-                        surface.bounds[right, 1],
-                        surface.bounds[right, 2],
-                    ]
-                ),
-            )
-            high = vd.max(
-                vd.Vector(
-                    [
-                        surface.bounds[left, 3],
-                        surface.bounds[left, 4],
-                        surface.bounds[left, 5],
-                    ]
-                ),
-                vd.Vector(
-                    [
-                        surface.bounds[right, 3],
-                        surface.bounds[right, 4],
-                        surface.bounds[right, 5],
-                    ]
-                ),
-            )
-        for e in vd.static(range(3)):
-            vd.scatter(surface.bounds, (node, e), low[e])
-            vd.scatter(surface.bounds, (node, 3 + e), high[e])
+    """The boxes at the substep's start of the tree nodes of one height (`refit_node`). The launch covers the
+    nodes' capacity and its lanes past the height's count stay idle."""
+    refit_node(
+        previous,
+        previous,
+        corners,
+        surface,
+        surface.bounds,
+        first_row,
+        height,
+        vd.i32(gid[0]),
+    )
 
 
 @vd.func
@@ -193,10 +199,11 @@ def apart_from(surface, node, low, high):
 
 @vd.func
 def tree_range(surface, tree, last_tree):
-    """Deformable slot `tree`'s tree nodes' range, empty past `last_tree`."""
-    node = surface.trees[vd.min(tree, last_tree), 0]
-    end = surface.trees[vd.min(tree, last_tree), 1]
-    if tree > last_tree:
+    """Deformable slot `tree`'s tree nodes' range, empty past `last_tree` or when it does not self-collide."""
+    held = vd.min(tree, last_tree)
+    node = surface.trees[held, TREE_ROOT]
+    end = surface.trees[held, TREE_END]
+    if tree > last_tree or surface.trees[held, TREE_SELF] == 0:
         end = node
     return node, end
 
@@ -475,13 +482,13 @@ def detect_self_surfaces(
         low = lowest - query
         high = highest + query
         # As for a vertex, the walk's box shrinks to the nearest primitive found so far or the reach. A row of a
-        # deformable without a tree walks none.
+        # deformable that does not self-collide walks none.
         own = blocks[i0]
         first_tree = (own // vd.i32(world_blocks)) * vd.i32(world_blocks)
         last_tree = first_tree + vd.i32(world_blocks) - 1
         if corners[row, 0] < 0 or own < 0:
             last_tree = first_tree - 1
-        elif surface.trees[own, 0] >= surface.trees[own, 1]:
+        elif surface.trees[own, TREE_SELF] == 0:
             last_tree = first_tree - 1
         tree = first_tree
         node, end = tree_range(surface, tree, last_tree)

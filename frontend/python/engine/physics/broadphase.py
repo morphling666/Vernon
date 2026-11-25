@@ -34,6 +34,10 @@ HULL = int(ShapeKind.HULL)
 SDF = int(ShapeKind.SDF)
 EMIT = vd.specialization("EMIT", vd.i32)
 HIERARCHY = vd.specialization("HIERARCHY", vd.i32)
+# 1 bounds a dynamic shape over the frame's motion (the broadphase); 0 at its pose alone (the scene's queries).
+SWEPT = vd.specialization("SWEPT", vd.i32)
+# A link shape's `ShapeRows.filter` parent when its articulation's links never meet each other.
+APART = -2
 # The lanes of a world's refit (`refit_hierarchy`), which only stride its nodes.
 REFIT_LANES = vd.specialization("REFIT_LANES", vd.i32)
 
@@ -44,7 +48,9 @@ class ShapeRows:
     kind: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
     # The shape's row in the scene's material table.
     material: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
-    filter: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
+    # Its collision groups and the groups it meets (`admits`), then for a link's shape its link's parent link, whose
+    # shapes it never meets, -1 for a root link, or `APART` when its articulation's links never meet each other.
+    filter: vd.TensorView[vd.i32, (vd.dyn, 3), vd.read]
     geometry: vd.TensorView[REAL, (vd.dyn, 10), vd.read]
     # A `HULL` shape's hull in the scene's hull table, else -1.
     hull: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
@@ -52,6 +58,8 @@ class ShapeRows:
     sdf: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
     world: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
     active: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    # 1 when the step reports the shape's touching contacts (`sensing.ContactReport`), else 0.
+    report: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
 
 
 @vd.params
@@ -70,6 +78,22 @@ class StaticTree:
 def triangle_leaf(triangle):
     """The leaf, and a pair's second, naming triangle `triangle`; -1 marks an inner node, so codes start at -2."""
     return -2 - triangle
+
+
+@vd.params
+class ShapeIndex:
+    """The dynamic shapes of each world (`ShapeIndexing`): `keys[p]` the world of sorted position p, `worlds` past the
+    live ones, `order[p]` its shape row, `ranges[w]` world w's positions and `bounds` each shape row's box; for a
+    world of more than `ALL_PAIRS_LIMIT` shapes its LBVH (`build_hierarchy`), `children` and `spans` per internal
+    node and the internal nodes' boxes, `nodes`."""
+
+    keys: vd.TensorView[vd.u32, (vd.dyn,), vd.read]
+    order: vd.TensorView[vd.u32, (vd.dyn,), vd.read]
+    ranges: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
+    bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read]
+    children: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
+    spans: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
+    nodes: vd.TensorView[REAL, (vd.dyn, 6), vd.read]
 
 
 @vd.params
@@ -125,7 +149,8 @@ def shape_bounds(
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
     """A shape's box over the frame: at its pose, swept by its velocity for the frame and grown by its turn and the
-    speculative margin. Its sort key is its world for a live dynamic shape, else `worlds`, which sorts after."""
+    speculative margin; with `SWEPT` 0 at its pose alone. Its sort key is its world for a live dynamic shape, else
+    `worlds`, which sorts after."""
     i = gid[0]
     if i < rows:
         geometry = shapes.geometry[i]
@@ -145,19 +170,22 @@ def shape_bounds(
             offset = body_rotation @ geometry[3:6]
             center = pose[4:7] + offset
             extent, reach = shape_extent(shapes.kind[i], size, rotation)
-            frame = settings[SET_FRAME_STEP]
-            turn = vd.norm(twist[0:3]) * frame
-            sweep = (twist[3:6] + vd.cross(twist[0:3], offset)) * frame
-            grow = extent + (
-                turn * reach
-                + 0.5 * turn * turn * vd.norm(offset)
-                + MARGIN_SPEED * settings[SET_STEP]
-            )
-            low = center - grow
-            high = center + grow
-            bounds[i] = vd.Vector(
-                [vd.min(low, low + sweep), vd.max(high, high + sweep)]
-            )
+            if SWEPT == 1:
+                frame = settings[SET_FRAME_STEP]
+                turn = vd.norm(twist[0:3]) * frame
+                sweep = (twist[3:6] + vd.cross(twist[0:3], offset)) * frame
+                grow = extent + (
+                    turn * reach
+                    + 0.5 * turn * turn * vd.norm(offset)
+                    + MARGIN_SPEED * settings[SET_STEP]
+                )
+                low = center - grow
+                high = center + grow
+                bounds[i] = vd.Vector(
+                    [vd.min(low, low + sweep), vd.max(high, high + sweep)]
+                )
+            else:
+                bounds[i] = vd.Vector([center - extent, center + extent])
             if shapes.active[i] != 0:
                 key = vd.u32(shapes.world[i])
         keys[i] = key
@@ -499,15 +527,27 @@ def overlap(a, b):
 
 
 @vd.func
-def admits(shapes, a, b):
-    """Whether shapes a and b on different bodies may touch: each one's group meets the other's mask."""
+def admits(shapes, link, a, b):
+    """Whether shapes a and b on different bodies may touch: each one's group meets the other's mask, and when both
+    are on links of one articulation, its links meet each other and neither link is the other's parent."""
     fa = shapes.filter[a]
     fb = shapes.filter[b]
-    return (
-        shapes.body[a] != shapes.body[b]
-        and (fa[0] & fb[1]) != 0
-        and (fb[0] & fa[1]) != 0
+    body_a = shapes.body[a]
+    body_b = shapes.body[b]
+    admitted = (
+        body_a != body_b and (fa[0] & fb[1]) != 0 and (fb[0] & fa[1]) != 0
     )
+    if admitted and body_a >= 0 and body_b >= 0:
+        link_a = link[body_a]
+        link_b = link[body_b]
+        if link_a[0] >= 0 and link_a[0] == link_b[0]:
+            admitted = (
+                fa[2] != APART
+                and fb[2] != APART
+                and fa[2] != link_b[1]
+                and fb[2] != link_a[1]
+            )
+    return admitted
 
 
 @vd.func
@@ -520,13 +560,8 @@ def emit(pairs, slot, a, b):
 @vd.kernel(workgroup_size=(LANES, 1, 1))
 def find_pairs(
     shapes: ShapeRows,
-    keys: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
-    ranges: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
-    order: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
-    bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
-    children: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
-    spans: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
-    nodes: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
+    link: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
+    index: ShapeIndex,
     tree: StaticTree,
     slots: vd.TensorView[vd.u32, (vd.dyn,), vd.read_write],
     pairs: vd.TensorView[vd.i32, (vd.dyn, 2), vd.write],
@@ -540,14 +575,14 @@ def find_pairs(
     p = gid[0]
     found = 0
     if p < rows:
-        w = keys[p]
+        w = index.keys[p]
         if w < worlds:
             base = 0
             if EMIT == 1:
                 base = vd.i32(slots[p])
-            row = vd.i32(order[p])
-            mine = bounds[row]
-            span = ranges[w]
+            row = vd.i32(index.order[p])
+            mine = index.bounds[row]
+            span = index.ranges[w]
             start = span[0]
             end = span[1]
             count = end - start
@@ -560,22 +595,22 @@ def find_pairs(
                 leaf = False
                 while True:
                     last = node
-                    box = bounds[vd.i32(order[start + node])]
+                    box = index.bounds[vd.i32(index.order[start + node])]
                     if not leaf:
-                        last = spans[start + node][1]
-                        box = nodes[start + node]
+                        last = index.spans[start + node][1]
+                        box = index.nodes[start + node]
                     descend = False
                     if last > local and overlap(mine, box):
                         if leaf:
-                            other = vd.i32(order[start + node])
-                            if admits(shapes, row, other):
+                            other = vd.i32(index.order[start + node])
+                            if admits(shapes, link, row, other):
                                 if EMIT == 1:
                                     emit(pairs, base + found, row, other)
                                 found += 1
                         else:
                             descend = True
                     if descend:
-                        child = children[start + node][0]
+                        child = index.children[start + node][0]
                         leaf = child < 0
                         node = child
                         if leaf:
@@ -586,14 +621,14 @@ def find_pairs(
                         node = last + 1
                         leaf = True
                         if node < count - 1:
-                            if spans[start + node][0] == node:
+                            if index.spans[start + node][0] == node:
                                 leaf = False
             else:
                 q = vd.i32(p) + 1
                 while q < end:
-                    other = vd.i32(order[q])
-                    if overlap(mine, bounds[other]) and admits(
-                        shapes, row, other
+                    other = vd.i32(index.order[q])
+                    if overlap(mine, index.bounds[other]) and admits(
+                        shapes, link, row, other
                     ):
                         if EMIT == 1:
                             emit(pairs, base + found, row, other)
@@ -602,19 +637,19 @@ def find_pairs(
             root = tree.roots[w]
             node = root[0]
             while node < root[1]:
-                link = tree.links[node]
+                entry = tree.links[node]
                 if overlap(mine, tree.bounds[node]):
-                    if link[1] != -1:
-                        owner = link[1]
+                    if entry[1] != -1:
+                        owner = entry[1]
                         if owner < -1:
                             owner = tree.owners[-2 - owner]
-                        if admits(shapes, row, owner):
+                        if admits(shapes, link, row, owner):
                             if EMIT == 1:
-                                emit(pairs, base + found, row, link[1])
+                                emit(pairs, base + found, row, entry[1])
                             found += 1
                     node += 1
                 else:
-                    node = link[0]
+                    node = entry[0]
     if EMIT == 0:
         if p < vd.u32(slots.shape[0]):
             slots[p] = vd.u32(found)
@@ -631,15 +666,307 @@ def finish_pairs(
     counts[1] = found
 
 
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def clear_marks(
+    done: vd.TensorView[vd.i32, (vd.dyn,), vd.write],
+    rows: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    p = gid[0]
+    if p < rows:
+        done[p] = 0
+
+
 def _groups(count: int) -> tuple[int, int, int]:
     return (max(-(-count // LANES), 1), 1, 1)
 
 
+class ShapeIndexing(vd.Module):
+    """A `ShapeIndex` of a scene whose shape pool holds `capacity` rows: its shapes' boxes, over the frame's motion
+    when `swept`, its dynamic shapes sorted by world and, with `hierarchy`, an LBVH per world of more than
+    `ALL_PAIRS_LIMIT` of them. A `serial` index, for the CPU, refits with one lane per world and sorts in one
+    invocation (`lib.RadixSort`)."""
+
+    def __init__(
+        self,
+        real,
+        capacity: int,
+        worlds: int,
+        *,
+        hierarchy: bool = False,
+        serial: bool = False,
+        swept: bool = True,
+    ) -> None:
+        super().__init__()
+        self.real = real
+        self.capacity = int(capacity)
+        self.worlds = int(worlds)
+        self.hierarchy = bool(hierarchy)
+        self.world_count = self.worlds
+        self.bound_specializations = {REAL: real, SWEPT: int(bool(swept))}
+        self.refit_specializations = {
+            REAL: real,
+            REFIT_LANES: 1 if serial else LANES,
+        }
+        self.grid = _groups(self.capacity)
+        self.world_grid = _groups(self.worlds)
+        self.extent_grid = (self.worlds, 1, 1)
+        world_bits = max(self.worlds.bit_length(), 1)
+        self.by_world = lib.RadixSort(self.capacity, world_bits, serial=serial)
+        if self.hierarchy:
+            self.by_code = lib.RadixSort(
+                self.capacity, MORTON_BITS, serial=serial
+            )
+            self.regroup = lib.RadixSort(
+                self.capacity, world_bits, serial=serial
+            )
+
+    def forward(
+        self,
+        shapes: ShapeRows,
+        q: vd.TensorView[REAL, (vd.dyn, 7), vd.read],
+        v: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
+        settings: vd.TensorView[REAL, (SETTINGS,), vd.read],
+        index: ShapeIndex,
+        rows: vd.u32,
+    ) -> None:
+        keys = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
+        values = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
+        shape_bounds(
+            shapes,
+            q,
+            v,
+            settings,
+            index.bounds,
+            keys,
+            values,
+            rows,
+            self.world_count,
+            grid=self.grid,
+            specializations=self.bound_specializations,
+        )
+        self.by_world(keys, values, index.keys, index.order, rows)
+        world_ranges(
+            index.keys,
+            index.ranges,
+            rows,
+            self.world_count,
+            grid=self.world_grid,
+        )
+        if self.hierarchy:
+            extents = vd.storage.zeros(dtype=self.real, shape=(self.worlds, 6))
+            codes = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
+            coded = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
+            by_code = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
+            done = vd.storage.zeros(dtype=vd.i32, shape=(self.capacity,))
+            world_extents(
+                index.ranges,
+                index.order,
+                index.bounds,
+                extents,
+                grid=self.extent_grid,
+                specializations={REAL: self.real},
+            )
+            morton_codes(
+                index.keys,
+                index.order,
+                index.ranges,
+                index.bounds,
+                extents,
+                codes,
+                rows,
+                self.world_count,
+                grid=self.grid,
+                specializations={REAL: self.real},
+            )
+            self.by_code(codes, index.order, coded, by_code, rows)
+            world_keys(
+                shapes,
+                by_code,
+                keys,
+                rows,
+                self.world_count,
+                grid=self.grid,
+                specializations={REAL: self.real},
+            )
+            self.regroup(keys, by_code, index.keys, index.order, rows)
+            morton_codes(
+                index.keys,
+                index.order,
+                index.ranges,
+                index.bounds,
+                extents,
+                codes,
+                rows,
+                self.world_count,
+                grid=self.grid,
+                specializations={REAL: self.real},
+            )
+            build_hierarchy(
+                index.keys,
+                index.ranges,
+                codes,
+                index.children,
+                index.spans,
+                done,
+                rows,
+                self.world_count,
+                grid=self.grid,
+            )
+            refit_hierarchy(
+                index.ranges,
+                index.order,
+                index.bounds,
+                index.children,
+                index.nodes,
+                done,
+                self.world_count,
+                grid=self.extent_grid,
+                specializations=self.refit_specializations,
+            )
+
+
+class IndexRefit(vd.Module):
+    """A built `ShapeIndexing` index's boxes at the shapes' poses alone, its trees refit over them. The sort and the
+    trees' topology stay valid while no shape changes world or activity, so the boxes stay exact and the trees only
+    loosen."""
+
+    def __init__(
+        self,
+        real,
+        capacity: int,
+        worlds: int,
+        *,
+        hierarchy: bool = False,
+        serial: bool = False,
+    ) -> None:
+        super().__init__()
+        self.capacity = int(capacity)
+        self.hierarchy = bool(hierarchy)
+        self.world_count = int(worlds)
+        self.bound_specializations = {REAL: real, SWEPT: 0}
+        self.refit_specializations = {
+            REAL: real,
+            REFIT_LANES: 1 if serial else LANES,
+        }
+        self.grid = _groups(self.capacity)
+        self.extent_grid = (self.world_count, 1, 1)
+
+    def forward(
+        self,
+        shapes: ShapeRows,
+        q: vd.TensorView[REAL, (vd.dyn, 7), vd.read],
+        v: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
+        settings: vd.TensorView[REAL, (SETTINGS,), vd.read],
+        index: ShapeIndex,
+        rows: vd.u32,
+    ) -> None:
+        keys = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
+        values = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
+        shape_bounds(
+            shapes,
+            q,
+            v,
+            settings,
+            index.bounds,
+            keys,
+            values,
+            rows,
+            self.world_count,
+            grid=self.grid,
+            specializations=self.bound_specializations,
+        )
+        if self.hierarchy:
+            done = vd.storage.zeros(dtype=vd.i32, shape=(self.capacity,))
+            clear_marks(done, rows, grid=self.grid)
+            refit_hierarchy(
+                index.ranges,
+                index.order,
+                index.bounds,
+                index.children,
+                index.nodes,
+                done,
+                self.world_count,
+                grid=self.extent_grid,
+                specializations=self.refit_specializations,
+            )
+
+
+class PairFinding(vd.Module):
+    """The candidate pairs of a swept `ShapeIndexing` index into a buffer of `pair_capacity` pairs. With `hierarchy`,
+    a world of more than `ALL_PAIRS_LIMIT` dynamic shapes walks its LBVH; without, it tests every pair, which finds
+    the same pairs."""
+
+    def __init__(
+        self,
+        real,
+        capacity: int,
+        pair_capacity: int,
+        worlds: int,
+        *,
+        hierarchy: bool = False,
+    ) -> None:
+        super().__init__()
+        self.capacity = int(capacity)
+        self.pair_limit = int(pair_capacity)
+        self.world_count = int(worlds)
+        self.grid = _groups(self.capacity)
+        self.count_specializations = {
+            REAL: real,
+            HIERARCHY: int(bool(hierarchy)),
+            EMIT: 0,
+        }
+        self.emit_specializations = {
+            REAL: real,
+            HIERARCHY: int(bool(hierarchy)),
+            EMIT: 1,
+        }
+        self.scan = lib.ExclusiveScan(self.capacity)
+
+    def forward(
+        self,
+        shapes: ShapeRows,
+        link: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
+        index: ShapeIndex,
+        tree: StaticTree,
+        pairs: vd.TensorView[vd.i32, (vd.dyn, 2), vd.write],
+        pair_counts: vd.TensorView[vd.u32, (2,), vd.write],
+        rows: vd.u32,
+    ) -> None:
+        counts = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
+        offsets = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
+        find_pairs(
+            shapes,
+            link,
+            index,
+            tree,
+            counts,
+            pairs,
+            rows,
+            self.world_count,
+            grid=self.grid,
+            specializations=self.count_specializations,
+        )
+        total = self.scan(counts, offsets)
+        find_pairs(
+            shapes,
+            link,
+            index,
+            tree,
+            offsets,
+            pairs,
+            rows,
+            self.world_count,
+            grid=self.grid,
+            specializations=self.emit_specializations,
+        )
+        finish_pairs(total, pair_counts, self.pair_limit, grid=(1, 1, 1))
+
+
 class BroadPhase(vd.Module):
-    """The candidate pairs of a scene whose shape pool holds `capacity` rows, into a buffer of `pair_capacity` pairs.
-    With `hierarchy`, a world of more than `ALL_PAIRS_LIMIT` dynamic shapes builds an LBVH, refit by a workgroup per
-    world; without, it tests every pair, which finds the same pairs. A `serial` broadphase, for the CPU, refits with
-    one lane per world and sorts in one invocation (`lib.RadixSort`)."""
+    """The candidate pairs of a scene whose shape pool holds `capacity` rows, into a buffer of `pair_capacity` pairs:
+    a swept `ShapeIndexing`, then `PairFinding`. A `serial` broadphase, for the CPU, refits with one lane per world
+    and sorts in one invocation."""
 
     def __init__(
         self,
@@ -653,38 +980,22 @@ class BroadPhase(vd.Module):
     ) -> None:
         super().__init__()
         self.real = real
-        self.refit_specializations = {
-            REAL: real,
-            REFIT_LANES: 1 if serial else LANES,
-        }
         self.capacity = int(capacity)
-        self.pair_capacity = int(pair_capacity)
         self.worlds = int(worlds)
         self.hierarchy = bool(hierarchy)
-        self.tier = int(self.hierarchy)
-        self.world_count = self.worlds
-        self.pair_limit = self.pair_capacity
-        self.grid = _groups(self.capacity)
-        self.world_grid = _groups(self.worlds)
-        self.extent_grid = (self.worlds, 1, 1)
-        self.world_bits = max(self.worlds.bit_length(), 1)
-        self.by_world = lib.RadixSort(
-            self.capacity, self.world_bits, serial=serial
+        self.index = ShapeIndexing(
+            real, capacity, worlds, hierarchy=hierarchy, serial=serial
         )
-        self.scan = lib.ExclusiveScan(self.capacity)
-        if self.hierarchy:
-            self.by_code = lib.RadixSort(
-                self.capacity, MORTON_BITS, serial=serial
-            )
-            self.regroup = lib.RadixSort(
-                self.capacity, self.world_bits, serial=serial
-            )
+        self.find = PairFinding(
+            real, capacity, pair_capacity, worlds, hierarchy=hierarchy
+        )
 
     def forward(
         self,
         shapes: ShapeRows,
         q: vd.TensorView[REAL, (vd.dyn, 7), vd.read],
         v: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
+        link: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
         settings: vd.TensorView[REAL, (SETTINGS,), vd.read],
         tree: StaticTree,
         bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write],
@@ -692,140 +1003,17 @@ class BroadPhase(vd.Module):
         pair_counts: vd.TensorView[vd.u32, (2,), vd.write],
         rows: vd.u32,
     ) -> None:
-        keys = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
-        values = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
-        sorted_keys = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
-        order = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
-        ranges = vd.storage.zeros(dtype=vd.i32, shape=(self.worlds, 2))
-        children = vd.storage.zeros(dtype=vd.i32, shape=(self.capacity, 2))
-        spans = vd.storage.zeros(dtype=vd.i32, shape=(self.capacity, 2))
-        nodes = vd.storage.zeros(dtype=self.real, shape=(self.capacity, 6))
-        counts = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
-        offsets = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
-        shape_bounds(
-            shapes,
-            q,
-            v,
-            settings,
-            bounds,
-            keys,
-            values,
-            rows,
-            self.world_count,
-            grid=self.grid,
-            specializations={REAL: self.real},
+        index = ShapeIndex(
+            keys=vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,)),
+            order=vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,)),
+            ranges=vd.storage.zeros(dtype=vd.i32, shape=(self.worlds, 2)),
+            bounds=bounds,
+            children=vd.storage.zeros(dtype=vd.i32, shape=(self.capacity, 2)),
+            spans=vd.storage.zeros(dtype=vd.i32, shape=(self.capacity, 2)),
+            nodes=vd.storage.zeros(dtype=self.real, shape=(self.capacity, 6)),
         )
-        self.by_world(keys, values, sorted_keys, order, rows)
-        world_ranges(
-            sorted_keys, ranges, rows, self.world_count, grid=self.world_grid
-        )
-        if self.hierarchy:
-            extents = vd.storage.zeros(dtype=self.real, shape=(self.worlds, 6))
-            codes = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
-            coded = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
-            by_code = vd.storage.zeros(dtype=vd.u32, shape=(self.capacity,))
-            done = vd.storage.zeros(dtype=vd.i32, shape=(self.capacity,))
-            world_extents(
-                ranges,
-                order,
-                bounds,
-                extents,
-                grid=self.extent_grid,
-                specializations={REAL: self.real},
-            )
-            morton_codes(
-                sorted_keys,
-                order,
-                ranges,
-                bounds,
-                extents,
-                codes,
-                rows,
-                self.world_count,
-                grid=self.grid,
-                specializations={REAL: self.real},
-            )
-            self.by_code(codes, order, coded, by_code, rows)
-            world_keys(
-                shapes,
-                by_code,
-                keys,
-                rows,
-                self.world_count,
-                grid=self.grid,
-                specializations={REAL: self.real},
-            )
-            self.regroup(keys, by_code, sorted_keys, order, rows)
-            morton_codes(
-                sorted_keys,
-                order,
-                ranges,
-                bounds,
-                extents,
-                codes,
-                rows,
-                self.world_count,
-                grid=self.grid,
-                specializations={REAL: self.real},
-            )
-            build_hierarchy(
-                sorted_keys,
-                ranges,
-                codes,
-                children,
-                spans,
-                done,
-                rows,
-                self.world_count,
-                grid=self.grid,
-            )
-            refit_hierarchy(
-                ranges,
-                order,
-                bounds,
-                children,
-                nodes,
-                done,
-                self.world_count,
-                grid=self.extent_grid,
-                specializations=self.refit_specializations,
-            )
-        find_pairs(
-            shapes,
-            sorted_keys,
-            ranges,
-            order,
-            bounds,
-            children,
-            spans,
-            nodes,
-            tree,
-            counts,
-            pairs,
-            rows,
-            self.world_count,
-            grid=self.grid,
-            specializations={REAL: self.real, HIERARCHY: self.tier, EMIT: 0},
-        )
-        total = self.scan(counts, offsets)
-        find_pairs(
-            shapes,
-            sorted_keys,
-            ranges,
-            order,
-            bounds,
-            children,
-            spans,
-            nodes,
-            tree,
-            offsets,
-            pairs,
-            rows,
-            self.world_count,
-            grid=self.grid,
-            specializations={REAL: self.real, HIERARCHY: self.tier, EMIT: 1},
-        )
-        finish_pairs(total, pair_counts, self.pair_limit, grid=(1, 1, 1))
+        self.index(shapes, q, v, settings, index, rows)
+        self.find(shapes, link, index, tree, pairs, pair_counts, rows)
 
 
 # ---- the static tree, on the host -----------------------------------------------------------------------------------

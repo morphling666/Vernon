@@ -11,6 +11,7 @@ from engine.physics.deformable_contact import box_collider, convex_collider
 from engine.physics.deformable_coupling import (
     CloseColliders,
     OpenColliders,
+    OpenSurfaces,
     RespondColliders,
 )
 from engine.physics.deformable_pool import (
@@ -75,6 +76,7 @@ def test_a_tiers_world_file_holds_its_programs_storages_and_the_layout_the_syste
         ClearDeformable,
         ClearReactions,
         OpenColliders,
+        OpenSurfaces,
         CloseColliders,
         RespondColliders,
     ):

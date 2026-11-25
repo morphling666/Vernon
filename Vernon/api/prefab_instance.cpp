@@ -42,8 +42,15 @@ Result<asset::AssetHandle<PrefabAsset>, std::string> prefabOf(const PrefabInstan
     if (!instance.asset.empty()) {
         return asset::AssetService::load<PrefabAsset>(instance.asset);
     }
-    if (std::filesystem::path(instance.path).extension() == ".urdf") {
+    const std::filesystem::path extension = std::filesystem::path(instance.path).extension();
+    if (extension == ".urdf") {
         return robotics::importRobot(instance.path, {instance.fixed_base ? JointType::Fixed : JointType::Free});
+    }
+    if (extension == ".xml") {
+        if (instance.fixed_base) {
+            return Err(instance.path + " is an MJCF, whose base its own joints state, so it takes no fixed_base");
+        }
+        return robotics::importRobot(instance.path);
     }
     return importModel(instance.path);
 }

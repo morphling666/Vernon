@@ -388,6 +388,20 @@ Result<Unit, std::string> BatchPhysics::resize(const std::string &name, std::vec
                    " bytes");
     }
     // Checked before the old memory goes, so that a refused shape leaves the batch bound as it was.
+    if (auto readable = checkShape(name, shape); !readable) {
+        return readable;
+    }
+    auto memory = allocate(data, size);
+    if (!memory) {
+        return Err(name + ": " + std::move(memory).unwrap_err());
+    }
+    storage->memory = std::move(memory).unwrap();
+    storage->shape = std::move(shape);
+    storage->bytes = size;
+    return bindAll();
+}
+
+Result<Unit, std::string> BatchPhysics::checkShape(const std::string &name, const std::vector<u64> &shape) const {
     for (const Bound &program : programs_) {
         const program::ProgramParameter *parameter = program.executable->findParameter(name);
         if (parameter == nullptr || parameter->static_shape.empty()) {
@@ -404,14 +418,39 @@ Result<Unit, std::string> BatchPhysics::resize(const std::string &name, std::vec
             }
         }
     }
-    auto memory = allocate(data, size);
-    if (!memory) {
-        return Err(name + ": " + std::move(memory).unwrap_err());
+    return Ok(unit);
+}
+
+Result<Unit, std::string> BatchPhysics::share(const std::vector<BatchStorage> &shared) {
+    if (auto finished = finish(); !finished) {
+        return finished;
     }
-    storage->memory = std::move(memory).unwrap();
-    storage->shape = std::move(shape);
-    storage->bytes = size;
-    return bindAll();
+    // Every storage is checked before any is bound, so that a refused one leaves the batch bound as it was.
+    for (const BatchStorage &source : shared) {
+        const BatchStorage *storage = find(source.name);
+        if (storage == nullptr) {
+            return Err("the batch has no storage " + source.name);
+        }
+        if (source.dtype != storage->dtype || source.shape.size() != storage->shape.size() ||
+            source.memory.index() != storage->memory.index()) {
+            return Err("storage " + source.name + " is shared at another cell type, rank or kind of memory");
+        }
+        if (auto readable = checkShape(source.name, source.shape); !readable) {
+            return readable;
+        }
+    }
+    bool changed = false;
+    for (const BatchStorage &source : shared) {
+        BatchStorage &storage = *findMutable(source.name);
+        if (storage.memory == source.memory && storage.shape == source.shape) {
+            continue;
+        }
+        storage.memory = source.memory;
+        storage.shape = source.shape;
+        storage.bytes = source.bytes;
+        changed = true;
+    }
+    return changed ? bindAll() : Ok(unit);
 }
 
 Result<Unit, std::string> BatchPhysics::setValue(const std::string &name, u32 value) {

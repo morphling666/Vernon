@@ -131,6 +131,7 @@ void expectSame(const SkeletonAsset &loaded, const SkeletonAsset &original) {
         EXPECT_EQ(joint.frictionloss, source.frictionloss);
         EXPECT_EQ(joint.stiffness, source.stiffness);
         EXPECT_EQ(joint.springref, source.springref);
+        EXPECT_EQ(joint.armature, source.armature);
     }
 }
 
@@ -149,6 +150,7 @@ SkeletonAsset leg() {
     hip.frictionloss = 0.05;
     hip.stiffness = 2.0;
     hip.springref = -0.2;
+    hip.armature = 0.03;
     SkeletonAsset::Joint ankle{"ankle", JointType::Prismatic, -Eigen::Vector3d::UnitZ()};
     ankle.range = physics::Interval{0.0, 0.02};
     skeleton.joints = {base, hip, ankle};
@@ -160,9 +162,9 @@ PrefabAsset simulatedLeg() {
     PrefabAsset prefab;
     prefab.nodes.push_back({"robot", std::monostate{}, utils::RigidTransform<f64, 3>{}, {}});
     prefab.nodes.push_back({"crate", std::monostate{}, utils::RigidTransform<f64, 3>{}, {}});
-    prefab.skeletons.push_back({asset::AssetId("tests/leg"), 0});
+    prefab.skeletons.push_back({asset::AssetId("tests/leg"), 0, true});
     prefab.skeletons.push_back({asset::AssetId("tests/skin"), none});
-    prefab.collisions = {{"thigh", PrefabAsset::Bone{0, "thigh"}, asset::AssetId("tests/leg/thigh")},
+    prefab.collisions = {{"thigh", PrefabAsset::Bone{0, "thigh"}, asset::AssetId("tests/leg/thigh"), {3U, 0xF0000005U}},
                          {"crate", usize{1}, asset::AssetId("tests/crate")}};
     prefab.bodies = {{PrefabAsset::Bone{0, "base"}, asset::AssetId("tests/leg/base")},
                      {PrefabAsset::Bone{0, "thigh"}, asset::AssetId("tests/leg/thigh")},
@@ -249,6 +251,7 @@ void expectSame(const PrefabAsset &loaded, const PrefabAsset &original) {
     for (usize index = 0; index < original.skeletons.size(); ++index) {
         EXPECT_TRUE(loaded.skeletons[index].skeleton == original.skeletons[index].skeleton);
         EXPECT_EQ(indexOrNone(loaded.skeletons[index].node), indexOrNone(original.skeletons[index].node));
+        EXPECT_EQ(loaded.skeletons[index].self_collision, original.skeletons[index].self_collision);
     }
     EXPECT_TRUE(loaded.animations == original.animations);
     ASSERT_EQ(loaded.collisions.size(), original.collisions.size());
@@ -256,6 +259,8 @@ void expectSame(const PrefabAsset &loaded, const PrefabAsset &original) {
         EXPECT_EQ(loaded.collisions[index].name, original.collisions[index].name);
         EXPECT_EQ(describe(loaded.collisions[index].at), describe(original.collisions[index].at));
         EXPECT_TRUE(loaded.collisions[index].collider == original.collisions[index].collider);
+        EXPECT_EQ(loaded.collisions[index].filter.groups, original.collisions[index].filter.groups);
+        EXPECT_EQ(loaded.collisions[index].filter.mask, original.collisions[index].filter.mask);
     }
     ASSERT_EQ(loaded.bodies.size(), original.bodies.size());
     for (usize index = 0; index < original.bodies.size(); ++index) {

@@ -1,4 +1,4 @@
-# The physics world's step Programs (frontend/python/engine/physics/world_step.py), one per capacity tier of
+# The physics world's step and scene query Programs (frontend/python/engine/physics/world_step.py), per capacity tier of
 # assets/builtin/physics/world_tiers.json: f64 for the CPU and f32 for each owned graphics device and the compute
 # device, under builtin/physics/world. The physics System reads its copy of the tier file beside them and allocates each
 # tier's storages itself. OpenGL runs no physics Programs.
@@ -95,17 +95,19 @@ function(
 endfunction()
 
 foreach(_tier IN LISTS _physics_tier_bodies)
-    _vernon_cook_physics_programs(
-        World
-        tier${_tier}
-        world_step
-        world
-        "${_physics_tier_file}")
+    foreach(_program IN ITEMS tier${_tier} tier${_tier}_queries)
+        _vernon_cook_physics_programs(
+            World
+            ${_program}
+            world_step
+            world
+            "${_physics_tier_file}")
+    endforeach()
 endforeach()
 # The pooled deformables' Programs (deformable_tiers.py): per capacity tier of
 # assets/builtin/physics/deformable_tiers.json its substep, spawn, clear and reactions Programs, its coupling's open,
-# close and respond Programs (deformable_coupling.py) and the world file of its empty pool, whose storages they share,
-# under builtin/physics/deformables.
+# surfaces, close and respond Programs (deformable_coupling.py) and the world file of its empty pool, whose storages
+# they share, under builtin/physics/deformables.
 set(_deformable_tier_file "${CMAKE_SOURCE_DIR}/assets/builtin/physics/deformable_tiers.json")
 file(READ "${_deformable_tier_file}" _deformable_tiers_json)
 string(JSON _deformable_tier_count LENGTH "${_deformable_tiers_json}" tiers)
@@ -119,6 +121,7 @@ foreach(_index RANGE ${_deformable_last_tier})
               clear
               reactions
               open
+              surfaces
               close
               respond)
         _vernon_cook_physics_programs(

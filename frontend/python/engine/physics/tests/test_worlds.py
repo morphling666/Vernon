@@ -79,6 +79,40 @@ def test_littledog_stands_on_its_four_feet():
     worlds.release()
 
 
+def test_a_height_scan_and_scene_queries_read_the_ground():
+    worlds = libvcore.physics.Worlds(str(SCENE), 2, "cpu")
+    worlds.hold(STEP)
+    base = worlds.articulations()[0]["links"][0]["name"]
+    worlds.release()
+    grid = np.stack(np.meshgrid([-0.2, 0.0, 0.2], [-0.1, 0.1]), axis=-1)
+    rays = np.concatenate([grid.reshape(-1, 2), np.zeros((6, 1))], axis=1)
+    worlds.height_scan(base, rays)
+    worlds.hold(STEP)
+    worlds.step(4)
+    robots = worlds.articulations()
+    heights = np.asarray(worlds.storage("sensors.heights"))
+    assert heights.shape[1] == 6
+    for robot in robots:
+        np.testing.assert_allclose(heights[robot["row"]], 0.0, atol=1e-9)
+
+    n = 2
+    hits = worlds.query(
+        kinds=np.array([-1, 0], dtype=np.int32),
+        worlds=np.array([0, 1], dtype=np.uint32),
+        sizes=np.array([[0.0, 0.0, 0.0], [0.05, 0.0, 0.0]]),
+        origins=np.array([[2.0, 2.0, 1.0], [2.0, 2.0, 1.0]]),
+        rotations=np.tile([1.0, 0.0, 0.0, 0.0], (n, 1)),
+        directions=np.tile([0.0, 0.0, -1.0], (n, 1)),
+        distances=np.full(n, 5.0),
+        masks=np.full(n, -1, dtype=np.int32),
+    )
+    assert hits["hit"].all()
+    np.testing.assert_allclose(hits["distance"], [1.0, 0.95], atol=1e-9)
+    np.testing.assert_allclose(hits["normal"], [[0.0, 0.0, 1.0]] * n, atol=1e-9)
+    assert (hits["triangle"] == -1).all()
+    worlds.release()
+
+
 def test_worlds_of_a_batch_step_independently():
     alone, (robot,) = _standing(1)
     alone.step(40)

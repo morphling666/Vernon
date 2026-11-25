@@ -38,7 +38,7 @@ protected:
     }
 
     std::vector<BatchStorageSpec> storages() const {
-        auto specs = tierStorages(*executable_, tier_, VERNON_DATA_F64);
+        auto specs = tierStorages({executable_.get()}, tier_, VERNON_DATA_F64);
         EXPECT_TRUE(specs) << specs.unwrap_err();
         return specs ? std::move(specs).unwrap() : std::vector<BatchStorageSpec>{};
     }

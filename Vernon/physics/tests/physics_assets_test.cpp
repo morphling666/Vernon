@@ -122,7 +122,8 @@ nlohmann::json rubberJson() {
               {"restitution", 0.6},
               {"torsional_friction", 0.01},
               {"friction_combine", "max"},
-              {"restitution_combine", "min"}}},
+              {"restitution_combine", "min"},
+              {"priority", 2}}},
             {"density", 1100.0},
             {"elastic", {{"young", 2e6}, {"poisson", 0.45}, {"damping", 0.01}}},
             {"shell", {{"thickness", 0.002}, {"bending", 1e-4}}},
@@ -210,6 +211,7 @@ TEST(PhysicsDocumentTest, PhysicsMaterialsParseTheirSections) {
     EXPECT_EQ(material.restitution, 0.6);
     EXPECT_EQ(material.friction_combine, ContactMaterial::Max);
     EXPECT_EQ(material.restitution_combine, ContactMaterial::Min);
+    EXPECT_EQ(material.priority, 2);
     EXPECT_EQ(material.hydroelastic_modulus, ContactMaterial{}.hydroelastic_modulus);
     ASSERT_TRUE(rubber.density);
     EXPECT_EQ(*rubber.density, 1100.0);
@@ -279,7 +281,20 @@ TEST(PhysicsDocumentTest, PhysicsMaterialsParseTheirSections) {
          {[](nlohmann::json &json) { json["shell"].erase("bending"); }, "shell needs its bending"},
          {[](nlohmann::json &json) { json["shell"]["thickness"] = 0.0; }, "shell thickness"},
          {[](nlohmann::json &json) { json["rod"]["radius"] = "thin"; }, "rod radius must be a number"},
-         {[](nlohmann::json &json) { json["rod"]["bending"] = -1.0; }, "rod radius must be finite"}});
+         {[](nlohmann::json &json) { json["rod"]["bending"] = -1.0; }, "rod radius must be finite"},
+         {contact("priority", 1.5), "priority"}});
+}
+
+TEST(PhysicsDocumentTest, PhysicsMaterialsWriteWhatTheyParse) {
+    nlohmann::json sand = rubberJson();
+    sand["granular"] = {{"friction_angle", 30.0}};
+    const auto parsed = parsePhysicsMaterial(sand);
+    ASSERT_TRUE(parsed) << parsed.unwrap_err();
+    const auto &[id, material] = parsed.unwrap();
+    const auto reparsed = parsePhysicsMaterial(physicsMaterialJson(id, material));
+    ASSERT_TRUE(reparsed) << reparsed.unwrap_err();
+    EXPECT_EQ(reparsed.unwrap().first, id);
+    EXPECT_EQ(physicsMaterialJson(id, reparsed.unwrap().second), physicsMaterialJson(id, material));
 }
 
 TEST(PhysicsAssetValidateTest, CollidersAndBodiesRejectWhatNoSimulationCanUse) {

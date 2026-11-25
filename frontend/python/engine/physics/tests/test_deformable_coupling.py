@@ -24,12 +24,13 @@ from engine.physics.deformable_coupling import (
 )
 from engine.physics.deformable_pool import DeformablePool
 from engine.physics.deformable_tiers import TIERS
+from engine.physics.kernels import FIXED, REVOLUTE
 from engine.physics.particles import (
     WORLD_CONTACT,
     WORLD_PLANE_NORMAL,
     WORLD_PLANE_OFFSET,
 )
-from engine.physics.template import ShapeKind
+from engine.physics.template import MAT_FIELDS, ShapeKind
 
 SLOTS = 4
 BODIES = 2
@@ -91,7 +92,8 @@ def _pool() -> DeformablePool:
         ),
         shape_kind=vd.storage.from_numpy(kinds),
         geometry=vd.storage.from_numpy(geometry),
-        shape_friction=vd.storage.from_numpy(np.full(6, 0.5)),
+        shape_material=vd.storage.from_numpy(np.zeros(6, np.int32)),
+        materials=vd.storage.from_numpy(np.full((1, MAT_FIELDS), 0.5)),
     )
     pool.set_world(0, ground=None)
     pool.set_world(1, ground=None)
@@ -191,26 +193,32 @@ def test_a_fast_shape_reaches_the_deformables_over_the_interval_it_sweeps():
 
 
 def _hinge(pool: DeformablePool) -> None:
-    """Tree row 0 a hinge about z through (0, 0, 0.4) moving both its links, of inertia 0.5 about it."""
-    width = pool.tier.colliders.width
-    triangle = width * (width + 1) // 2
-    mass = np.zeros((1, triangle))
-    inverse = np.zeros((1, triangle))
-    mass[0, 0] = 0.5
-    inverse[0, 0] = 1.0 / np.sqrt(0.5)
-    columns = np.zeros((1, width, 6))
+    """Tree row 0 a hinge about z through (0, 0, 0.4) moving both its links (the second fixed to the first), of
+    inertia 0.5 about it."""
+    sizes = np.array([[2, 1, 1, 0]], np.int32)
+    joints = np.array(
+        [[[-1, REVOLUTE, 0, 0, 0], [0, FIXED, 0, 0, 0]]], np.int32
+    )
+    frames = np.zeros((1, 2, 10))
+    frames[0, :, 6] = 1.0
+    frames[0, 0, 0:6] = (0.0, 0.0, 1.0, 0.0, 0.0, 0.4)
+    frames[0, 1, 3] = 0.28
+    poses = np.zeros((1, 2, 12))
+    poses[0, :, 9:12] = (0.0, 0.0, 0.4)
+    columns = np.zeros((1, 1, 6))
     columns[0, 0, 2] = 1.0
-    dof_links = np.zeros((1, width, 2), np.int32)
-    dof_links[0, 0] = (0, 2)
-    roots = np.zeros((1, 2, 3))
-    roots[0, :] = (0.0, 0.0, 0.4)
     pool.trees = TreeRows(
-        dofs=vd.storage.from_numpy(np.array([1], np.int32)),
-        mass=vd.storage.from_numpy(mass),
-        inverse=vd.storage.from_numpy(inverse),
+        sizes=vd.storage.from_numpy(sizes),
+        joints=vd.storage.from_numpy(joints),
+        frames=vd.storage.from_numpy(frames),
+        spans=vd.storage.from_numpy(np.array([[2, 1]], np.int32)),
+        dof_links=vd.storage.from_numpy(np.array([[0]], np.int32)),
+        mass=vd.storage.from_numpy(np.array([[0.5]])),
+        inverse=vd.storage.from_numpy(np.array([[1.0 / np.sqrt(0.5)]])),
+        poses=vd.storage.from_numpy(poses),
         columns=vd.storage.from_numpy(columns),
-        dof_links=vd.storage.from_numpy(dof_links),
-        roots=vd.storage.from_numpy(roots),
+        q=vd.storage.from_numpy(np.array([[0.1]])),
+        v=vd.storage.from_numpy(np.array([[0.2]])),
     )
 
 
@@ -250,11 +258,25 @@ def test_closing_moves_each_collider_to_its_body_and_builds_a_system_per_tree_an
     )
 
     rigid = pool.rigid.q.to_numpy()
+    pool.system_solve.taken[0:1, 0:1] = np.array([[0.25]])
+    pool.system_solve.moved[0:1, 0:1] = np.array([[0.01]])
     RespondColliders(vd.f64, pool.tier)(*pool.respond_arguments())
     np.testing.assert_array_equal(
         pool.rigid.q.to_numpy()[1],
         rigid[1],
-        "a link's articulation responds on the host",
+        "a link responds through its articulation, not its proxy's row",
+    )
+    np.testing.assert_allclose(pool.trees.v.to_numpy(), [[0.45]])
+    np.testing.assert_allclose(pool.trees.q.to_numpy(), [[0.11]])
+    turn = (np.cos(0.055), 0.0, 0.0, np.sin(0.055))
+    np.testing.assert_allclose(
+        pool.rigid.link_poses.to_numpy()[0],
+        [
+            (0.0, 0.0, 0.4, *turn),
+            (0.28 * np.cos(0.11), 0.28 * np.sin(0.11), 0.4, *turn),
+        ],
+        atol=1e-12,
+        err_msg="the response senses the links where the configuration it took places them",
     )
 
 

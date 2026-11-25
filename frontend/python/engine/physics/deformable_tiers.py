@@ -4,8 +4,8 @@ builtin/physics/deformables.
 
 A tier's Programs share the pool's storages, which the world file lists by their dotted leaf names: `substep`
 (`vbd.VbdSubstep`, with reactions), `spawn` (`SpawnDeformable`), `clear` (`ClearDeformable`), `reactions`
-(`ClearReactions`) and the coupling's `open`, `close` and `respond` (`deformable_coupling`). The C++ physics System
-takes the smallest tier that holds every world's deformables, stages each spawn as the pool's host does
+(`ClearReactions`) and the coupling's `open`, `surfaces`, `close` and `respond` (`deformable_coupling`).
+The C++ physics System takes the smallest tier that holds every world's deformables, stages each spawn as the pool's host does
 (`DeformablePool._stage`) from the fields the layout names, writes the collider library, the pins and holders and
 the world rows, and runs a coupling interval's Programs around the substeps; the tier's options and `iterations`
 are cooked in, and the System writes only the substep's and the interval's lengths into the settings rows. `f64`
@@ -54,6 +54,7 @@ from engine.physics.deformable_coupling import (
     START_FIELDS,
     CloseColliders,
     OpenColliders,
+    OpenSurfaces,
     RespondColliders,
 )
 from engine.physics.deformable_pool import (
@@ -147,6 +148,7 @@ PROGRAMS = (
     "clear",
     "reactions",
     "open",
+    "surfaces",
     "close",
     "respond",
 )
@@ -201,6 +203,8 @@ def module(index: int, real, program: str) -> vd.Module:
         return ClearDeformable(real, tier)
     if program == "open":
         return OpenColliders(real, tier)
+    if program == "surfaces":
+        return OpenSurfaces(real, tier)
     if program == "close":
         return CloseColliders(real, tier)
     if program == "respond":
@@ -233,6 +237,7 @@ def storages(pool: DeformablePool) -> dict[str, vd.storage.TensorStorage]:
         (ClearDeformable.forward, pool.clear_arguments()),
         (ClearReactions.forward, pool.reactions_arguments()),
         (OpenColliders.forward, pool.open_arguments()),
+        (OpenSurfaces.forward, pool.surfaces_arguments()),
         (CloseColliders.forward, pool.close_arguments()),
         (RespondColliders.forward, pool.respond_arguments()),
     ):

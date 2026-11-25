@@ -203,8 +203,9 @@ call (`runtime/architecture_v2.md` sections 6 and 7); what bounds a step is then
 - It loads materials, collider assets and geometry assets through the asset providers, derives the solver's data
   from a simulation mesh (section 3), and cooks hulls and SDFs for
   meshes that arrive at run time (`geometry::ConvexHull`, `geometry::SparseSdf`), as now.
-- It knows no storage list of its own: it allocates every storage the step's parameters name, at the extents the
-  tier file's capacities give, and `BatchPhysics` binds them by name. `WorldRows`' mirrored row layout goes once
+- It knows no storage list of its own: it allocates every storage the step's and the scene queries' parameters name,
+  once for both, at the extents the tier file's capacities give, and `BatchPhysics` binds them by name, so the
+  queries read the step's state in place. `WorldRows`' mirrored row layout goes once
   spawning moves to the device.
 - `DeformableStep`, `ContinuumStep`, the per-asset world files and `PhysicsOptions::deformable_files` and
   `continuum_files` are removed. Deformables and continua are pooled (`DeformablePools`, `ContinuumPools`) over
@@ -227,14 +228,29 @@ call (`runtime/architecture_v2.md` sections 6 and 7); what bounds a step is then
   3 rows against 17.2 at 6. With it the batch steps in 13.9 ms moving (6.9 standing) against 13.5 (6.5) on the
   Python scene path it replaced, and a training iteration takes 0.50 to 0.52 s (0.43 s collecting) on both.
 - A batch's terrain is one static shape of every world (section 5), and each world's robot spawns on its own tile of
-  it, so a terrain curriculum moves a world between tiles without copying the terrain.
+  it, so a terrain curriculum moves a world between tiles without copying the terrain. A trainer draws its terrain
+  per run (`legged_lab/vernon/terrain.py`), so it enters the batch as a heightmap placed before holding
+  (`Worlds.add_heightmap`) rather than as a cooked asset; its triangles join the one static tree the worlds share.
+  A cell of 0.1 m holds the 0.31 m treads of legged_gym's stairs to within a cell. A fallen body lying across such
+  cells meets tens of triangles, so a terrain batch cooks 16 candidate pairs per dynamic shape where a plane needs 2;
+  at 4096 Go2s over 100 tiles of 8 m (2.2 M triangles) the tier cooks in about a minute and steps 55 k
+  environment steps per second.
 - Each world can randomize its material rows, its masses and its spawned objects within the template's capacities.
   Materials and masses are randomized by writing the held storages: shapes of different worlds never share a material
-  row, so a world's friction is its rows' (`vec_env.RandomizationCfg`: the robot's sliding friction and a mass added
-  at its base, drawn per world when the batch is held). A link's inertia is both its articulation row's and its body
+  row, so a world's friction is its rows' (`vec_env.RandomizationCfg`: the robot's sliding friction, its feet's
+  contact stiffness and dissipation, a mass added at its base and a scale of each joint's servo gains, drawn per
+  world when the batch is held, and pushes written into the bases' velocities). A cooked tier reads a material's
+  compliance per contact, so soft feet need no other tier. A link's inertia is both its articulation row's and its body
   row's, and a write goes to both. Spawned objects per world are not randomized yet.
 - A batch can enable deformables or a continuum in only some of its worlds (a curriculum fraction), since an
-  inactive row costs nothing but memory.
+  inactive row costs nothing but memory. Held worlds take them: `hold` opens their coupling intervals, and while
+  held each interval opens and closes on the device, its pools viewing the rigid step's storages; only each world's
+  extent is read back, and the poses when a world leaves the region its collider library holds. A held world steps
+  as the System steps it: a box on a sand bed, a foot ploughing a bed that follows it, a box on the hammock, a cloth
+  falling onto a sand bed and three worlds of which one holds a bed match the unheld step to the solver's tolerance on
+  the CPU and the GPUs. Held, a
+  5 ms step of the 23,040-point bed under a box takes 11.5, 12.5 and 12.2 ms on CUDA, Vulkan and DirectX, against
+  24.6, 27.0 and 26.8 ms unheld, which packs, reads back and stores every step.
 - The continuum's memory decides how many worlds a batch holds: each world allocates its bed's points, blocks and
   solver history. A tier of 32768 points per world takes 99 MiB per world in f32 (191 MiB in f64); the cones'
   Jacobians and gains and the cells' 8-wide blocks are more than half of it, and the Anderson history (`mix.x`,
@@ -295,11 +311,13 @@ and the paths they replace are removed. Their accuracy and speed gates are solve
 
 - W2: the demos are not yet real time (section 9).
 - W4: Gate 1 (section 9); regions bounded by closed meshes; and a grid origin per world that follows its bed, since
-  the grid's keys reach about 15 m from one shared origin at 3 cm cells.
+  the grid's keys reach about 15 m from one shared origin at 3 cm cells. Deformables meet continua (design.md,
+  Deformables meeting continua), but a point holds one face per deformable, so a cloth drapes about 2 mm into the
+  sand's points.
 - W6: LittleDog does not trot on sand yet. Commanded to trot at 0.15 m/s, it digs in, advances 6 cm in 1.5 s and
   tips over 1.75 s in, on the scene bed as on a robot-local one; its gait plans for rigid ground. The Python robot
   cook is removed, and with it the sand-trot study that stepped its worlds; that study returns with a sand-aware gait
-  on a held batch. Held worlds do not yet take deformables or continua (`hold` refuses them).
+  on a held batch.
 
 ## 11. Open questions
 

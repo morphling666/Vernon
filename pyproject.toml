@@ -40,6 +40,7 @@ desktop = [
     "osmium>=4.3.1",
     "psycopg[binary]>=3.3.4",
     "pybullet>=3.2.7; sys_platform != 'darwin'",
+    "mujoco>=3.3",
     "rsl-rl-lib>=2.3.0; sys_platform != 'darwin'",
     "tensorboard>=2.19; sys_platform != 'darwin'",
     "torch==2.7.0; sys_platform != 'darwin'",
@@ -88,4 +89,3 @@ include = ["engine*", "device*", "legged_lab*"]
 # "pin==3.8.0"
 # "ray[rllib]"
 # "gymnasium[mujoco]"
-# "mujoco"

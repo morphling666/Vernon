@@ -412,7 +412,7 @@ Result<Unit, std::string> encode(BinarySerializer &out, const SkeletonAsset &ske
     for (const SkeletonAsset::Joint &joint : skeleton.joints) {
         out << joint.name << static_cast<u8>(joint.type) << joint.axis;
         putInterval(out, joint.range);
-        out << joint.damping << joint.frictionloss << joint.stiffness << joint.springref;
+        out << joint.damping << joint.frictionloss << joint.stiffness << joint.springref << joint.armature;
     }
     return Ok(unit);
 }
@@ -429,7 +429,7 @@ void decode(ArtifactDecoder &in, SkeletonAsset &skeleton) {
         SkeletonAsset::Joint joint;
         joint.name = in.take<std::string>();
         const u8 type = in.take<u8>();
-        if (type > static_cast<u8>(JointType::Affine)) {
+        if (type > static_cast<u8>(JointType::Ball)) {
             in.fail("a joint has an unknown type");
         }
         joint.type = static_cast<JointType>(type);
@@ -439,6 +439,7 @@ void decode(ArtifactDecoder &in, SkeletonAsset &skeleton) {
         joint.frictionloss = in.take<f64>();
         joint.stiffness = in.take<f64>();
         joint.springref = in.take<f64>();
+        joint.armature = in.take<f64>();
         skeleton.joints.push_back(std::move(joint));
     }
 }
@@ -484,6 +485,7 @@ Result<Unit, std::string> encode(BinarySerializer &out, const PrefabAsset &prefa
     for (const PrefabAsset::Skeleton &skeleton : prefab.skeletons) {
         out << skeleton.skeleton.string();
         putIndex(out, skeleton.node);
+        out << static_cast<u8>(skeleton.self_collision ? 1 : 0);
     }
     std::vector<std::string> animations;
     for (const asset::AssetId &animation : prefab.animations) {
@@ -494,7 +496,7 @@ Result<Unit, std::string> encode(BinarySerializer &out, const PrefabAsset &prefa
     for (const PrefabAsset::Collision &collision : prefab.collisions) {
         out << collision.name;
         putPlace(out, collision.at);
-        out << collision.collider.string();
+        out << collision.collider.string() << collision.filter.groups << collision.filter.mask;
     }
     putCount(out, prefab.bodies.size());
     for (const PrefabAsset::Body &body : prefab.bodies) {
@@ -571,6 +573,7 @@ void decode(ArtifactDecoder &in, PrefabAsset &prefab) {
         PrefabAsset::Skeleton skeleton;
         skeleton.skeleton = in.id();
         skeleton.node = in.index();
+        skeleton.self_collision = in.take<u8>() != 0;
         prefab.skeletons.push_back(std::move(skeleton));
     }
     for (std::string &animation : in.take<std::vector<std::string>>()) {
@@ -581,6 +584,8 @@ void decode(ArtifactDecoder &in, PrefabAsset &prefab) {
         collision.name = in.take<std::string>();
         collision.at = takePlace(in);
         collision.collider = in.id();
+        collision.filter.groups = in.take<u32>();
+        collision.filter.mask = in.take<u32>();
         prefab.collisions.push_back(std::move(collision));
     }
     for (usize index = 0, bodies = in.count(); index < bodies && !in.failed(); ++index) {

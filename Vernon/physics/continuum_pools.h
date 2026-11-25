@@ -89,12 +89,11 @@ struct ContinuumStats {
 /// the spawn Program samples into points on the device. A spawn that no longer fits moves every region to the smallest
 /// tier that holds them all, with their points' state; it keeps their ids.
 ///
-/// The coupling with the rigid world runs on the device: the host gives the collider library (`setLibrary`), the
-/// rigid rows (`setRigid`) laid out by trees (a link's `link` its tree row and its link there, `link_poses` per tree
-/// row per link) and the trees' tables (`setTrees`). `open` selects each world's colliders, responding bodies and
-/// ground; `step` closes the interval, builds each world's systems (per tree its links' frames, per free body with
-/// mass its own, and one holding the rest), steps and responds: a free body takes its pose and velocity
-/// (`responses`), an articulation what its system took (`taken`).
+/// The coupling with the rigid world runs on the device over the rigid step's own storages (`bindRigid`): the host
+/// gives the collider library (`setLibrary`). `open` shifts the beds' windows and selects each world's colliders,
+/// responding bodies and ground; `step` closes the interval, builds each world's systems (per tree its links' frames,
+/// per free body with mass its own, and one holding the rest), steps and responds in the rigid step's state: a free
+/// body takes its pose and velocity, an articulation what its system took.
 class ContinuumPools {
 public:
     using Id = u64;
@@ -126,10 +125,14 @@ public:
     Result<Unit, std::string> setWorld(u32 world, const Eigen::Vector3d &gravity);
     /// Replaces the collider library, within the tier's library and collider capacity.
     Result<Unit, std::string> setLibrary(ColliderLibrary library);
-    /// Replaces the rigid rows the coupling reads; a library entry's shape row is a row of them.
-    Result<Unit, std::string> setRigid(CoupledRigidRows rows);
-    /// Replaces the trees' tables, each at its tree row, with `links` links each at most.
-    Result<Unit, std::string> setTrees(std::vector<CoupledTree> trees, u32 links);
+    /// Binds the rigid step the coupling reads and writes, whose Programs run on `role`'s device, none for none; a
+    /// library entry's shape row and a followed body row are rows of its storages.
+    void bindRigid(BatchPhysics *rigid, program::DeviceRole role) { rigid_.bind(rigid, role == role_); }
+    /// Binds the deformable pools whose surfaces the points meet in each step (architecture.md 7.4,
+    /// `DeformablePools::storages`), whose Programs run on `role`'s device, none for none. Their worlds are this
+    /// pool's from the first; they open their surfaces over each step before it and step over it after it, holding
+    /// its response as a push.
+    Result<Unit, std::string> bindDeformables(BatchPhysics *deformables, program::DeviceRole role);
     /// Opens a coupling interval of `interval`.
     Result<Unit, std::string> open(f64 interval);
 
@@ -139,12 +142,11 @@ public:
     Result<Unit, std::string> despawn(Id id);
     /// Region `id`'s world, none for one that is not spawned.
     Option<u32> worldOf(Id id) const;
-    /// World `world`'s bed follows body row `body` of the rigid rows, -1 for none: each `open` shifts its window a
-    /// lattice cell along each of its axes where the body's origin (a link's as `link_poses` holds it) lies more
-    /// than a cell from its center, decided on the host from the rows `setRigid` took; only an `open` in which some
-    /// window shifts runs the `follow` Program.
+    /// World `world`'s bed follows body row `body` of the rigid rows, -1 for none: each `open` shifts its window on
+    /// the device a lattice cell along each of its axes where the body's origin (a link's as the step sensed it) lies
+    /// more than a cell from its center.
     Result<Unit, std::string> follow(u32 world, i32 body);
-    /// World `world`'s bed's window; its shortfall is read back from the device.
+    /// World `world`'s bed's window, read back from the device.
     Result<BedWindow, std::string> bedWindow(u32 world) const;
 
     /// Closes the open coupling interval after `time_step` and steps every world over it.
@@ -163,15 +165,13 @@ public:
     /// Renames world `world`'s slots' shape rows and its responding bodies' body rows after the rigid rows were packed
     /// anew within the interval; a slot whose shape went holds nothing.
     Result<Unit, std::string> setSlotRows(u32 world, const std::vector<i32> &shapes, const std::vector<i32> &bodies);
-    /// Every free body's response to the last step.
-    Result<std::vector<BodyResponse>, std::string> responses() const;
-    /// What each articulation's system took over the last step.
-    Result<std::vector<CoupledTaken>, std::string> taken() const;
+    /// Per world its points' extent where the last `open` or `step` left them, none for a world without points.
+    Result<std::vector<Option<CoupledExtent>>, std::string> extents() const;
     Result<ContinuumStats, std::string> stats() const;
 
     /// Each world's regions hold disjoint rows of its slab that, with its free rows, cover it; each region's rows name
-    /// its material row, a bed's its material row or none, and every other row none; each world's bed row is its
-    /// bed's at the host's window.
+    /// its material row, a bed's its material row or none, and every other row none; each world's bed row holds its
+    /// bed's rows, material and followed body.
     Result<Unit, std::string> validate() const;
 
 private:
@@ -189,11 +189,9 @@ private:
     /// points and lattice cells in its world.
     Result<Unit, std::string> rebind(u32 worlds, const Option<std::array<u32, 3>> &extra);
     Result<std::vector<Eigen::Vector3d>, std::string> points(const std::string &storage, Id id) const;
-    /// World `world`'s bed row: `region`'s rows, lattice and material and the world's window; an empty row for none.
-    Result<Unit, std::string> writeBed(u32 world, const Region *region);
-    /// World `world`'s bed's axis (cos, sin), its window's center in the plane and its box's half extents along its
-    /// axes, as continuum_pool.py `bed_window` computes them on the device.
-    std::array<f64, 6> bedFrame(u32 world) const;
+    /// World `world`'s bed row: `region`'s rows, lattice and material, the body the world's bed follows and `window`'s
+    /// offset and shift, none for where it spawned; an empty row for no region.
+    Result<Unit, std::string> writeBed(u32 world, const Region *region, const BedWindow *window);
 
     std::vector<ContinuumTier> tiers_;
     usize tier_{};
@@ -205,14 +203,15 @@ private:
     Id next_{};
     f64 spacing_{};
     u32 per_axis_{2};
-    /// What the coupling last took, which a rebind writes again: per world its gravity, the library, the rigid rows,
-    /// the trees and the open interval (0 before the first `open`).
+    /// What the coupling last took, which a rebind writes again: per world its gravity, the library and the open
+    /// interval (0 before the first `open`).
     std::vector<Eigen::Vector3d> gravity_;
     ColliderLibrary library_;
-    CoupledRigidRows rigid_;
-    std::vector<CoupledTree> trees_;
-    u32 tree_links_{1};
     f64 interval_{};
+    StorageSource rigid_{rigid_views};
+    StorageSource surfaces_{surface_views};
+    /// The continuum's own storages of `surface_views`, which it binds again when no deformables are bound.
+    std::vector<BatchStorage> unbound_surfaces_;
     /// The settings row as the storage holds it, and the step it was written for, 0 for none since a spawn; the
     /// contact margin as a share of the spacing.
     std::vector<f64> settings_;

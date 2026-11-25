@@ -34,6 +34,9 @@ struct ContactMaterial {
     /// Combines each of the frictions.
     CombineMode friction_combine{Average};
     CombineMode restitution_combine{Average};
+    /// Of two materials of different priorities, the higher's frictions and restitution are the contact's, uncombined,
+    /// as MuJoCo's geom `priority`.
+    int priority{0};
 };
 
 /// The approaching speed below which a contact does not bounce, in m/s (Box2D's).

@@ -628,6 +628,7 @@ vernon_add_model_assets(
     SOURCE_ROOTS
     "${CMAKE_SOURCE_DIR}/assets/builtin/models"
     "${CMAKE_SOURCE_DIR}/assets/builtin/robotics/urdf"
+    "${CMAKE_SOURCE_DIR}/assets/builtin/robotics/mjcf"
     "${CMAKE_SOURCE_DIR}/assets/builtin/physics/prefabs"
     OUTPUT_DIRECTORY
     "${VERNON_COOKED_ASSET_DIR}/builtin_models"

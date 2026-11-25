@@ -344,12 +344,12 @@ Result<Unit, std::string> SkeletonAsset::validate() const {
             return Err("joint '" + joint.name + "' has a range, but is not revolute or prismatic or the range is not " +
                        "finite and ordered");
         }
-        const std::array<f64, 3> passive{joint.damping, joint.frictionloss, joint.stiffness};
+        const std::array<f64, 4> passive{joint.damping, joint.frictionloss, joint.stiffness, joint.armature};
         if (!std::all_of(passive.begin(), passive.end(),
                          [](f64 value) { return std::isfinite(value) && value >= 0.0; }) ||
             !std::isfinite(joint.springref)) {
-            return Err("joint '" + joint.name + "' has damping, friction loss or stiffness that is negative or not " +
-                       "finite, or a spring reference that is not finite");
+            return Err("joint '" + joint.name + "' has damping, friction loss, stiffness or armature that is " +
+                       "negative or not finite, or a spring reference that is not finite");
         }
         if (joint.stiffness != 0.0 && !axial) {
             return Err("joint '" + joint.name + "' has a spring but is not revolute or prismatic");
@@ -598,8 +598,8 @@ void appendPrefab(PrefabAsset &prefab, const PrefabAsset &part, Option<usize> at
         return shiftBone(std::get<PrefabAsset::Bone>(place));
     };
     for (const PrefabAsset::Skeleton &skeleton : part.skeletons) {
-        prefab.skeletons.push_back(
-            {skeleton.skeleton, skeleton.node ? Option<usize>(*skeleton.node + node_offset) : at});
+        prefab.skeletons.push_back({skeleton.skeleton, skeleton.node ? Option<usize>(*skeleton.node + node_offset) : at,
+                                    skeleton.self_collision});
     }
     for (PrefabAsset::Node node : part.nodes) {
         if (const auto *parent = std::get_if<usize>(&node.parent)) {
@@ -618,7 +618,7 @@ void appendPrefab(PrefabAsset &prefab, const PrefabAsset &part, Option<usize> at
     }
     prefab.animations.insert(prefab.animations.end(), part.animations.begin(), part.animations.end());
     for (const PrefabAsset::Collision &collision : part.collisions) {
-        prefab.collisions.push_back({collision.name, shiftPlace(collision.at), collision.collider});
+        prefab.collisions.push_back({collision.name, shiftPlace(collision.at), collision.collider, collision.filter});
     }
     for (const PrefabAsset::Body &body : part.bodies) {
         prefab.bodies.push_back({shiftPlace(body.at), body.body});

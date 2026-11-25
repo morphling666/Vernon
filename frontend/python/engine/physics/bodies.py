@@ -22,6 +22,7 @@ import vernon_dsl as vd
 
 from .broadphase import (
     ALL_PAIRS_LIMIT,
+    APART,
     BroadPhase,
     PairBuffer,
     ShapeRows,
@@ -100,9 +101,6 @@ from .vbd import TETS
 
 BODY_LANES = 64
 STATIC = -1
-# Links' shapes are in this group alone and their masks exclude it: a tree's links touch each other only through
-# its row's constraints.
-LINK_GROUP = 1 << 30
 # The SDF pairs the contact buffer makes room for when the first SDF shape is attached; `grow_sdf_pairs` grows it.
 SDF_PAIR_CAPACITY = 16
 
@@ -280,9 +278,9 @@ def shape_columns(real) -> dict[str, Column]:
         "body": Column(vd.i32, (), STATIC),
         "kind": Column(vd.i32),
         "material": Column(vd.i32),
-        # A collision group bit set and the groups it collides with; two shapes test when each one's group meets
-        # the other's mask.
-        "filter": Column(vd.i32, (2,), np.array([1, -1])),
+        # A collision group bit set, the groups it collides with, and on a link its parent link or `APART`
+        # (broadphase.py `ShapeRows.filter`).
+        "filter": Column(vd.i32, (3,), np.array([1, -1, -1])),
         # Size (template.Shape), then position and rotation (w, x, y, z) in the body's frame, or the world's.
         "geometry": Column(
             real, (10,), np.array([0.0] * 6 + [*IDENTITY_ROTATION])
@@ -291,6 +289,8 @@ def shape_columns(real) -> dict[str, Column]:
         "hull": Column(vd.i32, (), -1),
         # An SDF shape's field, by `Scene.add_sdf`'s number, else -1.
         "sdf": Column(vd.i32, (), -1),
+        # 1 when the step reports its contacts (`Scene.report_contacts`).
+        "report": Column(vd.i32),
     }
 
 
@@ -553,10 +553,12 @@ class Scene:
         q=None,
         v=None,
         sensors: SensorOptions = NO_SENSORS,
+        self_collision: bool = False,
     ) -> Handle:
         """An articulation of `template` in `world` at configuration `q` and velocity `v` (its rest configuration
         and 0 by default) with `sensors`: a row of the articulation rows, and a proxy body per link carrying the
-        template's shapes, which touch the pools' shapes. Its own ground is not stepped; the scene's shapes are its
+        template's shapes, which touch the pools' shapes and other articulations'. With `self_collision` its links
+        touch each other too, but never a link its parent. Its own ground is not stepped; the scene's shapes are its
         ground."""
         self._check_world(world)
         if self.articulations is None:
@@ -580,6 +582,7 @@ class Scene:
             ),
         )
         for shape in template.shapes:
+            parent = template.links[shape.link].parent
             self._spawn_shape(
                 links[shape.link],
                 shape.kind,
@@ -588,8 +591,9 @@ class Scene:
                 shape.position,
                 shape.rotation,
                 materials[shape.material],
-                LINK_GROUP,
-                ~LINK_GROUP,
+                shape.group,
+                shape.mask,
+                parent=parent if self_collision else APART,
             )
         self._links[row] = links
         self._link_rows = None
@@ -820,6 +824,7 @@ class Scene:
         *,
         hull=-1,
         sdf=-1,
+        parent=-1,
     ) -> Handle:
         if not 0 <= material < len(self._materials):
             raise ValueError(f"material {material} was not added")
@@ -842,7 +847,7 @@ class Scene:
             body=row,
             kind=int(kind),
             material=material,
-            filter=[group, mask],
+            filter=[group, mask, parent],
             geometry=[
                 *padded,
                 *position,
@@ -970,6 +975,10 @@ class Scene:
         return self._materials[
             int(self.shapes.storages["material"].to_numpy()[row])
         ]
+
+    def report_contacts(self, shape: Handle, report: bool = True) -> None:
+        """Whether each step reports the shape's touching contacts (`reported_contacts`)."""
+        self.shapes.write(shape, report=int(report))
 
     def set_wrench(
         self, body: Handle, torque=(0.0, 0.0, 0.0), force=(0.0, 0.0, 0.0)
@@ -1269,6 +1278,7 @@ class Scene:
             sdf=storages["sdf"],
             world=storages["world"],
             active=storages["active"],
+            report=storages["report"],
         )
 
     def broadphase_arguments(self) -> tuple:
@@ -1281,12 +1291,35 @@ class Scene:
             self.shape_rows(),
             self.bodies.storages["q"],
             self.bodies.storages["v"],
+            self.bodies.storages["link"],
             self.settings,
             self.static_tree(),
             self.bounds,
             self.pairs.pairs,
             self.pairs.counts,
             np.uint32(self.shapes.rows),
+        )
+
+    def query_arguments(self, queries, hits) -> tuple:
+        """`queries.SceneQueries`' arguments for the batch `queries` (`queries.query_rows`) into `hits`; take them
+        again after a spawn or a compaction."""
+        from .queries import LANES
+
+        count = int(queries.world.shape[0])
+        return (
+            self.shape_rows(),
+            self.surface_table(),
+            self.hull_table(),
+            self.sdf_table(),
+            self.static_tree(),
+            self.state(),
+            self.model(),
+            self.settings,
+            queries,
+            hits,
+            np.uint32(self.shapes.rows),
+            np.uint32(count),
+            np.uint32(max(-(-count // LANES), 1)),
         )
 
     def candidate_pairs(self) -> np.ndarray:
@@ -1323,6 +1356,7 @@ class Scene:
             self.static_tree(),
             self.materials,
             self.bodies.storages["q"],
+            self.bodies.storages["v"],
             self.settings,
             self.pairs.pairs,
             self.pairs.counts,
@@ -1435,6 +1469,7 @@ class Scene:
         """`islands.ContactStep`'s arguments; take them again after a spawn, a compaction, a pair buffer growth or
         a material added."""
         from .islands import FRAME_FIELDS, STATS, ContactRows
+        from .sensing import REPORT_FIELDS, ContactReport
 
         slots = self.contacts.slots.shape[0]
         cone = self.cone_size
@@ -1452,6 +1487,13 @@ class Scene:
             )
             self.impulses = vd.storage.zeros(
                 dtype=self.real, shape=(slots, cone)
+            )
+            self.report = ContactReport(
+                count=vd.storage.zeros(dtype=vd.u32, shape=(1,)),
+                shapes=vd.storage.zeros(dtype=vd.i32, shape=(slots, 2)),
+                values=vd.storage.zeros(
+                    dtype=self.real, shape=(slots, REPORT_FIELDS)
+                ),
             )
             self.link_cones = None
         if self.contact_stats is None:
@@ -1476,7 +1518,6 @@ class Scene:
             self.gravity,
             self.materials,
             self.settings,
-            self.bounds,
             self.pairs.pairs,
             self.pairs.counts,
             self.contacts.counts,
@@ -1496,6 +1537,7 @@ class Scene:
             self.link_cones,
             trees.sensor_layout,
             trees.sensors,
+            self.report,
             np.uint32(rows),
             broadphase[-1],
             np.uint32(max(-(-rows // BODY_LANES), 1)),
@@ -1509,6 +1551,16 @@ class Scene:
         impulses = self.impulses.to_numpy().astype(np.float64)
         impulses[self.live_slots() :] = 0.0
         return impulses
+
+    def reported_contacts(self) -> tuple[np.ndarray, np.ndarray]:
+        """The last step's touching points of the reporting shapes (a readback): per point its shape row A and B's
+        leaf, and its position, the normal pushing A away from B and the force on A (`sensing.ContactReport`)."""
+        count = int(self.report.count.to_numpy()[0])
+        count = min(count, self.report.shapes.shape[0])
+        return (
+            self.report.shapes.to_numpy()[:count],
+            self.report.values.to_numpy()[:count].astype(np.float64),
+        )
 
     # ---- checks ------------------------------------------------------------------------------------------------------
 

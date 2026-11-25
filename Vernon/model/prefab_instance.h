@@ -18,7 +18,7 @@ struct PrefabInstance {
 
     /// A cooked prefab's asset id.
     std::string asset;
-    /// A model or URDF file the prefab is imported from.
+    /// A model, URDF or MJCF (`.xml`) file the prefab is imported from.
     std::string path;
     /// Whether an imported URDF's base is fixed rather than free.
     bool fixed_base{false};

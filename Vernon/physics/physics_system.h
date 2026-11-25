@@ -52,9 +52,11 @@ struct SolverSettings {
     f64 search_tolerance{};
 };
 
-/// A cooked step tier's capacities and articulation rows (world_step.py `Tier`).
+/// A cooked step tier's capacities and articulation rows (world_step.py `Tier`), its step's Program and its scene
+/// queries' (world_step.py `queries_name`).
 struct WorldTier {
     std::string program_id;
+    std::string queries_id;
     u32 bodies{};
     u32 shapes{};
     u32 pairs{};
@@ -76,11 +78,45 @@ struct WorldTiers {
     static Result<WorldTiers, std::string> load(const std::filesystem::path &path, program::DeviceRole device);
 };
 
-/// The storages `tier`'s step `executable` reads, in reals `real`, each at the extents the tier's capacities give them
-/// and holding what the step takes for no rows. The step's kernels index up to the capacities it was cooked with, so a
-/// storage of any other extent is out of their bounds.
-Result<std::vector<BatchStorageSpec>, std::string> tierStorages(const program::ProgramExecutable &executable,
-                                                                const WorldTier &tier, VernonDataType real);
+/// The storages `tier`'s Programs `executables` read, each once, in reals `real`, each at the extents the tier's
+/// capacities give them and holding what the step takes for no rows. The kernels index up to the capacities they were
+/// cooked with, so a storage of any other extent is out of their bounds.
+Result<std::vector<BatchStorageSpec>, std::string>
+tierStorages(const std::vector<const program::ProgramExecutable *> &executables, const WorldTier &tier,
+             VernonDataType real);
+
+/// A scene query (frontend/python/engine/physics/queries.py): a ray, or a sphere, capsule or box, moved from its pose
+/// along `direction` by up to `distance`; a zero distance tests overlap at the pose. It sees the shapes of physics
+/// world `world` whose collision group shares a bit with `mask`, except those of `ignore_body` and of the
+/// articulation rooted at `ignore_articulation`. One that starts touching or inside a shape meets it at distance 0
+/// with normal `-direction`.
+struct SceneQuery {
+    /// A ray, or the shape kind a query moves, numbered as the step's shape kinds.
+    enum class Kind : i32 { Ray = -1, Sphere = 0, Capsule = 1, Box = 2 };
+
+    u32 world{};
+    Kind kind{Kind::Ray};
+    /// A sphere's radius, a capsule's radius and half length along its z, a box's half extents.
+    Eigen::Vector3d size{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d origin{Eigen::Vector3d::Zero()};
+    Eigen::Quaterniond rotation{Eigen::Quaterniond::Identity()};
+    Eigen::Vector3d direction{0.0, 0.0, -1.0};
+    f64 distance{};
+    i32 mask{-1};
+    Option<world::Entity> ignore_body;
+    Option<world::Entity> ignore_articulation;
+};
+
+/// What a scene query met first: its collider, none past every shape, and for a mesh or heightmap collider the
+/// triangle, numbered as the collider's surface lists them; the distance moved to it, the query's distance for none;
+/// and the point and the normal of the surface met there.
+struct SceneHit {
+    Option<world::Entity> collider;
+    Option<u32> triangle;
+    f64 distance{};
+    Eigen::Vector3d point{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d normal{Eigen::Vector3d::Zero()};
+};
 
 /// The rows the physics System gives the worlds' bodies and shapes and the tables its step reads, kept on the host as
 /// the step lays them out (frontend/python/engine/physics/islands.py `ContactStep`). A body row is the body's pose,
@@ -93,8 +129,13 @@ public:
     static constexpr usize v_width = 6;
     static constexpr usize inertia_width = 10;
     static constexpr usize geometry_width = 10;
+    /// A material row's fields, as template.py's `MAT_FIELDS`.
+    static constexpr usize material_width = 11;
     /// A static shape row's world when it belongs to every world.
     static constexpr i32 every_world = -1;
+    static constexpr usize filter_width = 3;
+    /// A link shape's filter parent when its articulation's links never meet (broadphase.py `APART`).
+    static constexpr i32 apart = -2;
 
     /// Per body row, its entity.
     std::vector<world::Entity> bodies;
@@ -116,6 +157,11 @@ public:
     std::vector<i32> shape_body;
     std::vector<i32> kind;
     std::vector<i32> material;
+    /// Per shape row its filter (broadphase.py `ShapeRows.filter`): its collider's groups and mask, then on a link its
+    /// parent link, -1 under the root, or `apart` when its articulation's links never meet.
+    std::vector<i32> filter;
+    /// Per shape row 1 when its collider has a `ContactReport`, else 0.
+    std::vector<i32> report;
     std::vector<f64> geometry;
     std::vector<i32> hull;
     std::vector<i32> sdf;
@@ -150,6 +196,8 @@ public:
     std::vector<f64> triangles;
     std::vector<i32> triangle_edges;
     std::vector<i32> triangle_owners;
+    /// Per surface triangle its number among its collider's surface triangles, which drops degenerate ones.
+    std::vector<u32> triangle_numbers;
 
     u32 bodyCount() const { return static_cast<u32>(bodies.size()); }
     u32 shapeCount() const { return static_cast<u32>(shapes.size()); }
@@ -201,14 +249,16 @@ std::array<i32, 2> buildStaticTree(const std::vector<f64> &boxes, const std::vec
 /// placed by its entity's world pose; one whose component or attachments change spawns again. The `Continuum`s step
 /// likewise in their own pools (`ContinuumPools`) over their own interval (`PhysicsSettings::continuum_step`), each
 /// region sampled into points on the device on the grid the settings give, their contact solve taking the same
-/// systems as unknowns.
+/// systems as unknowns. While both are spawned the deformables step over the continua's interval, and a world's
+/// points meet its deformables' surfaces (architecture.md 7.4): the deformables open their surfaces over the step
+/// before the continua step, which push the vertices they touch, and step after them.
 class PhysicsSystem
-    : public world::System<
-          PhysicsSystem,
-          world::Reads<const BodyInertia, const Collider, const WorldFromLocal, const Joint, const Deformable,
-                       const DeformableAttachments, const Continuum, const PhysicsWorld, const PhysicsSettings>,
-          world::Writes<RigidMotion, PointMotion, ParentFromLocal, Rest, Articulation, Actuator, DeformableState,
-                        ContinuumState>> {
+    : public world::System<PhysicsSystem,
+                           world::Reads<const BodyInertia, const Collider, const WorldFromLocal, const Joint,
+                                        const Deformable, const DeformableAttachments, const Continuum,
+                                        const PhysicsWorld, const PhysicsSettings, const SelfCollision>,
+                           world::Writes<RigidMotion, PointMotion, ParentFromLocal, Rest, Articulation, Actuator,
+                                         HeightScan, ContactReport, DeformableState, ContinuumState>> {
 public:
     static constexpr world::Phase phase = world::Phase::Fixed;
 
@@ -253,16 +303,26 @@ public:
     /// Holds the worlds on the device, as training steps them: packs every entity into the smallest tier that holds
     /// them and uploads it, after which the tier's storages are the worlds' state. While held, `advance` steps them
     /// without packing components or storing into them, callers read and write the storages by name (`heldBatch`),
-    /// and `run` refuses. A held batch steps bodies and articulations; deformables and continua are not held yet.
-    Result<Unit, std::string> hold(Context &world, f64 time_step);
+    /// and `run` refuses. The components' forces act for the first held step, as for a step `run` takes; after it
+    /// the force storages (`model.wrench`, `control.force`) hold what callers write, which acts every step. The
+    /// deformables and continua held are those the open coupling intervals hold and those the intervals `hold` opens
+    /// take from the components; their pools' storages stay their state. The tier also holds at least `pairs` candidate
+    /// pairs: a held batch cannot redo a step that dropped pairs, since callers' writes between steps are not replayed,
+    /// nor move to a larger tier under the views callers hold of its storages, so a caller expecting more contact than
+    /// the worlds have now (a fallen robot on a heightmap) budgets for it.
+    Result<Unit, std::string> hold(Context &world, f64 time_step, u32 pairs = 0);
     /// Queues one step of the held worlds at the step `hold` was given, without waiting for it; one step stays in
-    /// flight
-    /// (`BatchPhysics::submit`). Finding more candidate pairs than the tier holds is an error, reported by the step
-    /// that reads the counts, every `held_check_steps` steps, or by `release`: reading them waits for the device.
-    Result<Unit, std::string> advance();
+    /// flight (`BatchPhysics::submit`). A step that closes a coupling interval waits for itself and steps the pools
+    /// over the interval; one that opens an interval selects its colliders on the device, reading back only each
+    /// world's extent, and the poses when a world left the region its collider library holds. `world` gives the
+    /// colliders' shapes a library takes. Finding more candidate pairs than the tier holds is an error, reported by
+    /// the step that reads the counts, every `held_check_steps` steps, or by `release`: reading them waits for the
+    /// device.
+    Result<Unit, std::string> advance(Context &world);
     static constexpr u32 held_check_steps = 64;
-    /// Reads the held state back, stores it into the components and ends holding. What a caller wrote into a storage
-    /// that the components also give (gains, masses) lasts until the next step packs them anew.
+    /// Reads the held state back, stores it into the components, the deformables' and continua's as their last
+    /// interval left them, and ends holding. What a caller wrote into a storage that the components also give (gains,
+    /// masses) lasts until the next step packs them anew.
     Result<Unit, std::string> release(Context &world);
     bool held() const { return held_.has_value(); }
     /// The held tier's storages, none when not held.
@@ -271,6 +331,9 @@ public:
     Option<u32> heldRow(world::Entity root) const;
     /// The body row of `entity`, a body or a link, in the held tier (`state.*` and `model.*`).
     Option<u32> heldBody(world::Entity entity) const;
+    /// Answers `queries` against the worlds as the last step left them, or as they are held, by the tier's queries
+    /// Program on the step's device. Its storages grow to the largest batch asked.
+    Result<std::vector<SceneHit>, std::string> query(const std::vector<SceneQuery> &queries);
     /// How the articulation rooted at `root` lays out its row, as last packed; none for another entity.
     const TreeRow *treeRow(world::Entity root) const {
         const auto found = trees_.find(root);
@@ -300,6 +363,16 @@ private:
         Eigen::VectorXd written_v;
         kinematics::JointPose base;
         u32 world{};
+        /// The tier and row whose `sensors.link_poses` hold this state's links, none since the components gave the
+        /// state or the tiers were loaded.
+        Option<std::pair<usize, usize>> sensed;
+        /// Its `HeightScan`'s link and rays, none without one, and the heights the last step read back.
+        struct Scan {
+            u32 link{};
+            std::vector<Eigen::Vector3d> rays;
+            std::vector<f64> heights;
+        };
+        Option<Scan> scan;
     };
 
     /// A body row's pose where the rigid step starts or ends: rotation (w, x, y, z), then origin.
@@ -330,6 +403,8 @@ private:
     Result<Unit, std::string> stepAt(usize tier, f64 time_step);
     /// Reads the bodies' and articulations' state back from tier `tier` after a step.
     Result<Unit, std::string> readBack(Loaded &step, usize tier);
+    /// Reads the step's contact report into `touches_`, when a collider reports.
+    Result<Unit, std::string> readReport(Loaded &step);
     /// Packs every body and shape from the components, as a step without a known change does.
     Result<Unit, std::string> packAll(Context &world);
     /// The smallest tier that holds the rows and the articulations of `widths`, none when none does.
@@ -339,9 +414,11 @@ private:
     Result<Unit, std::string> uploadTrees(Loaded &step, usize tier);
     Result<Unit, std::string> store(Context &world);
     Result<Unit, std::string> storeTrees(Context &world);
+    /// Writes each reporting collider's `ContactReport` from `touches_`.
+    Result<Unit, std::string> storeReports(Context &world);
     /// Opens a coupling interval of `interval`: takes out the deformables that went or changed, gives the pools the
-    /// collider library, the rigid rows and the pinned colliders and opens it on the device, then spawns those that
-    /// came; `repacked` when the shape rows were packed anew since the last interval opened.
+    /// collider library and the pinned colliders and opens it on the device, then spawns those that came; `repacked`
+    /// when the shape rows were packed anew since the last interval opened.
     Result<Unit, std::string> openDeformables(Context &world, f64 interval, bool repacked);
     /// Where a world's deformables or continua lie, `low` to `high`, and how far beyond it a particle meets a collider
     /// over an interval.
@@ -357,35 +434,64 @@ private:
                                                               const std::vector<Option<Region>> &regions,
                                                               const std::vector<std::unique_ptr<CoupledWorld>> &coupled,
                                                               u32 capacity, bool repacked);
-    /// The rigid rows as the deformables' coupling reads them: a link proxy's pose its link's from its articulation's
-    /// state.
-    CoupledRigidRows coupledRigid(Context &world) const;
-    /// The rigid rows as a pool's coupling reads them, by articulation: a link proxy's `link` its articulation's row
-    /// among `order` and its link there, `link_poses` per articulation per link; it orders the articulations with a
-    /// link proxy by root into `order`.
-    CoupledRigidRows treeRigid(Context &world, std::vector<world::Entity> &order) const;
-    /// Per articulation of `order` its tables as the rigid step that closed the interval left them, and the most
-    /// links one has.
-    Result<std::pair<std::vector<CoupledTree>, u32>, std::string>
-    treeTables(const std::vector<world::Entity> &order) const;
-    /// Adds what each articulation's system took, its tree row one of `order`, to its velocities and configuration.
-    void takeArticulations(const std::vector<CoupledTaken> &taken, const std::vector<world::Entity> &order);
+    /// The region of points at `extent` over an interval of `interval`: their box, grown along x and y by `shift`
+    /// where a bed's window may shift to, reaching `near` and their fastest travel beyond it; none without points.
+    static Option<Region> extentRegion(const Option<CoupledExtent> &extent, f64 near, f64 interval, f64 shift);
+    /// Per world below `worlds` that holds continua the region of their points at `extents`.
+    std::vector<Option<Region>> continuumRegions(const std::vector<Option<CoupledExtent>> &extents, u32 worlds,
+                                                 f64 interval) const;
+    /// Whether deformables and continua are both spawned, so that the continua meet the deformables' surfaces.
+    bool poolsMeet() const;
+    /// The deformables' interval: the continua's while they meet them, their own otherwise.
+    f64 deformableStep() const;
+    /// Opens the coupling intervals that are not open: with the components (`openDeformables`, `openContinua`), or
+    /// while held over the deformables and continua they hold (`reopenDeformables`, `reopenContinua`).
+    Result<Unit, std::string> openIntervals(Context &world, f64 time_step);
+    /// Adds `time_step` to the open intervals and closes those it ends: their pools step over them after the rigid
+    /// step, and with `store` write their components.
+    Result<Unit, std::string> closeIntervals(Context &world, f64 time_step, bool store);
+    /// Opens an interval while held, of the deformables spawned already: their library from their extents where the
+    /// last interval left them, then the selection on the device.
+    Result<Unit, std::string> reopenDeformables(Context &world, f64 interval, bool repacked);
+    Result<Unit, std::string> reopenContinua(Context &world, f64 interval, bool repacked);
+    /// Per slot and per responding body of each world of `pools` the collider and the body the last opening gave it.
+    template <typename Pools>
+    Result<Unit, std::string> readSelection(const Pools &pools, std::vector<std::unique_ptr<CoupledWorld>> &worlds,
+                                            const char *family) const;
+    Result<Unit, std::string> readSelections();
+    /// Uploads the rows to the smallest tier that holds them and the articulations of `widths`, loaded when it is
+    /// not, which the pools then read; with `sensed` it writes each link's pose as its articulation's state holds it
+    /// in place of the one the step last sensed.
+    Result<Unit, std::string> stage(Context &world, const std::vector<std::pair<world::Entity, u32>> &widths,
+                                    f64 time_step, bool sensed);
+    /// Binds the pools to tier `tier_`'s step, whose storages their coupling reads and writes.
+    void bindPools();
+    /// That the rows, the pairs found and the articulations of `widths` exceed every tier.
+    std::string exceedsTiers(const std::vector<std::pair<world::Entity, u32>> &widths) const;
+    /// Per body row the dofs of the system a pool's response moves (`DeformablePools::setResponseDofs`).
+    std::vector<u32> responseDofs() const;
     /// Per slot and per responding body of `coupled` its row again, after the rows were packed anew; -1 for one that
     /// went.
     std::pair<std::vector<i32>, std::vector<i32>> slotRows(const CoupledWorld &coupled) const;
-    /// Body row `body`'s pose as the rows hold it: a free body's row, a link's from its articulation's state; the
-    /// identity for a static shape's -1.
-    BodyPose bodyPose(Context &world, i32 body) const;
+    /// Per body row its pose as the rows hold it: a free body's row, a link's from its articulation's state.
+    std::vector<BodyPose> hostPoses(Context &world) const;
+    /// Poses `tree`'s link rows in `poses` from its articulation's state.
+    void linkPoses(Context &world, world::Entity root, const Tree &tree, std::vector<BodyPose> &poses) const;
+    /// Per body row its pose as the held step left it: its row, a link's as the step sensed it.
+    Result<std::vector<BodyPose>, std::string> heldPoses() const;
     /// Steps each deformable over the `elapsed` interval to where the rigid steps took its colliders, their frames'
-    /// systems solved with them, and hands each free body and articulation what it took.
-    Result<Unit, std::string> stepDeformables(Context &world, f64 elapsed);
+    /// systems solved with them; each free body and articulation takes its response in the rigid step's state.
+    Result<Unit, std::string> stepDeformables(f64 elapsed);
+    /// Writes each deformable's particles and its colliders' impulses over the last interval to its components.
+    Result<Unit, std::string> storeDeformables(Context &world);
     /// Opens a continuum coupling interval: takes out the continua that went or changed, and all of them when the grid
-    /// changed, gives the pools the collider library and the rigid rows, spawns those that came and opens it on the
-    /// device; `repacked` when the shape rows were packed anew since the last interval opened.
+    /// changed, gives the pools the collider library, spawns those that came and opens it on the device; `repacked`
+    /// when the shape rows were packed anew since the last interval opened.
     Result<Unit, std::string> openContinua(Context &world, f64 interval, bool repacked);
     /// Steps the continua over the `elapsed` interval to where the rigid steps took their colliders, their frames'
-    /// systems solved with them, and hands each free body and articulation what it took.
-    Result<Unit, std::string> stepContinua(Context &world, f64 elapsed);
+    /// systems solved with them; each free body and articulation takes its response in the rigid step's state.
+    Result<Unit, std::string> stepContinua(f64 elapsed);
+    Result<Unit, std::string> storeContinua(Context &world);
 
     PhysicsOptions options_;
     PhysicsSettings settings_;
@@ -395,6 +501,8 @@ private:
     /// The pairs and the pairs with an SDF shape the last step found, which the next one's tier holds.
     u32 pairs_found_{};
     u32 sdf_pairs_found_{};
+    /// The candidate pairs the held tier must hold besides those found (`hold`); 0 when not held.
+    u32 pair_budget_{};
     WorldRows rows_;
     /// Per body row what the System last wrote to its components, packed as its row.
     std::vector<Written> written_;
@@ -419,33 +527,36 @@ private:
     /// Per world and material fields, its row of `rows_.materials`.
     std::map<std::pair<i32, std::vector<f64>>, i32> material_rows_;
     std::vector<i32> stats_;
+    /// Per reporting collider the touches the last step read back, ordered by the other collider; `began` is unset.
+    std::unordered_map<world::Entity, std::vector<ContactTouch>> touches_;
     /// The deformables' pools, per spawned `Deformable` what it spawned from, ordered by entity, per world its pinned
     /// colliders and what the device selected when the coupling interval opened, and the collider library.
     std::unique_ptr<DeformablePools> pools_;
     std::vector<Spawned> spawned_;
     std::vector<std::unique_ptr<CoupledWorld>> deformable_worlds_;
     std::unique_ptr<Library> library_;
-    /// The physics time the open coupling interval has run, 0 when none is open, and whether the shape rows were
-    /// packed anew since the last one opened.
-    f64 deformable_elapsed_{};
-    bool deformables_repacked_{false};
-    /// Per articulation row of the deformables' rigid rows its root, as the last `treeRigid` ordered them.
-    std::vector<world::Entity> deformable_trees_;
+    /// A family's coupling interval: whether one is open, the physics time it has run, and whether the shape rows
+    /// were packed anew since the last one opened.
+    struct Interval {
+        bool open{false};
+        f64 elapsed{};
+        bool repacked{false};
+    };
+    Interval deformable_interval_;
     /// The continua likewise: their pools, per filled `Continuum` what it filled, ordered by entity, per world what
-    /// the device selected, their library and their interval's; and per articulation row of their rigid rows its
-    /// root, as the last `treeRigid` ordered them.
+    /// the device selected, their library and their interval.
     std::unique_ptr<ContinuumPools> continuum_pools_;
     std::vector<Filled> filled_;
     std::vector<std::unique_ptr<CoupledWorld>> continuum_worlds_;
     std::unique_ptr<Library> continuum_library_;
-    std::vector<world::Entity> continuum_trees_;
-    f64 continuum_elapsed_{};
-    bool continua_repacked_{false};
+    Interval continuum_interval_;
     /// The held tier, the step it advances by and the steps since the pair counts were read.
     struct Held {
         usize tier{};
         f64 time_step{};
         u32 unchecked{};
+        /// Whether the components gave forces, which act for the first held step alone.
+        bool forced{};
     };
     Option<Held> held_;
     Result<Unit, std::string> checkHeldPairs();

@@ -111,6 +111,9 @@ class Material:
     hydroelastic_modulus: float = 0.0
     hydroelastic_thickness: float = 0.01
     hydroelastic_dissipation: float = 0.0
+    # Of two materials of different priorities, the higher's frictions and restitution are the contact's, uncombined,
+    # as MuJoCo's geom `priority`.
+    priority: int = 0
 
     @property
     def dissipation(self) -> float:
@@ -182,6 +185,9 @@ class Shape:
     rotation: np.ndarray
     material: int
     name: str = ""
+    # Its collision groups and the groups it meets (broadphase.py `admits`).
+    group: int = 1
+    mask: int = -1
 
 
 @dataclass
@@ -319,6 +325,8 @@ class TemplateBuilder:
         rotation=IDENTITY_ROTATION,
         material: Material | None = None,
         name: str = "",
+        group: int = 1,
+        mask: int = -1,
     ) -> int:
         if not 0 <= link < len(self.links):
             raise ValueError(
@@ -346,6 +354,8 @@ class TemplateBuilder:
                 rotation=_unit_quaternion(rotation),
                 material=self.material(material or Material()),
                 name=name,
+                group=int(group),
+                mask=int(mask),
             )
         )
         return len(self.shapes) - 1
@@ -432,7 +442,8 @@ MAT_FRICTION_COMBINE = 6
 MAT_RESTITUTION_COMBINE = 7
 MAT_PRESSURE_SLOPE = 8
 MAT_HYDRO_DISSIPATION = 9
-MAT_FIELDS = 10
+MAT_PRIORITY = 10
+MAT_FIELDS = 11
 # Link inertia: mass, center (3), then the rotational inertia about the center (xx, yy, zz, xy, xz, yz).
 INERTIA_FIELDS = 10
 
@@ -452,6 +463,7 @@ def material_rows(materials) -> np.ndarray:
             int(material.restitution_combine),
             material.pressure_slope,
             material.hydroelastic_dissipation,
+            material.priority,
         ]
     return result
 

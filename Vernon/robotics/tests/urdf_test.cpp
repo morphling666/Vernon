@@ -126,11 +126,15 @@ TEST_F(URDFTest, BuiltinRobotsSpawn) {
     for (const char *file :
          {"acrobot/Acrobot.urdf", "cartpole/cartpole.urdf", "compass_gait_limit_cycle/compass_gait_limit_cycle.urdf",
           "double_pendulum/double_pendulum.urdf", "glider/glider.urdf", "kneed_compass_gait/kneed_compass_gait.urdf",
-          "littledog/ground.urdf", "littledog/LittleDog.urdf", "one_d_hopper/one_d_hopper.urdf",
-          "undamped_cartpole/undamped_cartpole.urdf", "vibrating_pendulum/vibrating_pendulum.urdf"}) {
+          "littledog/LittleDog.urdf", "one_d_hopper/one_d_hopper.urdf", "undamped_cartpole/undamped_cartpole.urdf",
+          "vibrating_pendulum/vibrating_pendulum.urdf"}) {
         SCOPED_TRACE(file);
         EXPECT_NE(spawn(urdf_dir + file), nullptr);
     }
+    // Welded to the world throughout, the ground spawns as static shapes with no articulation.
+    auto ground = spawnRobot(world_, urdf_dir + "littledog/ground.urdf");
+    ASSERT_TRUE(ground) << ground.unwrap_err();
+    EXPECT_FALSE(world_.has<physics::Articulation>(ground.unwrap()));
 }
 
 TEST_F(URDFTest, TheGlidersThinCurvedMeshesAllBecomeValidHulls) {

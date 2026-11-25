@@ -581,7 +581,7 @@ Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysic
         takeSection(json, "contact",
                     {"static_friction", "dynamic_friction", "rolling_friction", "torsional_friction", "restitution",
                      "contact_stiffness", "contact_damping", "hydroelastic_modulus", "hydroelastic_thickness",
-                     "hydroelastic_dissipation", "friction_combine", "restitution_combine"},
+                     "hydroelastic_dissipation", "friction_combine", "restitution_combine", "priority"},
                     {});
     if (!contact) {
         return Err(std::move(contact).unwrap_err());
@@ -604,6 +604,12 @@ Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysic
             if (auto error = failed(std::move(taken))) {
                 return Err(std::move(*error));
             }
+        }
+        if (const auto priority = values.find("priority"); priority != values.end()) {
+            if (!priority->is_number_integer()) {
+                return Err(std::string("priority must be an integer"));
+            }
+            material.priority = priority->get<int>();
         }
     }
     if (json.contains("density")) {
@@ -721,6 +727,48 @@ nlohmann::ordered_json motorJson(const asset::AssetId &id, const MotorAsset &mot
         json["dc"] = {{"saturation_effort", motor.dc->saturation_effort}, {"velocity_limit", motor.dc->velocity_limit}};
     }
     json["rotor_inertia"] = motor.rotor_inertia;
+    return json;
+}
+
+nlohmann::ordered_json physicsMaterialJson(const asset::AssetId &id, const PhysicsMaterialAsset &material) {
+    const auto combine = [](ContactMaterial::CombineMode mode) {
+        return std::string(std::find_if(combine_names.begin(), combine_names.end(), [&](const auto &named) {
+                               return named.second == mode;
+                           })->first);
+    };
+    const ContactMaterial &contact = material.contact;
+    nlohmann::ordered_json json = {
+        {"schema_version", physics_material_version}, {"type", "physics_material"}, {"id", id.string()}};
+    json["contact"] = {{"static_friction", contact.static_friction},
+                       {"dynamic_friction", contact.dynamic_friction},
+                       {"rolling_friction", contact.rolling_friction},
+                       {"torsional_friction", contact.torsional_friction},
+                       {"restitution", contact.restitution},
+                       {"contact_stiffness", contact.contact_stiffness},
+                       {"contact_damping", contact.contact_damping},
+                       {"hydroelastic_modulus", contact.hydroelastic_modulus},
+                       {"hydroelastic_thickness", contact.hydroelastic_thickness},
+                       {"hydroelastic_dissipation", contact.hydroelastic_dissipation},
+                       {"friction_combine", combine(contact.friction_combine)},
+                       {"restitution_combine", combine(contact.restitution_combine)},
+                       {"priority", contact.priority}};
+    if (material.density) {
+        json["density"] = *material.density;
+    }
+    if (material.elastic) {
+        json["elastic"] = {{"young", material.elastic->young},
+                           {"poisson", material.elastic->poisson},
+                           {"damping", material.elastic->damping}};
+    }
+    if (material.shell) {
+        json["shell"] = {{"thickness", material.shell->thickness}, {"bending", material.shell->bending}};
+    }
+    if (material.rod) {
+        json["rod"] = {{"radius", material.rod->radius}, {"bending", material.rod->bending}};
+    }
+    if (material.granular) {
+        json["granular"] = {{"friction_angle", material.granular->friction_angle}};
+    }
     return json;
 }
 

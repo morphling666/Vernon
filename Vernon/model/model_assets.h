@@ -57,8 +57,9 @@ struct PolylineAsset {
 };
 
 /// What a joint lets its bone do relative to the parent bone. An affine joint's state is the bone's whole local
-/// transform (translation, rotation and scale), as a glTF node's; the others move the bone from the joint's origin.
-enum class JointType : u8 { Fixed, Revolute, Prismatic, Free, Affine };
+/// transform (translation, rotation and scale), as a glTF node's; the others move the bone from the joint's origin,
+/// a ball joint by turning it about the origin.
+enum class JointType : u8 { Fixed, Revolute, Prismatic, Free, Affine, Ball };
 
 /// A bone hierarchy in its rest pose and the joints moving it, which spawns as an entity per joint with its bone's
 /// entity in it.
@@ -73,8 +74,8 @@ struct SkeletonAsset {
         SpaceTransform parent_from_local;
     };
     /// The constraint moving one bone relative to its parent bone, with the passive dynamics acting on it without any
-    /// actuator (MuJoCo's `damping`, `frictionloss`, and `stiffness` toward `springref`, which only a revolute or
-    /// prismatic joint has).
+    /// actuator (MuJoCo's `damping`, `frictionloss`, `armature`, and `stiffness` toward `springref`, which only a
+    /// revolute or prismatic joint has). Actuators' rotor inertias add to `armature`.
     struct Joint {
         /// Unique among the joints, so animations and actuators can name it; it may equal a bone's name.
         std::string name;
@@ -87,6 +88,7 @@ struct SkeletonAsset {
         f64 frictionloss{0.0};
         f64 stiffness{0.0};
         f64 springref{0.0};
+        f64 armature{0.0};
     };
     std::vector<Bone> bones;
     /// `joints[i]` moves `bones[i]`; a root's joint attaches it to what the skeleton is attached to, so its type is
@@ -146,6 +148,8 @@ struct PrefabAsset {
         /// The node whose space the root bones are in, which precedes every node attached to the skeleton's bones;
         /// none for the prefab's parent.
         Option<usize> node;
+        /// Whether the colliders on its articulation's links meet each other (`physics::SelfCollision`).
+        bool self_collision{false};
     };
 
     /// Where a physics component sits: a node, an index into `nodes`, or a bone.
@@ -155,6 +159,7 @@ struct PrefabAsset {
         std::string name;
         Place at;
         asset::AssetId collider;
+        physics::CollisionFilter filter;
     };
     /// Makes a place a dynamic rigid body, of a body asset's explicit mass or else of its colliders filled with their
     /// materials' densities. A bone's body is a link of its skeleton's articulation; a node's body is free, so it

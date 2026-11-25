@@ -7,11 +7,12 @@ it closes, after the rigid steps, `CloseColliders` moves each collider from its 
 (`shape_motion`), loads the responding bodies' rows (`load_bodies`) and builds each world's systems, the unknowns of
 the sweeps' blocks (`world_systems`): per articulation its links' frames, its tables (`TreeRows`) as the rigid step
 left them, and per free body its own. After the deformables' substeps `RespondColliders` gives a free body the pose
-and the change of velocity it ended with (`respond_bodies`); the host adds what each articulation's system took to
-its state.
+and the change of velocity it ended with (`respond_bodies`), and an articulation what its system took
+(`take_articulations`).
 
-The rigid rows (`RigidRows`) are the rigid step's storages under its names; the host copies them in and out only when
-the rigid step runs on another device. The collider library holds every coupled shape's collider mesh in the collider
+The rigid rows (`RigidRows`) and the articulations' (`TreeRows`) are the rigid step's own storages, bound to the
+coupling's Programs as they are, so no host copies them between the steps; their extents are dynamic, so one cooked
+coupling binds any rigid tier's. The collider library holds every coupled shape's collider mesh in the collider
 tables (`deformable_contact.collider_tables`), cooked when the shapes change rather than when the selection does:
 entry `e` is shape row `library.shapes[e]` with tree `library.roots[e]`, world `w`'s entries are
 `[offsets[w + 1], offsets[w + 2])` and those every world shares `[offsets[0], offsets[1])`. A slot takes an entry's
@@ -37,15 +38,29 @@ from .deformable_contact import (
     ColliderRows,
     free_system,
 )
+from .kernels import (
+    BALL,
+    FREE,
+    PRISMATIC,
+    REVOLUTE,
+    SIZE_DOFS,
+    SIZE_FIELDS,
+    SIZE_LINKS,
+    joint_transform,
+)
 from .particles import (
     SET_CONTACT_QUERY,
+    SET_STEP,
     WORLD_CONTACT,
     WORLD_FIELDS,
+    WORLD_GRAVITY,
     WORLD_PLANE_NORMAL,
     WORLD_PLANE_OFFSET,
     ParticleModel,
     ParticleState,
+    fixed,
 )
+from .self_contact import refit_node
 from .spatial import (
     REAL,
     congruent,
@@ -54,7 +69,8 @@ from .spatial import (
     quaternion_product,
     symmetric_inverse,
 )
-from .template import PARTICLE, ShapeKind
+from .template import MAT_FIELDS, MAT_FRICTION, PARTICLE, ShapeKind
+from .tree_rows import numpy_dtype
 from .vbd import SystemRows
 
 COUPLING_LANES = 64
@@ -83,11 +99,12 @@ BLOCKS = vd.specialization("BLOCKS", vd.i32)
 
 @vd.params
 class RigidRows:
-    """The rigid step's rows the coupling reads and writes (world_step.py): per body its pose `q` (w, x, y, z,
-    origin), its velocity `v` (spin, then the origin's), its rest time and sleep flag, its inertia row (mass, center,
-    packed inertia) and its link (articulation row and link, -1 for a free body, `PARTICLE` for a particle); per
-    articulation row its links' poses as the step sensed them at its end (`kernels.sense`); per shape its body (-1
-    for a static shape), its kind, its geometry (size, offset, rotation in its body) and its Coulomb friction."""
+    """The rigid step's rows the coupling reads and writes (islands.py `ContactStep`): per body its pose `q` (w, x,
+    y, z, origin), its velocity `v` (spin, then the origin's), its rest time and sleep flag (`state`), its inertia
+    row (mass, center, packed inertia) and its link (articulation row and link, -1 for a free body, `PARTICLE` for a
+    particle; `model`); per articulation row its links' poses as the step sensed them at its end, and the response
+    after it (`sensors.link_poses`); per shape its body (-1 for a static shape), its kind, its geometry (size, offset,
+    rotation in its body) and its material row (`shapes`); and the material table (`materials`)."""
 
     q: vd.TensorView[REAL, (vd.dyn, 7), vd.read_write]
     v: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write]
@@ -95,11 +112,49 @@ class RigidRows:
     asleep: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
     inertia: vd.TensorView[REAL, (vd.dyn, 10), vd.read]
     link: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
-    link_poses: vd.TensorView[REAL, (vd.dyn, vd.dyn, 7), vd.read]
+    link_poses: vd.TensorView[REAL, (vd.dyn, vd.dyn, 7), vd.read_write]
     shape_body: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
     shape_kind: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
     geometry: vd.TensorView[REAL, (vd.dyn, 10), vd.read]
-    shape_friction: vd.TensorView[REAL, (vd.dyn,), vd.read]
+    shape_material: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    materials: vd.TensorView[REAL, (vd.dyn, MAT_FIELDS), vd.read]
+
+
+def empty_rigid(real) -> RigidRows:
+    """Rigid rows of one empty body and shape, which a pool holds until the rigid step's are bound to it."""
+    return RigidRows(
+        q=vd.storage.from_numpy(
+            np.array([[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]], numpy_dtype(real))
+        ),
+        v=vd.storage.zeros(dtype=real, shape=(1, 6)),
+        rest=vd.storage.zeros(dtype=real, shape=(1,)),
+        asleep=vd.storage.zeros(dtype=vd.i32, shape=(1,)),
+        inertia=vd.storage.zeros(dtype=real, shape=(1, 10)),
+        link=vd.storage.from_numpy(np.full((1, 2), -1, np.int32)),
+        link_poses=vd.storage.zeros(dtype=real, shape=(1, 1, 7)),
+        shape_body=vd.storage.from_numpy(np.full(1, -1, np.int32)),
+        shape_kind=vd.storage.zeros(dtype=vd.i32, shape=(1,)),
+        geometry=vd.storage.zeros(dtype=real, shape=(1, 10)),
+        shape_material=vd.storage.zeros(dtype=vd.i32, shape=(1,)),
+        materials=vd.storage.zeros(dtype=real, shape=(1, MAT_FIELDS)),
+    )
+
+
+def empty_trees(real) -> TreeRows:
+    """Articulation rows of one empty row, which a pool holds until the rigid step's are bound to it."""
+    return TreeRows(
+        sizes=vd.storage.zeros(dtype=vd.i32, shape=(1, SIZE_FIELDS)),
+        joints=vd.storage.zeros(dtype=vd.i32, shape=(1, 1, 5)),
+        frames=vd.storage.zeros(dtype=real, shape=(1, 1, 10)),
+        spans=vd.storage.zeros(dtype=vd.i32, shape=(1, 1)),
+        dof_links=vd.storage.zeros(dtype=vd.i32, shape=(1, 1)),
+        mass=vd.storage.zeros(dtype=real, shape=(1, 1)),
+        inverse=vd.storage.zeros(dtype=real, shape=(1, 1)),
+        poses=vd.storage.zeros(dtype=real, shape=(1, 1, 12)),
+        columns=vd.storage.zeros(dtype=real, shape=(1, 1, 6)),
+        q=vd.storage.zeros(dtype=real, shape=(1, 1)),
+        v=vd.storage.zeros(dtype=real, shape=(1, 1)),
+    )
 
 
 @vd.params
@@ -131,19 +186,137 @@ class CouplingRows:
     members: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
 
 
+# The deformables' layout a continuum reads their surfaces by (`SurfaceOpening.layout`): the element row of their
+# first surface face, their slots per world and their worlds, 0 for a pool that holds none.
+LAYOUT_FIRST_FACE = 0
+LAYOUT_BLOCKS = 1
+LAYOUT_WORLDS = 2
+LAYOUT_FIELDS = 3
+
+
+@vd.params
+class SurfaceOpening:
+    """Where the deformables' surfaces stand as a coupling interval opens, which a continuum meets over the
+    interval before the deformables step over it (architecture.md 7.4; `OpenSurfaces`): each particle's position,
+    where gravity would carry it by the interval's end (`open_surfaces`), each surface tree node's box over both
+    (`self_contact.SurfaceRows.bounds`' rows), so a point the surface sweeps over is found though the surface
+    started past its reach, and the pool's layout (`LAYOUT_*`), which the host writes."""
+
+    x: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
+    end: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
+    bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read_write]
+    layout: vd.TensorView[vd.i32, (LAYOUT_FIELDS,), vd.read]
+
+
+@vd.params
+class FaceCorners:
+    """`vbd.ElementRows.vertices`, the surface faces' corners among them."""
+
+    vertices: vd.TensorView[vd.i32, (vd.dyn, 4), vd.read]
+
+
+@vd.params
+class SurfaceTrees:
+    """The fields of `self_contact.SurfaceRows` a refit reads."""
+
+    links: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
+    refit: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    levels: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+
+
+def empty_opening(real) -> SurfaceOpening:
+    """The opening of a pool that holds no deformables, which a continuum holds until a deformable pool's is bound
+    to it."""
+    return SurfaceOpening(
+        x=vd.storage.zeros(dtype=real, shape=(1, 3)),
+        end=vd.storage.zeros(dtype=real, shape=(1, 3)),
+        bounds=vd.storage.zeros(dtype=real, shape=(1, 6)),
+        layout=vd.storage.zeros(dtype=vd.i32, shape=(LAYOUT_FIELDS,)),
+    )
+
+
+@vd.kernel(workgroup_size=(COUPLING_LANES, 1, 1))
+def open_surfaces(
+    state: ParticleState,
+    model: ParticleModel,
+    worlds: vd.TensorView[REAL, (vd.dyn, WORLD_FIELDS), vd.read],
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    coupling: CouplingRows,
+    opening: SurfaceOpening,
+    count: vd.u32,
+    per_world: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """A particle's end is where substeps of `h_s` carry it under gravity alone over the step of `h` that closes
+    the interval (`CPL_ELAPSED`), `x + h v e^(-drag h) + g h (h + h_s) / 2`, and its push is cleared for the
+    continuum's response over the step. Its elements' forces are left to the deformables' step, which balances the
+    push against them in each substep. A fixed particle's end is its position, the carrier that moves it unknown
+    until the rigid step that moves it closes the interval."""
+    i = gid[0]
+    if i < count:
+        x = state.x[i]
+        end = x
+        if not fixed(model, i):
+            w = i // per_world
+            h = coupling.settings[CPL_ELAPSED]
+            g = vd.Vector(
+                [
+                    worlds[w, WORLD_GRAVITY],
+                    worlds[w, WORLD_GRAVITY + 1],
+                    worlds[w, WORLD_GRAVITY + 2],
+                ]
+            )
+            v = vd.exp(-model.drag[i] * h) * state.v[i]
+            end = x + h * v + (0.5 * h * (h + settings[SET_STEP])) * g
+        opening.x[i] = x
+        opening.end[i] = end
+        state.pushed[i] = x * 0.0
+
+
+@vd.kernel(workgroup_size=(COUPLING_LANES, 1, 1))
+def box_opening(
+    opening: SurfaceOpening,
+    elements: FaceCorners,
+    surface: SurfaceTrees,
+    first_row: vd.u32,
+    height: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """The opening's boxes of the tree nodes of one height over the interval's start and end
+    (`self_contact.refit_node`)."""
+    refit_node(
+        opening.x,
+        opening.end,
+        elements.vertices,
+        surface,
+        opening.bounds,
+        first_row,
+        height,
+        vd.i32(gid[0]),
+    )
+
+
 @vd.params
 class TreeRows:
-    """The articulations' tables as the rigid step's last substep left them, per tree row (`RigidRows.link`'s first
-    column): its dofs, its inertia `A` and `L^-1` for `A = L L^T` (packed lower triangles), per dof its motion column
-    (spin, then the push of the tree root's origin) and the links it moves (first, end), and per link its tree
-    root's origin."""
+    """The rigid step's articulation rows (kernels.py `Topology`, `Dynamics` and `State`), per tree row
+    (`RigidRows.link`'s first column): its sizes, per link its joint (parent, type, first dof, first configuration
+    entry, tree root), its frame (axis, rest position and rotation) and its subtree's span, per dof its link; as its
+    last substep left them its inertia `A` and
+    `L^-1` for `A = L L^T` (packed lower triangles), per link its pose (rotation, then origin) and per dof its motion
+    column (spin, then the push of its tree root's origin); and its configuration and velocity, which take what the
+    deformables' systems took."""
 
-    dofs: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    sizes: vd.TensorView[vd.i32, (vd.dyn, SIZE_FIELDS), vd.read]
+    joints: vd.TensorView[vd.i32, (vd.dyn, vd.dyn, 5), vd.read]
+    frames: vd.TensorView[REAL, (vd.dyn, vd.dyn, 10), vd.read]
+    spans: vd.TensorView[vd.i32, (vd.dyn, vd.dyn), vd.read]
+    dof_links: vd.TensorView[vd.i32, (vd.dyn, vd.dyn), vd.read]
     mass: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read]
     inverse: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read]
+    poses: vd.TensorView[REAL, (vd.dyn, vd.dyn, 12), vd.read]
     columns: vd.TensorView[REAL, (vd.dyn, vd.dyn, 6), vd.read]
-    dof_links: vd.TensorView[vd.i32, (vd.dyn, vd.dyn, 2), vd.read]
-    roots: vd.TensorView[REAL, (vd.dyn, vd.dyn, 3), vd.read]
+    q: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    v: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
 
 
 @vd.params
@@ -153,6 +326,22 @@ class SystemOwners:
 
     tree: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
     body: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
+
+
+@vd.params
+class SystemTaken:
+    """`vbd.SystemRows.taken` and `.moved` (`continuum_contact.SystemSolve`'s alike), the fields of a pool's systems
+    its response reads."""
+
+    taken: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+    moved: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read_write]
+
+
+@vd.params
+class SystemTrees:
+    """`SystemOwners.tree` (`continuum_pool.PoolSystems.tree` alike), the tree row each system moves."""
+
+    tree: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write]
 
 
 @vd.func
@@ -313,6 +502,12 @@ def entry_count(library, w):
         + library.offsets[w + 2]
         - library.offsets[w + 1]
     )
+
+
+@vd.func
+def shape_friction(rigid, row):
+    """Shape row `row`'s Coulomb friction, its material row's."""
+    return rigid.materials[rigid.shape_material[row], MAT_FRICTION]
 
 
 @vd.func
@@ -580,7 +775,7 @@ def select_colliders(
             worlds[w, WORLD_PLANE_OFFSET] = offset
             worlds[w, WORLD_CONTACT] = REAL(1.0)
             if friction_field >= 0:
-                worlds[w, friction_field] = rigid.shape_friction[ground]
+                worlds[w, friction_field] = shape_friction(rigid, ground)
 
 
 @vd.kernel(workgroup_size=(COUPLING_LANES, 1, 1))
@@ -733,7 +928,7 @@ def assemble_systems(
             tree = rigid.link[b, 0]
         n = 0
         if tree >= 0 and assigned[g] == 0:
-            n = trees.dofs[tree]
+            n = trees.sizes[tree, SIZE_DOFS]
         if n > 0 and n <= width:
             clear_system(system, free, owners, y, width)
             vd.scatter(system.dofs, y, n)
@@ -752,20 +947,27 @@ def assemble_systems(
                     vd.scatter(system.members, m, f)
                     m += 1
                     link = rigid.link[other, 1]
-                    root = trees.roots[tree, link]
+                    root = trees.joints[tree, link, 4]
                     arm = vd.Vector(
                         [
                             bodies[f, BODY_CENTER],
                             bodies[f, BODY_CENTER + 1],
                             bodies[f, BODY_CENTER + 2],
                         ]
-                    ) - vd.Vector([root[0], root[1], root[2]])
+                    ) - vd.Vector(
+                        [
+                            trees.poses[tree, root, 9],
+                            trees.poses[tree, root, 10],
+                            trees.poses[tree, root, 11],
+                        ]
+                    )
                     for e in range(width):
                         column = trees.columns[tree, 0] * 0.0
                         if e < n:
+                            moving = trees.dof_links[tree, e]
                             if (
-                                link >= trees.dof_links[tree, e, 0]
-                                and link < trees.dof_links[tree, e, 1]
+                                link >= moving
+                                and link < moving + trees.spans[tree, moving]
                             ):
                                 column = trees.columns[tree, e]
                         spin = vd.Vector([column[0], column[1], column[2]])
@@ -881,7 +1083,7 @@ def respond_bodies(
 ) -> None:
     """A free body takes the pose its first collider ends the material's step at and the change of velocity its
     responding row took up, and wakes while pushed. A link's articulation took its colliders' impulses within the
-    step through its system, which the host adds to its state."""
+    step through its system (`take_articulations`)."""
     g = gid[0]
     if g < count:
         b = coupling.body_rows[g]
@@ -928,6 +1130,98 @@ def respond_bodies(
                 if vd.dot(pushed, pushed) > 0.0:
                     vd.scatter(rigid.rest, (b,), REAL(0.0))
                     vd.scatter(rigid.asleep, (b,), vd.i32(0))
+
+
+@vd.kernel(workgroup_size=(COUPLING_LANES, 1, 1))
+def take_articulations(
+    trees: TreeRows,
+    system: SystemTaken,
+    owners: SystemTrees,
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """The articulation each of `count` systems moves (`owners`, -1 for none) takes the change of velocity the
+    system took over the step, and its configuration the displacement that moved its colliders, integrated as the
+    rigid step integrates it, so the next rigid step starts where the material left its colliders."""
+    y = gid[0]
+    if y < count:
+        w = owners.tree[y]
+        if w >= 0:
+            for e in range(trees.sizes[w, SIZE_DOFS]):
+                vd.scatter(trees.v, (w, e), trees.v[w, e] + system.taken[y, e])
+            for link in range(trees.sizes[w, SIZE_LINKS]):
+                kind = trees.joints[w, link, 1]
+                d = trees.joints[w, link, 2]
+                c = trees.joints[w, link, 3]
+                if kind == REVOLUTE or kind == PRISMATIC:
+                    vd.scatter(
+                        trees.q, (w, c), trees.q[w, c] + system.moved[y, d]
+                    )
+                elif kind == BALL or kind == FREE:
+                    rotation = vd.Vector(
+                        [
+                            trees.q[w, c],
+                            trees.q[w, c + 1],
+                            trees.q[w, c + 2],
+                            trees.q[w, c + 3],
+                        ]
+                    )
+                    spin = vd.Vector(
+                        [
+                            REAL(0.0),
+                            system.moved[y, d],
+                            system.moved[y, d + 1],
+                            system.moved[y, d + 2],
+                        ]
+                    )
+                    turned = rotation + 0.5 * quaternion_product(spin, rotation)
+                    turned = turned / vd.sqrt(vd.dot(turned, turned))
+                    for k in vd.static(range(4)):
+                        vd.scatter(trees.q, (w, c + k), turned[k])
+                    if kind == FREE:
+                        for k in vd.static(range(3)):
+                            vd.scatter(
+                                trees.q,
+                                (w, c + 4 + k),
+                                trees.q[w, c + 4 + k]
+                                + system.moved[y, d + 3 + k],
+                            )
+
+
+@vd.kernel(workgroup_size=(COUPLING_LANES, 1, 1))
+def sense_articulations(
+    trees: TreeRows,
+    rigid: RigidRows,
+    owners: SystemTrees,
+    count: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """The links of the articulation each of `count` systems moves (`owners`, -1 for none) where the configuration
+    it took places them (`link_poses`, (origin, w, x, y, z)), by kernels.py `sense`'s kinematics, so the colliders of
+    the next interval start where the response left them. Links are numbered parents first."""
+    y = gid[0]
+    if y < count:
+        w = owners.tree[y]
+        if w >= 0:
+            for link in range(trees.sizes[w, SIZE_LINKS]):
+                joint = trees.joints[w, link]
+                rotation, origin = joint_transform(
+                    trees, w, joint[1], joint[3], trees.frames[w, link]
+                )
+                parent = joint[0]
+                if parent >= 0:
+                    above = rigid.link_poses[w, parent]
+                    turn = quaternion_matrix(
+                        vd.Vector([above[3], above[4], above[5], above[6]])
+                    )
+                    origin = (
+                        vd.Vector([above[0], above[1], above[2]])
+                        + turn @ origin
+                    )
+                    rotation = turn @ rotation
+                pose = vd.Vector([origin, matrix_quaternion(rotation)])
+                for k in vd.static(range(7)):
+                    vd.scatter(rigid.link_poses, (w, link, k), pose[k])
 
 
 def _groups(count: int) -> tuple[int, int, int]:
@@ -1020,6 +1314,54 @@ class OpenColliders(vd.Module):
         )
 
 
+class OpenSurfaces(vd.Module):
+    """A coupling interval opens for a continuum that meets the deformables (`SurfaceOpening`): each particle's
+    position and inertial end, then the surface trees' boxes over both, height by height. The host runs it while a
+    world holds a continuum, once it wrote the closing step (`CPL_ELAPSED`) and its substep, before the continuum
+    steps over it."""
+
+    def __init__(self, real, tier) -> None:
+        super().__init__()
+        self.real = real
+        self.tier = tier
+
+    def forward(
+        self,
+        state: ParticleState,
+        model: ParticleModel,
+        worlds: vd.TensorView[REAL, (vd.dyn, WORLD_FIELDS), vd.read],
+        settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+        coupling: CouplingRows,
+        elements: FaceCorners,
+        surface: SurfaceTrees,
+        opening: SurfaceOpening,
+    ) -> None:
+        tier = self.tier
+        particles = tier.worlds * tier.particles
+        open_surfaces(
+            state,
+            model,
+            worlds,
+            settings,
+            coupling,
+            opening,
+            np.uint32(particles),
+            np.uint32(tier.particles),
+            grid=_groups(particles),
+            specializations={REAL: self.real},
+        )
+        for height in range(tier.heights):
+            box_opening(
+                opening,
+                elements,
+                surface,
+                np.uint32(tier.first_row),
+                np.uint32(height),
+                grid=_groups(tier.worlds * tier.nodes),
+                specializations={REAL: self.real},
+            )
+
+
 class CloseColliders(vd.Module):
     """A coupling interval closes, before the deformables' substeps: each collider's motion over it, each
     responding body's row (a link's too, its articulation's system responding for it) and every world's systems."""
@@ -1080,25 +1422,75 @@ class CloseColliders(vd.Module):
 
 
 class RespondColliders(vd.Module):
-    """After the deformables' substeps: the free bodies' poses and velocities (`respond_bodies`); a link's
-    articulation takes what its system took on the host."""
+    """After the deformables' substeps: each world's extent where they ended (`bound_worlds`), which the next opening
+    bounds its library by, the free bodies' poses and velocities (`respond_bodies`) and what each articulation's
+    system took (`take_articulations`)."""
 
     def __init__(self, real, tier) -> None:
         super().__init__()
         self.real = real
         self.tier = tier
+        self.respond = Respond(real, tier.worlds * tier.colliders.bodies)
+
+    def forward(
+        self,
+        state: ParticleState,
+        model: ParticleModel,
+        rigid: RigidRows,
+        coupling: CouplingRows,
+        colliders: ColliderRows,
+        trees: TreeRows,
+        body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+        bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
+        system: SystemTaken,
+        owners: SystemTrees,
+    ) -> None:
+        w = self.tier.worlds
+        bound_worlds(
+            state,
+            model,
+            coupling,
+            np.int32(self.tier.particles),
+            np.uint32(w),
+            grid=_groups(w),
+            specializations={REAL: self.real},
+        )
+        self.respond(
+            rigid,
+            coupling,
+            colliders,
+            trees,
+            body_offsets,
+            body_members,
+            bodies,
+            system,
+            owners,
+        )
+
+
+class Respond(vd.Module):
+    """A pool's response over its `systems` responding bodies and systems: the free bodies' (`respond_bodies`),
+    then the articulations' (`take_articulations`), whose links it senses again (`sense_articulations`)."""
+
+    def __init__(self, real, systems: int) -> None:
+        super().__init__()
+        self.real = real
+        self.systems = systems
 
     def forward(
         self,
         rigid: RigidRows,
         coupling: CouplingRows,
         colliders: ColliderRows,
+        trees: TreeRows,
         body_offsets: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         body_members: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
         bodies: vd.TensorView[REAL, (vd.dyn, BODY_FIELDS), vd.read],
+        system: SystemTaken,
+        owners: SystemTrees,
     ) -> None:
-        tier = self.tier
-        systems = tier.worlds * tier.colliders.bodies
+        systems = self.systems
         if systems:
             respond_bodies(
                 rigid,
@@ -1107,6 +1499,22 @@ class RespondColliders(vd.Module):
                 bodies,
                 body_offsets,
                 body_members,
+                np.uint32(systems),
+                grid=_groups(systems),
+                specializations={REAL: self.real},
+            )
+            take_articulations(
+                trees,
+                system,
+                owners,
+                np.uint32(systems),
+                grid=_groups(systems),
+                specializations={REAL: self.real},
+            )
+            sense_articulations(
+                trees,
+                rigid,
+                owners,
                 np.uint32(systems),
                 grid=_groups(systems),
                 specializations={REAL: self.real},

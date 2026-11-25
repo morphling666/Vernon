@@ -55,13 +55,6 @@ struct DeformableSpawn {
     bool self_contact{false};
 };
 
-/// A world's deformables' box and their fastest speed after the last step; none without deformables.
-struct DeformableExtent {
-    Eigen::Vector3d low{Eigen::Vector3d::Zero()};
-    Eigen::Vector3d high{Eigen::Vector3d::Zero()};
-    f64 speed{};
-};
-
 /// A cooked capacity tier of the pooled deformables (frontend/python/engine/physics/deformable_tiers.py): its world
 /// file and per world the rows of each pool, the deformables, the colors and the surface trees' height it holds, and
 /// its collider capacity, with the most dofs a responding system takes (`width`).
@@ -108,14 +101,14 @@ struct DeformableCounts {
 /// which the spawn Program turns into pool rows. A spawn that no longer fits moves every deformable to the smallest
 /// tier that holds them all, with their positions and velocities; it keeps their ids but may change their blocks.
 ///
-/// The coupling with the rigid world runs on the device (deformable_coupling.py): the host gives the collider library
-/// (`setLibrary`), the rigid rows (`setRigid`) laid out by trees (a link's `link` its tree row and its link there,
-/// `link_poses` per tree row per link), the trees' tables (`setTrees`), each world's pinned shapes (`setPins`) and the
-/// bodies each deformable is held to (`setHolders`). `open` selects each world's colliders, responding bodies and
-/// ground and poses them where their bodies are; `step` moves them to where their bodies are then, builds each world's
-/// systems (per tree its links' frames, per free body with mass its own, and one holding the rest), steps the
-/// deformables with the systems as unknowns of the sweeps and responds: a free body takes its pose and velocity
-/// (`responses`), an articulation what its system took (`taken`).
+/// The coupling with the rigid world runs on the device (deformable_coupling.py) over the rigid step's own storages
+/// (`bindRigid`): the host gives the collider library (`setLibrary`), the dofs each body's response moves
+/// (`setResponseDofs`), each world's pinned shapes (`setPins`) and the bodies each deformable is held to
+/// (`setHolders`). `open` selects each world's colliders, responding bodies and ground and poses them where their
+/// bodies are; `step` moves them to where their bodies are then, builds each world's systems (per tree its links'
+/// frames, per free body with mass its own, and one holding the rest), steps the deformables with the systems as
+/// unknowns of the sweeps and responds in the rigid step's state: a free body takes its pose and velocity, an
+/// articulation what its system took.
 ///
 /// A step runs the fewest substeps none of which is longer than the tier's longest substep, which its cooked stiffness
 /// and iterations hold stable. While a system with dofs responds within the step, none is longer than
@@ -151,7 +144,8 @@ public:
     f64 query() const;
     /// Whether the colliders' bodies take the particles' reactions.
     bool reacting() const;
-    /// What `derived` takes of each pool, with self-contact when `self_contact` asks for it and it has the tables.
+    /// What `derived` takes of each pool: its surface tree when it has the tables, and their neighbor lists too when
+    /// `self_contact` asks for self-contact.
     static DeformableCounts counts(const DeformableDerivation &derived, bool self_contact);
 
     /// World `world`'s gravity and its ground, none for none. An `open` whose library holds a plane sets the ground.
@@ -159,11 +153,12 @@ public:
                                        const Option<DeformableGround> &ground);
     /// Replaces the collider library, within the tier's library and collider capacity.
     Result<Unit, std::string> setLibrary(ColliderLibrary library);
-    /// Replaces the rigid rows the coupling reads; a library entry's shape row and a holder's body row are rows of
-    /// them.
-    Result<Unit, std::string> setRigid(CoupledRigidRows rows);
-    /// Replaces the trees' tables, each at its tree row, with `links` links each at most.
-    Result<Unit, std::string> setTrees(std::vector<CoupledTree> trees, u32 links);
+    /// Binds the rigid step the coupling reads and writes, whose Programs run on `role`'s device, none for none; a
+    /// library entry's shape row and a holder's body row are rows of its storages.
+    void bindRigid(BatchPhysics *rigid, program::DeviceRole role) { rigid_.bind(rigid, role == role_); }
+    /// Per body row the dofs of the system its response moves: 6 for a free body with mass, its articulation's for a
+    /// link, 0 for a body that does not respond.
+    void setResponseDofs(std::vector<u32> dofs) { response_dofs_ = std::move(dofs); }
     /// Per collider slot of world `world` from the first, the shape row of the library entry it holds wherever it is,
     /// -1 for none. A hold names a pinned slot.
     Result<Unit, std::string> setPins(u32 world, const std::vector<i32> &shapes);
@@ -180,8 +175,15 @@ public:
     /// Deformable `id`'s world and its block among the world's, its bit in a slot's ignores.
     Option<std::pair<u32, u32>> block(Id id) const;
 
+    /// Records where the surfaces stand and where gravity carries them over the step of `time_step` that closes the
+    /// open interval, for continua that meet them over it before the step (deformable_coupling.py `OpenSurfaces`),
+    /// and clears the particles' pushes, which their response writes.
+    Result<Unit, std::string> openSurfaces(f64 time_step);
     /// Closes the open coupling interval after `time_step` and steps every world over it.
     Result<Unit, std::string> step(f64 time_step);
+    /// The pools' storages, through which continua meet their surfaces (`ContinuumPools::bindDeformables`); a rebind
+    /// replaces them.
+    BatchPhysics &storages() { return *batch_; }
 
     Result<std::vector<Eigen::Vector3d>, std::string> positions(Id id) const;
     Result<std::vector<Eigen::Vector3d>, std::string> velocities(Id id) const;
@@ -195,12 +197,8 @@ public:
     /// Renames world `world`'s slots' shape rows and its responding bodies' body rows after the rigid rows were packed
     /// anew within the interval; a slot whose shape went holds nothing.
     Result<Unit, std::string> setSlotRows(u32 world, const std::vector<i32> &shapes, const std::vector<i32> &bodies);
-    /// Every free responding body's response to the last step.
-    Result<std::vector<BodyResponse>, std::string> responses() const;
-    /// What each articulation's system took over the last step.
-    Result<std::vector<CoupledTaken>, std::string> taken() const;
-    /// Per world its deformables' extent where the last `open` found them, none for a world without them.
-    Result<std::vector<Option<DeformableExtent>>, std::string> extents() const;
+    /// Per world its deformables' extent where the last `open` or `step` left them, none for a world without them.
+    Result<std::vector<Option<CoupledExtent>>, std::string> extents() const;
 
     /// Every world's blocks hold disjoint rows within their slabs that, with the free lists, cover each slab; each
     /// world's block indices name its blocks; each block's particles are held and every other particle empty; and the
@@ -223,9 +221,11 @@ private:
     Result<Unit, std::string> writePins(u32 world);
     Result<Unit, std::string> writeHolders();
     Result<Unit, std::string> runOpen();
-    /// Whether a responding body with mass is free or a link of a tree with tables, so that it responds within the
-    /// next step.
+    /// Whether a responding body's response moves a system of the tier's width at most, so that it responds within
+    /// the next step.
     Result<bool, std::string> respondsWithin() const;
+    /// The substeps a step of `time_step` takes, with their length written into the settings row.
+    Result<u32, std::string> chooseSubsteps(f64 time_step);
     /// Spawns `spawn` as `id` in `world`, or none when it does not fit the tier; an error for a malformed spawn.
     Result<Option<Unit>, std::string> place(Id id, u32 world, const DeformableSpawn &spawn);
     /// Moves every deformable to the smallest tier holding `worlds` worlds and them all, with `extra` taking a spawn's
@@ -244,16 +244,18 @@ private:
     std::vector<World> worlds_;
     std::vector<Block> blocks_;
     Id next_{};
-    /// What the coupling last took, which a rebind writes again: the library, the rigid rows, the trees' tables and
-    /// their most links, and the open interval (0 before the first `open`).
+    /// What the coupling last took, which a rebind writes again: the library and the open interval (0 before the
+    /// first `open`).
     ColliderLibrary library_;
-    CoupledRigidRows rigid_;
-    std::vector<CoupledTree> trees_;
-    u32 tree_links_{1};
     f64 interval_{};
+    StorageSource rigid_{rigid_views};
+    std::vector<u32> response_dofs_;
     /// The settings row as the storage holds it, and the substep it was written for.
     std::vector<f64> settings_;
     f64 substep_{};
+    /// Whether the surfaces opened over the coming step, and whether the particles may hold pushes a continuum wrote.
+    bool surfaces_open_{false};
+    bool pushes_{false};
     bool recording_on_{false};
     nlohmann::json recording_ = nlohmann::json::array();
 };

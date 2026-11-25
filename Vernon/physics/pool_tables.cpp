@@ -230,177 +230,100 @@ Result<Unit, std::string> writeLibraryTables(BatchPhysics &batch, const Collider
     return Ok(unit);
 }
 
-Result<Unit, std::string> CoupledRigidRows::validate() const {
-    const usize bodies = rest.size();
-    const usize shapes = shape_body.size();
-    if (q.size() != bodies * 7 || v.size() != bodies * 6 || asleep.size() != bodies || inertia.size() != bodies * 10 ||
-        link.size() != bodies * 2 || link_columns == 0 ||
-        link_poses.size() % (static_cast<usize>(link_columns) * 7) != 0 || shape_kind.size() != shapes ||
-        geometry.size() != shapes * 10 || shape_friction.size() != shapes) {
-        return Err(std::string("the coupled rigid rows are not rows of their bodies and shapes"));
+const std::array<StorageView, 23> rigid_views = {{
+    {"rigid.q", "state.q", true},
+    {"rigid.v", "state.v", true},
+    {"rigid.rest", "state.rest", true},
+    {"rigid.asleep", "state.asleep", true},
+    {"rigid.inertia", "model.inertia", false},
+    {"rigid.link", "model.link", false},
+    {"rigid.link_poses", "sensors.link_poses", true},
+    {"rigid.shape_body", "shapes.body", false},
+    {"rigid.shape_kind", "shapes.kind", false},
+    {"rigid.geometry", "shapes.geometry", false},
+    {"rigid.shape_material", "shapes.material", false},
+    {"rigid.materials", "materials", false},
+    {"trees.sizes", "topology.sizes", false},
+    {"trees.joints", "topology.joints", false},
+    {"trees.frames", "topology.frames", false},
+    {"trees.spans", "topology.spans", false},
+    {"trees.dof_links", "topology.dof_links", false},
+    {"trees.mass", "dynamics.mass", false},
+    {"trees.inverse", "dynamics.inverse", false},
+    {"trees.poses", "dynamics.poses", false},
+    {"trees.columns", "dynamics.columns", false},
+    {"trees.q", "tree_state.q", true},
+    {"trees.v", "tree_state.v", true},
+}};
+
+const std::array<StorageView, 12> surface_views = {{
+    {"surfaces.start", "opening.x", false},
+    {"surfaces.end", "opening.end", false},
+    {"surfaces.bounds", "opening.bounds", false},
+    {"surfaces.layout", "opening.layout", false},
+    {"surfaces.pushed", "state.pushed", true},
+    {"surfaces.inverse_mass", "model.inverse_mass", false},
+    {"surfaces.pinned", "model.pinned", false},
+    {"surfaces.vertices", "elements.vertices", false},
+    {"surfaces.faces", "surface.faces", false},
+    {"surfaces.trees", "surface.trees", false},
+    {"surfaces.links", "surface.links", false},
+    {"surfaces.settings", "settings", false},
+}};
+
+Result<Unit, std::string> StorageSource::pull(BatchPhysics &pool) const {
+    if (source_ == nullptr) {
+        return Ok(unit);
+    }
+    std::vector<BatchStorage> shared;
+    for (const StorageView &view : views_) {
+        const BatchStorage *source = source_->find(view.source);
+        if (source == nullptr || pool.find(view.pool) == nullptr) {
+            continue;
+        }
+        if (shared_) {
+            BatchStorage &bound = shared.emplace_back(*source);
+            bound.name = view.pool;
+            continue;
+        }
+        Result<Unit, std::string> copied = Ok(unit);
+        if (source->dtype == VERNON_DATA_I32) {
+            auto values = source_->read<i32>(view.source);
+            copied = values ? putRows(pool, view.pool, values.unwrap(), source->shape) : Err(values.unwrap_err());
+        } else {
+            auto values = source_->readReals(view.source);
+            copied = values ? putRows(pool, view.pool, values.unwrap(), source->shape) : Err(values.unwrap_err());
+        }
+        if (!copied) {
+            return Err(std::string(view.pool) + ": " + std::move(copied).unwrap_err());
+        }
+    }
+    return shared_ ? pool.share(shared) : Ok(unit);
+}
+
+Result<Unit, std::string> StorageSource::push(const BatchPhysics &pool) const {
+    if (source_ == nullptr || shared_) {
+        return Ok(unit);
+    }
+    for (const StorageView &view : views_) {
+        const BatchStorage *source = source_->find(view.source);
+        if (!view.written || source == nullptr || pool.find(view.pool) == nullptr) {
+            continue;
+        }
+        Result<Unit, std::string> copied = Ok(unit);
+        if (source->dtype == VERNON_DATA_I32) {
+            auto values = pool.read<i32>(view.pool);
+            copied = values ? source_->write(view.source, values.unwrap().data(), values.unwrap().size() * sizeof(i32))
+                            : Err(values.unwrap_err());
+        } else {
+            auto values = pool.readReals(view.pool);
+            copied = values ? source_->writeReals(view.source, values.unwrap()) : Err(values.unwrap_err());
+        }
+        if (!copied) {
+            return Err(std::string(view.source) + ": " + std::move(copied).unwrap_err());
+        }
     }
     return Ok(unit);
-}
-
-Result<Unit, std::string> writeRigidRows(BatchPhysics &batch, const CoupledRigidRows &r) {
-    if (auto valid = r.validate(); !valid) {
-        return valid;
-    }
-    const u64 bodies = std::max<u64>(r.rest.size(), 1);
-    const u64 shapes = std::max<u64>(r.shape_body.size(), 1);
-    const u64 columns = r.link_columns;
-    const u64 links = std::max<u64>(r.link_poses.size() / (columns * 7), 1);
-    const auto padded = [](std::vector<f64> values, u64 size) {
-        values.resize(size, 0.0);
-        return values;
-    };
-    const auto padded_ints = [](std::vector<i32> values, u64 size) {
-        values.resize(size, -1);
-        return values;
-    };
-    std::vector<f64> q = padded(r.q, bodies * 7);
-    if (r.rest.empty()) {
-        q[0] = 1.0;
-    }
-    for (const auto &[name, values, shape] :
-         {std::tuple{"rigid.q", q, std::vector<u64>{bodies, 7}},
-          std::tuple{"rigid.v", padded(r.v, bodies * 6), std::vector<u64>{bodies, 6}},
-          std::tuple{"rigid.rest", padded(r.rest, bodies), std::vector<u64>{bodies}},
-          std::tuple{"rigid.inertia", padded(r.inertia, bodies * 10), std::vector<u64>{bodies, 10}},
-          std::tuple{"rigid.link_poses", padded(r.link_poses, links * columns * 7),
-                     std::vector<u64>{links, columns, 7}},
-          std::tuple{"rigid.geometry", padded(r.geometry, shapes * 10), std::vector<u64>{shapes, 10}}}) {
-        if (auto written = putRows(batch, name, values, shape); !written) {
-            return written;
-        }
-    }
-    // A deformable tier's contact takes the particles' friction alone and has no shape friction.
-    if (batch.find("rigid.shape_friction") != nullptr) {
-        if (auto written = putRows(batch, "rigid.shape_friction", padded(r.shape_friction, shapes), {shapes});
-            !written) {
-            return written;
-        }
-    }
-    std::vector<i32> asleep = r.asleep;
-    asleep.resize(bodies, 0);
-    for (const auto &[name, values, shape] :
-         {std::tuple{"rigid.asleep", asleep, std::vector<u64>{bodies}},
-          std::tuple{"rigid.link", padded_ints(r.link, bodies * 2), std::vector<u64>{bodies, 2}},
-          std::tuple{"rigid.shape_body", padded_ints(r.shape_body, shapes), std::vector<u64>{shapes}},
-          std::tuple{"rigid.shape_kind", padded_ints(r.shape_kind, shapes), std::vector<u64>{shapes}}}) {
-        if (auto written = putRows(batch, name, values, shape); !written) {
-            return written;
-        }
-    }
-    return Ok(unit);
-}
-
-Result<Unit, std::string> writeTreeTables(BatchPhysics &batch, const std::vector<CoupledTree> &trees, u32 links,
-                                          u32 width) {
-    const usize packed = (static_cast<usize>(width) * (width + 1)) / 2;
-    links = std::max<u32>(links, 1);
-    for (const CoupledTree &tree : trees) {
-        const usize n = tree.dofs;
-        const usize triangle = (n * (n + 1)) / 2;
-        if (tree.mass.size() != triangle || tree.inverse.size() != triangle || tree.columns.size() != n * 6 ||
-            tree.dof_links.size() != n * 2 || tree.roots.size() > links) {
-            return Err(std::string("an articulation's tables are not rows of its dofs and links"));
-        }
-    }
-    const u64 rows = std::max<u64>(trees.size(), 1);
-    std::vector<i32> dofs(rows, 0);
-    std::vector<f64> mass(rows * packed, 0.0);
-    std::vector<f64> inverse(rows * packed, 0.0);
-    std::vector<f64> columns(rows * width * 6, 0.0);
-    std::vector<i32> dof_links(rows * width * 2, 0);
-    std::vector<f64> roots(rows * links * 3, 0.0);
-    for (usize r = 0; r < trees.size(); ++r) {
-        const CoupledTree &tree = trees[r];
-        if (tree.dofs > width) {
-            continue;
-        }
-        dofs[r] = static_cast<i32>(tree.dofs);
-        std::copy(tree.mass.begin(), tree.mass.end(), mass.begin() + static_cast<std::ptrdiff_t>(r * packed));
-        std::copy(tree.inverse.begin(), tree.inverse.end(), inverse.begin() + static_cast<std::ptrdiff_t>(r * packed));
-        std::copy(tree.columns.begin(), tree.columns.end(),
-                  columns.begin() + static_cast<std::ptrdiff_t>(r * width * 6));
-        std::copy(tree.dof_links.begin(), tree.dof_links.end(),
-                  dof_links.begin() + static_cast<std::ptrdiff_t>(r * width * 2));
-        for (usize k = 0; k < tree.roots.size(); ++k) {
-            putVector(roots, ((r * links) + k) * 3, tree.roots[k]);
-        }
-    }
-    for (const auto &[name, values, shape] : {std::tuple{"trees.mass", &mass, std::vector<u64>{rows, packed}},
-                                              std::tuple{"trees.inverse", &inverse, std::vector<u64>{rows, packed}},
-                                              std::tuple{"trees.columns", &columns, std::vector<u64>{rows, width, 6}},
-                                              std::tuple{"trees.roots", &roots, std::vector<u64>{rows, links, 3}}}) {
-        if (auto written = putRows(batch, name, *values, shape); !written) {
-            return written;
-        }
-    }
-    if (auto written = putRows(batch, "trees.dofs", dofs, {rows}); !written) {
-        return written;
-    }
-    return putRows(batch, "trees.dof_links", dof_links, {rows, width, 2});
-}
-
-Result<std::vector<CoupledTaken>, std::string>
-readTaken(const BatchPhysics &batch, const std::vector<CoupledTree> &trees, u32 width, const std::string &owners) {
-    std::vector<CoupledTaken> taken;
-    if (trees.empty() || batch.find(owners) == nullptr) {
-        return Ok(std::move(taken));
-    }
-    auto rows = batch.read<i32>(owners);
-    auto took = batch.readReals("system.taken");
-    auto moved = batch.readReals("system.moved");
-    if (!rows || !took || !moved) {
-        return Err(std::string("cannot read the articulations' systems back"));
-    }
-    for (usize y = 0; y < rows.unwrap().size(); ++y) {
-        const i32 tree = rows.unwrap()[y];
-        if (tree < 0 || static_cast<usize>(tree) >= trees.size()) {
-            continue;
-        }
-        const usize n = trees[static_cast<usize>(tree)].dofs;
-        const auto first = static_cast<std::ptrdiff_t>(y * width);
-        CoupledTaken &row = taken.emplace_back();
-        row.tree = static_cast<u32>(tree);
-        row.taken.assign(took.unwrap().begin() + first, took.unwrap().begin() + first + static_cast<std::ptrdiff_t>(n));
-        row.moved.assign(moved.unwrap().begin() + first,
-                         moved.unwrap().begin() + first + static_cast<std::ptrdiff_t>(n));
-    }
-    return Ok(std::move(taken));
-}
-
-Result<std::vector<BodyResponse>, std::string> readResponses(const BatchPhysics &batch, const CoupledRigidRows &rigid,
-                                                             u32 per_world) {
-    std::vector<BodyResponse> responses;
-    if (per_world == 0 || rigid.rest.empty()) {
-        return Ok(std::move(responses));
-    }
-    auto rows = batch.read<i32>("coupling.body_rows");
-    auto q = batch.readReals("rigid.q");
-    auto v = batch.readReals("rigid.v");
-    auto rest = batch.readReals("rigid.rest");
-    auto asleep = batch.read<i32>("rigid.asleep");
-    if (!rows || !q || !v || !rest || !asleep) {
-        return Err(std::string("cannot read the responding bodies back"));
-    }
-    for (usize g = 0; g < rows.unwrap().size(); ++g) {
-        const i32 body = rows.unwrap()[g];
-        const usize b = static_cast<usize>(body);
-        if (body < 0 || b >= rigid.rest.size() || rigid.link[2 * b] >= 0) {
-            continue;
-        }
-        BodyResponse &response = responses.emplace_back();
-        response.world = static_cast<u32>(g / per_world);
-        response.body = body;
-        std::copy_n(q.unwrap().begin() + static_cast<std::ptrdiff_t>(7 * b), 7, response.q.begin());
-        std::copy_n(v.unwrap().begin() + static_cast<std::ptrdiff_t>(6 * b), 6, response.v.begin());
-        response.rest = rest.unwrap()[b];
-        response.asleep = asleep.unwrap()[b];
-    }
-    return Ok(std::move(responses));
 }
 
 Result<std::vector<i32>, std::string> worldRows(const BatchPhysics &batch, const std::string &name, u32 world,
@@ -471,6 +394,28 @@ Result<std::vector<Eigen::Matrix<f64, 6, 1>>, std::string> readReactions(const B
         }
     }
     return Ok(std::move(reactions));
+}
+
+Result<std::vector<Option<CoupledExtent>>, std::string> readExtents(const BatchPhysics &batch,
+                                                                    const ExtentFields &fields, usize worlds) {
+    auto values = batch.readReals("coupling.extents");
+    if (!values) {
+        return Err(std::move(values).unwrap_err());
+    }
+    std::vector<Option<CoupledExtent>> extents(worlds);
+    for (usize w = 0; w < worlds; ++w) {
+        const usize at = w * fields.fields;
+        // A world without points has a negative speed.
+        if (at + fields.fields > values.unwrap().size() || values.unwrap()[at + fields.speed] < 0.0) {
+            continue;
+        }
+        CoupledExtent extent;
+        extent.low = vectorAt(values.unwrap(), at + fields.low);
+        extent.high = vectorAt(values.unwrap(), at + fields.high);
+        extent.speed = values.unwrap()[at + fields.speed];
+        extents[w] = Option<CoupledExtent>(extent);
+    }
+    return Ok(std::move(extents));
 }
 
 } // namespace vernon::physics

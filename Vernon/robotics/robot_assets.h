@@ -3,6 +3,7 @@
 
 #include "model/model_cook.h"
 #include "physics/physics_assets.h"
+#include "robotics/mjcf.h"
 #include "robotics/urdf.h"
 
 #include <filesystem>
@@ -10,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace vernon {
@@ -17,10 +19,12 @@ namespace robotics {
 
 inline constexpr std::string_view robot_manifest_suffix = ".robot.json";
 
-/// How the root links no URDF joint attaches to the world attach to what the robot is spawned under: by a free joint
-/// (a floating base) or a fixed one.
+/// Options only a URDF takes: MJCF states both in the document, a free joint for a floating base and contype and
+/// conaffinity for what collides.
 struct RobotOptions {
-    JointType base{JointType::Free};
+    /// How the root links no URDF joint attaches to the world attach to what the robot is spawned under: by a free
+    /// joint (a floating base, the default) or a fixed one.
+    Option<JointType> base;
     /// A link with visuals but no collision collides with its visuals' geometry. URDF leaves a link out of contact by
     /// giving it no collision, so this is for robots described by their visuals alone.
     bool collision_from_visuals{false};
@@ -35,10 +39,11 @@ struct ActuatorGroup {
     Option<physics::Interval> control_range;
 };
 
-/// The assets a URDF splits into, each named under the robot's id: the prefab, whose node 0 is the robot's root, named
-/// as the robot, with its skeleton attached; the skeleton, a bone per link but `world`; a body per bone; a collider per
-/// URDF collision; the meshes of primitive visuals and of the model files mesh visuals import, and what those files
-/// hold beside; and a torque motor per transmission no actuator group drives.
+/// The assets a robot description splits into, each named under the robot's id: the prefab, whose node 0 is the
+/// robot's root, named as the robot, with its skeleton attached; the skeleton, a bone per link (URDF) or moving body
+/// joint (MJCF); a body per link; a collider per collision; the physics materials of the contact properties the
+/// description states; the meshes of primitive visuals and of the model files mesh visuals import, and what those files
+/// hold beside; and a motor per actuator no actuator group overrides.
 struct RobotAssets {
     PrefabAsset prefab;
     std::vector<std::pair<asset::AssetId, SkeletonAsset>> skeletons;
@@ -46,8 +51,9 @@ struct RobotAssets {
     std::vector<std::pair<asset::AssetId, AnimationAsset>> animations;
     std::vector<std::pair<asset::AssetId, physics::ColliderAsset>> colliders;
     std::vector<std::pair<asset::AssetId, physics::BodyAsset>> bodies;
+    std::vector<std::pair<asset::AssetId, physics::PhysicsMaterialAsset>> physics_materials;
     std::vector<std::pair<asset::AssetId, physics::MotorAsset>> motors;
-    /// What the URDF holds that the assets leave out: mesh collisions, and transmissions of joints that cannot move.
+    /// What the description holds that the assets change or leave out.
     std::vector<std::string> warnings;
 };
 
@@ -63,8 +69,24 @@ Result<RobotAssets, std::string> splitRobot(const UrdfModel &urdf, const asset::
                                             const RobotOptions &options, const std::vector<ActuatorGroup> &actuators,
                                             const RobotSources &sources);
 
-/// An authored `*.robot.json`: the robot `id` cooks from the URDF `source`, relative to the manifest, with a `base`
-/// of "free" (the default) or "fixed" and `actuators`, each `{joints, motor, gear?, control_range?: [lower, upper]}`.
+/// Splits `mjcf` into assets named under `id`, as MuJoCo compiles it: geoms collide by contype and conaffinity
+/// (`physics::CollisionFilter`'s low and high 16 bits), the links of the skeleton with each other, and a geom draws
+/// when its group is below 3. A motor, position or velocity actuator becomes a motor of that control; an actuator group
+/// replaces the actuators of the joints it matches and drives others. `options` must be the defaults.
+Result<RobotAssets, std::string> splitRobot(const MjcfModel &mjcf, const asset::AssetId &id,
+                                            const RobotOptions &options, const std::vector<ActuatorGroup> &actuators,
+                                            const RobotSources &sources);
+
+using RobotDescription = std::variant<UrdfModel, MjcfModel>;
+
+/// Reads the URDF (`*.urdf`) or MJCF (`*.xml`) at `path`.
+Result<RobotDescription, std::string> readRobot(const std::filesystem::path &path);
+/// The files `robot` reads beside its own.
+std::vector<std::filesystem::path> robotFiles(const RobotDescription &robot);
+
+/// An authored `*.robot.json`: the robot `id` cooks from the URDF or MJCF `source`, relative to the manifest, with
+/// `actuators`, each `{joints, motor, gear?, control_range?: [lower, upper]}`, and for a URDF a `base` of "free" or
+/// "fixed" and `collision_from_visuals`.
 struct RobotManifest {
     asset::AssetId id;
     std::filesystem::path source;
@@ -79,13 +101,13 @@ struct RobotManifest {
 /// materials and cooked textures the visuals draw.
 CookKind robotCookKind();
 
-/// The prefab of the URDF at `path`, split (`splitRobot`) with no actuator groups on its first import since the
+/// The prefab of the URDF or MJCF at `path`, split (`splitRobot`) with no actuator groups on its first import since the
 /// providers were cleared and inserted into them as `transient/robot/<hash of the path and options>`. Warnings are
 /// logged.
 Result<asset::AssetHandle<PrefabAsset>, std::string> importRobot(const std::filesystem::path &path,
                                                                  const RobotOptions &options = {});
 
-/// Places the URDF at `path` (`importRobot`) simulated in world space (`physics::spawnSimulated`) and returns its
+/// Places the robot at `path` (`importRobot`) simulated in world space (`physics::spawnSimulated`) and returns its
 /// root, the root of its articulation, which owns everything placed for it. Nothing is left in `world` on an error.
 Result<world::Entity, std::string> spawnRobot(world::World &world, const std::filesystem::path &path,
                                               const RobotOptions &options = {});

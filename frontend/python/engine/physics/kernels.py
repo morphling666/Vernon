@@ -846,7 +846,8 @@ def predict(
 
 
 @vd.func
-def combined(a, b, mode_a, mode_b):
+def combined(a, b, mode_a, mode_b, priority_a, priority_b):
+    """The later of two combine modes applied to `a` and `b`, or the value of the higher priority's material."""
     mode = vd.max(vd.i32(mode_a + 0.5), vd.i32(mode_b + 0.5))
     value = 0.5 * (a + b)
     if mode == COMBINE_MIN:
@@ -855,6 +856,10 @@ def combined(a, b, mode_a, mode_b):
         value = vd.max(a, b)
     elif mode == COMBINE_MULTIPLY:
         value = a * b
+    if priority_a > priority_b:
+        value = a
+    elif priority_b > priority_a:
+        value = b
     return value
 
 

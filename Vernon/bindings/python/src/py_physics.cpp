@@ -12,9 +12,12 @@
 
 #include <VernonHal.h>
 #include <nanobind/ndarray.h>
+#include <nanobind/stl/array.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
+#include <algorithm>
+#include <array>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -56,6 +59,13 @@ nb::dlpack::dtype dtypeOf(VernonDataType type) {
     default:
         throw nb::type_error("the storage's cells are no scalar DLPack carries");
     }
+}
+
+/// A numpy array of `shape` owning `values`.
+template <typename T> nb::ndarray<nb::numpy, T> owned(std::vector<T> values, std::vector<size_t> shape) {
+    auto *held = new std::vector<T>(std::move(values));
+    nb::capsule owner(held, [](void *pointer) noexcept { delete static_cast<std::vector<T> *>(pointer); });
+    return nb::ndarray<nb::numpy, T>(held->data(), shape.size(), shape.data(), owner);
 }
 
 vernon::program::DeviceRole roleOf(const std::string &device) {
@@ -119,8 +129,9 @@ public:
 
     void step(u32 count) {
         nb::gil_scoped_release released;
+        physics::PhysicsSystem::Context access(*world_);
         for (u32 i = 0; i < count; ++i) {
-            checked(system_->advance());
+            checked(system_->advance(access));
         }
     }
 
@@ -131,6 +142,138 @@ public:
 
     bool held() const { return system_->held(); }
     u32 worldCount() const { return static_cast<u32>(batch_.worlds.size()); }
+
+    /// Gives every articulation with a link named `link` a height scan of `rays` (k, 3) about that link
+    /// (`physics::HeightScan`), from the next hold or step on; held, its heights are `sensors.heights` at the
+    /// articulation's row.
+    void heightScan(const std::string &link,
+                    nb::ndarray<const double, nb::shape<-1, 3>, nb::c_contig, nb::device::cpu> rays) {
+        if (system_->held()) {
+            throw nb::value_error("a height scan is placed before holding the physics worlds");
+        }
+        std::vector<Eigen::Vector3d> offsets(rays.shape(0));
+        for (usize k = 0; k < offsets.size(); ++k) {
+            offsets[k] = Eigen::Vector3d(rays(k, 0), rays(k, 1), rays(k, 2));
+        }
+        std::vector<std::pair<world::Entity, world::Entity>> scanned;
+        world_->each<physics::Articulation>([&](world::Entity root, const physics::Articulation &articulation) {
+            for (const world::Entity entity : articulation.links) {
+                const auto name = world_->get<world::Name>(entity);
+                if (name && name->get().value == link) {
+                    scanned.emplace_back(root, entity);
+                }
+            }
+        });
+        if (scanned.empty()) {
+            throw nb::value_error(("no articulation has a link named " + link).c_str());
+        }
+        for (const auto &[root, entity] : scanned) {
+            checked(world_->set(root, physics::HeightScan{entity, offsets, {}}));
+        }
+    }
+
+    /// Places a static heightmap collider named `name` in every world: `heights` (rows along y, columns along x, as
+    /// `geometry::Heightmap`) over cells of `cell` (x, y) meters, centered at `center`, whose friction is `friction`.
+    /// A generated terrain enters the worlds this way rather than through an asset, since a trainer draws it.
+    void addHeightmap(const std::string &name,
+                      nb::ndarray<const float, nb::ndim<2>, nb::c_contig, nb::device::cpu> heights,
+                      const std::array<f64, 2> &cell, const std::array<f64, 3> &center, f64 friction) {
+        if (system_->held()) {
+            throw nb::value_error("a heightmap is placed before holding the physics worlds");
+        }
+        const auto rows = static_cast<Eigen::Index>(heights.shape(0));
+        const auto cols = static_cast<Eigen::Index>(heights.shape(1));
+        Eigen::MatrixXf grid(rows, cols);
+        for (Eigen::Index row = 0; row < rows; ++row) {
+            for (Eigen::Index col = 0; col < cols; ++col) {
+                grid(row, col) = heights(row, col);
+            }
+        }
+        const Eigen::Vector2f cells(static_cast<float>(cell[0]), static_cast<float>(cell[1]));
+        if (rows < 2 || cols < 2 || !grid.allFinite() || !(cells.array() > 0.0F).all() || !(friction >= 0.0)) {
+            throw nb::value_error("a heightmap has at least 2 by 2 finite heights, positive cells and a friction");
+        }
+        const auto pose = vernon::utils::RigidTransform<f64, 3>::from(vernon::utils::Rotation<f64, 3>{},
+                                                                      Eigen::Vector3d(center[0], center[1], center[2]));
+        if (!pose) {
+            throw nb::value_error("a heightmap's center is finite");
+        }
+        physics::ContactMaterial material;
+        material.static_friction = friction;
+        material.dynamic_friction = friction;
+        const world::Entity entity = world_->create();
+        checked(world_->set(entity, world::Name{name}));
+        checked(world_->set(entity, vernon::ParentFromLocal{world::Entity{}, pose.unwrap()}));
+        checked(world_->set(entity, physics::Collider{vernon::geometry::Heightmapf(std::move(grid), cells), material}));
+    }
+
+    /// Answers scene queries (`physics::SceneQuery`) against the worlds as they stand, n of each: per query its kind
+    /// (-1 ray, 0 sphere, 1 capsule, 2 box), world, size, origin, rotation (w, x, y, z), direction, distance and the
+    /// collision groups it sees. Returns per query whether it hit, the distance, point and normal, its collider's name
+    /// and, for a mesh, the triangle (-1 for none).
+    nb::dict query(nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig, nb::device::cpu> kinds,
+                   nb::ndarray<const uint32_t, nb::ndim<1>, nb::c_contig, nb::device::cpu> worlds,
+                   nb::ndarray<const double, nb::shape<-1, 3>, nb::c_contig, nb::device::cpu> sizes,
+                   nb::ndarray<const double, nb::shape<-1, 3>, nb::c_contig, nb::device::cpu> origins,
+                   nb::ndarray<const double, nb::shape<-1, 4>, nb::c_contig, nb::device::cpu> rotations,
+                   nb::ndarray<const double, nb::shape<-1, 3>, nb::c_contig, nb::device::cpu> directions,
+                   nb::ndarray<const double, nb::ndim<1>, nb::c_contig, nb::device::cpu> distances,
+                   nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig, nb::device::cpu> masks) {
+        const usize n = kinds.shape(0);
+        if (worlds.shape(0) != n || sizes.shape(0) != n || origins.shape(0) != n || rotations.shape(0) != n ||
+            directions.shape(0) != n || distances.shape(0) != n || masks.shape(0) != n) {
+            throw nb::value_error("the query columns differ in length");
+        }
+        std::vector<physics::SceneQuery> queries(n);
+        for (usize i = 0; i < n; ++i) {
+            physics::SceneQuery &query = queries[i];
+            if (kinds(i) < -1 || kinds(i) > 2) {
+                throw nb::value_error("a scene query is a ray (-1), a sphere (0), a capsule (1) or a box (2)");
+            }
+            query.kind = static_cast<physics::SceneQuery::Kind>(kinds(i));
+            query.world = worlds(i);
+            query.size = Eigen::Vector3d(sizes(i, 0), sizes(i, 1), sizes(i, 2));
+            query.origin = Eigen::Vector3d(origins(i, 0), origins(i, 1), origins(i, 2));
+            query.rotation = Eigen::Quaterniond(rotations(i, 0), rotations(i, 1), rotations(i, 2), rotations(i, 3));
+            query.direction = Eigen::Vector3d(directions(i, 0), directions(i, 1), directions(i, 2));
+            query.distance = distances(i);
+            query.mask = masks(i);
+        }
+        std::vector<physics::SceneHit> hits;
+        {
+            nb::gil_scoped_release released;
+            hits = checked(system_->query(queries));
+        }
+        std::vector<uint8_t> hit(n);
+        std::vector<double> distance(n);
+        std::vector<double> points(n * 3);
+        std::vector<double> normals(n * 3);
+        std::vector<int32_t> triangles(n, -1);
+        nb::list colliders;
+        for (usize i = 0; i < n; ++i) {
+            const physics::SceneHit &found = hits[i];
+            hit[i] = found.collider ? 1 : 0;
+            distance[i] = found.distance;
+            std::copy_n(found.point.data(), 3, points.begin() + static_cast<std::ptrdiff_t>(i * 3));
+            std::copy_n(found.normal.data(), 3, normals.begin() + static_cast<std::ptrdiff_t>(i * 3));
+            triangles[i] = found.triangle ? static_cast<int32_t>(*found.triangle) : -1;
+            std::string name;
+            if (found.collider) {
+                if (const auto named = world_->get<world::Name>(*found.collider)) {
+                    name = named->get().value;
+                }
+            }
+            colliders.append(found.collider ? nb::cast(name) : nb::none());
+        }
+        nb::dict out;
+        out["hit"] = owned(std::move(hit), {n});
+        out["distance"] = owned(std::move(distance), {n});
+        out["point"] = owned(std::move(points), {n, 3});
+        out["normal"] = owned(std::move(normals), {n, 3});
+        out["triangle"] = owned(std::move(triangles), {n});
+        out["collider"] = colliders;
+        return out;
+    }
 
     /// The storage's own memory, host or CUDA, for `torch.from_dlpack` or `numpy.from_dlpack`. It stays valid while
     /// the worlds are held and the storage keeps its shape.
@@ -265,6 +408,11 @@ void bindPhysics(nb::module_ m) {
         .def("release", &Worlds::release)
         .def_prop_ro("held", &Worlds::held)
         .def_prop_ro("worlds", &Worlds::worldCount)
+        .def("height_scan", &Worlds::heightScan, nb::arg("link"), nb::arg("rays"))
+        .def("add_heightmap", &Worlds::addHeightmap, nb::arg("name"), nb::arg("heights"), nb::arg("cell"),
+             nb::arg("center"), nb::arg("friction"))
+        .def("query", &Worlds::query, nb::arg("kinds"), nb::arg("worlds"), nb::arg("sizes"), nb::arg("origins"),
+             nb::arg("rotations"), nb::arg("directions"), nb::arg("distances"), nb::arg("masks"))
         .def("storage", &Worlds::storage, nb::arg("name"), nb::rv_policy::reference_internal)
         .def("read", &Worlds::read, nb::arg("name"))
         .def("write", &Worlds::write, nb::arg("name"), nb::arg("values"))

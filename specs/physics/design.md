@@ -72,6 +72,12 @@ articulation's stops and dry friction are solved with its own rows, and the rest
   resolves, and its dissipation time `beta h / pi` damps it critically. Each direction takes its own Delassus
   diagonal; their trace mean made a light link on a heavy articulation too soft. Friction regularizes at `1e-3` of the
   tangential diagonal, so a sticking contact creeps at most that share of the velocity it holds back.
+- A near-rigid contact carrying a steady load `F` sinks by `F h^2 (1 + 1/pi) W / (4 pi^2)`, `W` its own normal
+  Delassus diagonal: 33 um for a 1 kg box at 10 ms, and a tower's levels sink by the weight above them
+  (`test_stress.py` checks both to 5-10%). The diagonal is the contact's alone, so a heavy body on a light one sinks
+  `1 + ratio` times deeper and rings `sqrt(ratio)` times slower than the step, damping out over seconds; MuJoCo's
+  diagonal impedance has the same weakness, and the full Delassus it would take costs a dense solve per island.
+  Articulation contacts are unaffected, since their diagonal runs through the whole tree.
 - A compliant contact (`contact_stiffness > 0`) uses `R = 1 / (h k (h + tau))` when that is softer than near-rigid,
   resting at `m g / k`. Two materials' stiffnesses combine in series, a rigid one adding nothing, and their
   dissipation times `damping / stiffness` add, as in Drake.
@@ -86,15 +92,20 @@ articulation's stops and dry friction are solved with its own rows, and the rest
   which makes the cone circular in the `R`-norm, so the projection stays analytic in any number of friction rows.
   The cost is that spin and rolling share the sliding friction's budget and vanish where it is 0. Particles have no
   such rows.
-- Contacts are speculative: the narrowphase keeps pairs within a margin, the distance a 10 m/s approach
-  (`margin_speed`) covers in a step, and a point's target velocity `-distance / (h + tau)` lets its gap close in exactly
-  the step. Without the margin a fast body sank a step's travel into the ground before any contact existed and was
-  pushed back out bouncing.
+- Contacts are speculative: the narrowphase keeps pairs within a margin, the distance their surfaces can close in a
+  step, and a point's target velocity `-distance / (h + tau)` lets its gap close in exactly the step. A pair's margin
+  is `h max(MARGIN_SPEED, s_a + s_b)`, a shape's surface speed `s` being `|v + w x c| + |w| r` for its center `c` and
+  reach `r` (0 for static shapes), since the broadphase box already sweeps the shape's travel. This is continuous
+  collision detection as speculative contacts (Catto, GDC 2013): a 50 m/s ball stops at a 2 cm wall at 10 ms. Without
+  a margin a fast body sank a step's travel into the ground before any contact existed and was pushed back out
+  bouncing; a fixed 10 m/s margin let a ball past 20 m/s tunnel.
 - A rigid body's linear velocity is its center of mass's, and contact rows map it to the point through the lever arm.
   A manifold gives up to four points, each linearized from the witnesses found at the step's start, so the solver
   never collides shapes again; carrying the witnesses along as body points made a rolling ball's contact lag behind
   it by `r * omega * h` and spun it up. Friction is the colliders' dynamic friction, combined by the later of their
   `friction_combine` modes (Average < Min < Max < Multiply), which also combine the rolling and torsional frictions.
+  A material of higher `priority` gives its frictions and restitution outright, as MuJoCo's geom priority does, so an
+  MJCF foot of priority 1 keeps its own friction on any floor; combining Max would let a grippier floor win.
 
 ## Composition and assets
 
@@ -185,11 +196,17 @@ the renderer and controllers all read the same state.
 - `articulate` starts a link hanging from the root's floating joint at the link's placement in the root, read into
   that joint's `q`; it used to reset the link to the root's frame, a trap for a tilted start.
 - The root is the model's massless base, rigid and with +z up, since the model's gravity acts along its base's -z.
-- An articulation's links are one body to the narrowphase and never collide with each other.
+- The step is MuJoCo's semi-implicit Euler (`implicitfast`): `v' = v + h A^-1 (tau - c(q, v))` with damping and
+  drive stiffness implicit in `A`, then `q' = q + h v'`. The velocity product `c` stays explicit, which gains energy
+  when a long chain whips; a free 20-link chain at 5 ms blows up at the same step in both engines and matches
+  MuJoCo's `qpos` to 1e-8 before (`test_stress.py`). MuJoCo's `implicit` linearizes `c` too, but its matrix is not
+  symmetric, and SAP's Newton solve needs a symmetric positive definite Hessian, so the limit is the step size: 1 ms
+  for such chains, and legged robots at 5 ms are far from it.
+- An articulation's links collide with each other only under `SelfCollision`, and never with their parent link
+  (`Collision filtering and contact reports`).
 - A skeleton whose bodies are all welded by fixed joints to a root no body moves (a URDF ground welded to `world`)
   spawns static colliders and no articulation. As an articulation without coordinates it would cost a tree row and
-  bodies per world in a batch, and the batch's articulations exclude each other's links, so a robot would fall through
-  it.
+  bodies per world in a batch, and its contacts would be dynamic pairs searched every step.
 
 ## Joint dynamics and actuators
 
@@ -217,11 +234,16 @@ integrator rather than a split explicit pass, so they stay consistent with conta
 - `frictionloss` is an interval constraint `|lambda| <= h * frictionloss` on the joint's velocity, in the same SAP
   solve as the contacts and regularized like friction. A viscous or smoothed stand-in would creep without bound under
   a holding load and chatter when stiff; the constraint creeps only at its regularization. An articulation with dry
-  friction is therefore solved even without contacts.
+  friction is therefore solved even without contacts. The constraint sees the damped diagonal, so a joint it holds
+  stays held. MuJoCo instead solves its friction loss against the undamped mass matrix and then integrates damping
+  implicitly, so a joint at its stick limit still drifts; this is the one place a contact-free Go2 parts from MuJoCo's
+  Euler step (under 3 mrad over 0.5 s of flailing; exact to rounding with either damping or friction loss removed,
+  `test_go2_mujoco.py`). Matching it would make the stick decision disagree with the velocity the step integrates.
 
 A revolute or prismatic joint's range (`JointLimit` lower and upper) is a one-sided constraint at each finite end,
 near-rigid and speculative like a contact: every step carries it, and its target velocity lets the joint run freely
-until the gap to the stop would close within the step.
+until the gap to the stop would close within the step. MuJoCo's soft limit lets a fast joint pass its stop and pushes
+it back over the following steps, so the two part where a joint reaches its stop.
 
 A collider entity is named after its prefab collision when it has one shape and `<collision>_<i>` when it has
 several, so a URDF collision keeps its name. `spawnSimulated` spawns a prefab with its physics and, when the physics
@@ -363,6 +385,56 @@ Objects spawned at run time live in pools (`pools.py`, `bodies.py`; `architectur
   rebuilt when a static shape is attached or despawned or the shapes compact, and in f32 its boxes round outward.
 - Two shapes on the same body never pair, nor do two static shapes. Filters are a group bit set and a mask; a pair
   needs each shape's group to meet the other's mask.
+- The index (`ShapeIndex`: sort, ranges, boxes, LBVH) is built by its own Module (`ShapeIndexing`), apart from the
+  pair search (`PairFinding`), so the scene queries and the height scan traverse the same index the pairs came from.
+  A query index is unswept, since a query asks about the poses as they stand.
+
+## Scene queries
+
+`queries.py` answers batches of rays, shape casts and overlaps (`SceneQueries`, a Program per tier beside the step,
+`physics/world/tier<N>_queries_<real>`), as PhysX's and Jolt's scene queries do, for terrain sensing, foot
+placement and spawning.
+
+- A query is a ray, or a sphere, capsule or box moved along a direction by up to a distance; a zero distance is an
+  overlap test at the pose. It reports the nearest shape it meets, the triangle for a mesh, the distance, the point
+  and the normal. A query starting inside a shape meets it at distance 0 with normal `-direction`, as PhysX's
+  initial-overlap hits do.
+- Rays are closed forms per kind in the shape's frame: sphere and capsule by the stable quadratic root
+  `c / (-b + sqrt(disc))`, box and cylinder by slabs, plane, triangle, hull by Cyrus-Beck clipping against its
+  facets, and an SDF by sphere tracing from where the ray enters its grown box (Hart 1996), stepping by the field's
+  value until it falls under `SDF_HIT`.
+- A sphere cast against a sphere or capsule is a ray against the target grown by its radius, in closed form; any
+  other cast against a convex shape is conservative advancement (Mirtich 1996) on GJK distances: each step moves by the gap over the
+  approach speed along the separating direction, which never passes the first contact, until the gap falls under a
+  tolerance (1e-9 in f64, 1e-5 in f32) or the cast's distance runs out. Planes are cast by the support point of the
+  query against the plane, an SDF by tracing the query's bounding sphere. Shapes cast against mesh triangles as
+  convex triangles.
+- Traversal walks the world's static tree, then its dynamic shapes through the LBVH (or every shape of a small world),
+  keeping the nearest hit; equal distances keep the first row, so the result is the same on every backend.
+- A query sees the shapes whose collision group meets its mask, and passes one body's shapes and one articulation's
+  (its row, `model.link`), which a robot's own sensing needs.
+- In C++, `PhysicsSystem::query` maps entities to rows and back, grows the queries' storages by powers of two, and
+  runs the queries Program on the batch the last step left, so it reads the step's state without a copy. Its
+  triangle is the collider's own surface triangle, counted before the packing drops degenerate ones.
+
+## Collision filtering and contact reports
+
+- A shape's filter is its groups, its mask and, on a link, its parent link (`ShapeRows.filter`). Two shapes pair
+  when each one's groups meet the other's mask (Bullet's, PhysX's and Jolt's group and mask filter), they are on
+  different bodies, and, on one articulation, it collides with itself and neither is the other's parent. MuJoCo's
+  `contype`/`conaffinity` map onto groups and mask, and its parent exclusion is the same rule. The parent is a link
+  index, not a body row, so the filter survives pool compaction; `APART = -2` stands for an articulation whose links
+  never meet. This replaced one link-only group that kept every robot's links away from every other robot's.
+- A shape that reports (`ShapeRows.report`) has its touching points written each step by
+  `sensing.report_contacts`: per live slot pressed by its normal impulse or at no gap, an atomic counter takes a row
+  of the pair's shapes, the point, the normal pushing A from B, and the cone's force on A over the last substep
+  (`link_contact_forces`' force). The rows are unordered; the host groups them per collider pair, so the order does
+  not matter, and the capacity is the slot count, which no step exceeds. A pull from the device of only the
+  reported points replaces a full contact buffer readback, and nothing is read when no collider reports.
+- In C++ a `ContactReport` on a collider is written as the step is stored: per other collider the points' mean, their
+  mean normal and summed force, and `began`; and the colliders whose touch `ended`. The diff is against the
+  component's previous touches, so the System keeps no history of its own. A held batch writes none: training reads
+  per-foot contact from `sensors.contact_forces` on the device.
 
 ## Narrowphase
 
@@ -695,8 +767,8 @@ and its integration; the islands couple it to the pools (`articulated.py`).
   unchanged. `predict_bodies` and `integrate_bodies` skip proxies; `pose_links` writes their poses from the
   substep's predict and their twists from `state.v` through the joint columns (`Dynamics.twists` is not written
   by predict). A row has no ground of its own: the scene's shapes are its ground.
-- Link shapes are in `LINK_GROUP` alone, masked out of it, so a robot's links never pair with each other: its
-  cooked rows already hold them.
+- A robot's links pair with each other only with self-collision on, and never a link with its parent link
+  (Collision filtering below); its joints and limits already hold neighbors apart.
 - In the islands an articulation is one member, the node of its first link's proxy, with its row's dofs: mass
   block `A`, target the row's `v*`, and its own rows (loops, stops, dry friction) besides its links' cones, whose
   rows go through the tree. Its preconditioner block is `A + J^T G J` over both,
@@ -745,9 +817,14 @@ A row's sensors are given when it is added (`SensorOptions`) and read once per s
   incidence sorted by body, which `IslandSolve` already builds for its iterative class: per link a binary search and
   its own cones, with no atomics, so the sum is deterministic. It is the force of the last substep: normal and
   tangent impulses over the substep. Torsional and rolling rows are moments and are left out.
-- A height ray is cast straight down through its world's `StaticTree` (`sensing.cast_rays`) and sees planes and
-  mesh triangles, which are the ground a training terrain is made of. Static primitives, hulls and fields are left
-  out: none is ground today, and each would need its own ray test. A miss reads `sensing.MISS`.
+- A height ray is a scene query ray (Scene queries below) cast straight down from an offset turned by its link's
+  heading (`sensing.cast_rays`), so it sees every shape kind, static and dynamic, as a robot standing on a box or a
+  stair sees its top. It passes its own articulation's shapes, which would otherwise read the robot's own feet. The
+  step casts after its substeps over the substep-0 index refit at the end poses (`IndexRefit`): the sort stays valid
+  since no shape changes world or activity within a step, and the swept boxes are not read after the pair search. A
+  workgroup per row strides its lanes over the row's rays, so the launch does not grow with the ray capacity. A miss
+  reads `sensing.MISS`. The C++ System takes a scan from a `HeightScan` on an articulation's root, and widens the
+  rays' storage axis to the widest scan.
 
 ## The world's step
 
@@ -830,8 +907,9 @@ cooked per capacity tier (`world_step.py`): f64 for the CPU, f32 for each GPU ba
   its origin with world-axis velocities (the model's floats in the root, holding a body-frame twist). So the
   System folds the root's pose and the joint's rest frame into a free joint's configuration and turns ball and free
   velocities and forces by their rotations; a floating joint below a link has no row form and fails the step.
-- A collider below a link moves with that link's proxy, in the link-only collision group (`bodies.LINK_GROUP`), so
-  a tree's links touch each other only through its rows. A collider on the root is static, as the base is fixed.
+- A collider below a link moves with that link's proxy. Its links meet each other only under `SelfCollision`, and
+  other articulations' links as any collider (Collision filtering). A collider on the root is static, as the base
+  is fixed.
 - A spring or actuator on a joint of other than one degree of freedom, or negative passive dynamics, fail the step;
   the rows' kernels would otherwise apply them per dof.
 
@@ -1296,10 +1374,55 @@ Program per capacity tier (`vbd.DeformableTier`), whatever meshes are spawned.
   step. The colliders move from their bodies' poses when the interval opened to those at its end. A free body
   responds within the substeps: its row's velocities and pose change, and it wakes when pushed. An articulation's
   links respond within the substeps too, as one block of the sweeps over the tree's dofs: `CloseColliders` builds
-  each world's systems on the device (`assemble_systems`, which the continua share) from the tree tables the host
-  copies off the rigid step that closed the interval (`setTrees`), and the tree adds the `taken` velocities and
-  integrates `moved` afterwards (`takeArticulations`). Link poses come from the tree's kinematics, since the proxy
-  rows hold where the last substep started.
+  each world's systems on the device (`assemble_systems`, which the continua share) from the rigid step's tree
+  tables, and `respond` adds the `taken` velocities to the tree's `v` and integrates `moved` into its `q`
+  (`take_articulations`). Link poses come from the sensed `link_poses`, since the proxy rows hold where the last
+  substep started.
+  - `respond` senses the links of each tree it moved again (`sense_articulations`, `sense`'s kinematics over the
+    tree's joints and frames), so the next interval's colliders start where the response left them. Why: the take
+    moves `q` after the rigid step sensed it; with a foot resting on sand the stale poses are about 0.1 mm off per
+    5 ms interval, and a held opening has no host kinematics to correct them. The System tracks which tier and row
+    hold a tree's current link poses (`Tree::sensed`), and stages host poses only for trees the components moved
+    or that changed row.
+- **The pools view the rigid step's storages.** `rigid_views` (`pool_tables.h`) names, for each rigid or tree
+  storage a pool's Programs read, the rigid batch's storage it is (`state.q`, `model.link`, `shapes.geometry`,
+  `topology.*`, `dynamics.*`, `tree_state.*`, `sensors.link_poses`, ...) and whether `respond` writes it. A pool on
+  the rigid step's device binds those storages themselves (`BatchPhysics::share`), so nothing passes through the
+  host: the rigid step's rows are the colliders' poses and the responses land in its state. A pool on another
+  device mirrors them, copied in before `open` and `close` and the written ones copied back after `respond`,
+  converting the real type. Why: host copies of rigid rows, tree tables and responses (`setRigid`, `setTrees`,
+  `readResponses`, `takeArticulations`) each read the device per interval and duplicated the rigid layout in C++;
+  the views keep one layout, the cook's, and reduce a held world's coupling to Program runs.
+  - `share` checks every storage's dtype, rank, memory kind and shape before binding any, and rebinds only when a
+    storage's memory or shape changed, so a step that shares the same rows again costs nothing.
+  - An opening reads the rigid storages before the interval's first rigid step has run, so as coupled items exist
+    and an interval opens (or there are no bodies, and so no rigid step) the System stages the rows into the fitting
+    rigid tier first, `link_poses` from the articulations' state where no step sensed them. The System reads the
+    rigid rows back after the interval closes, as `respond` changed them.
+  - Two batches do not order their Programs after each other's submitted work, so the rigid step finishes before a
+    pool runs (`BatchPhysics::run` waits). Ordering across batches on the device would be a VernonDSL change.
+- **The device's extents are the only source of an opening's regions.** `respond` bounds each world's particles
+  (`bound_worlds`) and the continua's points (`bound_points`) where the interval ends, with their fastest speed, into
+  `coupling.extents`; an opening reads them (`readExtents`, a negative speed for a world with none) and unions the
+  host bounds of only the items arriving in it. A deformable's region reaches the query distance plus its speed over
+  the interval, a continuum's its spacing plus that, and a bed's a spacing more across, for the shift it may make.
+  Why: the host's copy of the particles is stale while held, and one source keeps the held and unheld selections
+  the same. A rebind reruns an opening, which reads the extents again.
+- **Held worlds step their coupled items on the device.** `hold` packs and stages, then runs the due openings with
+  the components, which spawn what the components give; `advance` opens an interval that is not open from the
+  device's extents and poses (`heldPoses`, which reads the rows only when a world left the region its library
+  holds), submits the rigid step, and on a closing step finishes it and steps the pools; `release` reads back and
+  stores the rigid rows, then the selections and the pools' state. Each family's interval is explicit state
+  (`Interval`: open, elapsed, repacked) rather than counters spread over `run`, so both modes open and close by one
+  rule. While held, an opening takes no new items from the components: they are the caller's to change on release.
+  - The components' forces (`RigidMotion::force`, `Articulation::tau`) act for one step, so `hold` gives them to
+    the first held step and then zeroes `model.wrench` and `control.force`, which hold what callers write after it.
+    Keeping them on the device instead would push every held step: a foot pushed once at hold ploughed 9.6 cm held
+    against 0.25 cm unheld.
+- **The response dofs are the System's.** A body row's response moves 6 dofs for a free body with mass, its tree's
+  dofs for a link of a tree with mass, and none otherwise (`setResponseDofs`); `DeformablePools::respondsWithin`
+  takes the shorter coupled substep when any selected row moves between 1 and the tier's width of dofs, so the
+  decision needs no tree table on the host.
   - Links replaced a wrench over the next interval: the lagged wrench let a link sweep through cloth a whole
     interval before the cloth pushed back, and its angular impulse book failed by the last interval's share. Within
     the step the hinged arm's book closes to the impulses the cloth took.
@@ -1551,15 +1674,16 @@ on its points, `continuum_contact.py`; the step and its storage, `mpm.py`; mater
   further away than that cannot touch the material in the interval, so a body falling onto a bed becomes a
   collider only on its last approach.
 - **Bodies in the solve.** Free bodies and articulation trees are unknowns, as in Python. A free body's system is
-  built on the device from its rigid row. An articulation's is built on the device from its tier's packed inertia,
-  inverse, motion columns, dof links `(first, end)` and link roots, which the host copies from the rigid batch's
-  last step (`setTrees`); a tree with more dofs than the tier's width gets no dofs, a held system the solve cannot
-  move. A rigid row's `link` is `(tree row, link)`, and `link_poses` is per tree per link. After the step a free
-  body takes its response, and a tree its `taken` velocities and integrates `moved` (additive for revolute and
-  prismatic dofs, the quaternion product for ball and free joints). The deformables build the same systems with
-  the same device function (`deformable_coupling.assemble_systems`) and the host applies both pools' `taken` alike.
-- **One collider table writer.** `pool_tables` writes both families' libraries, rigid rows, slot rows and
-  responses: shapes and their meshes at the capacity the tier's storages give, the angle-weighted pseudonormals of
+  built on the device from its rigid row. An articulation's is built on the device from the rigid step's packed
+  inertia, inverse, motion columns, dof links `(first, end)` and tree sizes, which the pool views as the
+  deformables do (`rigid_views`); a tree with more dofs than the tier's width gets no dofs, a held system the solve
+  cannot move. A rigid row's `link` is `(tree row, link)`, and `link_poses` is per tree per link. After the step
+  `respond` gives a free body its response, and a tree its `taken` velocities and integrates `moved` (additive for
+  revolute and prismatic dofs, the quaternion product for ball and free joints), in the rigid step's own state.
+  The deformables build and take the same systems with the same device functions
+  (`deformable_coupling.assemble_systems`, `take_articulations`).
+- **One collider table writer.** `pool_tables` writes both families' libraries and slot rows: shapes and their
+  meshes at the capacity the tier's storages give, the angle-weighted pseudonormals of
   their edges and corners (continua only, for signed distances), and `shape_friction` per shape from its material
   (continua only; a deformable's friction is per slot). Both families' capacities derive from the storages'
   leading extents, so no capacity is written twice.
@@ -1579,15 +1703,19 @@ on its points, `continuum_contact.py`; the step and its storage, `mpm.py`; mater
   0.8 by 0.3 m bed the sand flows out sideways around the 12 cm box, which still sinks 4 mm per 0.1 s at 0.3 s and is
   borne 3% short of its weight.
 - **A robot-local bed follows its robot by whole lattice cells.** A `Continuum` that is a `bed` (an upright box, one
-  per world; a prefab's `"bed": true`) follows `follow`, a body or a link. As an interval opens, the host shifts its
+  per world; a prefab's `"bed": true`) follows `follow`, a body or a link. As an interval opens, the device shifts its
   window one cell along each of its axes where the followed origin lies more than a cell from the window's center
   (hysteresis of a cell); the points the window leaves behind empty their rows, and the cells it enters take the
   bed's free rows in order (per world, by a lower bound in the globally compacted free list), placed at rest on the
   spawn lattice. Shifting by whole cells keeps the lattice, so a bed at rest stays at rest; a fractional shift would
   resample it. The bed's rows hold `2 (nx + ny) nz` more than its cells, an along and an across column at most per
-  shift. The host decides from the rigid rows it writes (a link from `link_poses`, since its row lags a substep), so
-  the window is known without a read and the `follow` Program runs only in intervals that shift: a robot at 0.2 m/s
-  shifts every 75 ms on 1.5 cm cells. The window's box plus a spacing bounds the bed's collider selection.
+  shift. The device decides (`shift_beds`, in the `follow` Program each opening runs while a world has a bed) from
+  the rigid rows the pool views, a link from `link_poses` since its row lags a substep; the host writes only the
+  bed's rows, material, cells and followed body (`BED_FOLLOW`), and the device owns the window (offset, shift, the
+  free rows and the shortfall). Why: a host decision needed the followed pose on the host each interval, a read in a
+  held world; worlds that do not shift skip the row moves, so the cost is the Program's launches. A robot at 0.2 m/s
+  shifts every 75 ms on 1.5 cm cells. The window's box plus a spacing bounds the bed's collider selection, and the
+  host reads the window back (`bedWindow`) only when a rebind carries the bed to another tier.
 - **Frictionless walls stand for the sand beyond the bed.** Four vertical walls in the world row, through the
   window's outer points (half a pitch inside its box), take a contact slot each (collider `-3 - k`, friction 0) and
   bound the end-of-step projection. Points settle until their centers touch a boundary, so walls at the box's faces
@@ -1604,6 +1732,43 @@ on its points, `continuum_contact.py`; the step and its storage, `mpm.py`; mater
   generalizes it to world-anchored tiles that activator entities wake and that sleep with their state, the
   neighbouring tiles replacing the walls; `follow` then becomes an activator component rather than a `Continuum`
   field.
+
+### Deformables meeting continua
+
+Architecture.md 7.4. A cloth on a sand bed of the same world (`mixed_step.DeformableSurfaces`,
+`deformable_coupling.OpenSurfaces`).
+
+- **Continuum first, then the deformables, once per continuum step.** While a System holds both, the deformables'
+  interval is `continuum_step` and they close whenever the continua do. The surfaces meet only over a step both close
+  with equal elapsed time; otherwise the continuum unbinds the deformables (`bindDeformables(nullptr)`) and its points
+  meet no surface. Why continuum first: the deformable step then holds the sand's response over its whole step, as a
+  push (below), and the gap closes where the deformable step ends.
+- **The surface opens over the step to come.** `open_surfaces` sets each vertex's end to
+  `x + h v e^(-drag h) + g h (h + h_s) / 2` (fixed vertices stay at `x`), with `h` the coupling interval
+  (`CPL_ELAPSED`) and `h_s` the substep. The surface tree's boxes cover start and end. Every deformable whose
+  derivation has the tables holds its tree, whether or not it self-collides; the tree's self column alone admits it
+  to the self-contact walk. A tier must hold the tallest tree (both cooked tiers have height 24).
+- **Points are balls of half a pitch against the faces, swept and speculative.** A point meets a face it can reach
+  over the step from start to end. The boundary velocity is the barycentric blend of `(end - start) / h`. A point
+  holds at most one face per deformable (`CONTACT_SLOTS = 2`), so a cloth drapes slightly into the balls (about
+  1.9 mm over ball tops at rest). More slots per point is the fix if a finer drape matters.
+- **Touched vertices are unknowns of the Mixed solve.** A vertex's inverse mass in the solve is `κ / m` with
+  `κ = (h + h_s) / (2h)`: the response is not an impulse but an acceleration held over the deformable step's
+  substeps, and a push held from the first substep moves the vertex by `κ` times what the same impulse would. So the
+  solve sees the displacement the push will cause, and momentum books exactly (Python: within 2% of the thrown
+  cloth's momentum, the cloth's own convergence).
+- **The response is a push, not a velocity or position take.** `surface_take` writes `pushed = 2u / (h + h_s)`;
+  `predict_particles` adds it to gravity in the inertial target and the guess; the next `open_surfaces` zeroes it. A
+  deformable step not preceded by an opening clears stale pushes. Why: velocity or position takes kinked the stiff
+  cloth, which block descent resolved in one substep and exploded. With the push, block descent balances contact
+  against the elastic forces in every substep, so the cloth truly rests (|v| < 0.003 m/s on sand).
+- **Surface cones keep the signed gap.** A surface cone's approach is `depth / h` signed; collider cones keep
+  `max(depth, 0) / h`. An unsigned gap let the cloth ratchet down a little each step; the signed one with a velocity
+  take made vertices fight the solve every step. Signed with the push, a gap left open stays open.
+- **The continuum reads the deformable pool's storages** (`pool_tables.surface_views`, `StorageSource`), shared on
+  one device and mirrored across two. A surface row is 24 bits of a contact's key (`surface_row_bits`), so a pool
+  holds fewer than 2^24 particles. Unbound, the continuum's own one-row placeholders are restored with a layout of
+  no worlds.
 
 ### Mixed MPM
 

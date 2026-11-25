@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <initializer_list>
+#include <limits>
 #include <type_traits>
 #include <utility>
 
@@ -863,12 +864,21 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
             return Err(std::move(name).unwrap_err());
         }
         const std::string what = "collision '" + name.unwrap() + "'";
-        if (auto keys = onlyKeys(entry, {"name", "node", "collider"}, what); !keys) {
+        if (auto keys = onlyKeys(entry, {"name", "node", "collider", "groups", "mask"}, what); !keys) {
             return Err(std::move(keys).unwrap_err());
         }
         auto at = node(nodes, entry, "node", what);
         if (!at) {
             return Err(std::move(at).unwrap_err());
+        }
+        physics::CollisionFilter filter;
+        for (auto [key, bits] : {std::make_pair("groups", &filter.groups), std::make_pair("mask", &filter.mask)}) {
+            if (const auto found = entry.find(key); found != entry.end()) {
+                if (!found->is_number_unsigned() || found->get<u64>() > std::numeric_limits<u32>::max()) {
+                    return Err(what + " needs " + key + " of 32 bits");
+                }
+                *bits = found->get<u32>();
+            }
         }
         asset::AssetId collider;
         if (const auto found = entry.find("collider"); found != entry.end() && found->is_object()) {
@@ -884,7 +894,7 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
             }
             collider = named.unwrap();
         }
-        prefab.collisions.push_back({name.unwrap(), PrefabAsset::Place(at.unwrap()), std::move(collider)});
+        prefab.collisions.push_back({name.unwrap(), PrefabAsset::Place(at.unwrap()), std::move(collider), filter});
     }
 
     auto bodies = entries(json, "bodies");

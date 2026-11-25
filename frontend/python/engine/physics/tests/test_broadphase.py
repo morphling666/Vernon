@@ -13,7 +13,7 @@ from engine.physics.broadphase import (
     static_boxes,
     validate_static_tree,
 )
-from engine.physics.template import ShapeKind
+from engine.physics.template import JointType, ShapeKind, TemplateBuilder
 
 DT = 0.01
 SUBSTEPS = 2
@@ -275,6 +275,58 @@ def test_an_overflow_keeps_a_prefix_and_reports_the_count():
     assert scene.grow_pairs() and scene.pair_capacity >= len(full)
     np.testing.assert_array_equal(_run(scene), full)
     assert not scene.grow_pairs()
+
+
+def _chain():
+    """Three links hinged in a column, each a sphere overlapping both others."""
+    builder = TemplateBuilder()
+    parent = -1
+    for index in range(3):
+        parent = builder.add_link(
+            f"link{index}",
+            parent,
+            JointType.FREE if parent < 0 else JointType.REVOLUTE,
+            mass=1.0,
+            inertia=(0.01, 0.01, 0.01),
+            position=(0.0, 0.0, 0.0) if parent < 0 else (0.0, 0.0, 0.05),
+            initial=(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0) if parent < 0 else None,
+        )
+        builder.add_shape(parent, ShapeKind.SPHERE, [0.1])
+    return builder.build()
+
+
+@pytest.mark.parametrize("self_collision", [False, True])
+def test_an_articulations_links_meet_other_articulations_and_each_other_only_past_their_parents(
+    self_collision,
+):
+    scene = Scene(
+        1, capacity=16, pair_capacity=64, articulation_classes=((16, 2),)
+    )
+    template = _chain()
+    first = scene.add_articulation(template, 0, self_collision=self_collision)
+    scene.add_articulation(template, 0)
+    links = {
+        scene.bodies.row(body): (robot, link)
+        for robot, row in enumerate(sorted(scene._links))
+        for link, body in enumerate(scene._links[row])
+    }
+    body = scene.shapes.storages["body"].to_numpy()
+    found = {
+        frozenset(links[int(body[shape])] for shape in pair)
+        for pair in _run(scene)
+    }
+    first_row = scene.articulations.row(first)
+    robot = sorted(scene._links).index(first_row)
+    own = {pair for pair in found if all(r == robot for r, _ in pair)}
+    # Only the first robot's root and its grandchild, which no joint joins, meet within one robot.
+    assert own == (
+        {frozenset({(robot, 0), (robot, 2)})} if self_collision else set()
+    )
+    other = 1 - robot
+    assert not any(all(r == other for r, _ in pair) for pair in found)
+    # Every link of one robot meets every link of the other, which overlap at the same place.
+    across = {pair for pair in found if {r for r, _ in pair} == {0, 1}}
+    assert len(across) == 9
 
 
 def test_pairs_follow_spawns_despawns_and_compaction():

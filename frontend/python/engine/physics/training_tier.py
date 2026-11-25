@@ -90,9 +90,9 @@ def program_name(tier: Tier) -> str:
 
 
 def cook(tier: Tier, target: str, root: Path = ROOT) -> tuple[Path, Path]:
-    """Cooks the f32 step of `tier` for the GPU target `target` under `root/target`, and writes the tier file naming
-    it beside. Returns the root the engine mounts and the tier file. A tier already cooked there cooks again only as
-    far as the compile cache misses."""
+    """Cooks the f32 step and scene queries of `tier` for the GPU target `target` under `root/target`, and writes the
+    tier file naming them beside. Returns the root the engine mounts and the tier file. A tier already cooked there
+    cooks again only as far as the compile cache misses."""
     if target == "cpu":
         raise ValueError(
             "a CPU Program links into the engine when it builds, so it does not cook at run time"
@@ -100,11 +100,14 @@ def cook(tier: Tier, target: str, root: Path = ROOT) -> tuple[Path, Path]:
     real = vd.f32
     name = program_name(tier)
     mount = root / target
-    asset_id = f"{name}_{_REALS[real]}"
-    declaration = vd.program_asset(id=asset_id, program=tier.step(real))
-    cook_program_asset(
-        program_asset=declaration, output=mount / asset_id, target=target
-    )
+    for asset_id, program in (
+        (f"{name}_{_REALS[real]}", tier.step(real)),
+        (f"{name}_queries_{_REALS[real]}", tier.queries(real)),
+    ):
+        declaration = vd.program_asset(id=asset_id, program=program)
+        cook_program_asset(
+            program_asset=declaration, output=mount / asset_id, target=target
+        )
     tier_file = mount / f"{name.rsplit('/', 1)[-1]}.tiers.json"
     tier_file.write_text(
         json.dumps(

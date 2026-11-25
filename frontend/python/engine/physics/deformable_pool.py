@@ -63,13 +63,24 @@ from .deformable_contact import (
 )
 from .deformable_coupling import (
     COUPLING_SETTINGS,
+    CPL_ELAPSED,
     EXTENT_FIELDS,
+    LAYOUT_BLOCKS,
+    LAYOUT_FIELDS,
+    LAYOUT_FIRST_FACE,
+    LAYOUT_WORLDS,
     START_FIELDS,
     CouplingRows,
+    FaceCorners,
     LibraryRows,
-    RigidRows,
+    OpenSurfaces,
+    SurfaceOpening,
+    SurfaceTrees,
     SystemOwners,
-    TreeRows,
+    SystemTaken,
+    SystemTrees,
+    empty_rigid,
+    empty_trees,
 )
 from .elements import (
     HINGE_ANGLE,
@@ -113,6 +124,10 @@ from .self_contact import (
     EDGE_THIRDS,
     FACE_EDGES,
     FACE_FIELDS,
+    TREE_END,
+    TREE_FIELDS,
+    TREE_ROOT,
+    TREE_SELF,
     SurfaceRows,
     contact_energies,
 )
@@ -292,6 +307,7 @@ def spawn_particles(
         vd.scatter(state.previous, q, x)
         vd.scatter(state.inertial, q, x)
         vd.scatter(state.acceleration, q, zero)
+        vd.scatter(state.pushed, q, zero)
         vd.scatter(state.lagged, q, x)
         vd.scatter(model.inverse_mass, q, zero[0])
         vd.scatter(model.pinned, q, 0)
@@ -696,13 +712,15 @@ def spawn_surface(
     heights: vd.TensorView[vd.i32, (vd.dyn,), vd.read_write],
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """The self-contact tables offset into the pool (`SurfaceRows`): each particle's neighbor range and the
-    deformable's tree range, empty without self-contact; each face's row with its edges counted among the pool's
-    edges, each edge's thirds, each neighbor entry, each tree node's links and height. A lane takes one of each."""
+    """The surface tables offset into the pool (`SurfaceRows`): each particle's neighbor range, empty without
+    self-contact, and the deformable's tree, empty without one; each face's row with its edges counted among the
+    pool's edges, each edge's thirds, each neighbor entry, each tree node's links and height. A lane takes one of
+    each. A deformable self-collides when it lists neighbor entries."""
     k = vd.i32(gid[0])
     c = staging.counts
     base = c[STAGE_PARTICLE_BASE]
     nodes = c[STAGE_NODES]
+    colliding = c[STAGE_NEIGHBORS] > 0
     faces = surface.faces
     edges = surface.edges
     neighbor_ranges = surface.neighbor_ranges
@@ -712,7 +730,7 @@ def spawn_surface(
         q = base + k
         first = 0
         last = 0
-        if nodes > 0:
+        if colliding:
             first = c[STAGE_NEIGHBOR_BASE] + staging.neighbor_offsets[k]
             last = c[STAGE_NEIGHBOR_BASE] + staging.neighbor_offsets[k + 1]
         vd.scatter(neighbor_ranges, (q, 0), first)
@@ -723,8 +741,13 @@ def spawn_surface(
         if nodes > 0:
             root = c[STAGE_NODE_BASE]
             end = root + nodes
-        vd.scatter(surface.trees, (c[STAGE_BLOCK], 0), root)
-        vd.scatter(surface.trees, (c[STAGE_BLOCK], 1), end)
+        vd.scatter(surface.trees, (c[STAGE_BLOCK], TREE_ROOT), root)
+        vd.scatter(surface.trees, (c[STAGE_BLOCK], TREE_END), end)
+        vd.scatter(
+            surface.trees,
+            (c[STAGE_BLOCK], TREE_SELF),
+            vd.select(colliding, 1, 0),
+        )
     if nodes > 0:
         if k < c[STAGE_FACES]:
             f = c[STAGE_FACE_BASE] + k
@@ -782,7 +805,7 @@ def clear_block(
         # Lane 0 reads the block before it clears the first particle's.
         block = model.block[ranges[CLEAR_PARTICLES]]
         if block >= 0:
-            for j in vd.static(range(2)):
+            for j in vd.static(range(TREE_FIELDS)):
                 vd.scatter(surface.trees, (block, j), 0)
     if k < ranges[CLEAR_PARTICLES + 1]:
         q = ranges[CLEAR_PARTICLES] + k
@@ -792,6 +815,7 @@ def clear_block(
         vd.scatter(state.previous, q, zero)
         vd.scatter(state.inertial, q, zero)
         vd.scatter(state.acceleration, q, zero)
+        vd.scatter(state.pushed, q, zero)
         vd.scatter(state.lagged, q, zero)
         vd.scatter(model.inverse_mass, q, zero[0])
         vd.scatter(model.pinned, q, EMPTY)
@@ -930,7 +954,7 @@ class SortBuckets(vd.Module):
 
 
 class PoolSort(vd.Module):
-    """The particles sorted by color and, with self-contact, the surface tree nodes by height."""
+    """The particles sorted by color and, with surface trees, their nodes by height."""
 
     def __init__(self, tier: DeformableTier) -> None:
         super().__init__()
@@ -950,7 +974,7 @@ class PoolSort(vd.Module):
         self.color_sort(
             particle_colors, color_counts, colors.vertices, colors.offsets
         )
-        if self.tier.self_contact:
+        if self.tier.heights > 0:
             self.height_sort(
                 heights, height_counts, surface.refit, surface.levels
             )
@@ -1285,7 +1309,9 @@ class DeformableSpawn:
     derive_*`) at rest at `rest` (its simulation mesh's positions), placed by the (w, x, y, z) `orientation` and
     `position`, of `material`, with its `holds` and its particles' `drag`; a `mass` (kg) replaces the density's
     total. With `self_contact` its surface collides with itself, when its derivation has self-contact tables (a
-    manifold surface). It does not collide with its world's colliders `ignores`, those moving with what holds it."""
+    manifold surface). Those tables' tree, which it holds whenever the tier holds trees, is what its world's
+    continua meet its surface by. It does not collide with its world's colliders `ignores`, those moving with what
+    holds it."""
 
     derivation: dict
     rest: np.ndarray
@@ -1410,8 +1436,10 @@ def fitting_tier(
     worlds: int = 1,
     colliders=None,
     blocks: int | None = None,
+    trees: bool = False,
 ) -> DeformableTier:
-    """The least tier holding `spawns` in each of `worlds` worlds, with self-contact when any asks for it."""
+    """The least tier holding `spawns` in each of `worlds` worlds, with self-contact when any asks for it and their
+    surface trees then or with `trees`."""
     counts = [derivation_counts(s.derivation) for s in spawns]
     self_contact = any(s.self_contact for s in spawns)
 
@@ -1433,7 +1461,9 @@ def fitting_tier(
         attachments=sum(s.attachments for s in spawns),
         colliders=NO_COLLIDERS if colliders is None else colliders,
         colors=max([c["colors"] for c in counts] + [1]),
-        heights=(max(c["heights"] for c in counts) if self_contact else 0),
+        heights=(
+            max(c["heights"] for c in counts) if self_contact or trees else 0
+        ),
     )
 
 
@@ -1488,6 +1518,7 @@ class DeformablePool:
             previous=reals((rows(n), 3)),
             inertial=reals((rows(n), 3)),
             acceleration=reals((rows(n), 3)),
+            pushed=reals((rows(n), 3)),
             lagged=reals((rows(n), 3)),
         )
         self.model = ParticleModel(
@@ -1520,7 +1551,7 @@ class DeformablePool:
             edges=ints((rows(w * t.edges), EDGE_FIELDS)),
             neighbor_ranges=ints((rows(n), 2)),
             neighbors=ints((rows(w * t.neighbors),)),
-            trees=ints((rows(w * t.blocks), 2)),
+            trees=ints((rows(w * t.blocks), TREE_FIELDS)),
             bounds=reals((rows(nodes), 6)),
             links=ints((rows(nodes), 2)),
             refit=ints((rows(nodes),)),
@@ -1611,26 +1642,18 @@ class DeformablePool:
         self.owners = SystemOwners(
             tree=ints((systems,), -1), body=ints((systems,), -1)
         )
-        self.trees = TreeRows(
-            dofs=ints((1,)),
-            mass=reals((1, triangle)),
-            inverse=reals((1, triangle)),
-            columns=reals((1, width, 6)),
-            dof_links=ints((1, width, 2)),
-            roots=reals((1, 1, 3)),
-        )
-        self.rigid = RigidRows(
-            q=reals((1, 7)),
-            v=reals((1, 6)),
-            rest=reals((1,)),
-            asleep=ints((1,)),
-            inertia=reals((1, 10)),
-            link=ints((1, 2), -1),
-            link_poses=reals((1, 1, 7)),
-            shape_body=ints((1,), -1),
-            shape_kind=ints((1,)),
-            geometry=reals((1, 10)),
-            shape_friction=reals((1,)),
+        self.trees = empty_trees(self.real)
+        self.rigid = empty_rigid(self.real)
+        layout = np.zeros(LAYOUT_FIELDS, np.int32)
+        if t.heights > 0:
+            layout[LAYOUT_FIRST_FACE] = t.first_row
+            layout[LAYOUT_BLOCKS] = t.blocks
+            layout[LAYOUT_WORLDS] = w
+        self.opening = SurfaceOpening(
+            x=reals((rows(n), 3)),
+            end=reals((rows(n), 3)),
+            bounds=reals((rows(nodes), 6)),
+            layout=vd.storage.from_numpy(layout),
         )
         self.delivery_partials = reals((rows(n // REACTION_LANES), 6))
         self.delivery = reals((w,), 1.0)
@@ -1656,6 +1679,10 @@ class DeformablePool:
         self.sweep_module = VbdIterations(
             real, tier, 1, self.options.solve_team(), False
         )
+        self.surfaces_module = OpenSurfaces(real, tier)
+        # Whether the surfaces opened over the coming step, and whether the particles may hold a continuum's pushes.
+        self._surfaces_open = False
+        self._pushes = False
         self.h = 0.0
 
     def _capacity(self, name: str) -> int:
@@ -1934,19 +1961,19 @@ class DeformablePool:
         derivation = spawn.derivation
         counts = derivation_counts(derivation)
         tables = derivation["surface"]["self_contact"]
-        colliding = (
-            spawn.self_contact and tables is not None and counts["nodes"] > 0
-        )
-        if colliding and not t.self_contact:
+        tree = tables is not None and counts["nodes"] > 0 and t.heights > 0
+        colliding = spawn.self_contact and tree
+        if spawn.self_contact and tables is not None and not t.self_contact:
             raise ValueError("the tier has no self-contact")
         if not colliding:
             counts["neighbors"] = 0
+        if not tree:
             counts["nodes"] = 0
         if counts["colors"] > t.colors:
             raise ValueError(
                 f"{counts['colors']} colors exceed the tier's {t.colors}"
             )
-        if colliding and counts["heights"] > t.heights:
+        if tree and counts["heights"] > t.heights:
             raise ValueError(
                 f"a surface tree of height {counts['heights']} exceeds the tier's {t.heights}"
             )
@@ -2018,7 +2045,7 @@ class DeformablePool:
             world, world * t.blocks + block, rows, kind_rows
         )
         state.blocks[block] = handle
-        self._stage(handle, spawn, holds_by_vertex, soft, colliding)
+        self._stage(handle, spawn, holds_by_vertex, soft, tree, colliding)
         self.spawn_module(*self.spawn_arguments())
         for c in ignores:
             s = self.slot(world, c)
@@ -2033,6 +2060,7 @@ class DeformablePool:
         spawn: DeformableSpawn,
         holds: np.ndarray,
         soft: list,
+        tree: bool,
         colliding: bool,
     ) -> None:
         t = self.tier
@@ -2103,17 +2131,18 @@ class DeformablePool:
         neighbor_offsets = np.zeros(t.particles + 1, dtype=np.int32)
         neighbors = np.zeros(max(t.neighbors, 1), dtype=np.int32)
         nodes = np.zeros((max(t.nodes, 1), NODE_FIELDS), dtype=np.int32)
+        tables = surface["self_contact"]
         if colliding:
-            tables = surface["self_contact"]
-            face_table[: faces.shape[0]] = np.asarray(tables["faces"]).reshape(
-                -1, FACE_FIELDS
-            )
             thirds[: edges.shape[0]] = np.asarray(
                 tables["edge_thirds"]
             ).reshape(-1, EDGE_FIELDS)
             neighbor_offsets[: n + 1] = tables["neighbor_offsets"]
             listed = np.asarray(tables["neighbors"])
             neighbors[: listed.size] = listed
+        if tree:
+            face_table[: faces.shape[0]] = np.asarray(tables["faces"]).reshape(
+                -1, FACE_FIELDS
+            )
             links = np.asarray(tables["tree_links"]).reshape(-1, 2)
             nodes[: links.shape[0], NODE_ESCAPE] = links[:, 0]
             nodes[: links.shape[0], NODE_FACE] = links[:, 1]
@@ -2311,6 +2340,23 @@ class DeformablePool:
             self.body_members,
         )
 
+    def surfaces_arguments(self) -> tuple:
+        """The surfaces' opening's arguments, in `deformable_coupling.OpenSurfaces.forward`'s order."""
+        return (
+            self.state,
+            self.model,
+            self.world_rows,
+            self.settings,
+            self.coupling,
+            FaceCorners(vertices=self.elements.vertices),
+            SurfaceTrees(
+                links=self.surface.links,
+                refit=self.surface.refit,
+                levels=self.surface.levels,
+            ),
+            self.opening,
+        )
+
     def close_arguments(self) -> tuple:
         """A coupling interval's closing's arguments, in `deformable_coupling.CloseColliders.forward`'s order."""
         return (
@@ -2328,19 +2374,45 @@ class DeformablePool:
     def respond_arguments(self) -> tuple:
         """The response's arguments, in `deformable_coupling.RespondColliders.forward`'s order."""
         return (
+            self.state,
+            self.model,
             self.rigid,
             self.coupling,
             self.colliders,
+            self.trees,
             self.body_offsets,
             self.body_members,
             self.bodies,
+            SystemTaken(
+                taken=self.system_solve.taken, moved=self.system_solve.moved
+            ),
+            SystemTrees(tree=self.owners.tree),
         )
+
+    def open_surfaces(self, dt: float) -> None:
+        """Records where the surfaces stand and where gravity carries them over the next `step(dt)`, for a continuum
+        that meets them over it before the step, and clears the pushes it writes
+        (`deformable_coupling.OpenSurfaces`)."""
+        h = dt / self.options.substeps
+        if h != self.h:
+            self.write_settings(h)
+        self.coupling.settings[CPL_ELAPSED : CPL_ELAPSED + 1] = np.array(
+            [dt], dtype=self.dtype
+        )
+        self.surfaces_module(*self.surfaces_arguments())
+        self._surfaces_open = True
 
     def step(self, dt: float) -> None:
         """One step of `options.substeps` substeps of every world."""
         h = dt / self.options.substeps
         if h != self.h:
             self.write_settings(h)
+        # The pushes the last continuum step wrote hold for its step alone; the surfaces' opening clears them.
+        if self._pushes and not self._surfaces_open:
+            self.open_surfaces(dt)
+            self._surfaces_open = False
+        self._pushes = self._surfaces_open
+        self._surfaces_open = False
         if self.substep_module.reacting:
             self.reactions_module(*self.reactions_arguments())
         arguments = self.substep_arguments()

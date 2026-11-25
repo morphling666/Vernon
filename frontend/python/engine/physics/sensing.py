@@ -1,7 +1,7 @@
 """The articulations' contact forces and height scans in a scene, read after `islands.ContactStep`'s substeps.
 
 `kernels.sense` writes each row's link poses, velocities and IMUs; these kernels add what needs the scene: per link
-the force of its proxy's cones, and per ray the static ground under it (design.md "Sensors").
+the force of its proxy's cones, and per ray the first shape under it (design.md "Sensors", "Scene queries").
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from typing import Annotated
 
 import vernon_dsl as vd
 
-from .broadphase import PLANE_REACH, ShapeRows, StaticTree
+from .broadphase import PLANE_REACH, ShapeIndex, ShapeRows, StaticTree
 from .kernels import (
     CONE_SIZE,
     LINKS,
@@ -19,16 +19,21 @@ from .kernels import (
     SensorLayout,
     Sensors,
 )
-from .narrowphase import SurfaceTriangles, lower_bound
-from .spatial import REAL, column, quaternion_matrix
-from .template import ShapeKind
+from .narrowphase import (
+    POINT_FIELDS,
+    HullTable,
+    SdfTable,
+    SurfaceTriangles,
+    lower_bound,
+)
+from .queries import RAY, cast_world
+from .spatial import REAL
 
 LANES = 64
-PLANE = int(ShapeKind.PLANE)
-# A ray that meets no static shape reads this height.
+# A ray that meets no shape reads this height.
 MISS = -PLANE_REACH
-# A triangle or plane this close to vertical is parallel to the ray.
-PARALLEL = 1e-9
+# A reported contact point's fields (`ContactReport.values`).
+REPORT_FIELDS = 9
 
 
 @vd.kernel(workgroup_size=(LANES, 1, 1))
@@ -77,6 +82,78 @@ def link_contact_forces(
             vd.scatter(sensors.contact_forces, (w, link, k), force[k] / h)
 
 
+@vd.params
+class ContactReport:
+    """The contact points of the last substep that touch, between two shapes of which one reports its contacts
+    (`ShapeRows.report`), in no particular order."""
+
+    # The points found, which may pass the rows; the points past them are dropped.
+    count: vd.TensorView[vd.u32, (1,), vd.read_write]
+    # Per point its pair's shape rows: a, then b, or b's triangle leaf (`broadphase.triangle_leaf`) on a mesh.
+    shapes: vd.TensorView[vd.i32, (vd.dyn, 2), vd.write]
+    # Per point where it is, the normal pushing a away from b, and the force on a over the substep, along world axes.
+    values: vd.TensorView[REAL, (vd.dyn, REPORT_FIELDS), vd.write]
+
+
+@vd.kernel(workgroup_size=(1, 1, 1))
+def clear_report(report: ContactReport) -> None:
+    report.count[0] = vd.u32(0)
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def report_contacts(
+    shapes: ShapeRows,
+    owners: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    pairs: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
+    pair_counts: vd.TensorView[vd.u32, (2,), vd.read],
+    contact_slots: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    contact_points: vd.TensorView[REAL, (vd.dyn, POINT_FIELDS), vd.read],
+    frames: vd.TensorView[REAL, (vd.dyn, vd.dyn), vd.read],
+    impulses: vd.TensorView[REAL, (vd.dyn, CONE_SIZE), vd.read],
+    live: vd.TensorView[vd.u32, (1,), vd.read],
+    settings: vd.TensorView[REAL, (SETTINGS,), vd.read],
+    report: ContactReport,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Live slot `c`'s point into the report when it touches, pressed by its normal impulse or at no gap, and either
+    shape reports. Its force is the cone's normal and tangent impulses over the substep, as `link_contact_forces`
+    takes them."""
+    c = gid[0]
+    if c < live[0]:
+        slot = vd.i32(c)
+        pair = contact_slots[slot]
+        # A stale slot names a pair past the written ones (`ContactBuffer`).
+        if pair >= 0 and pair < vd.i32(pair_counts[0]):
+            a = pairs[pair, 0]
+            leaf = pairs[pair, 1]
+            b = leaf
+            if b < -1:
+                b = owners[-2 - b]
+            record = contact_points[slot]
+            touches = impulses[slot, 0] > 0.0 or record[6] <= 0.0
+            if touches and (shapes.report[a] != 0 or shapes.report[b] != 0):
+                at = vd.atomic_add(report.count, 0, vd.u32(1))
+                if at < vd.u32(report.shapes.shape[0]):
+                    row = vd.i32(at)
+                    h = settings[SET_STEP]
+                    vd.scatter(report.shapes, (row, 0), a)
+                    vd.scatter(report.shapes, (row, 1), leaf)
+                    for k in vd.static(range(3)):
+                        force = REAL(0.0)
+                        for e in vd.static(range(3)):
+                            force = (
+                                force
+                                + impulses[slot, e] * frames[slot, 3 * e + k]
+                            )
+                        vd.scatter(
+                            report.values,
+                            (row, k),
+                            0.5 * (record[k] + record[3 + k]),
+                        )
+                        vd.scatter(report.values, (row, 3 + k), frames[slot, k])
+                        vd.scatter(report.values, (row, 6 + k), force / h)
+
+
 @vd.func
 def scan_origin(layout, sensors, w, k):
     """Row `w`'s ray `k`'s origin along world axes: its offset turned by the heading of the link the scan follows,
@@ -99,91 +176,55 @@ def scan_origin(layout, sensors, w, k):
     )
 
 
-@vd.func
-def triangle_depth(geometry, origin):
-    """How far below `origin` the downward ray meets a triangle (`SurfaceTriangles.geometry`), negative for a miss:
-    the triangle's barycentric coordinates at the origin's x and y."""
-    rotation = quaternion_matrix(geometry[6:10])
-    corner = geometry[3:6]
-    first = column(rotation, 0) * geometry[0]
-    third = (
-        column(rotation, 0) * geometry[1] + column(rotation, 1) * geometry[2]
-    )
-    across = origin - corner
-    determinant = first[0] * third[1] - first[1] * third[0]
-    depth = REAL(-1.0)
-    if vd.abs(determinant) > PARALLEL:
-        u = (across[0] * third[1] - across[1] * third[0]) / determinant
-        t = (first[0] * across[1] - first[1] * across[0]) / determinant
-        if u >= 0.0 and t >= 0.0 and u + t <= 1.0:
-            depth = across[2] - u * first[2] - t * third[2]
-    return depth
-
-
-@vd.func
-def plane_depth(geometry, origin):
-    """How far below `origin` the downward ray enters a plane's solid, 0 inside it, negative for a miss."""
-    normal = column(quaternion_matrix(geometry[6:10]), 2)
-    above = vd.dot(normal, origin - geometry[3:6])
-    depth = REAL(-1.0)
-    if above <= 0.0:
-        depth = REAL(0.0)
-    elif normal[2] > PARALLEL:
-        depth = above / normal[2]
-    return depth
-
-
 @vd.kernel(workgroup_size=(LANES, 1, 1))
 def cast_rays(
     layout: SensorLayout,
     sensors: Sensors,
     worlds: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
+    link: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read],
     link_rows: vd.TensorView[vd.i32, (vd.dyn, LINKS), vd.read],
     shapes: ShapeRows,
+    q: vd.TensorView[REAL, (vd.dyn, 7), vd.read],
     surfaces: SurfaceTriangles,
+    hulls: HullTable,
+    sdfs: SdfTable,
     tree: StaticTree,
-    rays: vd.u32,
-    count: vd.u32,
-    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+    index: ShapeIndex,
+    rows: vd.u32,
+    group: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("workgroup_id")],
+    local: Annotated[
+        vd.Tensor[vd.u32, (3,)], vd.builtin("local_invocation_id")
+    ],
 ) -> None:
-    """Per row and ray the height where its downward ray first meets its world's static planes and mesh triangles,
-    by the world's static tree, from the link poses `kernels.sense` wrote; `MISS` past them all. A static primitive,
-    hull or field is not ground the scan sees."""
-    i = gid[0]
-    if i < count:
-        w = vd.i32(i) // vd.i32(rays)
-        k = vd.i32(i) % vd.i32(rays)
-        if k < layout.counts[w, 1]:
+    """A workgroup per row, its lanes striding the row's rays: the height where each ray, cast down from the link
+    poses `kernels.sense` wrote, first meets a shape of the row's world other than the row's own links
+    (`queries.cast_world` over `index` at the step's end poses); `MISS` past them all. The grid does not depend on
+    the rays' capacity, so the layout may grow without a recook."""
+    if group[0] < rows:
+        w = vd.i32(group[0])
+        down = vd.Vector([REAL(0.0), REAL(0.0), REAL(-1.0)])
+        rule = vd.Vector([-1, -1, w])
+        for k in range(vd.i32(local[0]), layout.counts[w, 1], LANES):
             origin = scan_origin(layout, sensors, w, k)
-            root = tree.roots[worlds[link_rows[w, 0]]]
-            best = REAL(PLANE_REACH)
-            node = root[0]
-            while node < root[1]:
-                link = tree.links[node]
-                box = tree.bounds[node]
-                if (
-                    box[0] <= origin[0]
-                    and origin[0] <= box[3]
-                    and box[1] <= origin[1]
-                    and origin[1] <= box[4]
-                    and box[2] <= origin[2]
-                    and origin[2] - best <= box[5]
-                ):
-                    leaf = link[1]
-                    depth = REAL(-1.0)
-                    if leaf < -1:
-                        depth = triangle_depth(
-                            surfaces.geometry[-2 - leaf], origin
-                        )
-                    elif leaf >= 0:
-                        if shapes.kind[leaf] == PLANE:
-                            depth = plane_depth(shapes.geometry[leaf], origin)
-                    if depth >= 0.0 and depth < best:
-                        best = depth
-                    node += 1
-                else:
-                    node = link[0]
+            best, found, _point, _normal = cast_world(
+                shapes,
+                link,
+                q,
+                surfaces,
+                hulls,
+                sdfs,
+                tree,
+                index,
+                worlds[link_rows[w, 0]],
+                RAY,
+                0.0 * origin,
+                vd.tensor.eye(REAL, 3),
+                origin,
+                down,
+                REAL(PLANE_REACH),
+                rule,
+            )
             height = REAL(MISS)
-            if best < PLANE_REACH:
+            if found[0] >= 0:
                 height = origin[2] - best
             vd.scatter(sensors.heights, (w, k), height)

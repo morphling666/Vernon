@@ -2284,7 +2284,8 @@ class DeformableTier:
     are whole workgroups), `rows` solve element rows of any kind, `faces` and `edges` of colliding surface, `entries`
     per-vertex element entries (`VertexElements`), `neighbors` self-contact neighbor entries, `blocks` deformables,
     `attachments` soft attachment rows and the `colliders` (`ColliderCapacity`). Over every world: `colors` and the
-    surface trees' `heights`. A world's surface trees have `2 faces` nodes.
+    surface trees' `heights`, 0 for no trees. A world's surface trees have `2 faces` nodes; a continuum meets a
+    deformable's surface by its tree, and self-contact needs the trees.
 
     The element table holds the solve rows, then the face rows, then the edge rows; the contact table the particle
     rows, then the face rows, then the edge rows."""
@@ -2309,10 +2310,8 @@ class DeformableTier:
             )
         if self.worlds < 1 or self.colors < 1:
             raise ValueError("a tier has at least one world and one color")
-        if (self.neighbors > 0) != (self.heights > 0):
-            raise ValueError(
-                "self-contact needs both neighbor entries and tree heights"
-            )
+        if self.neighbors > 0 and self.heights == 0:
+            raise ValueError("self-contact needs the surface trees' heights")
 
     @property
     def nodes(self) -> int:

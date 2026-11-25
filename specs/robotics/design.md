@@ -119,11 +119,87 @@ robot-specific; the same structure serves a ragdoll and a plain crate.
   content hash and flattened into the prefab under a node carrying the URDF
   scale, so the robot is one prefab. A URDF material overrides every section
   of the visual. Unnamed collisions are `<link>_collision_<i>`.
-- **Transient imports** (`importRobot`, Python and tests loading a URDF by
-  path) split into `transient/robot/<hash of path and base>` and insert the
-  assets into the providers, returning the prefab already there when loaded
-  twice. `spawnRobot` makes the root own the meshes and materials it spawned,
-  so despawning it frees them.
+- **Transient imports** (`importRobot`, Python and tests loading a URDF or
+  MJCF by path) split into `transient/robot/<hash of path and base>` and
+  insert the assets into the providers, returning the prefab already there
+  when loaded twice. `spawnRobot` makes the root own the meshes and materials
+  it spawned, so despawning it frees them.
+- **One builder, two readers.** `RobotBuild` makes what both descriptions
+  emit (bodies, deduplicated materials, physics materials and primitive
+  meshes, model files imported once per content, collisions, motors, the
+  actuator-group matching); the URDF and MJCF splitters only map their own
+  semantics onto it. A manifest's `source` is either, by extension.
+
+## MJCF import
+
+`MjcfModel` reads MuJoCo's XML as MuJoCo's compiler resolves it, so the split
+never sees defaults or shortcuts. Menagerie's `unitree_go2` is vendored under
+`assets/builtin/robotics/mjcf/unitree_go2` (mujoco_menagerie `eea4c743`), its
+OBJ files stripped of `mtllib`/`usemtl` lines naming material files that
+Menagerie does not ship and MuJoCo never reads.
+
+- **Defaults are typed specs.** An element starts from its `class`, else the
+  nearest `childclass`, and its attributes override, a partial list (size,
+  friction, gear, gainprm) setting only its leading entries, as MuJoCo does.
+  Actuator shortcuts expand into MuJoCo's general form: motor gain 1, bias 0;
+  position gain `kp`, bias `(0, -kp, -kv)`; velocity gain `kv`, bias
+  `(0, 0, -kv)`. Angles honor `compiler/angle`; `euler` composes about moving
+  axes for lowercase `eulerseq` letters and fixed ones for uppercase;
+  `fromto` places a capsule, cylinder or box between its points; includes
+  expand before anything is read. A body without `<inertial>` sums its geoms'
+  inertias (`inertiafromgeom` auto), a geom's `mass` setting its density.
+- **What the engine does not simulate is an error, not dropped:** tendons,
+  equality constraints, contact pairs and excludes, actuator dynamics
+  (`timeconst`, `dyntype`), non-joint transmissions, ellipsoid, height-field
+  and SDF geoms, ball-joint cone limits and plugins. Tendons and equality
+  constraints are deferred: the batched solver already has loop-closure rows
+  (filled from Python templates), but no C++ component spawns them from a
+  prefab yet. `solref`, `solimp` and `margin` are ignored: contacts and
+  limits are the engine's near-rigid ones, and `<option>` is the scene's, not
+  the robot's (a sim-to-sim check matches gravity and step explicitly).
+- **Contact filtering is exact.** A collider's groups are
+  `contype | conaffinity << 16` and its mask `conaffinity | contype << 16`, so
+  the engine's two-sided test holds exactly when MuJoCo's either-way test
+  does; bits above 16 are an error. A geom with neither collides with
+  nothing, and a geom draws only in groups 0 to 2 (MuJoCo's visible default),
+  so Menagerie's group-3 collision geoms are not drawn. The skeleton has
+  `SelfCollision`, as MuJoCo collides every body pair but parent and child.
+- **Contact materials follow `condim`:** sliding friction unless condim 1,
+  torsional from condim 4, rolling from condim 6, combined by max as MuJoCo
+  does at equal priority, and `priority` carried into the physics material.
+  MuJoCo takes the larger condim of the pair; per-geom zeroing is that
+  except where a condim-3 geom meets a condim-6 one with the 6's frictions.
+  A mesh geom collides by the convex hull of its vertices (`QuickHull`), as
+  MuJoCo's.
+- **Joints of one body chain massless bones.** MuJoCo turns a body by each of
+  its joints in order about the joint's own anchor, with axes fixed in the
+  body; each joint becomes a bone at its anchor, the last named after the
+  body and holding its content offset by that anchor, the earlier ones
+  zero-mass links. Known gap: parent-link contact exclusion then sees the
+  intermediate bone as the parent; Go2 has one joint per body. A body with no
+  joint is welded by a fixed joint named after it.
+- **A free joint's q is MuJoCo's qpos.** Its bone rests at identity, so the
+  free body's `pos` and `quat` are only MuJoCo's initial qpos; the robot
+  starts where it is placed, and engine and MuJoCo states map one to one
+  (quaternion and position swapped, angular velocity along world rather than
+  body axes).
+- **Actuators map onto motor controls.** Bias 0 is a torque motor, the gain
+  folded into the gear and the force range divided by it into the effort
+  limit. A torque motor's symmetric control range also becomes its effort
+  limit rather than a command range: under torque control the two are the
+  same, and a trainer that drives the joint by position (Menagerie's Go2
+  bounds its torques only by `ctrlrange`) keeps the torque bound. Gain `kp`
+  with bias `(0, -kp, -kv)` is a position servo; gain `kv` with bias
+  `(0, 0, -kv)` a velocity servo; any other affine actuator, an asymmetric
+  force range or two actuators on one joint are errors. An
+  actuator group replaces the document's actuator on the joints it matches
+  and drives the others, its gear defaulting to the document's.
+- **Checked against MuJoCo** (`test_go2_mujoco.py`): contact-free and from a
+  perturbed stance under open-loop torques at 2 ms, Go2's joint state agrees
+  with MuJoCo's Euler step to rounding until a knee reaches its stop, and
+  the link poses to the single-precision sensor; with friction loss and
+  damping together they part by under 3 mrad over 0.5 s
+  (specs/physics, "Joint dynamics and actuators").
 
 ## Quadruped locomotion
 
@@ -152,3 +228,64 @@ LittleDog's tuning, against MIT's Mini Cheetah (9 kg on 0.4 m legs, LittleDog 2.
 
 A quadruped spawns with its feet on the ground under it (`GroundHeight`), so it stands on uneven ground without
 dropping, and on a planet it walks on a ground patch (specs/physics, "Ground patches").
+
+## Learned locomotion: Go2 over terrain and its MuJoCo twin
+
+`legged_lab.vernon` trains with rsl_rl's PPO over a Vernon scene batch (specs/physics/world.md §8). Go2's task
+(`go2.py`) is legged_gym's rough-terrain task (Rudin et al., "Learning to Walk in Minutes Using Massively Parallel
+Deep RL", CoRL 2021) on Menagerie's `unitree_go2`:
+
+- Terrain (`terrain.py`) is legged_gym's grid of tiles, one heightmap of 0.1 m cells all worlds share: columns of
+  kinds (slope, pit, rough, stairs up and down, obstacles) and rows of rising difficulty. The curriculum is
+  legged_gym's: a robot that walked past its tile's half moves up a level, one that walked less than half its
+  commanded distance down, one past the last to a random level. A robot reaching the grid's edge times out unfailed,
+  since a fall off the grid is not the policy's failure.
+- A step's total reward is clipped at zero and a fall is not penalized, legged_gym's `only_positive_rewards`. With a
+  termination penalty of 10, more than a standing episode earns, the policy never learned to walk: velocity tracking
+  stayed at the 0.2 that standing scores under ±1 m/s commands for 465 iterations. Clipped, it tracks to 0.94 on flat
+  tiles in 135.
+- The policy observes the base's linear velocity, as legged_gym, Isaac Lab and MuJoCo Playground policies do (a
+  state estimator gives it on hardware). The height scan is the critic's only, so the policy deploys without a height
+  map.
+- Servo kp 35, kv 0.5, action scale 0.5, MuJoCo Playground's for this model. Menagerie gives each joint 2 N m s/rad
+  of damping, which lags a 20 N m/rad servo by 0.125 s, too slow a leg to trot.
+- A torque motor's symmetric `ctrlrange` becomes its effort limit (see "MJCF import"), so the servo's torque stays
+  bounded by the motor's when the trainer drives it by position.
+- Each world's foot spheres take a contact stiffness drawn log-uniformly from 3 kN/m (Menagerie's soft feet stand
+  between 3 and 5 kN/m here) to 1 MN/m, near-rigid, damped critically under a quarter of the robot's weight. Trained
+  on near-rigid feet alone, the policy folded into a 0.19 m crouch on MuJoCo's soft ones.
+- After 2000 iterations (53 min at 4096 worlds on one GPU) the blind policy tracks to 0.88 and the curriculum holds
+  at level 3.25 of 10, stairs of 9 cm: a height map in the policy, more iterations, or a gait reward would carry it
+  further.
+
+`mujoco_go2.py` is the sim-to-sim twin: MuJoCo on the same MJCF with the engine's settings, rigid terrain only.
+
+- The step is `dt / substeps` with `implicitfast`, the integrator nearest the engine's servo, which is implicit in
+  its velocity term and also evaluates its position error at `q + h v`; in the air the servos agree to a few
+  milliradians over a second.
+- The terrain is an `hfield` of the same heights, transposed, flipped and turned 90° about z: MuJoCo splits a cell
+  along its other diagonal, which put block walls 2.4 cm apart; turned, both split alike and agree to 1e-5 m.
+- MuJoCo's Go2 stands 1.3 cm lower: Menagerie's foot `solimp` (0.015, 1, 0.022) lets the feet sink 12.8 mm, where the
+  engine ignores `solref`/`solimp` and its contacts are near-rigid. The stiffer the servo pressing the feet, the more
+  the soft feet part the two under open-loop targets (4 mm at kp 20, 1.6 cm at kp 35 over a second).
+- Matched contacts (`matched_contacts`) give the feet MuJoCo's default impedance, sliding friction only (condim 3, as
+  a training tier's cone) and `impratio` 1. Menagerie's `impratio` 100 makes friction stiff enough to hold a braced
+  stance, one leg's servo saturated against the others' planted feet, which Vernon's friction lets creep: put in
+  Vernon, the same stance and targets move off. Menagerie's foot `condim` 6 adds rolling and torsional friction.
+- `sim2sim.py` runs a policy closed-loop in both from one state per terrain and command, and replays the engine's
+  actions open-loop in MuJoCo, comparing fall time, velocity tracking, height, duty factor, footfall rate and power,
+  with MuJoCo's contacts as Menagerie authors them and matched.
+- Findings for the Go2 policy above (`model_1999_sim2sim.json` beside it), on flat, slope, rough and stairs:
+  - Turning (1 rad/s) transfers to both twins on every terrain: 0.95 to 0.98 rad/s on Menagerie's contacts,
+    1.13 matched, 0.96 in Vernon.
+  - On Menagerie's contacts the forward gait jams in the braced stance above and does not move; sideways it
+    reaches 0.06 of 0.5 m/s (0.26 on rough). Only 0.5 m/s forward on rough ground walks.
+  - Matched, sideways (0.45 to 0.49 m/s) and 0.5 m/s forward (0.41 to 0.45, but 0.25 on the slope, and a fall at
+    4.8 s up stairs) walk; at 1 m/s the robot reaches 0.7 to 0.9 m/s with twice Vernon's power and yaw drift, and
+    falls within 2.4 to 5.1 s on every terrain.
+  - Open loop on flat ground, matched MuJoCo stays within 1 cm of Vernon for 0.25 s and 2.5 to 4.5 cm for 0.5 s
+    (Menagerie's contacts: 2.3 to 8.4 cm by 0.5 s); after a second the gaits have parted, as any two contact models
+    part a trot.
+  - The remaining gap is the policy's narrow margin: it never met MuJoCo's friction or rolling resistance, and
+    pushes harder in MuJoCo's states than in its own. Training against MuJoCo-like friction (an impratio-like
+    friction stiffness, rolling friction on the feet) or with an action delay is the next lever.

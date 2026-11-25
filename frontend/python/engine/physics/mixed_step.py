@@ -61,12 +61,16 @@ from .continuum import (
 )
 from .continuum_contact import (
     CONTACT_SLOTS,
+    EDGE_GAP,
+    FAR,
     SLOT_COLLIDER,
     SLOT_DEPTH,
     SLOT_FIELDS,
     SLOT_FRICTION,
     SLOT_NORMAL,
+    SLOT_TRIANGLE,
     SLOT_VELOCITY,
+    SLOT_WEIGHTS,
     BodySolve,
     ColliderNormals,
     PointContacts,
@@ -92,10 +96,18 @@ from .deformable_contact import (
     ColliderMesh,
     ColliderRows,
     advance_colliders,
+    closest_on_triangle,
     end_frame,
     span_colliders,
     to_local,
     to_world,
+    triangle_weights,
+)
+from .deformable_coupling import (
+    LAYOUT_BLOCKS,
+    LAYOUT_FIELDS,
+    LAYOUT_FIRST_FACE,
+    LAYOUT_WORLDS,
 )
 from .ground import FLAT_GROUND, Plane
 from .mixed_device import (
@@ -120,12 +132,14 @@ from .mixed_device import (
     SETTINGS,
     STARTS,
     SYSTEM_DOFS,
+    TINY,
     Cells,
     Cones,
     Mix,
     MixedSolveStart,
     MixedSweeps,
     Nodes,
+    SurfaceVertices,
     SweepGrids,
     Systems,
     cone_frame,
@@ -133,11 +147,22 @@ from .mixed_device import (
 from .mixed_mpm import ANDERSON_REGULARIZATION, CONTACT_REACH, LIGHTEST
 from .mpm import _NUMPY, CoupledMaterial
 from .particles import (
+    PARTICLE_SETTINGS,
     WORLD_CONTACT,
     WORLD_FIELDS,
     WORLD_GRAVITY,
     WORLD_PLANE_NORMAL,
     WORLD_PLANE_OFFSET,
+)
+from .particles import (
+    SET_FRICTION as PARTICLE_FRICTION,
+)
+from .self_contact import (
+    FACE_FIELDS,
+    FACE_TWO_SIDED,
+    TREE_END,
+    TREE_FIELDS,
+    TREE_ROOT,
 )
 from .spatial import REAL, device_real
 from .template import GRAVITY
@@ -165,12 +190,66 @@ WORLD_WALL_CENTER = WORLD_FIELDS + 5
 WORLD_WALL_HALF = WORLD_FIELDS + 7
 MIXED_WORLD_FIELDS = WORLD_FIELDS + 9
 # A warm-start slot of a point: the collider its cone held (-1 the ground, `NO_CONE` none, `WALL_COLLIDER - k` wall
-# `k`) and the cone's world force over the last step.
+# `k`, `SURFACE_COLLIDER - b` the surface of deformable slot `b`) and the cone's world force over the last step.
 WARM_COLLIDER = 0
 WARM_FORCE = 1
 WARM_FIELDS = 4
 NO_CONE = -2.0
 WALL_COLLIDER = -3
+SURFACE_COLLIDER = WALL_COLLIDER - 4
+# The step sorts the cones' surface corners by their deformables' particle rows, which must lie below `1 << bits`.
+SURFACE_ROW_BITS = 24
+
+
+@vd.params
+class DeformableSurfaces:
+    """The deformables' surfaces the points meet (architecture.md 7.4): the deformable pool's storages under their
+    own names. Where the deformables' coupling interval opened (`deformable_coupling.SurfaceOpening`): `start` their
+    particles' positions, `end` where gravity carries them over it, `bounds` their trees' boxes over both, and the
+    pool's `layout`; their pushes (`particles.ParticleState.pushed`), which take the points' response before the
+    deformables step over the interval; their inverse masses and pinned flags (`particles.ParticleModel`); the
+    element rows' corners
+    (`vertices`), the surface faces' among them, and the faces' rows (`faces`, `self_contact.FACE_*`); per
+    deformable slot its tree (`trees`, `self_contact.TREE_*`) and the trees' `links`; and their settings
+    (`particles.SET_*`), whose friction their surfaces' slots take. The deformables' interval is the points' step."""
+
+    start: vd.TensorView[REAL, (vd.dyn, 3), vd.read]
+    end: vd.TensorView[REAL, (vd.dyn, 3), vd.read]
+    bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read]
+    layout: vd.TensorView[vd.i32, (LAYOUT_FIELDS,), vd.read]
+    pushed: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
+    inverse_mass: vd.TensorView[REAL, (vd.dyn,), vd.read]
+    pinned: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    vertices: vd.TensorView[vd.i32, (vd.dyn, 4), vd.read]
+    faces: vd.TensorView[vd.i32, (vd.dyn, FACE_FIELDS), vd.read]
+    trees: vd.TensorView[vd.i32, (vd.dyn, TREE_FIELDS), vd.read]
+    links: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read]
+
+
+@vd.params
+class SurfaceContacts:
+    """The fields of `DeformableSurfaces` a step's opening reads."""
+
+    start: vd.TensorView[REAL, (vd.dyn, 3), vd.read]
+    end: vd.TensorView[REAL, (vd.dyn, 3), vd.read]
+    bounds: vd.TensorView[REAL, (vd.dyn, 6), vd.read]
+    layout: vd.TensorView[vd.i32, (LAYOUT_FIELDS,), vd.read]
+    inverse_mass: vd.TensorView[REAL, (vd.dyn,), vd.read]
+    pinned: vd.TensorView[vd.i32, (vd.dyn,), vd.read]
+    vertices: vd.TensorView[vd.i32, (vd.dyn, 4), vd.read]
+    faces: vd.TensorView[vd.i32, (vd.dyn, FACE_FIELDS), vd.read]
+    trees: vd.TensorView[vd.i32, (vd.dyn, TREE_FIELDS), vd.read]
+    links: vd.TensorView[vd.i32, (vd.dyn, 2), vd.read]
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read]
+
+
+@vd.params
+class SurfaceMotion:
+    """The fields of `DeformableSurfaces` a step's results write."""
+
+    pushed: vd.TensorView[REAL, (vd.dyn, 3), vd.read_write]
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read]
 
 
 @vd.params
@@ -697,6 +776,144 @@ def wall_slots(xp, p, worlds, w, settings, contacts, found):
     return held
 
 
+@vd.func
+def face_sweep(surfaces, row):
+    """How far face row `row`'s corners move over the interval at most."""
+    sweep = surfaces.end[0, 0] * 0.0
+    for k in vd.static(range(3)):
+        i = surfaces.vertices[row, k]
+        moved = surfaces.end[i] - surfaces.start[i]
+        sweep = vd.max(sweep, vd.sqrt(vd.dot(moved, moved)))
+    return sweep
+
+
+@vd.func
+def surface_slots(xp, p, w, volume, warm, settings, surfaces, contacts, found):
+    """The point `xp`'s (point `p`'s, of `volume`) slots with world `w`'s deformables' surfaces where the interval
+    opened, after the `found` it holds, keeping the deepest; returns how many it holds. A surface meets the point
+    as a ball of half its pitch: the balls of a bed's points touch, so a sheet finer than the points lies on them
+    rather than sagging between their centers. Each deformable's slot is its nearest face where the interval opened
+    among those whose corners' motion over it can bring them within the contact margin of the ball, found by its
+    tree's boxes over the interval's start and end; its depth is the gap where it opened, so a face that sweeps
+    over the point holds it though it started past the margin. A one-sided face (a solid's) holds its outside by
+    its winding. A two-sided face (a cloth's) holds the side the point's last cone with the deformable pushed it to
+    (its warm force, `warm`), and a point that held none the side it lies on, so a point a step left across a
+    sheet is pushed back rather than through. The surface moves with the blend of its corners' inertial motion
+    over the interval, by the nearest point's barycentric weights."""
+    held = found
+    radius = 0.5 * vd.pow(volume, 1.0 / 3.0)
+    margin = settings[SET_MARGIN] + radius
+    h = settings[SET_STEP]
+    blocks = surfaces.layout[LAYOUT_BLOCKS]
+    face_row = surfaces.layout[LAYOUT_FIRST_FACE]
+    first = w * blocks
+    last = first
+    if w < surfaces.layout[LAYOUT_WORLDS]:
+        last = first + blocks
+    for b in range(first, last):
+        node = surfaces.trees[b, TREE_ROOT]
+        end = surfaces.trees[b, TREE_END]
+        best = margin * 0.0 + FAR
+        nearest = -1
+        closest = xp * 0.0
+        feature = 0
+        while node < end:
+            low = vd.Vector(
+                [
+                    surfaces.bounds[node, 0],
+                    surfaces.bounds[node, 1],
+                    surfaces.bounds[node, 2],
+                ]
+            )
+            high = vd.Vector(
+                [
+                    surfaces.bounds[node, 3],
+                    surfaces.bounds[node, 4],
+                    surfaces.bounds[node, 5],
+                ]
+            )
+            # A box holds its faces where the interval opens and ends, so it holds them all along it.
+            outside = vd.max(vd.max(low - xp, xp - high), xp * 0.0)
+            reach = vd.min(best, margin)
+            if vd.dot(outside, outside) < reach * reach:
+                g = surfaces.links[node, 1]
+                if g >= 0:
+                    a = surfaces.start[surfaces.vertices[face_row + g, 0]]
+                    e = surfaces.start[surfaces.vertices[face_row + g, 1]]
+                    c = surfaces.start[surfaces.vertices[face_row + g, 2]]
+                    q, kind = closest_on_triangle(xp, a, e, c)
+                    gap = xp - q
+                    d = vd.sqrt(vd.dot(gap, gap))
+                    if d < best and d < margin + face_sweep(
+                        surfaces, face_row + g
+                    ):
+                        best = d
+                        nearest = g
+                        closest = q
+                        feature = kind
+                node += 1
+            else:
+                node = surfaces.links[node, 0]
+        if nearest >= 0:
+            row = face_row + nearest
+            ia = surfaces.vertices[row, 0]
+            ib = surfaces.vertices[row, 1]
+            ic = surfaces.vertices[row, 2]
+            a = surfaces.start[ia]
+            e = surfaces.start[ib]
+            c = surfaces.start[ic]
+            across = vd.cross(e - a, c - a)
+            facing = across / vd.max(vd.sqrt(vd.dot(across, across)), TINY)
+            gap = xp - closest
+            lies = vd.dot(gap, facing) >= 0.0
+            side = lies
+            if surfaces.faces[nearest, FACE_TWO_SIDED] != 0:
+                code = REAL(SURFACE_COLLIDER - b)
+                for s in vd.static(range(CONTACT_SLOTS)):
+                    source = warm[p, s, WARM_COLLIDER]
+                    if source > code - 0.5 and source < code + 0.5:
+                        pushed = vd.Vector(
+                            [
+                                warm[p, s, WARM_FORCE],
+                                warm[p, s, WARM_FORCE + 1],
+                                warm[p, s, WARM_FORCE + 2],
+                            ]
+                        )
+                        along = vd.dot(pushed, facing)
+                        if along != 0.0:
+                            side = along > 0.0
+            else:
+                side = True
+            normal = vd.select(side, facing, -facing)
+            # As for a collider (`continuum_contact.signed_gap`), off a face the gap's direction is the normal once
+            # rounding cannot turn it.
+            if feature >= 1 and best > EDGE_GAP * margin:
+                normal = vd.select(lies == side, gap, -gap) / best
+            depth = vd.select(lies == side, best, -best) - radius
+            weights = triangle_weights(closest, a, e, c)
+            velocity = (
+                weights[0] * (surfaces.end[ia] - a)
+                + weights[1] * (surfaces.end[ib] - e)
+                + weights[2] * (surfaces.end[ic] - c)
+            ) / h
+            slot = keep_slot(contacts, p, held, depth)
+            if slot >= 0:
+                write_slot(
+                    contacts,
+                    p,
+                    slot,
+                    SURFACE_COLLIDER - b,
+                    nearest,
+                    normal,
+                    depth,
+                    velocity,
+                    weights,
+                    surfaces.settings[PARTICLE_FRICTION],
+                )
+            held = vd.min(held + 1, CONTACT_SLOTS)
+    return held
+
+
 @vd.kernel(workgroup_size=(LANES, 1, 1))
 def mixed_detect(
     state: MixedState,
@@ -707,13 +924,16 @@ def mixed_detect(
     settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
     worlds: vd.TensorView[REAL, (vd.dyn, MIXED_WORLD_FIELDS), vd.read],
     contacts: PointContacts,
+    surfaces: SurfaceContacts,
+    volume: vd.TensorView[REAL, (vd.dyn,), vd.read],
     count: vd.u32,
     per_world: vd.u32,
     slots: vd.i32,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Each point's contact slots with its world's ground, colliders and walls where the step starts, within
-    `mixed_mpm.CONTACT_REACH` spacings outside a surface or inside it; a point without a block makes none."""
+    """Each point's contact slots with its world's ground, colliders, walls and deformables' surfaces where the step
+    starts, within `mixed_mpm.CONTACT_REACH` spacings outside a surface or inside it; a point without a block makes
+    none."""
     p = gid[0]
     if p < count:
         found = 0
@@ -739,6 +959,17 @@ def mixed_detect(
             )
             found = wall_slots(
                 state.x[p], p, worlds, w, settings, contacts, found
+            )
+            found = surface_slots(
+                state.x[p],
+                p,
+                w,
+                volume[p],
+                state.warm,
+                settings,
+                surfaces,
+                contacts,
+                found,
             )
         contacts.counts[p] = vd.u32(found)
 
@@ -1023,14 +1254,13 @@ def cone_rows(
             vd.scatter(
                 cones.data, (CONE_SURFACE + e, c), record[SLOT_VELOCITY + e]
             )
-        vd.scatter(
-            cones.data,
-            (CONE_APPROACH, c),
-            vd.max(record[SLOT_DEPTH], h * 0.0) / h,
-        )
+        collider = vd.i32(vd.floor(record[SLOT_COLLIDER] + 0.5))
+        approach = vd.max(record[SLOT_DEPTH], h * 0.0)
+        if collider <= SURFACE_COLLIDER:
+            approach = record[SLOT_DEPTH]
+        vd.scatter(cones.data, (CONE_APPROACH, c), approach / h)
         vd.scatter(cones.data, (CONE_MU, c), record[SLOT_FRICTION])
         vd.scatter(cones.data, (CONE_BILATERAL, c), h * 0.0)
-        collider = vd.i32(vd.floor(record[SLOT_COLLIDER] + 0.5))
         frame = -1
         if collider >= 0:
             frame = owner[collider]
@@ -1170,24 +1400,159 @@ def row_times(left, m):
 
 
 @vd.kernel(workgroup_size=(LANES, 1, 1))
+def surface_entries(
+    blocks: GridBlocks,
+    contacts: PointContacts,
+    surfaces: SurfaceContacts,
+    sorted_cones: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    count: vd.TensorView[vd.u32, (1,), vd.read],
+    cones: Cones,
+    particles: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
+    flags: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
+    capacity: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Each live cone's corner `k` at entry `3 c + k`: its weight, and for a cone on a deformable's surface the
+    particle row of its face's corner, flagged; the cones' touched vertices are unset until `touched_rows`."""
+    q = gid[0]
+    if q < capacity:
+        c = vd.i32(q // 3)
+        k = vd.i32(q % 3)
+        flag = vd.u32(0)
+        particle = vd.u32(0)
+        if vd.u32(c) < count[0]:
+            s = sorted_cones[c]
+            p = blocks.order[s // CONTACT_SLOTS]
+            record = contacts.records[p, vd.i32(s % CONTACT_SLOTS)]
+            weight = record[SLOT_DEPTH] * 0.0
+            collider = vd.i32(vd.floor(record[SLOT_COLLIDER] + 0.5))
+            if collider <= SURFACE_COLLIDER:
+                g = vd.i32(vd.floor(record[SLOT_TRIANGLE] + 0.5))
+                row = surfaces.layout[LAYOUT_FIRST_FACE] + g
+                particle = vd.u32(surfaces.vertices[row, k])
+                weight = record[SLOT_WEIGHTS + k]
+                flag = vd.u32(1)
+            vd.scatter(cones.weight, (k, c), weight)
+            vd.scatter(cones.vertex, (k, c), -1)
+        particles[q] = particle
+        flags[q] = flag
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def entry_keys(
+    live: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    count: vd.TensorView[vd.u32, (1,), vd.read],
+    particles: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    keys: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    i = gid[0]
+    if i < count[0]:
+        keys[i] = particles[live[i]]
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def vertex_heads(
+    keys: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    count: vd.TensorView[vd.u32, (1,), vd.read],
+    heads: vd.TensorView[vd.u32, (vd.dyn,), vd.write],
+    capacity: vd.u32,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Flags each sorted entry that starts a particle row's run."""
+    i = gid[0]
+    if i < capacity:
+        head = vd.u32(0)
+        if i < count[0]:
+            if i == 0:
+                head = vd.u32(1)
+            elif keys[i] != keys[i - 1]:
+                head = vd.u32(1)
+        heads[i] = head
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def touched_rows(
+    surfaces: SurfaceContacts,
+    keys: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    starts: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    entry_count: vd.TensorView[vd.u32, (1,), vd.read],
+    colors: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    vertices: SurfaceVertices,
+    cones: Cones,
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Each touched vertex, a run of the entries sorted by particle row: its row, its entries' range, its entries'
+    weights summed per cone group, its inverse mass and its change at zero; and its index in its cones' `vertex`.
+    The vertex takes an impulse `P` as a force `P / h` over the deformables' substeps of `h_s` across the step
+    (`surface_take`), which moves it by `(P / m) (h + h_s) / 2`: its change `u` is that over `h`, of inverse mass
+    `kappa / m` for `kappa = (h + h_s) / (2 h)`, so the gap the solve closes is the one the deformables' step
+    leaves."""
+    t = gid[0]
+    if t < vertices.count[0]:
+        first = vd.i32(starts[t])
+        last = vd.i32(entry_count[0])
+        if t + 1 < vertices.count[0]:
+            last = vd.i32(starts[t + 1])
+        row = vd.i32(keys[first])
+        vd.scatter(vertices.row, vd.i32(t), row)
+        vd.scatter(vertices.ranges, (vd.i32(t), 0), first)
+        vd.scatter(vertices.ranges, (vd.i32(t), 1), last)
+        h = settings[SET_STEP]
+        m = surfaces.inverse_mass[row] * (
+            0.5 * (h + surfaces.settings[SET_STEP]) / h
+        )
+        if surfaces.pinned[row] != 0 or m <= 0.0:
+            m = m * 0.0
+        vd.scatter(vertices.inverse_mass, vd.i32(t), m)
+        for k in vd.static(range(3)):
+            vd.scatter(vertices.u, (vd.i32(t), k), m * 0.0)
+        for g in vd.static(range(COLORS)):
+            vd.scatter(vertices.shares, (vd.i32(t), g), m * 0.0)
+        for e in range(first, last):
+            entry = vd.i32(vertices.entries[e])
+            c = entry // 3
+            group = vd.i32(colors[c])
+            vd.scatter(
+                vertices.shares,
+                (vd.i32(t), group),
+                vertices.shares[vd.i32(t), group] + cones.weight[entry % 3, c],
+            )
+            vd.scatter(cones.vertex, (entry % 3, c), vd.i32(t))
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
 def cone_steps(
     cones: Cones,
     inverse_mass: vd.TensorView[REAL, (vd.dyn,), vd.read],
     colors: vd.TensorView[vd.u32, (vd.dyn,), vd.read],
     count: vd.TensorView[vd.u32, (1,), vd.read],
     shares: vd.TensorView[REAL, (vd.dyn, COLORS), vd.read],
+    vertices: SurfaceVertices,
     gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
 ) -> None:
-    """Each cone's step and normal inverse from its Delassus block `W = sum w^2 / m + share J A^-1 J^T`. A group's
-    cones all see the systems' velocity from before the group, so a system's part is bounded as if all its cones in
-    the group pushed at once."""
+    """Each cone's step and normal inverse from its Delassus block `W = sum w^2 / m + share J A^-1 J^T + sum w m S`
+    (the last over its touched vertices, `S` the vertex's weights summed over the group). A group's cones all see
+    the systems' and vertices' velocity from before the group, so a system's or a vertex's part is bounded as if all
+    its cones in the group pushed at once: by the row sums of their coupling through it, which for a vertex weigh
+    each cone by its own weight, since a cone near the vertex moves one far from it more than itself."""
     i = gid[0]
     if i < count[0]:
         c = vd.i32(i)
+        group = vd.i32(colors[i])
         part = inverse_mass[0] * 0.0
         for a in vd.static(range(8)):
             w = cones.pair[a, c]
             part = part + w * w * inverse_mass[cones.nodes[a, c]]
+        for k in vd.static(range(3)):
+            t = cones.vertex[k, c]
+            if t >= 0:
+                w = cones.weight[k, c]
+                part = (
+                    part
+                    + vertices.shares[t, group] * w * vertices.inverse_mass[t]
+                )
         zero = part * 0.0
         world = vd.tensor.zeros(REAL, (9,))
         for r in vd.static(range(3)):
@@ -1361,6 +1726,26 @@ def mixed_reactions(
             vd.scatter(
                 reactions, (collider, k), reactions[collider, k] + partial[0, k]
             )
+
+
+@vd.kernel(workgroup_size=(LANES, 1, 1))
+def surface_take(
+    vertices: SurfaceVertices,
+    surfaces: SurfaceMotion,
+    settings: vd.TensorView[REAL, (vd.dyn,), vd.read],
+    gid: Annotated[vd.Tensor[vd.u32, (3,)], vd.builtin("global_invocation_id")],
+) -> None:
+    """Each free touched vertex's change, as the push its particle holds over the deformables' step across the
+    interval (`touched_rows`): the impulse `u / kappa` per unit mass over `h`, `2 u / (h + h_s)`, which the
+    deformables' substeps balance against their elements' forces. A vertex's rows are distinct, so the lanes write
+    apart."""
+    t = gid[0]
+    if t < vertices.count[0]:
+        if vertices.inverse_mass[t] > 0.0:
+            row = vertices.row[t]
+            scale = 2.0 / (settings[SET_STEP] + surfaces.settings[SET_STEP])
+            for k in vd.static(range(3)):
+                vd.scatter(surfaces.pushed, (row, k), scale * vertices.u[t, k])
 
 
 @vd.kernel(workgroup_size=(LANES, 1, 1))
@@ -1687,6 +2072,7 @@ class MixedSubstep(vd.Module):
         cones = CONTACT_SLOTS * points
         self.cells = np.uint32(cells)
         self.cones = np.uint32(cones)
+        self.corners = np.uint32(3 * cones)
         self.cell_size = cells
         self.cone_size = cones
         self.frame_size = max(frames, 1)
@@ -1694,6 +2080,7 @@ class MixedSubstep(vd.Module):
         self.point_grid = (-(-points // LANES), 1, 1)
         self.cell_grid = (-(-cells // LANES), 1, 1)
         self.cone_grid = (-(-cones // LANES), 1, 1)
+        self.corner_grid = (-(-3 * cones // LANES), 1, 1)
         self.run_grid = (-(-(cones + 1) // LANES), 1, 1)
         self.collider_grid = (max(-(-colliders // CONTACT_LANES), 1), 1, 1)
         self.frame_grid = (-(-max(frames, systems, 1) // LANES), 1, 1)
@@ -1714,6 +2101,11 @@ class MixedSubstep(vd.Module):
         self.live_cones = lib.Compact(cones)
         self.cones_by_color = lib.CountedRadixSort(cones, 3, serial=serial)
         self.run_heads = lib.Compact(cones)
+        self.live_entries = lib.Compact(3 * cones)
+        self.entries_by_row = lib.CountedRadixSort(
+            3 * cones, SURFACE_ROW_BITS, serial=serial
+        )
+        self.vertex_runs = lib.Compact(3 * cones)
         self.start = MixedSolveStart(real, dofs, cells, COLORS, systems, worlds)
         self.tolerance = _NUMPY[real](options.tolerance)
         self.least = np.int32(options.least_iterations)
@@ -1740,6 +2132,8 @@ class MixedSubstep(vd.Module):
         system: SystemSolve,
         rows: SolveRows,
         grids: SweepGrids,
+        vertices: SurfaceVertices,
+        surfaces: SurfaceContacts,
     ) -> None:
         if self.colliders:
             span_colliders(
@@ -1827,6 +2221,8 @@ class MixedSubstep(vd.Module):
             settings,
             worlds,
             contacts,
+            surfaces,
+            model.volume,
             detect,
             self.per_world,
             self.slots,
@@ -1970,6 +2366,66 @@ class MixedSubstep(vd.Module):
             grid=self.cone_grid,
             specializations=self.specializations,
         )
+
+        # Touched vertices: the cones' surface corners sorted by particle row, a run of them per vertex.
+        particles = vd.storage.empty(dtype=vd.u32, shape=(int(self.corners),))
+        entry_flags = vd.storage.empty(dtype=vd.u32, shape=(int(self.corners),))
+        live_entries = vd.storage.empty(
+            dtype=vd.u32, shape=(int(self.corners),)
+        )
+        entry_rows = vd.storage.empty(dtype=vd.u32, shape=(int(self.corners),))
+        sorted_rows = vd.storage.empty(dtype=vd.u32, shape=(int(self.corners),))
+        vertex_flags = vd.storage.empty(
+            dtype=vd.u32, shape=(int(self.corners),)
+        )
+        vertex_starts = vd.storage.empty(
+            dtype=vd.u32, shape=(int(self.corners),)
+        )
+        surface_entries(
+            blocks,
+            contacts,
+            surfaces,
+            sorted_cones,
+            cone_count,
+            cones,
+            particles,
+            entry_flags,
+            self.corners,
+            grid=self.corner_grid,
+            specializations=self.real_specializations,
+        )
+        entry_count = self.live_entries(entry_flags, live_entries)
+        entry_keys(
+            live_entries,
+            entry_count,
+            particles,
+            entry_rows,
+            grid=self.corner_grid,
+        )
+        self.entries_by_row(
+            entry_rows, live_entries, sorted_rows, vertices.entries, entry_count
+        )
+        vertex_heads(
+            sorted_rows,
+            entry_count,
+            vertex_flags,
+            self.corners,
+            grid=self.corner_grid,
+        )
+        vertex_count = self.vertex_runs(vertex_flags, vertex_starts)
+        keep_count(vertex_count, vertices.count, grid=(1, 1, 1))
+        touched_rows(
+            surfaces,
+            sorted_rows,
+            vertex_starts,
+            entry_count,
+            sorted_keys,
+            settings,
+            vertices,
+            cones,
+            grid=self.corner_grid,
+            specializations=self.real_specializations,
+        )
         shares = vd.storage.zeros(
             dtype=self.real, shape=(self.system_size, COLORS)
         )
@@ -1988,11 +2444,14 @@ class MixedSubstep(vd.Module):
             sorted_keys,
             cone_count,
             shares,
+            vertices,
             grid=self.cone_grid,
             specializations=self.specializations,
         )
 
-        self.start(cells, nodes, cones, motion, mix, grids, blocks.counts)
+        self.start(
+            cells, nodes, cones, motion, vertices, mix, grids, blocks.counts
+        )
 
 
 # The step's layout `MixedResults` takes from its `MixedSubstep`.
@@ -2001,6 +2460,7 @@ RESULT_CONSTANTS = (
     "collider_grid",
     "colliders",
     "cone_grid",
+    "corners",
     "frame_grid",
     "frames",
     "per_world",
@@ -2021,6 +2481,7 @@ class MixedResults(vd.Module):
         super().__init__()
         for name in RESULT_CONSTANTS:
             setattr(self, name, getattr(layout, name))
+        self.touched_groups = lib.WorkgroupCounts(LANES, int(self.corners))
 
     def forward(
         self,
@@ -2045,6 +2506,8 @@ class MixedResults(vd.Module):
         body: BodySolve,
         system: SystemSolve,
         rows: SolveRows,
+        vertices: SurfaceVertices,
+        surfaces: SurfaceMotion,
     ) -> None:
         clear_warm(
             state,
@@ -2120,6 +2583,13 @@ class MixedResults(vd.Module):
                 grid=(self.colliders, 1, 1),
                 specializations=self.real_specializations,
             )
+        surface_take(
+            vertices,
+            surfaces,
+            settings,
+            grid=self.touched_groups(vertices.count),
+            specializations=self.real_specializations,
+        )
         mixed_points(
             state,
             blocks,
@@ -2267,6 +2737,8 @@ STEP_NAMES = (
     "system",
     "rows",
     "grids",
+    "vertices",
+    "surfaces",
 )
 
 
@@ -2303,6 +2775,50 @@ def solve_rows(cells: int, cones: int) -> SolveRows:
         sorted_cones=vd.storage.zeros(dtype=vd.u32, shape=(cones,)),
         cone_count=vd.storage.zeros(dtype=vd.u32, shape=(1,)),
         cell_index=vd.storage.zeros(dtype=vd.i32, shape=(cells,)),
+    )
+
+
+def surface_vertices(real, cones: int) -> SurfaceVertices:
+    """Empty touched vertices of a step of `cones` cones, each cone touching at most three."""
+    corners = 3 * cones
+
+    def zeros(shape, of=None) -> vd.storage.TensorStorage:
+        return vd.storage.zeros(dtype=real if of is None else of, shape=shape)
+
+    return SurfaceVertices(
+        count=zeros((1,), vd.u32),
+        row=zeros((corners,), vd.i32),
+        ranges=zeros((corners, 2), vd.i32),
+        entries=zeros((corners,), vd.u32),
+        shares=zeros((corners, COLORS)),
+        inverse_mass=zeros((corners,)),
+        u=zeros((corners, 3)),
+    )
+
+
+def no_surfaces(real) -> DeformableSurfaces:
+    """Deformable surfaces of no world: a step without deformables meets none."""
+    dtype = _NUMPY[real]
+
+    def reals(shape) -> vd.storage.TensorStorage:
+        return vd.storage.from_numpy(np.zeros(shape, dtype))
+
+    def ints(shape) -> vd.storage.TensorStorage:
+        return vd.storage.from_numpy(np.zeros(shape, np.int32))
+
+    return DeformableSurfaces(
+        start=reals((1, 3)),
+        end=reals((1, 3)),
+        bounds=reals((1, 6)),
+        layout=ints((LAYOUT_FIELDS,)),
+        pushed=reals((1, 3)),
+        inverse_mass=reals((1,)),
+        pinned=ints((1,)),
+        vertices=ints((1, 4)),
+        faces=ints((1, FACE_FIELDS)),
+        trees=ints((1, TREE_FIELDS)),
+        links=ints((1, 2)),
+        settings=reals((PARTICLE_SETTINGS,)),
     )
 
 
@@ -2444,12 +2960,16 @@ class MixedContinuumWorld(CoupledMaterial):
             system=zeros((cone_capacity,), vd.i32),
             jacobian=zeros((3 * width, cone_capacity)),
             gain=zeros((3 * width, cone_capacity)),
+            vertex=zeros((3, cone_capacity), vd.i32),
+            weight=zeros((3, cone_capacity)),
             impulse=zeros((3, cone_capacity)),
             delta=zeros((3, cone_capacity)),
             runs=zeros((cone_capacity + 1,), vd.i32),
             group_runs=zeros((COLORS + 1,), vd.i32),
             group_cones=zeros((COLORS + 1,), vd.i32),
         )
+        self.vertices = surface_vertices(self.real, cone_capacity)
+        self.surfaces = no_surfaces(self.real)
         rows = max(self.system_capacity, 1)
         self.motion = Systems(
             qd=zeros((rows, width)), free=zeros((rows, width))
@@ -2502,6 +3022,8 @@ class MixedContinuumWorld(CoupledMaterial):
             self.system_solve,
             self.rows,
             self.grids,
+            self.vertices,
+            self.surfaces,
         )
 
     def module(self) -> MixedStep:

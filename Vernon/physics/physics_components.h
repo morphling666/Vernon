@@ -33,11 +33,43 @@ using ColliderShape =
     std::variant<geometry::Sphere3f, geometry::Box3f, geometry::Capsule3f, geometry::Cylinderf, geometry::ConvexHullf,
                  geometry::PlaneSurface3f, geometry::TriangleMeshf, geometry::Heightmapf, geometry::SdfShape>;
 
+/// Which colliders a collider meets: two meet when each one's `groups` share a bit with the other's `mask`. Two
+/// colliders on one body never meet, nor two on one articulation's links unless it has `SelfCollision`.
+struct CollisionFilter {
+    u32 groups{1};
+    u32 mask{~0U};
+};
+
 /// A collision shape in its entity's local space, which a rigid transform must place. It moves with its entity's
 /// nearest spatial ancestor that is a body, itself included; with no such ancestor it is static.
 struct Collider {
     ColliderShape shape;
     ContactMaterial material;
+    CollisionFilter filter;
+};
+
+/// Makes the links of the articulation rooted at its entity meet each other as their filters let them, except a link
+/// and its parent link, which never meet; without it an articulation's links never meet.
+struct SelfCollision {};
+
+/// Another collider that a reporting collider touches where a step ends: its points' mean and their mean normal, which
+/// pushes the reporting collider away from `other`, and the force on the reporting collider over the step's last
+/// substep, along world axes. `began` when the two did not touch where the step before ended.
+struct ContactTouch {
+    world::Entity other;
+    bool began{false};
+    u32 points{};
+    Eigen::Vector3d point{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d normal{Eigen::Vector3d::Zero()};
+    Eigen::Vector3d force{Eigen::Vector3d::Zero()};
+};
+
+/// Asks the physics System to report the contacts of the collider at its entity, which it writes as it stores each
+/// step: the colliders it touches, ordered by entity, and those it touched where the step before ended but no longer
+/// does. A held step writes none.
+struct ContactReport {
+    std::vector<ContactTouch> touches;
+    std::vector<world::Entity> ended;
 };
 
 /// Makes an entity with a `BodyInertia` a rigid body, which turns about its center of mass. A body sits in world space:
@@ -73,11 +105,25 @@ struct PhysicsWorld {
     u32 index{};
 };
 
+/// What a height scan reads where its ray meets no shape.
+inline constexpr f64 height_scan_miss = -1e30;
+
+/// A height scan of the articulation rooted at its entity, which the physics System casts at the end of every step:
+/// per ray, straight down from `rays[k]`, an offset from link `link`'s origin turned by the link's heading (the yaw of
+/// its x axis), the height where it first meets a shape of the articulation's world other than its own links, in
+/// `heights[k]`; `height_scan_miss` past every shape. The System writes `heights` as it stores the step.
+struct HeightScan {
+    world::Entity link;
+    std::vector<Eigen::Vector3d> rays;
+    std::vector<f64> heights;
+};
+
 /// How the physics System steps every world, read off the one entity that has it; the defaults without one. A free
 /// body is still while its speed stays under `still_speed` and its spin under `still_spin`, and a group of touching
 /// bodies, each still for `rest_time`, sleeps (Box2D's thresholds); a `rest_time` of 0 never sleeps, and an
-/// articulation never sleeps. The deformables step once per `deformable_step`, the continua once per `continuum_step`,
-/// and each at least once per physics step: within the interval a body they hold up moves without their support, and
+/// articulation never sleeps. The deformables step once per `deformable_step`, the continua once per `continuum_step`
+/// (and the deformables with them while both are spawned, so that they meet over one step), and each at least once
+/// per physics step: within the interval a body they hold up moves without their support, and
 /// they take the bodies' motion over it at constant velocities, so a legged robot's continuum interval is short (at
 /// 10 ms LittleDog tips over on sand). The continua's grid has `continuum_spacing` (m) about the world origin, and a
 /// continuum spawns `continuum_per_axis` points per spacing along each axis; a change respawns every continuum.

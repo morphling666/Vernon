@@ -108,6 +108,39 @@ def test_ball_rolls_down_an_incline_without_slipping():
     assert np.linalg.norm(contact_velocity) < 1e-2 * np.linalg.norm(v[LINEAR])
 
 
+def test_a_box_on_an_incline_sticks_below_its_friction_angle_and_slides_above_it():
+    """At 0.9 of the friction angle's tangent the box holds to a tenth of a millimeter over two seconds; at 1.1 it
+    slides at `g (sin a - mu cos a)`."""
+    mu = 0.5
+    friction = Material(friction=mu)
+    for share, sticks in ((0.9, True), (1.1, False)):
+        angle = np.arctan(share * mu)
+        normal = np.array([-np.sin(angle), 0.0, np.cos(angle)])
+        runner = Runner(
+            _box(material=friction, ground=friction),
+            dt=0.005,
+            ground=Plane(normal=tuple(normal)),
+        )
+        q = runner.q[0]
+        q[0:4] = (np.cos(angle / 2.0), 0.0, -np.sin(angle / 2.0), 0.0)
+        q[POSITION] = 0.1 * normal
+        runner.set_state(q=q)
+        runner.run(20)
+        downhill = -np.array([np.cos(angle), 0.0, np.sin(angle)])
+        start = runner.q[0, POSITION].copy()
+        speed = runner.v[0, LINEAR] @ downhill
+        steps = 400
+        runner.run(steps)
+        moved = (runner.q[0, POSITION] - start) @ downhill
+        if sticks:
+            assert abs(moved) < 1e-4, moved
+        else:
+            t = steps * runner.h
+            acceleration = GRAVITY * (np.sin(angle) - mu * np.cos(angle))
+            gained = runner.v[0, LINEAR] @ downhill - speed
+            np.testing.assert_allclose(gained, acceleration * t, rtol=3e-2)
+
+
 def test_restitution_returns_its_share_of_the_approach_speed():
     bouncy = Material(restitution=0.5)
     runner = Runner(_ball(height=1.0, material=bouncy, ground=bouncy), dt=0.002)
