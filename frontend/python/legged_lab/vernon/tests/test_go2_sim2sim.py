@@ -281,6 +281,23 @@ def test_matched_contacts_keep_both_alike_on_the_ground():
     assert np.sqrt(((vernon[7:] - q[7:]) ** 2).mean()) < 0.03
 
 
+def test_both_stand_alike_on_the_top_step_of_box_stairs():
+    """Box stairs are colliders in both: on a pyramid's top slab the swinging robots stand at one height above it."""
+    env, twin = _pair((("stairs_up", 1.0),), matched_contacts=True)
+    assert len(env.terrain.boxes) == 8
+    stairs = [
+        g
+        for g in range(twin.model.ngeom)
+        if twin.model.geom(g).name.startswith("stair")
+    ]
+    assert len(stairs) == 8
+    top = float(env.terrain.origins[0, 0, 2])
+    assert top == pytest.approx(8 * 0.18)
+    vernon, q = _swing(env, twin)
+    assert abs(vernon[6] - q[6]) < 0.002
+    assert 0.2 < vernon[6] - top < 0.35
+
+
 def test_braced_feet_creep_as_mujocos_soft_friction_lets_them():
     """Thighs swung toward each other press the feet inward against the ground. MuJoCo's soft friction rows yield
     to a held load at a speed their regularization sets, so Menagerie's feet creep a few millimeters over two

@@ -1,7 +1,3 @@
-//
-// Created by teh on 1/12/2025.
-//
-
 #ifndef VERNON_TRAJECTORY_H
 #define VERNON_TRAJECTORY_H
 
@@ -12,7 +8,6 @@
 #include <random>
 #include <vector>
 
-#include "math/eigen_type.h"
 #include <Eigen/Core>
 
 namespace vernon {
@@ -104,7 +99,7 @@ protected:
 
     std::unique_ptr<Trajectory<T>> cloneImpl() const;
 
-    MatrixX<T> do_value(const T &t) const {
+    Eigen::MatrixX<T> do_value(const T &t) const {
         std::ostringstream oss;
         oss << " implemented incorrectly: it failed to override " << __func__;
         throw std::logic_error(oss.str());

@@ -158,14 +158,12 @@ message(STATUS "prefix path: ${CMAKE_PREFIX_PATH}")
 # Find the prebuilt packages
 find_package(OpenCV REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
-find_package(NLopt CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 find_package(
     Python 3
     COMPONENTS Interpreter Development.Module
     REQUIRED)
 find_package(nanobind CONFIG REQUIRED)
-find_package(symengine CONFIG REQUIRED)
 find_package(lua REQUIRED)
 find_package(sol2 REQUIRED)
 
@@ -301,9 +299,7 @@ if(WIN32)
                VernonProgramCore
                VernonBackendRuntime
                nlohmann_json::nlohmann_json
-               NLopt::nlopt
                assimp::assimp
-               symengine
                SDL3::SDL3
                lua::lua
                sol2::sol2
@@ -335,9 +331,7 @@ elseif(APPLE)
                    VernonProgramCore
                    VernonBackendRuntime
                    nlohmann_json::nlohmann_json
-                   NLopt::nlopt
                    assimp::assimp
-                   symengine
                    lua::lua
                    sol2::sol2
                    tinyxml2
@@ -373,9 +367,7 @@ elseif(APPLE)
                    VernonProgramCore
                    VernonBackendRuntime
                    nlohmann_json::nlohmann_json
-                   NLopt::nlopt
                    assimp::assimp
-                   symengine
                    SDL3::SDL3
                    lua::lua
                    sol2::sol2
@@ -420,9 +412,7 @@ elseif(UNIX)
                VernonProgramCore
                VernonBackendRuntime
                nlohmann_json::nlohmann_json
-               NLopt::nlopt
                assimp::assimp
-               symengine
                SDL3::SDL3
                lua::lua
                sol2::sol2

@@ -241,6 +241,14 @@ Deep RL", CoRL 2021) on Menagerie's `unitree_go2`:
   legged_gym's: a robot that walked past its tile's half moves up a level, one that walked less than half its
   commanded distance down, one past the last to a random level. A robot reaching the grid's edge times out unfailed,
   since a fall off the grid is not the policy's failure.
+- Stairs are static boxes over the heightmap (`stair_boxes`, added by `Worlds.add_boxes`), not heights in it. A
+  heightmap riser is a ramp one cell wide, 39 degrees for 8 cm steps on 10 cm cells, and treads snap to the cells,
+  so a policy trained there meets neither a vertical riser nor a sharp nose; a box has both, at the step's exact
+  width. A pyramid is 8 stacked slabs on a flat tile and a pit 8 rings of four boxes over its floor, whose heightmap
+  edge stays at its neighbors' height under the outer ring (a step is wider than a cell). The 60 stairs tiles of
+  the training grid hold 1200 boxes, stored once in the shared static tree; collection slows from 1.5 to 2.2 s per
+  iteration at 4096 worlds. The height lookup the rewards use (`HeightLookup`) takes the higher of the heightmap
+  and the tops of the boxes on the point's own tile, a tile's boxes padded to the most any tile has.
 - A step's total reward is clipped at zero and a fall is not penalized, legged_gym's `only_positive_rewards`. With a
   termination penalty of 10, more than a standing episode earns, the policy never learned to walk: velocity tracking
   stayed at the 0.2 that standing scores under ±1 m/s commands for 465 iterations. Clipped, it tracks to 0.94 on flat
@@ -310,8 +318,12 @@ Deep RL", CoRL 2021) on Menagerie's `unitree_go2`:
   twin on rough terrain and stairs, which an earlier reading blamed on Vernon's contact model.
   - A flex triangle collides as itself thickened by its radius, `TERRAIN_RADIUS = 0.03`. The radius exceeds the
     deepest a foot sinks, since a foot past the triangle's midplane is pushed out through its underside. The
-    vertices are lowered by the radius, so the thickened triangles' tops lie on the terrain; convex edges round by
-    3 cm, so stair noses are 3 cm round in the twin and sharp in Vernon.
+    vertices are lowered by the radius, so the thickened triangles' tops lie on the terrain; its convex edges round
+    by 3 cm.
+  - The terrain's boxes are world box geoms, sharp as Vernon's. On heightmap stairs the twin's flex rounded each
+    ramp's nose by 3 cm where Vernon's is a crease, and up 8 cm stairs at 1 m/s on Menagerie's contacts the twin
+    climbed at 0.75 m/s where Vernon climbed at 0.86, over five perturbed starts. On box stairs the same policy
+    climbs at 0.89 and 0.88, so the gap was the twin's terrain, not the contacts.
   - `mj_ray` does not hit flexes, so the twin's tests check the ground flex's vertices against the terrain rather
     than casting rays, and the contact helpers find ground contacts by the world body or a flex's side (geom -1).
 - A geom's `solref`/`solimp` reach the engine as its material's soft constraint (specs/physics/design.md), so both
@@ -348,11 +360,15 @@ Deep RL", CoRL 2021) on Menagerie's `unitree_go2`:
     Power has no gait target: a real Go2's cost of transport near 1 bounds lossless joints, not this model.
   - On the stairs leading up, all four runs reach the top, 0.64 m up and 3.7 m out (15 s, 0.5 and 1 m/s, Vernon
     and Menagerie's contacts), so the height map stays out of the policy.
-  - The transfer fails once: up the 8 cm stairs at 1 m/s on Menagerie's contacts the twin climbs at 0.75 m/s where
-    Vernon climbs at 0.86, an RMS error of 0.36 against 0.24. It holds over five starts perturbed by 1 mrad per
-    joint. Each of the matched twin's changes alone closes part of the gap and all of them together close it
-    (0.89 m/s), so no one contact parameter carries it; Menagerie's feet sinking 2 cm into the flex's 3 cm round
-    stair noses is the likely, unverified, cause.
+  - On heightmap stairs the transfer failed once, up the stairs at 1 m/s on Menagerie's contacts, the flex's
+    round noses (`mujoco_go2.py` above). On box stairs the transfer passes everywhere, and the policy, trained on
+    ramps, fails one command: sideways up the stairs Vernon's tracking RMS is 0.39 (MuJoCo's 0.21).
+- Retrained on box stairs, the same rewards and 2000 iterations (67 min; `2026-11-26_11-24-57`), the policy passes
+  the whole gate, policy and transfer: on every stairs command the twins' velocities are within 0.05 of Vernon's,
+  sideways up the stairs 0.36 m/s in all three. Training ended tracking to 0.83 and 0.83 at curriculum level 2.22.
+  Its gait meets every target in Vernon (2.1 to 2.4 footfalls a second, duty 0.43 to 0.46, swings clearing 8 to
+  9 cm, the diagonals in step 92 to 100% of the time), standing a little higher, 0.31 to 0.33 m. All four 15 s
+  climbs reach the top 0.64 m up, blind.
   - Vernon had stalled on the rough terrain at Menagerie's soft feet (0.07 of 0.5 m/s) while walking at every
     stiffness of the training range. A foot sunk past a triangle's plane got a contact normal pointing down, which
     held it in the ground. Triangles are now one-sided, and Vernon walks 0.42 m/s there.

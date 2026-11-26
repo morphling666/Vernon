@@ -1,4 +1,3 @@
-from typing_extensions import override
 from conan import ConanFile
 from conan.tools.cmake import cmake_layout
 
@@ -53,9 +52,7 @@ class VernonConan(ConanFile):
                 self.requires(pkg, override=True)
 
         self.requires("nlohmann_json/3.12.0")
-        self.requires("nlopt/2.10.0")
         self.requires("assimp/5.4.3")
-        self.requires("symengine/0.14.0")
         # Only include SDL3 for non-iOS builds since iOS uses the framework
         if self.settings.os != "iOS":
             self.requires("sdl/3.2.20")

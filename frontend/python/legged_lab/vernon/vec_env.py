@@ -247,6 +247,12 @@ class VernonVecEnv(VecEnv):
                 self.terrain.center,
                 cfg.terrain.friction,
             )
+            if len(self.terrain.boxes):
+                self.worlds.add_boxes(
+                    "stair",
+                    np.ascontiguousarray(self.terrain.boxes, dtype=np.float64),
+                    cfg.terrain.friction,
+                )
         if cfg.scan is not None:
             self.worlds.height_scan(cfg.scan.link, cfg.scan.rays())
         self.engine_steps = _hold(cfg, self.worlds, self.device)

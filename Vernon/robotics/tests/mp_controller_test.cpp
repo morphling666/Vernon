@@ -1,15 +1,7 @@
-//
-// Created by teh on 11/17/2024.
-//
 #include <gtest/gtest.h>
-#include <regex>
-
-#include "math/optimization/mathematical_program.h"
-#include "math/solvers/nlopt_solver.h"
-#include "robotics/controller/mp_controller.h"
-#include "robotics/planning/robot_constraints.h"
 
 #include "env.h"
+#include "robotics/controller/mp_controller.h"
 #include "robotics/robot.h"
 #include "robotics/robot_assets.h"
 #include "testing/common.h"
@@ -18,26 +10,9 @@
 using namespace vernon;
 using namespace vernon::robotics;
 
-TEST(NloptSolverTest, SetAlgorithm) {
-    MathematicalProgram prog;
-    auto x = prog.newContinuousVariables<2>();
-    prog.addQuadraticCost(Eigen::Matrix2d::Identity(), Eigen::Vector2d::Ones(), x, true /*is_convex */);
-    prog.addBoundingBoxConstraint(1, 2, x);
-    NloptSolver solver;
-    SolverOptions solver_options;
-    solver_options.setOption(solver.id(), NloptSolver::algorithmName(), "LD_CCSAQ");
-    const auto result = solver.solve(prog, Eigen::VectorXd::Ones(2), solver_options);
-    EXPECT_EQ(result.getSolution(x), Eigen::Vector2d::Ones());
-    EXPECT_TRUE(result.is_success());
-
-    // solver_options.SetOption(solver.id(), NloptSolver::AlgorithmName(), "FOO_BAR");
-    // EXPECT_DEATH_IF_SUPPORTED(solver.Solve(prog, Eigen::VectorXd::Ones(2), solver_options),
-    //                          "Unknown NLopt algorithm FOO_BAR");
-}
-
-class GeneralConstraintTest : public AppTestEnvironment {
+class MPControllerTest : public AppTestEnvironment {
 protected:
-    GeneralConstraintTest() { world_.addDerivation<TransformHierarchy>(); }
+    MPControllerTest() { world_.addDerivation<TransformHierarchy>(); }
 
     std::unique_ptr<Robot> spawnAcrobot() {
         return std::make_unique<Robot>(
@@ -48,7 +23,7 @@ protected:
     world::World world_;
 };
 
-bool isLinear(const std::vector<Eigen::VectorXd> &x_traj_sample, double tolerance = 1e-4) {
+static bool isLinear(const std::vector<Eigen::VectorXd> &x_traj_sample, double tolerance = 1e-4) {
     if (x_traj_sample.size() < 2)
         return true; // A single point is trivially linear
 
@@ -63,53 +38,43 @@ bool isLinear(const std::vector<Eigen::VectorXd> &x_traj_sample, double toleranc
     return true;
 }
 
-TEST_F(GeneralConstraintTest, FiveStep) {
+TEST_F(MPControllerTest, FiveStep) {
     const std::unique_ptr<Robot> robot = spawnAcrobot();
     int dof = robot->degreeOfFreedom();
 
-    // set start state
     Eigen::VectorXd startState(2 * dof);
     startState.setZero();
     startState[0] = 1.0;
-    // set target state
     Eigen::VectorXd targetState(2 * dof);
     targetState.setZero();
     targetState[0] = 1.1;
 
-    // start end time and time interval
     int N = 5;
     float time_step = 20.0 / 1000;
 
-    // try first 5 steps
     auto mpc = std::make_unique<MPController>(dof, N, time_step, robot->getModel());
     mpc->initConstraints(startState, targetState);
-    EXPECT_NO_THROW(mpc->solve());
-    auto result = mpc->getResult();
-    auto given_u = mpc->getSolutionU();
+    ASSERT_TRUE(mpc->solve());
     auto result_x = mpc->getSolutionX();
     EXPECT_EQ(result_x.col(result_x.cols() - 1), targetState);
 
     // keep at the target state
     mpc->updateStates(targetState, targetState);
-    EXPECT_NO_THROW(mpc->solve());
-    auto given_u_stop = mpc->getSolutionU();
+    ASSERT_TRUE(mpc->solve());
     auto result_x_stop = mpc->getSolutionX();
     EXPECT_EQ(result_x_stop.col(result_x_stop.cols() - 1), targetState);
 }
 
-TEST_F(GeneralConstraintTest, TrajTest) {
+TEST_F(MPControllerTest, TrajTest) {
     const std::unique_ptr<Robot> robot = spawnAcrobot();
     int dof = robot->degreeOfFreedom();
 
-    // set start state
     Eigen::VectorXd startState(2 * dof);
     startState.setZero();
-    // set target state
     Eigen::VectorXd targetState(2 * dof);
     targetState.setZero();
     targetState[0] = -0.4;
 
-    // start end time and time interval
     int N = 21;
     double start_time = 0;
     double end_time = 0.4;
@@ -117,14 +82,10 @@ TEST_F(GeneralConstraintTest, TrajTest) {
 
     auto mpc = std::make_unique<MPController>(dof, N, time_step, robot->getModel());
     mpc->initConstraints(startState, targetState);
-    mpc->solve();
-    const auto result = mpc->getResult();
-    assert(result.is_success());
+    ASSERT_TRUE(mpc->solve());
 
-    PiecewisePolynomial<double> x_trajectory;
-    PiecewisePolynomial<double> u_trajectory;
-    x_trajectory = mpc->reconstructStateTrajectory();
-    u_trajectory = mpc->reconstructInputTrajectory();
+    PiecewisePolynomial<double> x_trajectory = mpc->reconstructStateTrajectory();
+    PiecewisePolynomial<double> u_trajectory = mpc->reconstructInputTrajectory();
 
     double sampled_time_step = time_step / 10;
     int enhanced_N = N * 10;
@@ -132,13 +93,8 @@ TEST_F(GeneralConstraintTest, TrajTest) {
     for (int i = 0; i <= enhanced_N; i++) {
         double i_time = i * sampled_time_step;
         EXPECT_NO_THROW(x_trajectory.value(i_time));
-        Eigen::VectorXd x_step = x_trajectory.value(i_time);
-        x_traj_sample.emplace_back(x_step);
+        x_traj_sample.emplace_back(x_trajectory.value(i_time));
     }
-
-    // for (size_t i = 0; i < x_traj_sample.size(); ++i) {
-    //    std::cout << "Step " << i << ":\n" << x_traj_sample[i].transpose() << "\n\n";
-    //}
 
     EXPECT_TRUE(isLinear(x_traj_sample));
 }

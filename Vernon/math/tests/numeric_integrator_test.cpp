@@ -27,19 +27,20 @@ Eigen::Vector4<T> doublePendulumDynamics(const DoublePendulumParam &params, cons
     double L2 = params.L2;
     double g = params.g;
 
-    // dynamics
-    T c = std::cos(theta_1 - theta_2);
-    T s = std::sin(theta_1 - theta_2);
+    using std::cos;
+    using std::sin;
+    T c = cos(theta_1 - theta_2);
+    T s = sin(theta_1 - theta_2);
 
     Eigen::Vector4<T> x_dot;
     x_dot(0) = theta_1_dot;
-    x_dot(1) = (m2 * g * std::sin(theta_2) * c -
-                m2 * s * (L1 * c * theta_1_dot * theta_1_dot + L2 * theta_2_dot * theta_2_dot) -
-                (m1 + m2) * g * std::sin(theta_1)) /
-               (L1 * (m1 + m2 * s * s));
+    x_dot(1) =
+        (m2 * g * sin(theta_2) * c - m2 * s * (L1 * c * theta_1_dot * theta_1_dot + L2 * theta_2_dot * theta_2_dot) -
+         (m1 + m2) * g * sin(theta_1)) /
+        (L1 * (m1 + m2 * s * s));
 
     x_dot(2) = theta_2_dot;
-    x_dot(3) = ((m1 + m2) * (L1 * theta_1_dot * theta_1_dot * s - g * std::sin(theta_2) + g * std::sin(theta_1) * c) +
+    x_dot(3) = ((m1 + m2) * (L1 * theta_1_dot * theta_1_dot * s - g * sin(theta_2) + g * sin(theta_1) * c) +
                 m2 * L2 * theta_2_dot * theta_2_dot * s * c) /
                (L2 * (m1 + m2 * s * s));
 
@@ -63,11 +64,10 @@ double doublePendulumEnergy(const DoublePendulumParam &params, const Eigen::Vect
     const double &g = params.g;
 
     // cartesian positions / velocities of the masses
-    Eigen::Vector3d r1(L1 * std::sin(theta_1), 0, -params.L1 * std::cos(theta_1) + 2);
-    Eigen::Vector3d r2 = r1 + Eigen::Vector3d(params.L2 * std::sin(theta_2), 0, -params.L2 * std::cos(theta_2));
-    Eigen::Vector3d v1(L1 * theta_1_dot * std::cos(theta_1), 0, L1 * theta_1_dot * std::sin(theta_1));
-    Eigen::Vector3d v2 =
-        v1 + Eigen::Vector3d(L2 * theta_2_dot * std::cos(theta_2), 0, L2 * theta_2_dot * std::sin(theta_2));
+    Eigen::Vector3d r1(L1 * sin(theta_1), 0, -params.L1 * std::cos(theta_1) + 2);
+    Eigen::Vector3d r2 = r1 + Eigen::Vector3d(params.L2 * sin(theta_2), 0, -params.L2 * std::cos(theta_2));
+    Eigen::Vector3d v1(L1 * theta_1_dot * std::cos(theta_1), 0, L1 * theta_1_dot * sin(theta_1));
+    Eigen::Vector3d v2 = v1 + Eigen::Vector3d(L2 * theta_2_dot * std::cos(theta_2), 0, L2 * theta_2_dot * sin(theta_2));
 
     // energy calculation
     double kinetic = 0.5 * (m1 * v1.dot(v1) + m2 * v2.dot(v2));

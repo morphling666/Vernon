@@ -1,6 +1,3 @@
-//
-// Created by teh on 1/5/2025.
-//
 #include "piecewise_polynomial.h"
 
 #include <algorithm>

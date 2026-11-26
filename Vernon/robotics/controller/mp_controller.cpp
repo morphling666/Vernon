@@ -1,6 +1,3 @@
-//
-// Created by teh on 3/8/2025.
-//
 #include "mp_controller.h"
 
 namespace vernon {
@@ -10,8 +7,6 @@ MPController::MPController(int dof, int N, double time_step, physics::MultiBodyA
 
     x = prog.newContinuousVariables(2 * dof, N, "x");
     u = prog.newContinuousVariables(dof, N, "u");
-
-    solver_options.setOption(solver.id(), NloptSolver::algorithmName(), "LD_SLSQP");
 }
 
 void MPController::initConstraints(const Eigen::VectorXd &start_state, const Eigen::VectorXd &target_state) {

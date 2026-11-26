@@ -1,7 +1,3 @@
-//
-// Created by teh on 12/31/2024.
-//
-
 #ifndef VERNON_GENERAL_CONSTAINT_H
 #define VERNON_GENERAL_CONSTAINT_H
 
@@ -21,22 +17,16 @@
 #include <Eigen/Core>
 #include <Eigen/SparseCore>
 
-#include "math/eigen_type.h"
 #include "math/optimization/mathematical_program.h"
 #include "math/optimization/mathematical_program_result.h"
 #include "math/solvers/binding.h"
 #include "math/solvers/constraint.h"
 #include "math/solvers/evaluator_base.h"
-#include "math/sparse_and_dense_matrix.h"
-#include "math/symbolic/expression.h"
 #include "physics/multibody.h"
 #include "robotics/planning/trajectories/piecewise_polynomial.h"
 #include "robotics/robot.h"
 
 namespace vernon {
-
-using symbolic::Expression;
-using symbolic::Symbol;
 
 /// \brief Implements the direct collocation constraints for a first-order hold on
 /// the input and a cubic polynomial representation of the state trajectories.
@@ -61,9 +51,6 @@ protected:
     void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override;
 
     void evalImpl(const Eigen::Ref<const AutoDiffVecXd> &x, AutoDiffVecXd *y) const override;
-
-    // void evalImpl(const Eigen::Ref<const VectorX<symbolic::Variable>>& x,
-    //            VectorX<symbolic::Expression>* y) const override;
 
 private:
     void evalForwardKinematics(const double &h, const AutoDiffVecXd &state, const AutoDiffVecXd &input,

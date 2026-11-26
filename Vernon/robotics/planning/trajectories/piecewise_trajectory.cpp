@@ -1,7 +1,3 @@
-//
-// Created by teh on 1/19/2025.
-//
-
 #include "piecewise_trajectory.h"
 #include "utils/format.hpp"
 

@@ -1,7 +1,3 @@
-//
-// Created by teh on 10/28/2024.
-//
-
 #ifndef VERNON_MATHEMATICAL_PROGRAM_H
 #define VERNON_MATHEMATICAL_PROGRAM_H
 
@@ -11,9 +7,7 @@
 #include "math/solvers/binding.h"
 #include "math/solvers/constraint.h"
 #include "math/solvers/cost.h"
-#include "math/solvers/program_attribute.h"
 #include "math/solvers/solver_options.h"
-#include "math/symbolic/expression.h"
 
 namespace vernon {
 
@@ -93,7 +87,7 @@ public:
 
     virtual ~MathematicalProgram();
 
-    using VarType = vernon::symbolic::Symbol::Type;
+    using VarType = DecisionVariable::Type;
 
     /// The optimal cost is +∞ when the problem is globally infeasible.
     static constexpr double kGlobalInfeasibleCost = std::numeric_limits<double>::infinity();
@@ -265,14 +259,12 @@ public:
      * Returns the mapping from a decision variable ID to its index in the vector
      * containing all the decision variables in the mathematical program.
      */
-    const std::unordered_map<Symbol::Id, int> &decision_variable_index() const { return decision_variable_index_; }
+    const std::unordered_map<DecisionVariable::Id, int> &decision_variable_index() const {
+        return decision_variable_index_;
+    }
 
     /** Getter for the initial guess */
     const Eigen::VectorXd &initial_guess() const { return x_initial_guess_; }
-
-    /// Getter for the required capability on the solver, given the
-    /// cost/constraint/variable types in the program.
-    const vernon::ProgramAttributes &required_capabilities() const { return required_capabilities_; }
 
     /**
      * See @ref set_solver_option for more details.
@@ -352,9 +344,9 @@ public:
      * @param ub Upper bound.
      * @param var The decision variable.
      */
-    Binding<BoundingBoxConstraint> addBoundingBoxConstraint(double lb, double ub, const Symbol &var) {
+    Binding<BoundingBoxConstraint> addBoundingBoxConstraint(double lb, double ub, const DecisionVariable &var) {
         MatrixDecisionVariable<1, 1> var_matrix(var);
-        return addBoundingBoxConstraint(Vector1d(lb), Vector1d(ub), var_matrix);
+        return addBoundingBoxConstraint(Eigen::Matrix<double, 1, 1>(lb), Eigen::Matrix<double, 1, 1>(ub), var_matrix);
     }
 
     /**
@@ -378,7 +370,8 @@ public:
      *
      */
     template <typename Derived>
-    typename std::enable_if_t<std::is_same_v<typename Derived::Scalar, Symbol> && Derived::ColsAtCompileTime == 1,
+    typename std::enable_if_t<std::is_same_v<typename Derived::Scalar, DecisionVariable> &&
+                                  Derived::ColsAtCompileTime == 1,
                               Binding<BoundingBoxConstraint>>
     addBoundingBoxConstraint(double lb, double ub, const Eigen::MatrixBase<Derived> &vars) {
         const int kSize = Derived::RowsAtCompileTime;
@@ -396,13 +389,14 @@ public:
      * @param vars The decision variables.
      */
     template <typename Derived>
-    typename std::enable_if_t<std::is_same_v<typename Derived::Scalar, Symbol> && Derived::ColsAtCompileTime != 1,
+    typename std::enable_if_t<std::is_same_v<typename Derived::Scalar, DecisionVariable> &&
+                                  Derived::ColsAtCompileTime != 1,
                               Binding<BoundingBoxConstraint>>
     addBoundingBoxConstraint(double lb, double ub, const Eigen::MatrixBase<Derived> &vars) {
         const int kSize = Derived::RowsAtCompileTime != Eigen::Dynamic && Derived::ColsAtCompileTime != Eigen::Dynamic
                               ? Derived::RowsAtCompileTime * Derived::ColsAtCompileTime
                               : Eigen::Dynamic;
-        Eigen::Matrix<Symbol, kSize, 1> flat_vars(vars.size());
+        Eigen::Matrix<DecisionVariable, kSize, 1> flat_vars(vars.size());
         for (int j = 0; j < vars.cols(); ++j) {
             for (int i = 0; i < vars.rows(); ++i) {
                 flat_vars(j * vars.rows() + i) = vars(i, j);
@@ -417,7 +411,7 @@ public:
      * variable using its index. This index is used when adding constraints
      * and costs for each solver.
      * @pre{@p var is a decision variable in the mathematical program, otherwise
-     * this function throws a runtime error.}
+     * this function panics.}
      */
     [[nodiscard]] int findDecisionVariableIndex(const DecisionVariable &var) const;
 
@@ -433,38 +427,6 @@ public:
      */
     Binding<Constraint> addConstraint(const Binding<Constraint> &binding);
 
-    /**
-     * Adds one row of constraint lb <= e <= ub where @p e is a symbolic
-     * expression.
-     * @throws std::exception if
-     * 1. <tt>lb <= e <= ub</tt> is a trivial constraint such as 1 <= 2 <= 3.
-     * 2. <tt>lb <= e <= ub</tt> is unsatisfiable such as 1 <= -5 <= 3
-     *
-     * @param e A symbolic expression of the decision variables.
-     * @param lb A scalar, the lower bound.
-     * @param ub A scalar, the upper bound.
-     *
-     * The resulting constraint may be a BoundingBoxConstraint, LinearConstraint,
-     * LinearEqualityConstraint, QuadraticConstraint, or ExpressionConstraint,
-     * depending on the arguments.  Constraints of the form x == 1 (which could
-     * be created as a BoundingBoxConstraint or LinearEqualityConstraint) will be
-     * constructed as a LinearEqualityConstraint.
-     */
-    Binding<Constraint> addConstraint(const vernon::symbolic::Expression &e, double lb, double ub);
-
-    /**
-     * Adds constraints represented by symbolic expressions to the program. It
-     * throws if <tt>lb <= v <= ub</tt> includes trivial/unsatisfiable
-     * constraints.
-     *
-     * @overload Binding<Constraint> addConstraint(const symbolic::Expression& e,
-     *    double lb, double ub)
-     *
-     */
-    Binding<Constraint> addConstraint(const Eigen::Ref<const MatrixX<vernon::symbolic::Expression>> &v,
-                                      const Eigen::Ref<const Eigen::MatrixXd> &lb,
-                                      const Eigen::Ref<const Eigen::MatrixXd> &ub);
-
     Binding<BoundingBoxConstraint> addConstraint(const Binding<BoundingBoxConstraint> &binding);
 
     /**
@@ -473,6 +435,19 @@ public:
      *
      */
     Binding<LinearConstraint> addConstraint(const Binding<LinearConstraint> &binding);
+
+    /** Adds lb <= A * vars <= ub, where vars is the concatenation of @p vars. */
+    Binding<LinearConstraint> addLinearConstraint(const Eigen::Ref<const Eigen::MatrixXd> &A,
+                                                  const Eigen::Ref<const Eigen::VectorXd> &lb,
+                                                  const Eigen::Ref<const Eigen::VectorXd> &ub,
+                                                  const VariableRefList &vars) {
+        return addLinearConstraint(A, lb, ub, concatenateVariableRefList(vars));
+    }
+
+    Binding<LinearConstraint> addLinearConstraint(const Eigen::Ref<const Eigen::MatrixXd> &A,
+                                                  const Eigen::Ref<const Eigen::VectorXd> &lb,
+                                                  const Eigen::Ref<const Eigen::VectorXd> &ub,
+                                                  const Eigen::Ref<const VectorXDecisionVariable> &vars);
 
     /**
      * Adds linear equality constraints referencing potentially a
@@ -549,9 +524,8 @@ public:
 
     /**
      * Getter for linear equality constraints. Note that this only includes
-     * constraints that were added explicitly as LinearEqualityConstraint or
-     * which were added symbolically (and their equality constraint nature was
-     * uncovered). There may be bounding_box_constraints() and
+     * constraints that were added explicitly as LinearEqualityConstraint.
+     * There may be bounding_box_constraints() and
      * linear_constraints() whose lower bounds also equal their upper bounds.
      */
     const std::vector<Binding<LinearEqualityConstraint>> &linear_equality_constraints() const {
@@ -584,16 +558,6 @@ public:
      * the linear cost data structure.
      */
     Binding<LinearCost> addCost(const Binding<LinearCost> &binding);
-
-    /**
-     * Adds a linear cost term of the form a'*x + b.
-     * @param e A linear symbolic expression.
-     * @pre e is a linear expression a'*x + b, where each entry of x is a decision
-     * variable in the mathematical program.
-     * @return The newly added linear constraint, together with the bound
-     * variables.
-     */
-    // Binding<LinearCost> AddLinearCost(const Expression& e);
 
     /**
      * Adds a linear cost term of the form a'*x + b.
@@ -632,24 +596,10 @@ public:
     Binding<QuadraticCost> addCost(const Binding<QuadraticCost> &binding);
 
     /**
-     * Add a quadratic cost term of the form 0.5*x'*Q*x + b'*x + c.
-     * @param e A quadratic symbolic expression.
-     * @param is_convex Whether the cost is already known to be convex. If
-     * is_convex=nullopt (the default), then Drake will determine if `e` is a
-     * convex quadratic cost or not. To improve the computation speed, the user
-     * can set is_convex if the user knows whether the cost is convex or not.
-     * @throws std::exception if the expression is not quadratic.
-     * @return The newly added cost together with the bound variables.
-     */
-    // Binding<QuadraticCost> AddQuadraticCost(
-    //        const Expression& e,
-    //        std::optional<bool> is_convex = std::nullopt);
-
-    /**
      * Adds a cost term of the form 0.5*x'*Q*x + b'x.
      * Applied to subset of the variables.
      * @param is_convex Whether the cost is already known to be convex. If
-     * is_convex=nullopt (the default), then Drake will determine if this is a
+     * is_convex=nullopt (the default), then QuadraticCost determines whether this is a
      * convex quadratic cost or not (by checking if matrix Q is positive
      * semidefinite or not). To improve the computation speed, the user can set
      * is_convex if the user knows whether the cost is convex or not.
@@ -664,7 +614,7 @@ public:
      * Adds a cost term of the form 0.5*x'*Q*x + b'x + c
      * Applied to subset of the variables.
      * @param is_convex Whether the cost is already known to be convex. If
-     * is_convex=nullopt (the default), then Drake will determine if this is a
+     * is_convex=nullopt (the default), then QuadraticCost determines whether this is a
      * convex quadratic cost or not. To improve the computation speed, the user
      * can set is_convex if the user knows whether the cost is convex or not.
      */
@@ -677,7 +627,7 @@ public:
      * Adds a cost term of the form 0.5*x'*Q*x + b'x
      * Applied to subset of the variables.
      * @param is_convex Whether the cost is already known to be convex. If
-     * is_convex=nullopt (the default), then Drake will determine if this is a
+     * is_convex=nullopt (the default), then QuadraticCost determines whether this is a
      * convex quadratic cost or not. To improve the computation speed, the user
      * can set is_convex if the user knows whether the cost is convex or not.
      */
@@ -719,9 +669,8 @@ public:
      * Sets the initial guess for a single variable @p decision_variable.
      * The guess is stored as part of this program.
      * @pre decision_variable is a registered decision variable in the program.
-     * @throws std::exception if precondition is not satisfied.
      */
-    void setInitialGuess(const Symbol &decision_variable, double variable_guess_value);
+    void setInitialGuess(const DecisionVariable &decision_variable, double variable_guess_value);
 
     /**
      * Sets the initial guess for the decision variables stored in
@@ -755,8 +704,7 @@ public:
 
     /*
      * Given a matrix of decision variables, checks if every entry in the
-     * matrix is a decision variable in the program; throws a runtime
-     * error if any variable is not a decision variable in the program.
+     * matrix is a decision variable in the program; panics otherwise.
      * @param vars A vector of variables.
      */
     void checkIsDecisionVariable(const VectorXDecisionVariable &vars) const;
@@ -768,20 +716,15 @@ public:
      * program.
      * @param prog_var_vals The value of all the decision variables in this
      * program.
-     * @throws std::exception if the size of `prog_var_vals` is invalid.
      */
     template <typename C, typename DerivedX>
-    typename std::enable_if_t<is_eigen_vector<DerivedX>::value, VectorX<typename DerivedX::Scalar>>
+    typename std::enable_if_t<DerivedX::ColsAtCompileTime == 1, Eigen::VectorX<typename DerivedX::Scalar>>
     evalBinding(const Binding<C> &binding, const Eigen::MatrixBase<DerivedX> &prog_var_vals) const {
         using Scalar = typename DerivedX::Scalar;
-        if (prog_var_vals.rows() != num_vars()) {
-            std::ostringstream oss;
-            oss << "The input binding variable is not in the right size. Expects " << num_vars()
-                << " rows, but it actually has " << prog_var_vals.rows() << " rows.\n";
-            throw std::logic_error(oss.str());
-        }
-        VectorX<Scalar> binding_x(binding.getNumElements());
-        VectorX<Scalar> binding_y(binding.evaluator()->num_outputs());
+        VERNON_EXPECT(prog_var_vals.rows() == num_vars(), "evalBinding expects {} variable values, got {}.", num_vars(),
+                      prog_var_vals.rows());
+        Eigen::VectorX<Scalar> binding_x(binding.getNumElements());
+        Eigen::VectorX<Scalar> binding_y(binding.evaluator()->num_outputs());
         for (int i = 0; i < static_cast<int>(binding.getNumElements()); ++i) {
             binding_x(i) = prog_var_vals(findDecisionVariableIndex(binding.variables()(i)));
         }
@@ -793,44 +736,32 @@ public:
      * Ensure a binding is valid *before* adding it to the program.
      * @pre The binding has not yet been registered.
      * @pre The decision variables have been registered.
-     * @throws std::exception if the binding is invalid.
      * @returns true if the binding is non-trivial (>= 1 output); when false,
      *   this program should avoid adding the binding to its internal state.
      */
     template <typename C> [[nodiscard]] bool checkBinding(const Binding<C> &binding) const;
 
-    /// \brief check if math program has hessian information
-    /// TODO: current implement will only use guass newton, funtuer can optional enable full newton
-    bool supportHessian() const { return support_guass_newton_; }
-
 private:
     // Use std::vector here instead of Eigen::VectorX because std::vector performs
     // much better when pushing new variables into the container.
     std::vector<DecisionVariable> decision_variables_;
-    // maps the ID of a symbolic variable to the index of the variable stored
+    // maps the ID of a decision variable to the index of the variable stored
     // in the optimization program.
-    std::unordered_map<vernon::symbolic::Symbol::Id, int> decision_variable_index_{};
-    // std::vector<Binding<VisualizationCallback>> visualization_callbacks_;
+    std::unordered_map<DecisionVariable::Id, int> decision_variable_index_{};
 
     std::vector<Binding<BoundingBoxConstraint>> bbox_constraints_;
     std::vector<Binding<Constraint>> generic_constraints_;
     std::vector<Binding<LinearConstraint>> linear_constraints_;
     std::vector<Binding<LinearEqualityConstraint>> linear_equality_constraints_;
-    vernon::ProgramAttributes required_capabilities_;
 
     std::vector<Binding<Cost>> generic_costs_;
     std::vector<Binding<QuadraticCost>> quadratic_costs_;
     std::vector<Binding<LinearCost>> linear_costs_;
-    // std::vector<Binding<L2NormCost>> l2norm_costs_;
 
     Eigen::VectorXd x_initial_guess_;
 
     // The actual per-solver customization options.
     SolverOptions solver_options_;
-
-    // hint of weather solvers can take hessian infomation or not
-    bool support_full_newton_{true};
-    bool support_guass_newton_{true};
 };
 
 } // namespace vernon

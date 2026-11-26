@@ -1,7 +1,7 @@
 #include "env.h"
 #include "math/integrator/numeric_integrator.hpp"
 #include "math/optimization/mathematical_program.h"
-#include "math/solvers/nlopt_solver.h"
+#include "math/solvers/interior_point_solver.h"
 #include "robotics/controller/finite_horizon_linear_quadratic_regulator.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
 #include "test_dynamics.h"
@@ -30,6 +30,7 @@ public:
 protected:
     void evalImpl(const Eigen::Ref<const Eigen::VectorXd> &x, Eigen::VectorXd *y) const override {
         AutoDiffVecXd autodiff_y = eval_value_(x);
+        y->resize(autodiff_y.size());
         for (int i = 0; i < autodiff_y.size(); ++i) {
             (*y)(i) = autodiff_y(i).value();
         }
@@ -81,10 +82,8 @@ std::pair<Eigen::MatrixXd, Eigen::MatrixXd> solveTraj(const CartpoleParam &param
         prog.addConstraint(Binding<DynamicsConstraint>(dynamics_constraint, {X.col(i), X.col(i + 1), U.col(i)}));
     }
 
-    NloptSolver solver;
-    SolverOptions solver_options;
-    solver_options.setOption(solver.id(), NloptSolver::algorithmName(), "LD_SLSQP");
-    MathematicalProgramResult result = solver.solve(prog, std::nullopt, solver_options);
+    InteriorPointSolver solver;
+    MathematicalProgramResult result = solver.solve(prog);
 
     VERNON_EXPECT(result.is_success(), "Sovler failed!");
     return {result.getSolution(X), result.getSolution(U)};

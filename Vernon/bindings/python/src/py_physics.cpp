@@ -207,6 +207,39 @@ public:
         checked(world_->set(entity, physics::Collider{vernon::geometry::Heightmapf(std::move(grid), cells), material}));
     }
 
+    /// Places static axis-aligned box colliders in every world, `boxes` (k, 6) giving each one's center and full size
+    /// along x, y and z, whose friction is `friction`; box k is named `name` and k. Stair steps enter the worlds this
+    /// way, as a heightmap cannot hold a vertical riser.
+    void addBoxes(const std::string &name,
+                  nb::ndarray<const double, nb::shape<-1, 6>, nb::c_contig, nb::device::cpu> boxes, f64 friction) {
+        if (system_->held()) {
+            throw nb::value_error("boxes are placed before holding the physics worlds");
+        }
+        if (!(friction >= 0.0)) {
+            throw nb::value_error("a box's friction is nonnegative");
+        }
+        physics::ContactMaterial material;
+        material.static_friction = friction;
+        material.dynamic_friction = friction;
+        for (usize k = 0; k < boxes.shape(0); ++k) {
+            const Eigen::Vector3d center(boxes(k, 0), boxes(k, 1), boxes(k, 2));
+            const Eigen::Vector3f size(static_cast<float>(boxes(k, 3)), static_cast<float>(boxes(k, 4)),
+                                       static_cast<float>(boxes(k, 5)));
+            if (!(size.array() > 0.0F).all() || !size.allFinite()) {
+                throw nb::value_error("a box's size is positive and finite");
+            }
+            const auto pose = vernon::utils::RigidTransform<f64, 3>::from(vernon::utils::Rotation<f64, 3>{}, center);
+            if (!pose) {
+                throw nb::value_error("a box's center is finite");
+            }
+            const world::Entity entity = world_->create();
+            checked(world_->set(entity, world::Name{name + std::to_string(k)}));
+            checked(world_->set(entity, vernon::ParentFromLocal{world::Entity{}, pose.unwrap()}));
+            physics::Collider collider{vernon::geometry::Box3f(size), material, {}};
+            checked(world_->set(entity, std::move(collider)));
+        }
+    }
+
     /// Answers scene queries (`physics::SceneQuery`) against the worlds as they stand, n of each: per query its kind
     /// (-1 ray, 0 sphere, 1 capsule, 2 box), world, size, origin, rotation (w, x, y, z), direction, distance and the
     /// collision groups it sees. Returns per query whether it hit, the distance, point and normal, its collider's name
@@ -411,6 +444,7 @@ void bindPhysics(nb::module_ m) {
         .def("height_scan", &Worlds::heightScan, nb::arg("link"), nb::arg("rays"))
         .def("add_heightmap", &Worlds::addHeightmap, nb::arg("name"), nb::arg("heights"), nb::arg("cell"),
              nb::arg("center"), nb::arg("friction"))
+        .def("add_boxes", &Worlds::addBoxes, nb::arg("name"), nb::arg("boxes"), nb::arg("friction"))
         .def("query", &Worlds::query, nb::arg("kinds"), nb::arg("worlds"), nb::arg("sizes"), nb::arg("origins"),
              nb::arg("rotations"), nb::arg("directions"), nb::arg("distances"), nb::arg("masks"))
         .def("storage", &Worlds::storage, nb::arg("name"), nb::rv_policy::reference_internal)

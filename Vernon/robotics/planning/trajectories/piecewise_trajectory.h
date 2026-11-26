@@ -1,7 +1,3 @@
-//
-// Created by teh on 1/19/2025.
-//
-
 #ifndef VERNON_PIECEWISE_TRAJECTORY_H
 #define VERNON_PIECEWISE_TRAJECTORY_H
 
@@ -12,7 +8,6 @@
 #include <random>
 #include <vector>
 
-#include "math/eigen_type.h"
 #include "trajectory.h"
 #include <Eigen/Core>
 

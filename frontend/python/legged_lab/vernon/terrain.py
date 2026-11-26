@@ -5,11 +5,17 @@ Every tile keeps a flat platform at its center, where a robot starts and from wh
 slope rises (or sinks into a pit) toward it, stairs climb (or descend) to it in square rings, and random rectangular
 blocks surround it. The grid is the engine's heightmap layout (`geometry::Heightmap`): rows along y, columns along
 x, vertex (row, col) at (col * cell, row * cell) from the grid's low corner.
+
+With `stair_boxes` stairs are static boxes over the heightmap rather than heights in it. A heightmap's riser is a
+ramp one cell wide, 39 degrees at 8 cm steps on 10 cm cells, and its treads snap to the cells; a box has a
+vertical riser and a sharp nose at the step's exact width, as real stairs do. A pyramid's steps are stacked slabs
+on a flat tile, and a pit's rings are four boxes each over the tile lowered to the pit's floor. The surface is the
+higher of the heightmap and the boxes' tops (`height_at`).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import torch
@@ -48,6 +54,7 @@ class TerrainCfg:
     slope: tuple[float, float] = (0.0, 0.4)
     step_height: tuple[float, float] = (0.05, 0.18)
     step_width: float = 0.31
+    stair_boxes: bool = True
     obstacle_height: tuple[float, float] = (0.05, 0.2)
     obstacles: int = 20
     obstacle_size: tuple[float, float] = (1.0, 2.0)
@@ -69,6 +76,12 @@ class Terrain:
     origins: np.ndarray
     # Per column its kind.
     kinds: tuple[str, ...]
+    # Static axis-aligned boxes on the grid, (k, 6): center and full size along x, y and z.
+    boxes: np.ndarray = field(default_factory=lambda: np.zeros((0, 6)))
+    # Per level and column its tile's boxes, padded with zero-size boxes, (levels, columns, most, 6).
+    tile_boxes: np.ndarray = field(
+        default_factory=lambda: np.zeros((0, 0, 0, 6))
+    )
 
     @property
     def size(self) -> tuple[float, float]:
@@ -82,12 +95,14 @@ class Terrain:
         return x / 2.0, y / 2.0, 0.0
 
     def height_at(self, x, y) -> np.ndarray:
-        """The surface's height over world points (x, y) on the grid, on the triangles the engine splits each cell
-        into: (row, col), (row, col + 1), (row + 1, col) and (row + 1, col + 1), (row + 1, col), (row, col + 1)."""
+        """The surface's height over world points (x, y) on the grid: the higher of the boxes' tops over the point
+        and the heightmap on the triangles the engine splits each cell into, (row, col), (row, col + 1),
+        (row + 1, col) and (row + 1, col + 1), (row + 1, col), (row, col + 1)."""
+        x = np.asarray(x, dtype=np.float64)
+        y = np.asarray(y, dtype=np.float64)
         h = self.heights.astype(np.float64)
-        gx = np.asarray(x, dtype=np.float64) / self.cfg.cell
-        gy = np.asarray(y, dtype=np.float64) / self.cfg.cell
-        return _on_triangles(h, gx, gy, np)
+        ground = _on_triangles(h, x / self.cfg.cell, y / self.cfg.cell, np)
+        return _over_boxes(ground, self.tile_boxes, self.cfg, x, y, np)
 
 
 class HeightLookup:
@@ -95,12 +110,45 @@ class HeightLookup:
 
     def __init__(self, terrain: Terrain, device: torch.device) -> None:
         self.heights = torch.tensor(terrain.heights, device=device)
-        self.cell = terrain.cfg.cell
+        self.tile_boxes = torch.tensor(
+            terrain.tile_boxes, dtype=torch.float32, device=device
+        )
+        self.cfg = terrain.cfg
 
     def __call__(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
-        return _on_triangles(
-            self.heights, x.float() / self.cell, y.float() / self.cell, torch
-        )
+        x, y = x.float(), y.float()
+        cell = self.cfg.cell
+        ground = _on_triangles(self.heights, x / cell, y / cell, torch)
+        return _over_boxes(ground, self.tile_boxes, self.cfg, x, y, torch)
+
+
+def _over_boxes(ground, tile_boxes, cfg: TerrainCfg, x, y, xp):
+    """`ground` raised to the top of any box over (x, y), looking only at the boxes of the tile each point is on."""
+    levels, columns, most = tile_boxes.shape[:3]
+    if most == 0:
+        return ground
+    level = xp.floor((x - cfg.border) / cfg.tile)
+    column = xp.floor((y - cfg.border) / cfg.tile)
+    on = (level >= 0) & (level < levels) & (column >= 0) & (column < columns)
+    if xp is np:
+        level = np.clip(level, 0, levels - 1).astype(int)
+        column = np.clip(column, 0, columns - 1).astype(int)
+    else:
+        level = level.clamp(0, levels - 1).long()
+        column = column.clamp(0, columns - 1).long()
+    boxes = tile_boxes[level, column]
+    over = (
+        (xp.abs(x[..., None] - boxes[..., 0]) <= boxes[..., 3] / 2.0)
+        & (xp.abs(y[..., None] - boxes[..., 1]) <= boxes[..., 4] / 2.0)
+        & (boxes[..., 5] > 0.0)
+        & on[..., None]
+    )
+    tops = xp.where(over, boxes[..., 2] + boxes[..., 5] / 2.0, -np.inf)
+    highest = tops.max(axis=-1) if xp is np else tops.amax(dim=-1)
+    return xp.maximum(
+        ground,
+        highest.astype(ground.dtype) if xp is np else highest.to(ground.dtype),
+    )
 
 
 def _on_triangles(h, gx, gy, xp):
@@ -197,6 +245,51 @@ def _tile(
     return heights
 
 
+def _stairs(
+    cfg: TerrainCfg, kind: str, difficulty: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """A stairs tile as boxes: its (n + 1) x (n + 1) vertex heights under them, and the boxes about its center,
+    (k, 6). Ring k from the tile's edge, `step_width` wide, stands k steps above the edge's height (a pyramid) or
+    below it (a pit), up to the platform's `top` steps, as `_tile`'s heights do at its vertices."""
+    n = _cells(cfg.tile, cfg.cell, "tile")
+    half = cfg.tile / 2.0
+    width = cfg.step_width
+    if width <= cfg.cell:
+        raise ValueError(
+            "a step is wider than a cell, so a pit's outer ring covers the heightmap's drop to its floor"
+        )
+    step = (
+        cfg.step_height[0]
+        + (cfg.step_height[1] - cfg.step_height[0]) * difficulty
+    )
+    top = int(np.floor((half - cfg.platform / 2.0) / width))
+    boxes = []
+    if kind == "stairs_up":
+        # Slab k covers the square inside ring k, between steps k - 1 and k.
+        for k in range(1, top + 1):
+            side = 2.0 * (half - k * width)
+            boxes.append((0.0, 0.0, (k - 0.5) * step, side, side, step))
+        return np.zeros((n + 1, n + 1)), np.asarray(boxes).reshape(-1, 6)
+    floor = -top * step
+    for k in range(top):
+        # Ring k spans from the floor to k steps down, between half-sizes `outer` and `inner`.
+        outer, inner = half - k * width, half - (k + 1) * width
+        thick = (top - k) * step
+        z = floor + thick / 2.0
+        middle, band = (outer + inner) / 2.0, outer - inner
+        boxes += [
+            (0.0, middle, z, 2.0 * outer, band, thick),
+            (0.0, -middle, z, 2.0 * outer, band, thick),
+            (middle, 0.0, z, band, 2.0 * inner, thick),
+            (-middle, 0.0, z, band, 2.0 * inner, thick),
+        ]
+    heights = np.full((n + 1, n + 1), floor)
+    # The tile's edge stays at 0, where it meets its neighbors; its drop to the floor lies under the outer ring.
+    heights[[0, -1], :] = 0.0
+    heights[:, [0, -1]] = 0.0
+    return heights, np.asarray(boxes).reshape(-1, 6)
+
+
 def generate(cfg: TerrainCfg) -> Terrain:
     if (
         cfg.levels < 1
@@ -220,15 +313,35 @@ def generate(cfg: TerrainCfg) -> Terrain:
         (2 * border + cfg.columns * n + 1, 2 * border + cfg.levels * n + 1)
     )
     origins = np.zeros((cfg.levels, cfg.columns, 3))
+    tiles = [[np.zeros((0, 6)) for _ in kinds] for _ in range(cfg.levels)]
     for level in range(cfg.levels):
         difficulty = level / (cfg.levels - 1) if cfg.levels > 1 else 1.0
         for column, kind in enumerate(kinds):
             x0, y0 = border + level * n, border + column * n
-            tile = _tile(cfg, kind, difficulty, rng)
-            heights[y0 : y0 + n + 1, x0 : x0 + n + 1] = tile
-            origins[level, column] = (
-                (x0 + n // 2) * cfg.cell,
-                (y0 + n // 2) * cfg.cell,
-                tile[n // 2, n // 2],
+            center = np.array(
+                [(x0 + n // 2) * cfg.cell, (y0 + n // 2) * cfg.cell]
             )
-    return Terrain(cfg, heights.astype(np.float32), origins, kinds)
+            if cfg.stair_boxes and kind in ("stairs_up", "stairs_down"):
+                tile, boxes = _stairs(cfg, kind, difficulty)
+                boxes[:, 0:2] += center
+                tiles[level][column] = boxes
+            else:
+                tile = _tile(cfg, kind, difficulty, rng)
+            heights[y0 : y0 + n + 1, x0 : x0 + n + 1] = tile
+            origins[level, column] = (*center, tile[n // 2, n // 2])
+    most = max(len(boxes) for row in tiles for boxes in row)
+    tile_boxes = np.zeros((cfg.levels, cfg.columns, most, 6))
+    for level, row in enumerate(tiles):
+        for column, boxes in enumerate(row):
+            tile_boxes[level, column, : len(boxes)] = boxes
+    terrain = Terrain(
+        cfg,
+        heights.astype(np.float32),
+        origins,
+        kinds,
+        np.concatenate([boxes for row in tiles for boxes in row]),
+        tile_boxes,
+    )
+    # A platform on boxes stands on its top slab.
+    origins[..., 2] = terrain.height_at(origins[..., 0], origins[..., 1])
+    return terrain

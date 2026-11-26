@@ -1,6 +1,5 @@
 #include "macro.h"
 #include "math/integrator/numeric_integrator.hpp"
-#include "math/symbolic/symbolic.h"
 #include "utils/numeric.h"
 #include <gtest/gtest.h>
 using namespace vernon;
@@ -49,13 +48,6 @@ template <typename T> T lagrangian(const Eigen::VectorX<T> &z) {
     Eigen::VectorX<T> x = z.segment(0, size - 1);
     T lambda = z(size - 1);
     return cost(x) + lambda * constraint(x);
-}
-
-Eigen::MatrixXe dLDz(int var_size) {
-    auto symbol_z = symbolic::makeVectorSymbol("z", var_size);
-    Eigen::VectorXe L(1);
-    L(0) = lagrangian<symbolic::Expression>(symbol_z);
-    return symbolic::diff(L, symbol_z);
 }
 
 template <typename T> Eigen::VectorX<T> kktCondition(const Eigen::VectorX<T> &z) {

@@ -1,25 +1,17 @@
-//
-// Created by teh on 11/17/2024.
-//
-
 #ifndef VERNON_MATHEMATICAL_PROGRAM_RESULT_H
 #define VERNON_MATHEMATICAL_PROGRAM_RESULT_H
 
 #pragma once
 
 #include <limits>
-#include <memory>
 #include <optional>
 #include <string>
-#include <typeinfo>
 #include <unordered_map>
 #include <utility>
-#include <vector>
 
 #include "math/solvers/binding.h"
 #include "math/solvers/constraint.h"
 #include "math/solvers/solver_id.h"
-#include "math/symbolic/expression.h"
 #include "mathematical_program.h"
 
 namespace vernon {
@@ -33,9 +25,7 @@ enum SolutionResult {
     InfeasibleConstraints = -2,
     /** The primal is unbounded. */
     Unbounded = -3,
-    /** Solver-specific error. (Try
-    MathematicalProgramResult::get_solver_details() or enabling verbose solver
-    output.) */
+    /** Solver-specific error. (Try enabling verbose solver output.) */
     SolverSpecificError = -4,
     /** The primal is either infeasible or unbounded. */
     InfeasibleOrUnbounded = -5,
@@ -61,36 +51,13 @@ std::ostream &operator<<(std::ostream &os, SolutionResult solution_result);
  * @param variable_values The values of all variables.
  * @return variable_values(variable_index[var.get_id()]) if
  * var.get_id() is a valid key of @p variable_index.
- * @throws std::exception if var.get_id() is not a valid key of @p
- * variable_index.
+ * Panics if var.get_id() is not a valid key of @p variable_index.
  * @pre All the mapped value in variable_index is in the range [0,
  * variable_values.rows())
  */
-double getVariableValue(const Symbol &var, const std::optional<std::unordered_map<Symbol::Id, int>> &variable_index,
+double getVariableValue(const DecisionVariable &var,
+                        const std::optional<std::unordered_map<DecisionVariable::Id, int>> &variable_index,
                         const Eigen::Ref<const Eigen::VectorXd> &variable_values);
-
-/**
- * Overload GetVariableValue() function, but for an Eigen matrix of decision
- * variables.
- */
-// template <typename Derived>
-// typename std::enable_if_t<
-//        std::is_same_v<typename Derived::Scalar, Symbol>,
-//        MatrixLikewise<double, Derived>>
-// GetVariableValue(
-//        const Eigen::MatrixBase<Derived>& var,
-//        const std::optional<std::unordered_map<Symbol::Id, int>>&
-//        variable_index,
-//        const Eigen::Ref<const Eigen::VectorXd>& variable_values) {
-//    MatrixLikewise<double, Derived> value(var.rows(), var.cols());
-//    for (int i = 0; i < var.rows(); ++i) {
-//        for (int j = 0; j < var.cols(); ++j) {
-//            value(i, j) =
-//                    GetVariableValue(var(i, j), variable_index, variable_values);
-//        }
-//    }
-//    return value;
-//}
 
 /**
  * The result returned by MathematicalProgram::Solve(). It stores the
@@ -102,14 +69,12 @@ class MathematicalProgramResult final {
 public:
     /**
      * Constructs the result.
-     * @note The solver_details is set to nullptr.
      */
     MathematicalProgramResult();
 
     /** Returns true if the optimization problem is solved successfully; false
      * otherwise.
-     * For more information on the solution status, the user could call
-     * get_solver_details() to obtain the solver-specific solution status.
+     * get_solution_result() tells why a solve failed.
      */
     [[nodiscard]] bool is_success() const;
 
@@ -118,18 +83,22 @@ public:
      * its index in the aggregated vector containing all decision variables in
      * MathematicalProgram. Initialize x_val to NAN.
      */
-    void set_decision_variable_index(std::unordered_map<Symbol::Id, int> decision_variable_index) {
+    void set_decision_variable_index(std::unordered_map<DecisionVariable::Id, int> decision_variable_index) {
         decision_variable_index_ = std::move(decision_variable_index);
         x_val_ = Eigen::VectorXd::Constant(decision_variable_index_->size(), std::numeric_limits<double>::quiet_NaN());
     }
 
     /** Gets decision_variable_index. */
-    const std::optional<std::unordered_map<Symbol::Id, int>> &get_decision_variable_index() const {
+    const std::optional<std::unordered_map<DecisionVariable::Id, int>> &get_decision_variable_index() const {
         return decision_variable_index_;
     }
 
     /** Sets SolutionResult. */
     void set_solution_result(SolutionResult solution_result) { solution_result_ = solution_result; }
+
+    [[nodiscard]] SolutionResult get_solution_result() const { return solution_result_; }
+
+    [[nodiscard]] double get_optimal_cost() const { return optimal_cost_; }
 
     /** Gets the decision variable values. */
     const Eigen::VectorXd &get_x_val() const { return x_val_; }
@@ -152,12 +121,12 @@ public:
      */
     template <typename Evaluator> Eigen::VectorXd evalBinding(const Binding<Evaluator> &binding) const {
         assert(decision_variable_index_.has_value());
-        Eigen::VectorXd binding_x(binding.GetNumElements());
+        Eigen::VectorXd binding_x(binding.getNumElements());
         for (int i = 0; i < binding_x.rows(); ++i) {
             binding_x(i) = x_val_(decision_variable_index_->at(binding.variables()(i).getId()));
         }
         Eigen::VectorXd binding_y(binding.evaluator()->num_outputs());
-        binding.evaluator()->Eval(binding_x, &binding_y);
+        binding.evaluator()->eval(binding_x, &binding_y);
         return binding_y;
     }
 
@@ -170,25 +139,9 @@ public:
      * Gets the solution of a single decision variable.
      * @param var The decision variable.
      * @return The value of the decision variable after solving the problem.
-     * @throws std::exception if `var` is not captured in the mapping @p
-     * decision_variable_index, as the input argument of
-     * set_decision_variable_index().
+     * Panics if `var` is not captured in the mapping set by set_decision_variable_index().
      */
-    [[nodiscard]] double getSolution(const Symbol &var) const;
-
-    // template <typename Derived>
-    //[[nodiscard]] typename std::enable_if_t<
-    //    std::is_same_v<typename Derived::Scalar, Symbol>,
-    //    MatrixLikewise<Symbol, Derived>>
-    // GetSolution(const Eigen::MatrixBase<Derived>& m) const {
-    //    MatrixLikewise<Symbol, Derived> value(m.rows(), m.cols());
-    //    for (int i = 0; i < m.rows(); ++i) {
-    //        for (int j = 0; j < m.cols(); ++j) {
-    //            value(i, j) = GetSolution(m(i, j));
-    //        }
-    //    }
-    //    return value;
-    //}
+    [[nodiscard]] double getSolution(const DecisionVariable &var) const;
 
     Eigen::MatrixXd getSolution(const Eigen::Ref<const MatrixXDecisionVariable> &m) const {
         Eigen::MatrixXd value(m.rows(), m.cols());
@@ -201,20 +154,11 @@ public:
     }
 
 private:
-    std::optional<std::unordered_map<Symbol::Id, int>> decision_variable_index_{};
+    std::optional<std::unordered_map<DecisionVariable::Id, int>> decision_variable_index_{};
     SolutionResult solution_result_{};
     Eigen::VectorXd x_val_;
     double optimal_cost_{};
     SolverId solver_id_;
-    // std::any solver_details_;
-    // Some solvers (like Gurobi, Cplex, etc) can store a pool of (suboptimal)
-    // solutions for mixed integer programming model.
-    // suboptimal_objectives_[i] is the objective value computed with the
-    // suboptimal solution suboptimal_x_val_[i].
-    std::vector<Eigen::VectorXd> suboptimal_x_val_{};
-    std::vector<double> suboptimal_objectives_{};
-    // Stores the dual variable solutions for each constraint.
-    // std::unordered_map<Binding<Constraint>, Eigen::VectorXd> dual_solutions_{};
 };
 
 } // namespace vernon

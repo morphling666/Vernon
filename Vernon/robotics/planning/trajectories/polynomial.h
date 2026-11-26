@@ -1,7 +1,3 @@
-//
-// Created by teh on 1/12/2025.
-//
-
 #ifndef VERNON_POLYNOMIAL_H
 #define VERNON_POLYNOMIAL_H
 
@@ -26,7 +22,6 @@
 #include <Eigen/Core>
 #include <unsupported/Eigen/Polynomials>
 
-#include "math/symbolic/expression.h"
 #include "utils/common.hpp"
 
 namespace vernon {

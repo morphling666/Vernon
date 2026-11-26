@@ -3,7 +3,6 @@
 #define MULTIBODY_IMPL_H
 
 #include "kinematics_result.h"
-#include "math/symbolic/expression.h"
 #include "physics/kinematics/link_tree.h"
 
 #include <unsupported/Eigen/AutoDiff>
@@ -54,5 +53,4 @@ using AutoDiffSpatialMatrixd = SpatialMatrix<Eigen::AutoDiffScalar<Eigen::Vector
 
 extern template class vernon::physics::MultibodyMinimalCoordinates<double>;
 extern template class vernon::physics::MultibodyMinimalCoordinates<Eigen::AutoDiffScalar<Eigen::VectorXd>>;
-extern template class vernon::physics::MultibodyMinimalCoordinates<vernon::symbolic::Expression>;
 #endif

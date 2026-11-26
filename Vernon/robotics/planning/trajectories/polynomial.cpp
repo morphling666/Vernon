@@ -1,6 +1,3 @@
-//
-// Created by teh on 1/12/2025.
-//
 #include "polynomial.h"
 
 #include <algorithm>

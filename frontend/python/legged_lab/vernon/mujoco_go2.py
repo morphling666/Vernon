@@ -122,6 +122,18 @@ def _add_terrain(
     flex.selfcollide = mujoco.mjtFlexSelf.mjFLEXSELF_NONE
 
 
+def _add_boxes(spec: mujoco.MjSpec, terrain: Terrain, friction: float) -> None:
+    """The terrain's static boxes (its stairs) as world box geoms, sharp as Vernon's."""
+    for k, (cx, cy, cz, sx, sy, sz) in enumerate(terrain.boxes):
+        spec.worldbody.add_geom(
+            name=f"stair{k}",
+            type=mujoco.mjtGeom.mjGEOM_BOX,
+            size=[sx / 2.0, sy / 2.0, sz / 2.0],
+            pos=[cx, cy, cz],
+            friction=[friction, 0.005, 0.0001],
+        )
+
+
 def _add_scenery(spec: mujoco.MjSpec) -> None:
     """Menagerie's `scene.xml` visuals: a headlight, a directional light, a gradient sky and a checkered ground."""
     spec.visual.headlight.diffuse = [0.6, 0.6, 0.6]
@@ -218,6 +230,8 @@ class MujocoGo2:
             )
         else:
             _add_terrain(spec, terrain, friction)
+        if terrain is not None:
+            _add_boxes(spec, terrain, friction)
         if scenery:
             _add_scenery(spec)
         self.model = spec.compile()

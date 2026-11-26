@@ -1,5 +1,6 @@
 """The play demo's headless parts: the terrain mesh, the keyboard's commands and the real-time stepping."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -39,20 +40,38 @@ def test_the_terrain_mesh_lies_on_the_heightmap_in_the_engine_triangles(
     terrain = session.env.terrain
     vertices, faces = _read_obj(write_terrain(terrain, tmp_path / "t.obj"))
     rows, cols = terrain.heights.shape
-    assert vertices.shape == (rows * cols, 6)
-    assert faces.shape == (2 * (rows - 1) * (cols - 1), 3)
+    grid, cells = rows * cols, 2 * (rows - 1) * (cols - 1)
+    boxes = len(terrain.boxes)
+    assert boxes > 0
+    assert vertices.shape == (grid + 24 * boxes, 6)
+    assert faces.shape == (cells + 12 * boxes, 3)
+    heightmap = replace(
+        terrain, boxes=np.zeros((0, 6)), tile_boxes=np.zeros((0, 0, 0, 6))
+    )
     np.testing.assert_allclose(
-        vertices[:, 2],
-        terrain.height_at(vertices[:, 0], vertices[:, 1]),
+        vertices[:grid, 2],
+        heightmap.height_at(vertices[:grid, 0], vertices[:grid, 1]),
         atol=1e-4,
     )
-    # Every triangle faces up, and its centroid lies on the surface the engine collides with.
-    a, b, c = (vertices[faces[:, k], :3] for k in range(3))
+    # Every heightmap triangle faces up, and its centroid lies on the heightmap the engine collides with.
+    a, b, c = (vertices[faces[:cells, k], :3] for k in range(3))
     assert (np.cross(b - a, c - a)[:, 2] > 0.0).all()
     centroid = (a + b + c) / 3.0
     np.testing.assert_allclose(
         centroid[:, 2],
-        terrain.height_at(centroid[:, 0], centroid[:, 1]),
+        heightmap.height_at(centroid[:, 0], centroid[:, 1]),
+        atol=1e-4,
+    )
+    # A box's triangles face out of it, and its top's lie on the surface.
+    a, b, c = (vertices[faces[cells:, k], :3] for k in range(3))
+    normal = np.cross(b - a, c - a)
+    centroid = (a + b + c) / 3.0
+    owner = np.repeat(terrain.boxes, 12, axis=0)
+    assert (np.einsum("ij,ij->i", normal, centroid - owner[:, :3]) > 0.0).all()
+    tops = normal[:, 2] > 0.0
+    np.testing.assert_allclose(
+        centroid[tops, 2],
+        terrain.height_at(centroid[tops, 0], centroid[tops, 1]),
         atol=1e-4,
     )
 

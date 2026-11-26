@@ -152,15 +152,66 @@ def write_terrain(terrain: Terrain, path: Path) -> Path:
             np.stack([d, c, b], axis=-1).reshape(-1, 3),
         ]
     )
+    normals = normals.reshape(-1, 3)
+    if len(terrain.boxes):
+        box_vertices, box_normals, box_faces = _box_mesh(terrain.boxes)
+        faces = np.concatenate([faces, box_faces + len(vertices)])
+        vertices = np.concatenate([vertices, box_vertices])
+        normals = np.concatenate([normals, box_normals])
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w") as file:
         file.write("o terrain\n")
         np.savetxt(file, vertices, fmt="v %.4f %.4f %.4f %.3f %.3f %.3f")
-        np.savetxt(file, normals.reshape(-1, 3), fmt="vn %.4f %.4f %.4f")
+        np.savetxt(file, normals, fmt="vn %.4f %.4f %.4f")
         np.savetxt(
             file, np.repeat(faces, 2, axis=1), fmt="f %d//%d %d//%d %d//%d"
         )
     return path
+
+
+def _box_mesh(boxes: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Boxes (k, 6: center, full size) as colored vertices, normals and 0-based triangles, four vertices per face
+    so each face shades flat; a step's top is lighter than its riser, so the noses read."""
+    vertices, normals, faces = [], [], []
+    for cx, cy, cz, sx, sy, sz in boxes:
+        center, half = np.array([cx, cy, cz]), np.array([sx, sy, sz]) / 2.0
+        for axis in range(3):
+            for side in (-1.0, 1.0):
+                normal = np.zeros(3)
+                normal[axis] = side
+                u, v = [a for a in range(3) if a != axis]
+                corners = []
+                for du, dv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    corner = center + normal * half
+                    corner[u] += du * half[u]
+                    corner[v] += dv * half[v]
+                    corners.append(corner)
+                # Wound counterclockwise about the outward normal.
+                if (
+                    np.dot(
+                        np.cross(
+                            corners[1] - corners[0], corners[2] - corners[0]
+                        ),
+                        normal,
+                    )
+                    < 0.0
+                ):
+                    corners.reverse()
+                shade = (
+                    0.55 + 0.8 * np.clip(cz + half[2], -0.3, 0.3)
+                    if normal[2] > 0.0
+                    else 0.35
+                )
+                base = len(vertices)
+                vertices += [
+                    [*c, shade * 0.9, shade, shade * 0.8] for c in corners
+                ]
+                normals += [normal] * 4
+                faces += [
+                    [base, base + 1, base + 2],
+                    [base, base + 2, base + 3],
+                ]
+    return np.asarray(vertices), np.asarray(normals), np.asarray(faces) + 1
 
 
 class Session:

@@ -1,8 +1,4 @@
-//
-// Created by teh on 12/31/2024.
-//
 #include "robotics/planning/robot_constraints.h"
-#include "math/autodiff_gradient.h"
 
 namespace vernon {
 
