@@ -628,8 +628,7 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
     }
 
     if (const ui::Ui::Scope assets = ui.window("Assets")) {
-        ui.fileBrowser("Browser", vernon_base_dir,
-                       {".obj", ".stl", ".gltf", ".glb", ".urdf", ".sdf", scene_file_suffix},
+        ui.fileBrowser("Browser", vernon_base_dir, {".obj", ".stl", ".gltf", ".glb", ".urdf", scene_file_suffix},
                        [](const std::filesystem::path &path) { return ui::Message(OpenFile{path.string()}); });
     }
 
