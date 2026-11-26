@@ -225,6 +225,56 @@ TEST_F(MJCFTest, Go2SpawnsWithItsFeetWhereMuJoCoPutsThem) {
     EXPECT_DOUBLE_EQ(knee->get().motor.effort_limit, 45.43);
 }
 
+TEST_F(MJCFTest, AuthoredSoftnessIsTheMaterialsSoftConstraintAndTheRestStaysNearRigid) {
+    const auto path = root_.write("soft.xml", R"(<mujoco model="soft"><worldbody>
+        <body name="a"><freejoint/>
+          <geom name="timed" group="3" type="sphere" size="0.1" solref="0.02 1" solimp="0.9 0.9 0.001"/>
+          <geom name="direct" group="3" type="sphere" size="0.1" pos="0.3 0 0" solref="-1000 -20"
+                solimp="0.9 0.9 0.001"/>
+          <geom name="plain" group="3" type="sphere" size="0.1" pos="0.6 0 0"/>
+        </body></worldbody></mujoco>)");
+    const auto robot = spawn(path);
+    ASSERT_NE(robot, nullptr);
+    const auto material = [&](const std::string &name) {
+        const auto part = robot->part(name);
+        EXPECT_TRUE(part) << name;
+        const auto collider = part ? world_.get<physics::Collider>(*part) : none;
+        EXPECT_TRUE(collider) << name;
+        return collider ? collider->get().material : physics::ContactMaterial{};
+    };
+    using Solref = std::array<f64, 2>;
+    using Solimp = std::array<f64, 5>;
+    const auto timed = material("timed").soft_constraint;
+    ASSERT_TRUE(timed);
+    EXPECT_EQ(timed->solref, (Solref{0.02, 1.0}));
+    // A partial solimp keeps MuJoCo's defaults past what it gives.
+    EXPECT_EQ(timed->solimp, (Solimp{0.9, 0.9, 0.001, 0.5, 2.0}));
+    EXPECT_EQ(timed->impratio, 1.0);
+    const auto direct = material("direct").soft_constraint;
+    ASSERT_TRUE(direct);
+    EXPECT_EQ(direct->solref, (Solref{-1000.0, -20.0}));
+    EXPECT_FALSE(material("plain").soft_constraint);
+
+    // Go2's feet take their class's softness; its base, which sets none, stays near-rigid.
+    const auto go2 = spawn(go2_dir / "go2.xml");
+    ASSERT_NE(go2, nullptr);
+    const auto foot = world_.get<physics::Collider>(go2->part("FL").expect("the foot spawns"))->get().material;
+    ASSERT_TRUE(foot.soft_constraint);
+    EXPECT_EQ(foot.soft_constraint->solref, (Solref{0.02, 1.0}));
+    EXPECT_EQ(foot.soft_constraint->solimp, (Solimp{0.015, 1.0, 0.022, 0.5, 2.0}));
+    // Its `<option impratio="100">` cuts the feet's sliding friction regularization.
+    EXPECT_EQ(foot.soft_constraint->impratio, 100.0);
+    const auto base = world_.get<physics::Collider>(go2->part("base_geom5").expect("the base box spawns"));
+    EXPECT_FALSE(base->get().material.soft_constraint);
+
+    const auto rejected = read(R"(<body><freejoint/><geom type="sphere" size="0.1" solref="0.02 -1"/></body>)");
+    ASSERT_FALSE(rejected);
+    EXPECT_NE(rejected.unwrap_err().find("solref"), std::string::npos);
+    const auto refused = read("", "", R"(<option impratio="0"/>)");
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.unwrap_err().find("impratio"), std::string::npos);
+}
+
 TEST_F(MJCFTest, DefaultsApplyByClassThenChildclassWithPartialOverrides) {
     auto model = read(R"(
 <body name="a" childclass="soft">
@@ -452,14 +502,82 @@ TEST_F(MJCFTest, ActuatorShortcutsBecomeMotorControls) {
     }
 }
 
+/// test_equalities.py's parallelogram closed by a connect, its box welded where it starts, and a tendon and a joint
+/// equality on the cranks, with the frames MuJoCo's compiler gives them at qpos0.
+TEST_F(MJCFTest, EqualitiesAndFixedTendonsBecomeTheSkeletonsConstraints) {
+    auto model = read(R"(
+<body name="crank"><joint name="crank" axis="0 1 0"/>
+  <inertial pos="0 0 -0.25" mass="0.5" diaginertia="0.01 0.01 0.001"/>
+  <body name="coupler" pos="0 0 -0.5"><joint name="coupler" axis="0 1 0"/>
+    <inertial pos="0.5 0 0" mass="1" diaginertia="0.001 0.08 0.08"/></body></body>
+<body name="follower" pos="1 0 0"><joint name="follower" axis="0 1 0"/>
+  <inertial pos="0 0 -0.25" mass="0.5" diaginertia="0.01 0.01 0.001"/></body>
+<body name="box" pos="0 0 1"><freejoint/><inertial pos="0 0 0" mass="2" diaginertia="0.02 0.03 0.04"/></body>)",
+                      R"(
+<tendon><fixed name="t" range="-0.5 0.5" stiffness="3" damping="0.2" solreflimit="0.01 1">
+  <joint joint="crank" coef="1"/><joint joint="coupler" coef="-2"/></fixed></tendon>
+<equality>
+  <connect body1="coupler" body2="follower" anchor="1 0 0"/>
+  <weld body1="box" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2"/>
+  <joint joint1="follower" joint2="crank" polycoef="0.1 2"/>
+  <tendon tendon1="t"/>
+</equality>)");
+    ASSERT_TRUE(model) << model.unwrap_err();
+    const MjcfModel &mjcf = model.unwrap();
+    ASSERT_EQ(mjcf.loops.size(), 2U);
+    EXPECT_TRUE(mjcf.loops[0].frame2.position.isApprox(Eigen::Vector3d(0.0, 0.0, -0.5), 1e-12));
+    EXPECT_FALSE(mjcf.loops[0].softness);
+    EXPECT_TRUE(mjcf.loops[1].frame1.position.isApprox(Eigen::Vector3d(0.0, 0.0, -1.0), 1e-12));
+    ASSERT_TRUE(mjcf.loops[1].softness);
+    ASSERT_EQ(mjcf.tendons.size(), 1U);
+    EXPECT_EQ(mjcf.tendons[0].spring.lower, 0.0) << "the length at the joints' spring references";
+    ASSERT_TRUE(mjcf.tendons[0].softness);
+    EXPECT_EQ(mjcf.tendons[0].softness->solref, (std::array<f64, 2>{0.01, 1.0}));
+
+    auto robot = split(mjcf);
+    ASSERT_TRUE(robot) << robot.unwrap_err();
+    const physics::ArticulationConstraints &constraints = robot.unwrap().skeletons.at(0).second.constraints;
+    ASSERT_EQ(constraints.loops.size(), 2U);
+    const physics::LoopConstraint &connect = constraints.loops[0];
+    EXPECT_EQ(connect.kind, physics::LoopConstraint::Kind::Ball);
+    EXPECT_EQ(connect.link_a, "coupler");
+    ASSERT_TRUE(connect.link_b);
+    EXPECT_EQ(*connect.link_b, "follower");
+    EXPECT_TRUE(connect.frame_a.translation().isApprox(Eigen::Vector3d(1.0, 0.0, 0.0), 1e-12));
+    EXPECT_TRUE(connect.frame_b.translation().isApprox(Eigen::Vector3d(0.0, 0.0, -0.5), 1e-12));
+    const physics::LoopConstraint &weld = constraints.loops[1];
+    EXPECT_EQ(weld.kind, physics::LoopConstraint::Kind::Weld);
+    EXPECT_EQ(weld.link_a, "box");
+    EXPECT_FALSE(weld.link_b) << "the world is the articulation's base";
+    EXPECT_TRUE(weld.frame_b.translation().isZero(1e-12));
+    ASSERT_EQ(constraints.tendons.size(), 1U);
+    EXPECT_EQ(constraints.tendons[0].joints,
+              (std::vector<std::pair<std::string, f64>>{{"crank", 1.0}, {"coupler", -2.0}}));
+    ASSERT_TRUE(constraints.tendons[0].range);
+    EXPECT_EQ(constraints.tendons[0].range->upper, 0.5);
+    ASSERT_EQ(constraints.couplings.size(), 2U);
+    EXPECT_EQ(constraints.couplings[0].kind, physics::Coupling::Kind::Joint);
+    EXPECT_EQ(constraints.couplings[0].first, "follower");
+    EXPECT_EQ(constraints.couplings[0].polynomial, (std::array<f64, 5>{0.1, 2.0, 0.0, 0.0, 0.0}));
+    EXPECT_EQ(constraints.couplings[1].kind, physics::Coupling::Kind::Tendon);
+    EXPECT_FALSE(constraints.couplings[1].second);
+
+    auto root = spawnRobot(world_, root_.path / "robot.xml");
+    ASSERT_TRUE(root) << root.unwrap_err();
+    const auto spawned = world_.get<physics::ArticulationConstraints>(root.unwrap());
+    ASSERT_TRUE(spawned) << "the articulation's root takes the skeleton's constraints";
+    EXPECT_EQ(spawned->get().loops.size(), 2U);
+    EXPECT_EQ(spawned->get().couplings.size(), 2U);
+}
+
 TEST_F(MJCFTest, WhatTheEngineDoesNotSimulateIsAnError) {
-    EXPECT_TRUE(read(R"(<body name="a"><joint name="j"/><geom type="sphere" size="0.1"/></body>)",
-                     R"(<tendon><fixed name="t"><joint joint="j" coef="1"/></fixed></tendon>)")
-                    .is_err());
-    EXPECT_TRUE(read(R"(<body name="a"><joint name="j"/><geom type="sphere" size="0.1"/></body>
-<body name="b"><joint name="k"/><geom type="sphere" size="0.1"/></body>)",
-                     R"(<equality><joint joint1="j" joint2="k"/></equality>)")
-                    .is_err());
+    const std::string pair = R"(<body name="a"><joint name="j"/><geom type="sphere" size="0.1"/></body>
+<body name="b"><joint name="k"/><geom type="sphere" size="0.1"/><site name="s"/></body>)";
+    EXPECT_TRUE(read(pair, R"(<tendon><spatial name="t"><site site="s"/></spatial></tendon>)").is_err());
+    EXPECT_TRUE(read(pair, R"(<equality><joint joint1="j" joint2="k" active="false"/></equality>)").is_err());
+    EXPECT_TRUE(read(pair, R"(<equality><weld body1="a" body2="b" torquescale="0.5"/></equality>)").is_err());
+    EXPECT_TRUE(read(pair, R"(<equality><connect body1="a" body2="b"/></equality>)").is_err()) << "no anchor";
+    EXPECT_TRUE(read(pair, R"(<equality><joint joint1="j" joint2="missing"/></equality>)").is_err());
     EXPECT_TRUE(read(R"(<body name="a"><joint name="j"/><geom type="sphere" size="0.1"/>
 <body name="b"><freejoint/><geom type="sphere" size="0.1"/></body></body>)")
                     .is_err());

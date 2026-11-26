@@ -252,6 +252,26 @@ TEST_F(URDFTest, AFixedBaseWeldsARootNoJointAttaches) {
     EXPECT_EQ(Robot(world_, root.unwrap()).degreeOfFreedom(), 12);
 }
 
+TEST_F(URDFTest, AMimicIsANearRigidJointCoupling) {
+    std::string urdf = legs_urdf;
+    const std::string hip_b = R"(<joint name="hip_b" type="continuous"><parent link="world"/><child link="b"/>)";
+    urdf.replace(urdf.find(hip_b), hip_b.size(), hip_b + R"(<mimic joint="hip_a" multiplier="-0.5" offset="0.1"/>)");
+    auto robot = split(urdf);
+    ASSERT_TRUE(robot) << robot.unwrap_err();
+    const physics::ArticulationConstraints &constraints = robot.unwrap().skeletons.at(0).second.constraints;
+    ASSERT_EQ(constraints.couplings.size(), 1U);
+    const physics::Coupling &mimic = constraints.couplings[0];
+    EXPECT_EQ(mimic.kind, physics::Coupling::Kind::Joint);
+    EXPECT_EQ(mimic.first, "hip_b");
+    ASSERT_TRUE(mimic.second);
+    EXPECT_EQ(*mimic.second, "hip_a");
+    EXPECT_EQ(mimic.polynomial, (std::array<f64, 5>{0.1, -0.5, 0.0, 0.0, 0.0}));
+    EXPECT_FALSE(mimic.softness);
+
+    urdf.replace(urdf.find("joint=\"hip_a\" multiplier"), 13, "joint=\"nowhere\"");
+    EXPECT_TRUE(split(urdf).is_err()) << "a mimic of no joint";
+}
+
 TEST_F(URDFTest, AFailedSpawnLeavesNothingInTheWorld) {
     auto root = spawnRobot(world_, root_.write("broken.urdf", R"(<?xml version="1.0"?>
 <robot name="broken">

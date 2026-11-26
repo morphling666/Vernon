@@ -11,7 +11,7 @@ from engine.physics.template import (
 )
 from legged_lab.vernon.go2 import go2_cfg
 from legged_lab.vernon.terrain import TerrainCfg
-from legged_lab.vernon.vec_env import NoiseCfg, RandomizationCfg, VernonVecEnv
+from legged_lab.vernon.vec_env import RandomizationCfg, VernonVecEnv
 
 TERRAIN = TerrainCfg(
     levels=3,
@@ -26,7 +26,8 @@ TERRAIN = TerrainCfg(
 @pytest.fixture(scope="module")
 def env():
     return VernonVecEnv(
-        go2_cfg(4, terrain=TERRAIN, spawn_spread=0.0, noise=None), device="cpu"
+        go2_cfg(4, terrain=TERRAIN, spawn_spread=0.0, sensors=None),
+        device="cpu",
     )
 
 
@@ -194,12 +195,11 @@ def test_each_worlds_feet_take_their_stiffness_damped_critically_and_the_rest_st
         assert torch.all(materials[material[others], MAT_STIFFNESS] == 0.0)
 
 
-def test_pushes_throw_the_bases_and_noise_blurs_only_the_policy():
+def test_pushes_throw_the_bases_and_sensors_blur_only_the_policy():
     cfg = go2_cfg(
         2,
         terrain=TERRAIN,
         randomization=RandomizationCfg(push_seconds=0.04, push_speed=1.0),
-        noise=NoiseCfg(),
     )
     env = VernonVecEnv(cfg, device="cpu")
     observations, _, _, _ = env.step(torch.zeros(2, env.num_actions))
@@ -207,12 +207,39 @@ def test_pushes_throw_the_bases_and_noise_blurs_only_the_policy():
     clean = observations["critic"][:, :48]
     blur = (observations["policy"] - clean).abs()
     assert blur.max() > 0.0
-    # Each velocity's noise is scaled as the velocity is; the actions are exact.
-    assert torch.all(blur[:, 0:3] <= 0.1 * 2.0 + 1e-6)
-    assert torch.all(blur[:, 3:6] <= 0.2 * 0.25 + 1e-6)
+    # The estimate and the gyro read near the state, as they are scaled; the commands and actions are exact.
+    assert torch.all(blur[:, 0:3] < 0.3 * 2.0)
+    assert torch.all(blur[:, 3:6] < 0.4 * 0.25)
+    assert torch.all(blur[:, 9:12] == 0.0)
     assert torch.all(blur[:, 36:48] == 0.0)
     env.step(torch.zeros(2, env.num_actions))
     assert env.v[:, 3:5].abs().max() > 0.3
+
+
+def test_the_estimator_follows_a_standing_and_pushed_base():
+    """Standing, the feet's centers hold still and their sensors read stance; pushed, the base slides and the
+    estimate follows it from the IMU and the feet that hold."""
+    flat = TerrainCfg(
+        proportions=(("flat", 1.0),), levels=1, columns=1, start_levels=1
+    )
+    env = VernonVecEnv(
+        go2_cfg(4, terrain=flat, spawn_spread=0.0, spawn_yaw=0.0), device="cpu"
+    )
+    stance = torch.zeros(4, env.num_actions)
+    for _ in range(50):
+        env.step(stance)
+    truth = env._truth()
+    assert truth.foot_velocities.norm(dim=2).max() < 0.05
+    assert env.sensing.contacts.float().mean() > 0.9
+    assert (env.sensing.velocity - env.v[:, 3:6].float()).abs().max() < 0.1
+    env.v[:, 3] = 0.5
+    errors = []
+    for _ in range(10):
+        env.step(stance)
+        errors.append(
+            (env.sensing.velocity - env.v[:, 3:6].float()).norm(dim=1).max()
+        )
+    assert max(errors) < 0.25
 
 
 def test_a_heightmap_is_placed_before_the_worlds_are_held(env):

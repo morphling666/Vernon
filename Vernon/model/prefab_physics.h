@@ -14,7 +14,8 @@ namespace physics {
 /// body makes the node a free rigid body: it leaves its parent for world space at its world pose, which must be rigid,
 /// and stays owned as it was. The bodies on a skeleton's bones become the links of one articulation, rooted at what the
 /// skeleton is attached to, so a body's bone must hang from a root or from another body's bone; the joint entity moving
-/// it gets its `Joint`, and an `Actuator` when one drives it, whose rotor inertia adds to the joint's armature. A
+/// it gets its `Joint`, and an `Actuator` when one drives it, whose rotor inertia adds to the joint's armature. The
+/// root takes the skeleton's `ArticulationConstraints` when it has any. A
 /// density body's inertia fills the colliders at its place. A deformable's node gets its `Deformable` once its
 /// material has the sections the mesh's kind needs and its derived data matches the mesh and embeds each renderer at
 /// the node, and its `DeformableAttachments`. Nothing changes when this fails.

@@ -429,6 +429,81 @@ def loop_jacobian(
     return np.array(rows)
 
 
+def dof_positions(template: WorldTemplate, q: np.ndarray) -> np.ndarray:
+    """Per dof its one-dof joint's coordinate, 0 for another joint's (kernels.py `dof_positions`)."""
+    positions = np.zeros(template.dof_count)
+    for index, link in enumerate(template.links):
+        if link.joint in (JointType.REVOLUTE, JointType.PRISMATIC):
+            positions[template.dof_starts[index]] = q[
+                template.config_starts[index]
+            ]
+    return positions
+
+
+def coupling_terms(coupling, sides: np.ndarray, positions: np.ndarray):
+    """A coupling's error `first . q - poly(second . q)` and its gradient over the dofs (kernels.py `constrain`)."""
+    x = sides[1] @ positions
+    coefficients = np.asarray(coupling.polynomial, dtype=np.float64)
+    if coupling.second < 0:
+        coefficients = np.array([coefficients[0], 0.0, 0.0, 0.0, 0.0])
+    value = np.polynomial.polynomial.polyval(x, coefficients)
+    slope = np.polynomial.polynomial.polyval(
+        x, np.polynomial.polynomial.polyder(coefficients)
+    )
+    return sides[0] @ positions - value, sides[0] - slope * sides[1]
+
+
+def reference_configuration(template: WorldTemplate) -> np.ndarray:
+    """Every coordinate 0 and every rotation the identity: MuJoCo's qpos0, at which it weighs its soft rows."""
+    q = np.zeros(max(template.config_count, 1))
+    for index, link in enumerate(template.links):
+        if link.joint in (JointType.BALL, JointType.FREE):
+            q[template.config_starts[index]] = 1.0
+    return q
+
+
+@dataclass
+class ReferenceWeights:
+    """MuJoCo's `invweight0`s, the diagonal its soft rows take for `W` in place of the current Delassus diagonal:
+    per link the mean of `J A^-1 J^T`'s translational, then rotational, diagonal at its center of mass, and `A^-1`,
+    all at the reference configuration with the armature on A."""
+
+    links: np.ndarray  # (L, 2)
+    inverse: np.ndarray  # (D, D)
+
+    def row(self, coefficients: np.ndarray) -> float:
+        """A dense row's `c A^-1 c^T` over the dofs: a tendon's `tendon_invweight0`, a dof's `dof_invweight0`."""
+        return float(coefficients @ self.inverse @ coefficients)
+
+
+def reference_weights(template: WorldTemplate) -> ReferenceWeights:
+    if template.dof_count == 0:
+        return ReferenceWeights(
+            np.zeros((template.link_count, 2)), np.zeros((0, 0))
+        )
+    q = reference_configuration(template)
+    kinematics = forward_kinematics(template, q)
+    armature = template.dof_parameters()[: template.dof_count, 0]
+    mass = mass_matrix(template, kinematics) + np.diag(armature)
+    try:
+        inverse = np.linalg.inv(np.linalg.cholesky(mass))
+    except np.linalg.LinAlgError as error:
+        raise ValueError(
+            "the mass matrix is singular at the reference configuration"
+        ) from error
+    inverse = inverse.T @ inverse
+    links = np.zeros((template.link_count, 2))
+    for index, link in enumerate(template.links):
+        center = (
+            kinematics.positions[index]
+            + kinematics.rotations[index] @ link.center
+        )
+        jacobian = point_jacobian(template, kinematics, index, center)
+        weighed = np.einsum("ij,jk,ik->i", jacobian, inverse, jacobian)
+        links[index] = weighed[3:].mean(), weighed[:3].mean()
+    return ReferenceWeights(links, inverse)
+
+
 def assemble(
     template: WorldTemplate,
     q: np.ndarray,
@@ -437,14 +512,22 @@ def assemble(
     tolerance: float = 1e-12,
     damping: float = 1e-9,
 ) -> np.ndarray:
-    """`q` moved onto the loops' closure by damped Gauss-Newton, the least change of the velocity coordinates."""
-    if not template.loops:
+    """`q` moved onto the loops' closure and the couplings by damped Gauss-Newton, the least change of the velocity
+    coordinates."""
+    if not template.loops and not template.couplings:
         return q.copy()
     q = q.copy()
+    sides = template.coupling_arrays()["couplings"][: len(template.couplings)]
     for _ in range(iterations):
         kinematics = forward_kinematics(template, q)
+        positions = dof_positions(template, q)
+        coupled = [
+            coupling_terms(coupling, side, positions)
+            for coupling, side in zip(template.couplings, sides, strict=True)
+        ]
         error = np.concatenate(
             [loop_error(template, kinematics, loop) for loop in template.loops]
+            + [np.array([value]) for value, _ in coupled]
         )
         if np.linalg.norm(error) <= tolerance:
             break
@@ -453,6 +536,7 @@ def assemble(
                 loop_jacobian(template, kinematics, loop)
                 for loop in template.loops
             ]
+            + [row[None] for _, row in coupled]
         )
         step = -jacobian.T @ np.linalg.solve(
             jacobian @ jacobian.T + damping * np.eye(len(error)), error

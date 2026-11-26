@@ -41,8 +41,8 @@ _SERIAL = {vd.f64: True, vd.f32: False}
 class Tier:
     """Pools of `bodies` body rows and `shapes` shape rows over `worlds` worlds, `pairs` candidate pairs a step of
     which `sdf_pairs` may have an SDF shape, and articulation rows of `articulations` classes (`tree_rows.RowLayout`)
-    with `loops` loop closures each. A row's links take body rows as their proxies, so a tier has no class wider than
-    its bodies."""
+    with `loops` loop closures, `couplings` couplings and `tendons` fixed tendons each. A row's links take body rows as
+    their proxies, so a tier has no class wider than its bodies."""
 
     bodies: int
     shapes: int
@@ -56,6 +56,8 @@ class Tier:
     # The most dynamic shapes one world holds, when the tier is cooked for a batch that measured it; else any world
     # may hold all of the tier's shapes.
     world_shapes: int | None = None
+    couplings: int = 0
+    tendons: int = 0
 
     def __post_init__(self) -> None:
         if max(lanes for lanes, _ in self.articulations) > self.bodies:
@@ -76,7 +78,13 @@ class Tier:
         return widest > ALL_PAIRS_LIMIT
 
     def rows(self, real) -> RowLayout:
-        return RowLayout(real, self.articulations, loops=self.loops)
+        return RowLayout(
+            real,
+            self.articulations,
+            loops=self.loops,
+            couplings=self.couplings,
+            tendons=self.tendons,
+        )
 
     def step(self, real) -> ContactStep:
         return ContactStep(
@@ -107,6 +115,9 @@ def load_tiers(path: Path = TIER_FILE) -> tuple[Tier, ...]:
     document = json.loads(path.read_text())
     shared = {
         "loops": document["row_loops"],
+        # A tier file without them has rows of no couplings and tendons (physics_system.cpp reads them alike).
+        "couplings": document.get("row_couplings", 0),
+        "tendons": document.get("row_tendons", 0),
         "substeps": document["substeps"],
         "cone": document["cone"],
     }

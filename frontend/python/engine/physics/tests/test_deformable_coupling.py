@@ -24,7 +24,14 @@ from engine.physics.deformable_coupling import (
 )
 from engine.physics.deformable_pool import DeformablePool
 from engine.physics.deformable_tiers import TIERS
-from engine.physics.kernels import FIXED, REVOLUTE
+from engine.physics.kernels import (
+    FIXED,
+    REVOLUTE,
+    SIZE_CONFIGS,
+    SIZE_DOFS,
+    SIZE_FIELDS,
+    SIZE_LINKS,
+)
 from engine.physics.particles import (
     WORLD_CONTACT,
     WORLD_PLANE_NORMAL,
@@ -195,7 +202,8 @@ def test_a_fast_shape_reaches_the_deformables_over_the_interval_it_sweeps():
 def _hinge(pool: DeformablePool) -> None:
     """Tree row 0 a hinge about z through (0, 0, 0.4) moving both its links (the second fixed to the first), of
     inertia 0.5 about it."""
-    sizes = np.array([[2, 1, 1, 0]], np.int32)
+    sizes = np.zeros((1, SIZE_FIELDS), np.int32)
+    sizes[0, [SIZE_LINKS, SIZE_DOFS, SIZE_CONFIGS]] = (2, 1, 1)
     joints = np.array(
         [[[-1, REVOLUTE, 0, 0, 0], [0, FIXED, 0, 0, 0]]], np.int32
     )

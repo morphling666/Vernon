@@ -926,6 +926,25 @@ TEST_P(ArticulationJointTest, AnActuatorDrivesItsJointThroughItsGear) {
     EXPECT_NEAR(world_.get<Actuator>(joint_)->get().force, 0.0, 0.1);
 }
 
+TEST_P(ArticulationJointTest, ADcMotorRunsUpItsTorqueSpeedCurveWithinItsEffortLimit) {
+    // At full torque command the force is the effort limit 4 until the curve 10 (1 - v / 5) falls below it at v = 3,
+    // 0.75 s in, and the curve after: v = 5 - 2 exp(-2 (t - 0.75)), toward the no-load speed.
+    Actuator driver = servo(MotorControl::Torque, 0.0, 0.0, 1.0);
+    driver.motor.effort_limit = 4.0;
+    driver.motor.dc = DcSaturation{10.0, 5.0};
+    driver.control = 100.0;
+    slide(JointDynamics{}, driver);
+    push(50);
+    EXPECT_NEAR(v(), 2.0, 1e-4);
+    EXPECT_NEAR(world_.get<Actuator>(joint_)->get().force, 4.0, 1e-4);
+    push(150);
+    EXPECT_NEAR(v(), 5.0 - (2.0 * std::exp(-2.5)), 0.01);
+    EXPECT_NEAR(world_.get<Actuator>(joint_)->get().force, 10.0 * (1.0 - (v() / 5.0)), 0.05);
+    push(300);
+    EXPECT_LT(v(), 5.0) << "and never past it";
+    EXPECT_GT(v(), 4.99);
+}
+
 TEST_P(ArticulationJointTest, ASpringOrActuatorNeedsOneDegreeOfFreedom) {
     slide(JointDynamics{0.0, 0.0, 1.0}, none, 0.0, kinematics::SphericalJointParam{});
     EXPECT_TRUE(tryStep(time_step).is_err());
@@ -1394,6 +1413,135 @@ TEST_P(PhysicsSystemTest, AChainWiderThanTheSmallestClassTakesALargerTierAndLeav
     EXPECT_LT(motion(ball).linear_velocity.z(), 0.0);
 }
 
+/// test_equalities.py's parallelogram: two cranks half a meter long hanging a meter apart about y from the root, and a
+/// coupler a meter long from the first's end. MuJoCo's reference weights of it, with armature 0.02 on the crank, are
+/// its `body_invweight0`, `dof_invweight0` and `tendon_invweight0`.
+class ParallelogramTest : public PhysicsSystemTest {
+protected:
+    struct Parallelogram {
+        Entity root;
+        Entity crank;
+        Entity coupler;
+        Entity follower;
+    };
+
+    Parallelogram parallelogram(bool coupled = true, f64 armature = 0.0) {
+        Parallelogram made;
+        made.root = place(Eigen::Vector3d::Zero());
+        const kinematics::RevoluteJointParam about_y(Eigen::Vector3f::UnitY());
+        const BodyInertia hanging{0.5, Eigen::Vector3d(0.01, 0.01, 0.001).asDiagonal(), Eigen::Vector3d(0, 0, -0.25)};
+        made.crank =
+            link(joint(made.root, "crank", about_y, JointDynamics{0.0, 0.0, 0.0, 0.0, armature}), "crank", hanging);
+        std::vector<Entity> links{made.crank};
+        if (coupled) {
+            made.coupler =
+                link(joint(made.crank, "coupler", about_y, {}, Eigen::Vector3d(0, 0, -0.5)), "coupler",
+                     BodyInertia{1.0, Eigen::Vector3d(0.001, 0.08, 0.08).asDiagonal(), Eigen::Vector3d(0.5, 0, 0)});
+            links.push_back(made.coupler);
+        }
+        made.follower = link(joint(made.root, "follower", about_y, {}, Eigen::Vector3d(1, 0, 0)), "follower", hanging);
+        links.push_back(made.follower);
+        EXPECT_TRUE(articulate(world_, made.root, links));
+        return made;
+    }
+
+    /// The configuration index of the joint named `name`.
+    Eigen::Index coordinate(Entity root, const std::string &name) const {
+        const kinematics::KinematicGraph &graph = articulation(root).model->kinematicGraph();
+        for (int bone = 1; bone < graph.boneCount(); ++bone) {
+            if (graph.jointName(bone) == name) {
+                return graph.stateOffset(bone).first;
+            }
+        }
+        ADD_FAILURE() << "no joint " << name;
+        return 0;
+    }
+};
+
+TEST_P(ParallelogramTest, ARowsReferenceWeightsAreMuJoCosInvweight0) {
+    const Parallelogram made = parallelogram(true, 0.02);
+    const Articulation &held = articulation(made.root);
+    const kinematics::KinematicGraph &graph = held.model->kinematicGraph();
+    std::vector<BoneDrive> drives(graph.boneCount());
+    for (int bone = 1; bone < graph.boneCount(); ++bone) {
+        drives[bone].dynamics = world_.get<Joint>(held.joints.at(bone))->get().dynamics;
+    }
+    ArticulationConstraints constraints;
+    constraints.tendons.push_back({"t", {{"crank", 1.0}, {"coupler", -2.0}}, none, 0.0, {}, 0.0, 0.0, none});
+    constraints.couplings.push_back({Coupling::Kind::Joint, "crank", std::string("follower")});
+    auto built = buildTreeRow(held, drives, kinematics::JointPose{}, &constraints);
+    ASSERT_TRUE(built) << built.unwrap_err();
+    const TreeRow &row = built.unwrap();
+    const std::map<std::string, std::array<f64, 2>> invweight0{{"crank", {0.06693440428380189, 1.0709504685408302}},
+                                                               {"coupler", {0.52026286966046, 1.0101010101010102}},
+                                                               {"follower", {0.5050505050505051, 8.080808080808081}}};
+    ASSERT_EQ(row.weights.size(), 3U * tree::weight_fields);
+    for (usize k = 0; k < row.links.size(); ++k) {
+        const std::array<f64, 2> &expected = invweight0.at(graph.boneName(row.links[k].bone));
+        EXPECT_NEAR(row.weights[(k * tree::weight_fields) + 0], expected[0], 1e-12 * expected[0]);
+        EXPECT_NEAR(row.weights[(k * tree::weight_fields) + 1], expected[1], 1e-12 * expected[1]);
+    }
+    const f64 tendon = 41.03687477181453;
+    EXPECT_NEAR(row.tendon_fields[tree::tendon_weight], tendon, 1e-12 * tendon);
+    const f64 coupling = 3.2128514056224904 + 24.242424242424242;
+    EXPECT_NEAR(row.coupling_fields[tree::coupling_weight], coupling, 1e-12 * coupling);
+}
+
+TEST_P(ParallelogramTest, AConnectClosesTheParallelogramAsItSwings) {
+    const Parallelogram made = parallelogram();
+    ArticulationConstraints constraints;
+    constraints.loops.push_back({LoopConstraint::Kind::Ball, "coupler", std::string("follower"),
+                                 Rigid::from(Rotation{}, Eigen::Vector3d(1, 0, 0)).unwrap(),
+                                 Rigid::from(Rotation{}, Eigen::Vector3d(0, 0, -0.5)).unwrap(), none});
+    ASSERT_TRUE(world_.emplace(made.root, std::move(constraints)));
+    Articulation &start = world_.write<Articulation>(made.root)->get();
+    start.q(coordinate(made.root, "crank")) = 0.4;
+    start.q(coordinate(made.root, "coupler")) = -0.4;
+    start.q(coordinate(made.root, "follower")) = 0.4;
+    const auto turn = [](f64 angle, const Eigen::Vector3d &point) {
+        return Eigen::Vector3d(Eigen::AngleAxisd(angle, Eigen::Vector3d::UnitY()) * point);
+    };
+    f64 lowest = 0.4;
+    f64 gap = 0.0;
+    for (int i = 0; i < 200; ++i) {
+        step(0.002);
+        const Eigen::VectorXd &q = articulation(made.root).q;
+        const f64 crank = q(coordinate(made.root, "crank"));
+        const Eigen::Vector3d end =
+            turn(crank, Eigen::Vector3d(0, 0, -0.5) + turn(q(coordinate(made.root, "coupler")), {1, 0, 0}));
+        const Eigen::Vector3d tip =
+            Eigen::Vector3d(1, 0, 0) + turn(q(coordinate(made.root, "follower")), Eigen::Vector3d(0, 0, -0.5));
+        gap = std::max(gap, (end - tip).norm());
+        lowest = std::min(lowest, crank);
+    }
+    EXPECT_LT(lowest, 0.0) << "the parallelogram swings through the bottom";
+    EXPECT_LT(gap, 1e-3) << "the connect holds the coupler's end on the follower's";
+}
+
+TEST_P(ParallelogramTest, AJointCouplingAndATendonLimitHoldTheCranks) {
+    const Parallelogram made = parallelogram(false);
+    ArticulationConstraints constraints;
+    constraints.tendons.push_back({"swing", {{"crank", 1.0}}, Interval{-0.1, 0.1}, 0.0, {}, 0.0, 0.0, none});
+    constraints.couplings.push_back(
+        {Coupling::Kind::Joint, "follower", std::string("crank"), {0.0, 0.5, 0.0, 0.0, 0.0}, none});
+    ASSERT_TRUE(world_.emplace(made.root, std::move(constraints)));
+    Articulation &start = world_.write<Articulation>(made.root)->get();
+    start.v(coordinate(made.root, "crank")) = 3.0;
+    start.v(coordinate(made.root, "follower")) = 1.5;
+    f64 widest = 0.0;
+    f64 slip = 0.0;
+    for (int i = 0; i < 200; ++i) {
+        step(0.002);
+        const Eigen::VectorXd &q = articulation(made.root).q;
+        const f64 crank = q(coordinate(made.root, "crank"));
+        widest = std::max(widest, std::abs(crank));
+        slip = std::max(slip, std::abs(q(coordinate(made.root, "follower")) - (0.5 * crank)));
+    }
+    EXPECT_GT(widest, 0.09) << "the crank swings out to the tendon's limit";
+    EXPECT_LT(widest, 0.1 + 2e-3) << "and no further";
+    EXPECT_LT(slip, 1e-3) << "the follower turns half the crank's angle";
+}
+
 /// The signed distance from `point` to a box of `half` extents at `pose`.
 f64 boxDistance(const Eigen::Vector3d &point, const Rigid &pose, const Eigen::Vector3d &half) {
     const Eigen::Vector3d q = (pose.linear().transpose() * (point - pose.translation())).cwiseAbs() - half;
@@ -1403,6 +1551,95 @@ f64 boxDistance(const Eigen::Vector3d &point, const Rigid &pose, const Eigen::Ve
 Eigen::Matrix3d boxInertia(f64 mass, const Eigen::Vector3d &half) {
     const Eigen::Vector3d s = half.cwiseProduct(half);
     return (mass / 3.0 * Eigen::Vector3d(s.y() + s.z(), s.x() + s.z(), s.x() + s.y())).asDiagonal();
+}
+
+/// test_contacts.py's incline gate on every device's step: at 0.9 of the friction angle's tangent a box holds over two
+/// seconds, at 1.1 it slides at `g (sin a - mu cos a)`.
+TEST_P(PhysicsSystemTest, ABoxOnAnInclineHoldsBelowItsFrictionAngleAndSlidesAboveIt) {
+    const f64 mu = 0.5;
+    ContactMaterial rough;
+    rough.static_friction = mu;
+    rough.dynamic_friction = mu;
+    struct Incline {
+        f64 angle;
+        Entity box;
+        Eigen::Vector3d downhill;
+    };
+    std::vector<Incline> inclines;
+    for (const f64 share : {0.9, 1.1}) {
+        const f64 angle = std::atan(share * mu);
+        const Eigen::Matrix3d turned = Eigen::AngleAxisd(angle, Eigen::Vector3d::UnitY()).toRotationMatrix();
+        const Rotation rotation = Rotation::from(turned).unwrap();
+        const Eigen::Vector3d normal = turned.col(2);
+        const Eigen::Vector3d offset(0.0, 3.0 * static_cast<f64>(inclines.size()), 0.0);
+        const Entity slope = scene_->create();
+        ASSERT_TRUE(scene_->emplace(slope, ParentFromLocal{{}, Rigid::from(rotation, offset - 0.5 * normal).unwrap()}));
+        collide(slope, geometry::Box3f(Eigen::Vector3f(4.0f, 2.0f, 1.0f)), rough);
+        const Entity box = scene_->create();
+        ASSERT_TRUE(scene_->emplace(box, ParentFromLocal{{}, Rigid::from(rotation, offset + 0.1 * normal).unwrap()}));
+        ASSERT_TRUE(scene_->emplace(box, BodyInertia{1.0, boxInertia(1.0, Eigen::Vector3d::Constant(0.1))}));
+        ASSERT_TRUE(scene_->emplace(box, RigidMotion{}));
+        collide(box, geometry::Box3f(Eigen::Vector3f::Constant(0.2f)), rough);
+        inclines.push_back({angle, box, turned.col(0)});
+    }
+    const f64 dt = 0.005;
+    for (int i = 0; i < 20; ++i) {
+        step(dt);
+    }
+    std::vector<Eigen::Vector3d> start;
+    std::vector<f64> speed;
+    for (const Incline &incline : inclines) {
+        start.push_back(pose(incline.box).translation());
+        speed.push_back(motion(incline.box).linear_velocity.dot(incline.downhill));
+    }
+    const int steps = 400;
+    for (int i = 0; i < steps; ++i) {
+        step(dt);
+    }
+    const Incline &holding = inclines[0];
+    EXPECT_LT(std::abs((pose(holding.box).translation() - start[0]).dot(holding.downhill)), 1e-4)
+        << "below its friction angle the box holds";
+    const Incline &sliding = inclines[1];
+    const f64 accelerated = motion(sliding.box).linear_velocity.dot(sliding.downhill) - speed[1];
+    const f64 expected = gravity_acc * (std::sin(sliding.angle) - (mu * std::cos(sliding.angle))) * steps * dt;
+    EXPECT_NEAR(accelerated, expected, 0.03 * expected) << "above it the box slides at the kinetic friction";
+}
+
+/// test_equalities.py's connect over ten seconds of swinging: the loop's drift stays bounded and its rows take no
+/// more of the swing than the step's own damping.
+TEST_P(ParallelogramTest, AConnectHoldsTheParallelogramForTenSecondsWithoutDrift) {
+    const Parallelogram made = parallelogram();
+    ArticulationConstraints constraints;
+    constraints.loops.push_back({LoopConstraint::Kind::Ball, "coupler", std::string("follower"),
+                                 Rigid::from(Rotation{}, Eigen::Vector3d(1, 0, 0)).unwrap(),
+                                 Rigid::from(Rotation{}, Eigen::Vector3d(0, 0, -0.5)).unwrap(), none});
+    ASSERT_TRUE(world_.emplace(made.root, std::move(constraints)));
+    Articulation &start = world_.write<Articulation>(made.root)->get();
+    start.q(coordinate(made.root, "crank")) = 0.4;
+    start.q(coordinate(made.root, "coupler")) = -0.4;
+    start.q(coordinate(made.root, "follower")) = 0.4;
+    const auto turn = [](f64 angle, const Eigen::Vector3d &point) {
+        return Eigen::Vector3d(Eigen::AngleAxisd(angle, Eigen::Vector3d::UnitY()) * point);
+    };
+    const f64 dt = 0.005;
+    const int steps = 2000;
+    f64 gap = 0.0;
+    f64 last_swing = 0.0;
+    for (int i = 0; i < steps; ++i) {
+        step(dt);
+        const Eigen::VectorXd &q = articulation(made.root).q;
+        const f64 crank = q(coordinate(made.root, "crank"));
+        const Eigen::Vector3d end =
+            turn(crank, Eigen::Vector3d(0, 0, -0.5) + turn(q(coordinate(made.root, "coupler")), {1, 0, 0}));
+        const Eigen::Vector3d tip =
+            Eigen::Vector3d(1, 0, 0) + turn(q(coordinate(made.root, "follower")), Eigen::Vector3d(0, 0, -0.5));
+        gap = std::max(gap, (end - tip).norm());
+        if (i >= steps - 400) {
+            last_swing = std::max(last_swing, std::abs(crank));
+        }
+    }
+    EXPECT_LT(gap, 1e-3) << "the connect holds the coupler's end on the follower's";
+    EXPECT_GT(last_swing, 0.3) << "the parallelogram still swings";
 }
 
 /// The hammock and curtain prefabs' cloths are coupling.py's tests' scenes (test_coupling.py), so the System's
@@ -2197,6 +2434,8 @@ INSTANTIATE_TEST_SUITE_P(Devices, PhysicsSystemTest, ::testing::ValuesIn(testDev
 INSTANTIATE_TEST_SUITE_P(Devices, RestingBoxTest, ::testing::ValuesIn(testDevices()),
                          [](const ::testing::TestParamInfo<TestDevice> &info) { return info.param.name; });
 INSTANTIATE_TEST_SUITE_P(Devices, ArticulationJointTest, ::testing::ValuesIn(testDevices()),
+                         [](const ::testing::TestParamInfo<TestDevice> &info) { return info.param.name; });
+INSTANTIATE_TEST_SUITE_P(Devices, ParallelogramTest, ::testing::ValuesIn(testDevices()),
                          [](const ::testing::TestParamInfo<TestDevice> &info) { return info.param.name; });
 
 TEST(StaticTreeTest, HoldsEveryLeafOnceUnderBoxesHoldingTheirChildren) {

@@ -26,6 +26,8 @@ enum class DeviceRole : u8 { Host, Graphics, Compute };
 /// is a copy of the Program `id`. Mounting lists the copies without reading them, so a root costs only its directory
 /// walk; the first load of an id for a role reads its copies in mount order and loads the first one cooked for that
 /// role's device (a copy for another device is skipped), keeping it until cleared. Clearing keeps what is mounted.
+/// Mounting a mounted root again lists the copies cooked into it since, after every root's copies listed before, as
+/// a cook into a live root (`training_tier.py`) adds them; an id already loaded keeps its copy.
 class ProgramProvider final : public asset::TypedAssetProvider<ProgramAsset> {
 public:
     explicit ProgramProvider(ProgramRuntimeResolver program_runtime_resolver = {})

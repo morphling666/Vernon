@@ -143,9 +143,7 @@ Result<Unit, std::string> ProgramProvider::mount(const std::filesystem::path &as
         return Err("Program asset root does not exist: " + asset_root.string());
     }
     const std::filesystem::path root = asset_root.lexically_normal();
-    if (std::find(roots_.begin(), roots_.end(), root) != roots_.end()) {
-        return Err("Program asset root is already mounted: " + root.string());
-    }
+    const bool mounted = std::find(roots_.begin(), roots_.end(), root) != roots_.end();
     std::vector<std::pair<std::string, std::filesystem::path>> found;
     std::error_code error;
     for (std::filesystem::recursive_directory_iterator iterator(root, error), end; iterator != end;
@@ -161,9 +159,14 @@ Result<Unit, std::string> ProgramProvider::mount(const std::filesystem::path &as
         }
     }
     for (auto &[id, manifest] : found) {
-        copies_[id].push_back(std::move(manifest));
+        std::vector<std::filesystem::path> &copies = copies_[id];
+        if (std::find(copies.begin(), copies.end(), manifest) == copies.end()) {
+            copies.push_back(std::move(manifest));
+        }
     }
-    roots_.push_back(root);
+    if (!mounted) {
+        roots_.push_back(root);
+    }
     return Ok(unit);
 }
 

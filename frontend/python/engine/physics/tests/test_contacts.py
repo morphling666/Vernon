@@ -1,7 +1,9 @@
 """Free bodies on the ground against analytic motion: resting, sliding, rolling, bouncing and compliant contact, on a
 plane and on heightmaps, and a hinged bar the plane leaves alone, in f64."""
 
+import mujoco
 import numpy as np
+import pytest
 from engine.physics.ground import Heightmap, Plane
 from engine.physics.template import (
     GRAVITY,
@@ -162,6 +164,62 @@ def test_compliant_contact_rests_at_its_static_deflection():
     np.testing.assert_allclose(depth, GRAVITY / stiffness, rtol=5e-2)
 
 
+def _mujoco_drop(solref, solimp, mass, height, h, steps):
+    """A frictionless ball of radius 0.1 dropped from `height` onto MuJoCo's plane, its softness the ball's."""
+    model = mujoco.MjModel.from_xml_string(
+        f"""<mujoco><option timestep="{h}" gravity="0 0 {-GRAVITY}"/><worldbody>
+        <geom type="plane" size="5 5 0.1" condim="1"/>
+        <body pos="0 0 {height}"><freejoint/>
+          <geom type="sphere" size="0.1" mass="{mass}" condim="1" priority="1"
+                solref="{solref[0]} {solref[1]}" solimp="{" ".join(map(str, solimp))}"/>
+        </body></worldbody></mujoco>"""
+    )
+    data = mujoco.MjData(model)
+    heights = []
+    for _ in range(steps):
+        mujoco.mj_step(model, data)
+        heights.append(data.qpos[2])
+    return np.array(heights)
+
+
+@pytest.mark.parametrize(
+    "solref, solimp",
+    [
+        # Menagerie's Go2 feet: an impedance rising over 22 mm, which stiffens the contact as it sinks.
+        ((0.02, 1.0), (0.015, 1.0, 0.022, 0.5, 2.0)),
+        ((0.02, 1.0), (0.9, 0.95, 0.001, 0.5, 2.0)),
+        ((-2e4, -100.0), (0.9, 0.95, 0.001, 0.5, 2.0)),
+    ],
+)
+def test_a_soft_constraint_drops_and_rests_as_mujocos_does_whatever_the_mass(
+    solref, solimp
+):
+    """A ball dropped 5 cm lands, rings down and rests in MuJoCo's soft contact: the heights agree to a tenth of a
+    millimeter, a light and a heavy ball alike."""
+    h, steps = 0.002, 500
+    soft = Material(friction=0.0, solref=solref, solimp=solimp)
+    for mass in (1.0, 8.0):
+        runner = Runner(_ball(height=0.15, mass=mass, material=soft), dt=h)
+        heights = []
+        runner.run(steps, each=lambda _: heights.append(runner.q[0, 6]))
+        expected = _mujoco_drop(solref, solimp, mass, 0.15, h, steps)
+        assert expected[-1] < 0.1
+        assert np.abs(np.array(heights) - expected).max() < 1e-4
+
+
+def test_a_soft_constraint_takes_both_of_mujocos_parameters_and_no_stiffness():
+    with pytest.raises(ValueError, match="both a solref and a solimp"):
+        Material(solref=(0.02, 1.0))
+    with pytest.raises(ValueError, match="not both"):
+        Material(
+            stiffness=1e3,
+            solref=(0.02, 1.0),
+            solimp=(0.9, 0.95, 0.001, 0.5, 2.0),
+        )
+    with pytest.raises(ValueError, match="solref"):
+        Material(solref=(0.02, -1.0), solimp=(0.9, 0.95, 0.001, 0.5, 2.0))
+
+
 def test_ball_rests_on_a_raised_heightmap():
     heights = np.full((6, 6), 0.25)
     runner = Runner(
@@ -171,6 +229,37 @@ def test_ball_rests_on_a_raised_heightmap():
     )
     runner.run(150)
     assert abs(runner.q[0, 6] - 0.35) < 1e-3
+    assert np.abs(runner.v[0]).max() < 1e-3
+
+
+@pytest.mark.parametrize("mass", [6.0, 10.0])
+def test_a_soft_ball_sunk_past_its_center_rests_in_a_heightmap(mass):
+    """A ground is solid under its triangles: a ball whose soft contact deflects it past its center, below the
+    face's plane, rests at the deflection, as on the plane, rather than being drawn down through the face."""
+    stiffness, radius, surface = 2000.0, 0.02, 0.25
+    soft = Material(stiffness=stiffness, damping=300.0)
+    deflection = mass * GRAVITY / stiffness
+    assert deflection > radius
+    builder = TemplateBuilder()
+    i = 0.4 * mass * radius * radius
+    link = builder.add_link(
+        "ball",
+        -1,
+        JointType.FREE,
+        mass=mass,
+        inertia=(i, i, i),
+        initial=(1.0, 0.0, 0.0, 0.0, 0.12, 0.07, surface + radius),
+    )
+    builder.add_shape(link, ShapeKind.SPHERE, (radius,), material=soft)
+    runner = Runner(
+        builder.build(),
+        dt=0.005,
+        ground=Heightmap(heights=np.full((6, 6), surface), cell=(0.5, 0.5)),
+    )
+    runner.run(600)
+    np.testing.assert_allclose(
+        surface + radius - runner.q[0, 6], deflection, rtol=5e-2
+    )
     assert np.abs(runner.v[0]).max() < 1e-3
 
 
@@ -228,6 +317,54 @@ def test_rolling_friction_stops_a_rolling_ball():
     np.testing.assert_allclose(
         runner.v[0, 3], speed - deceleration * steps * runner.h, atol=1e-2
     )
+
+
+def test_a_spinning_rolling_ball_slows_as_mujocos_condim_6_slows_it():
+    """MuJoCo's elliptic cone of condim 6, its friction rows' regularization cut by `impratio` 100 as Menagerie's Go2
+    sets it, against the engine's on MuJoCo's default soft contact: spin and roll share the sliding friction's cone
+    and wind down alike, their speeds agreeing to 2% of the start over the second."""
+    h, steps = 0.002, 500
+    friction = (0.8, 0.02, 0.01)
+    solref, solimp = (0.02, 1.0), (0.9, 0.95, 0.001, 0.5, 2.0)
+    spin, speed = 8.0, 1.0
+    ball = Material(
+        friction=friction[0],
+        torsional_friction=friction[1],
+        rolling_friction=friction[2],
+        solref=solref,
+        solimp=solimp,
+        impratio=100.0,
+        priority=1,
+    )
+    runner = Runner(_ball(height=0.1, material=ball), dt=h)
+    assert runner.cone_size == 6
+    start = np.array([0.0, speed / 0.1, spin, speed, 0.0, 0.0])
+    runner.set_state(v=start)
+    vernon = []
+    runner.run(steps, each=lambda _: vernon.append(runner.v[0].copy()))
+
+    model = mujoco.MjModel.from_xml_string(
+        f"""<mujoco><option timestep="{h}" gravity="0 0 {-GRAVITY}" cone="elliptic" impratio="100"/>
+        <worldbody><geom type="plane" size="5 5 0.1"/>
+        <body pos="0 0 0.1"><freejoint/>
+          <geom type="sphere" size="0.1" mass="1" condim="6" priority="1" friction="{" ".join(map(str, friction))}"
+                solref="{solref[0]} {solref[1]}" solimp="{" ".join(map(str, solimp))}"/>
+        </body></worldbody></mujoco>"""
+    )
+    data = mujoco.MjData(model)
+    # MuJoCo's free joint takes the linear velocity, then the angular one along the body's axes, the world's only
+    # until the ball turns.
+    data.qvel[:] = (*start[3:6], *start[0:3])
+    expected = []
+    angular = np.zeros(3)
+    for _ in range(steps):
+        mujoco.mj_step(model, data)
+        mujoco.mju_rotVecQuat(angular, data.qvel[3:6], data.qpos[3:7])
+        expected.append(np.concatenate([angular, data.qvel[0:3]]))
+    vernon, expected = np.array(vernon), np.array(expected)
+    assert expected[-1, 2] < 0.5 * spin and expected[-1, 3] < 0.9 * speed
+    assert np.abs(vernon[:, 2] - expected[:, 2]).max() < 0.02 * spin
+    assert np.abs(vernon[:, 3] - expected[:, 3]).max() < 0.02 * speed
 
 
 def test_a_bar_hinged_about_the_normal_swings_freely_just_above_the_plane():

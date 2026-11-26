@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import torch
 from scipy.interpolate import RegularGridInterpolator
 
 KINDS = (
@@ -84,19 +85,41 @@ class Terrain:
         """The surface's height over world points (x, y) on the grid, on the triangles the engine splits each cell
         into: (row, col), (row, col + 1), (row + 1, col) and (row + 1, col + 1), (row + 1, col), (row, col + 1)."""
         h = self.heights.astype(np.float64)
-        rows, cols = h.shape
         gx = np.asarray(x, dtype=np.float64) / self.cfg.cell
         gy = np.asarray(y, dtype=np.float64) / self.cfg.cell
-        col = np.clip(np.floor(gx).astype(int), 0, cols - 2)
-        row = np.clip(np.floor(gy).astype(int), 0, rows - 2)
-        u, v = gx - col, gy - row
-        h00, h01 = h[row, col], h[row, col + 1]
-        h10, h11 = h[row + 1, col], h[row + 1, col + 1]
-        return np.where(
-            u + v <= 1.0,
-            h00 + u * (h01 - h00) + v * (h10 - h00),
-            h11 + (1.0 - u) * (h10 - h11) + (1.0 - v) * (h01 - h11),
+        return _on_triangles(h, gx, gy, np)
+
+
+class HeightLookup:
+    """`Terrain.height_at` on torch tensors, on the device the batch steps on."""
+
+    def __init__(self, terrain: Terrain, device: torch.device) -> None:
+        self.heights = torch.tensor(terrain.heights, device=device)
+        self.cell = terrain.cfg.cell
+
+    def __call__(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+        return _on_triangles(
+            self.heights, x.float() / self.cell, y.float() / self.cell, torch
         )
+
+
+def _on_triangles(h, gx, gy, xp):
+    """Heights `h` (rows along y) at grid coordinates (gx, gy), in numpy or torch (`xp`)."""
+    rows, cols = h.shape
+    col = xp.clip(xp.floor(gx), 0, cols - 2)
+    row = xp.clip(xp.floor(gy), 0, rows - 2)
+    u, v = gx - col, gy - row
+    if xp is np:
+        col, row = col.astype(int), row.astype(int)
+    else:
+        col, row = col.long(), row.long()
+    h00, h01 = h[row, col], h[row, col + 1]
+    h10, h11 = h[row + 1, col], h[row + 1, col + 1]
+    return xp.where(
+        u + v <= 1.0,
+        h00 + u * (h01 - h00) + v * (h10 - h00),
+        h11 + (1.0 - u) * (h10 - h11) + (1.0 - v) * (h01 - h11),
+    )
 
 
 def _cells(length: float, cell: float, what: str) -> int:

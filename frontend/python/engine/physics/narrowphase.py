@@ -1537,6 +1537,21 @@ def on_inactive_feature(size, edges, point):
 
 
 @vd.func
+def over_face(size, point):
+    """Whether `point`, in a triangle's own frame, lies over or under the face rather than past a side."""
+    turns = vd.Vector([REAL(0.0), REAL(0.0), REAL(0.0)])
+    for k in vd.static(range(3)):
+        start = triangle_corner(size, k)
+        along = triangle_corner(size, (k + 1) % 3) - start
+        turns = turns.at[k].set(
+            along[0] * (point[1] - start[1]) - along[1] * (point[0] - start[0])
+        )
+    return (turns[0] >= 0.0 and turns[1] >= 0.0 and turns[2] >= 0.0) or (
+        turns[0] <= 0.0 and turns[1] <= 0.0 and turns[2] <= 0.0
+    )
+
+
+@vd.func
 def trilinear(samples, base, side_x, side_y, cx, cy, cz, t, cell):
     """The trilinear value and gradient in the cell at corner (cx, cy, cz), `t` the point's fractions in it, of a grid
     from `samples[base]` of `side_x` by `side_y` corners per layer, x fastest, with cells of side `cell`."""
@@ -1798,14 +1813,19 @@ def pair_contacts(
                     )
                 found = core_distance - a_margin - b_margin
                 if b_kind == TRIANGLE and found <= max_distance:
-                    if on_inactive_feature(
+                    face_normal = column(b_rotation, 2)
+                    # A surface is solid behind its triangles. A core that has sunk past a face's plane (a soft
+                    # contact deeper than A's margin) finds the face from behind, and GJK's normal would pull it
+                    # further in.
+                    behind = vd.dot(normal, face_normal) < 0.0
+                    if behind or on_inactive_feature(
                         b_size,
                         edges,
                         transposed_times(b_rotation, core_b - b_origin),
                     ):
                         # Across an inactive edge the surface is flat or concave, so A touches the face beside it
                         # too: the face's normal, measured from A's point deepest along it.
-                        normal = column(b_rotation, 2)
+                        normal = face_normal
                         core_a = core_support(
                             hulls,
                             a_kind,
@@ -1819,6 +1839,12 @@ def pair_contacts(
                             core_a - a_margin * normal - b_origin, normal
                         )
                         core_b = core_a - (a_margin + found) * normal
+                        # Behind the plane but past the face, the neighboring face answers.
+                        if behind and not over_face(
+                            b_size,
+                            transposed_times(b_rotation, core_b - b_origin),
+                        ):
+                            found = REAL(FAR)
                 if found <= max_distance:
                     face_a, count_a = supporting_face(
                         hulls, a_kind, a_size, a_hull, identity, zero, -normal
@@ -2031,15 +2057,11 @@ def triangle_distance(size, edges, point):
     the face takes the face's normal, and one past a side the direction from its nearest point there, unless it lies
     below the face's plane or nearest an inactive edge, where a neighbor's face answers."""
     flat = vd.Vector([point[0], point[1], REAL(0.0)])
-    turns = vd.Vector([REAL(0.0), REAL(0.0), REAL(0.0)])
     nearest = flat
     nearest_gap = REAL(FAR)
     for k in vd.static(range(3)):
         start = triangle_corner(size, k)
         along = triangle_corner(size, (k + 1) % 3) - start
-        turns = turns.at[k].set(
-            along[0] * (point[1] - start[1]) - along[1] * (point[0] - start[0])
-        )
         t = vd.clamp(
             vd.dot(flat - start, along) / vd.dot(along, along), 0.0, 1.0
         )
@@ -2048,9 +2070,7 @@ def triangle_distance(size, edges, point):
         if gap < nearest_gap:
             nearest = on_edge
             nearest_gap = gap
-    inside = (turns[0] >= 0.0 and turns[1] >= 0.0 and turns[2] >= 0.0) or (
-        turns[0] <= 0.0 and turns[1] <= 0.0 and turns[2] <= 0.0
-    )
+    inside = over_face(size, point)
     distance = point[2]
     gradient = vd.Vector([REAL(0.0), REAL(0.0), REAL(1.0)])
     valid = True

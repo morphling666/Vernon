@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "type": "motor",
+  "id": "robots/go2/knee_motor",
+  "control": "torque",
+  "effort_limit": 45.43,
+  "dc": {"saturation_effort": 45.43, "velocity_limit": 15.7}
+}

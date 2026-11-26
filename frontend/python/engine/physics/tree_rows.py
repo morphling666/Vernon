@@ -20,16 +20,31 @@ import vernon_dsl as vd
 
 from . import kernels as k
 from .pools import Handle
-from .reference import assemble
+from .reference import assemble, reference_weights
 from .spatial import DOFS, REAL
-from .template import JOINT_DOF, NO_SENSORS, SensorOptions, WorldTemplate
+from .template import (
+    COUPLING_FIELDS,
+    COUPLING_WEIGHT,
+    JOINT_DOF,
+    LOOP_FRAME_FIELDS,
+    NO_SENSORS,
+    TENDON_FIELDS,
+    TENDON_WEIGHT,
+    SensorOptions,
+    WorldTemplate,
+)
 
 # The classes' lanes; a class's rows take templates of up to its lanes links and dofs.
 CLASS_LANES = (16, 32, 64)
-# Loop closures per row.
+# Loop closures, couplings and fixed tendons per row.
 ROW_LOOPS = 4
+ROW_COUPLINGS = 4
+ROW_TENDONS = 4
 # A loop closure's equality rows by its kind (`template.LoopKind`): a weld's 6, a revolute's 5, a ball's 3.
 LOOP_ROWS = {0: 6, 1: 5, 2: 3}
+# A coupling's one equality row; a tendon's two limit rows and its dry friction row.
+COUPLING_ROWS = 1
+TENDON_ROWS = 3
 # A row constraint has one row; the cone only pads the kernels' per-constraint vectors, at the smallest cone the
 # projection takes.
 ROW_CONE = 3
@@ -52,21 +67,58 @@ def topology_row(template: WorldTemplate) -> dict[str, np.ndarray]:
         dof_links[start : start + JOINT_DOF[link.joint]] = index
     loops = template.loop_arrays()
     sizes = np.zeros(k.SIZE_FIELDS, dtype=np.int32)
-    sizes[[k.SIZE_LINKS, k.SIZE_DOFS, k.SIZE_CONFIGS, k.SIZE_LOOPS]] = (
+    sizes[
+        [
+            k.SIZE_LINKS,
+            k.SIZE_DOFS,
+            k.SIZE_CONFIGS,
+            k.SIZE_LOOPS,
+            k.SIZE_COUPLINGS,
+            k.SIZE_TENDONS,
+        ]
+    ] = (
         template.link_count,
         template.dof_count,
         template.config_count,
         len(template.loops),
+        len(template.couplings),
+        len(template.tendons),
     )
+    weights = reference_weights(template)
+    couplings = template.coupling_arrays()
+    for index, coupling in enumerate(template.couplings):
+        sides = couplings["couplings"][index, :, : template.dof_count]
+        couplings["coupling_fields"][index, COUPLING_WEIGHT] = weights.row(
+            sides[0]
+        ) + (weights.row(sides[1]) if coupling.second >= 0 else 0.0)
+    tendons = template.tendon_arrays()
+    for index in range(len(template.tendons)):
+        tendons["tendon_fields"][index, TENDON_WEIGHT] = weights.row(
+            tendons["tendons"][index, : template.dof_count]
+        )
     return {
         "sizes": sizes,
         "joints": topology["joints"],
         "frames": topology["frames"],
         "spans": topology["spans"],
         "dof_links": dof_links,
+        "weights": weights.links,
         "loops": loops["loop_ints"],
         "loop_frames": loops["loop_frames"],
+        **couplings,
+        **tendons,
     }
+
+
+# Per `Topology` field of a row's constraints, the template's count of them that its leading axis holds.
+COUNTED = {
+    "loops": lambda template: len(template.loops),
+    "loop_frames": lambda template: len(template.loops),
+    "couplings": lambda template: len(template.couplings),
+    "coupling_fields": lambda template: len(template.couplings),
+    "tendons": lambda template: len(template.tendons),
+    "tendon_fields": lambda template: len(template.tendons),
+}
 
 
 def sensor_storages(
@@ -97,6 +149,8 @@ class RowLayout:
     # Per row at most this many IMUs and height rays.
     imus: int = 0
     rays: int = 0
+    couplings: int = ROW_COUPLINGS
+    tendons: int = ROW_TENDONS
 
     def __post_init__(self) -> None:
         lanes = [lane for lane, _ in self.classes]
@@ -110,9 +164,12 @@ class RowLayout:
             raise ValueError(
                 f"a row layout's classes have ascending lanes from {CLASS_LANES}"
             )
-        if min(self.loops, self.imus, self.rays) < 0:
+        if (
+            min(self.loops, self.imus, self.rays, self.couplings, self.tendons)
+            < 0
+        ):
             raise ValueError(
-                "a row takes non-negative numbers of loop closures, IMUs and rays"
+                "a row takes non-negative numbers of loop closures, couplings, tendons, IMUs and rays"
             )
 
     @property
@@ -135,18 +192,24 @@ class RowLayout:
     @property
     def sizes(self) -> dict[str, int]:
         cap = self.cap
-        loop_rows = max(LOOP_ROWS.values()) * self.loops
-        # Per row at most a joint stop's two rows per link and a dry friction row per dof, besides its loops' rows.
-        constraints = 2 * cap + cap + loop_rows
+        dense_rows = (
+            max(LOOP_ROWS.values()) * self.loops
+            + COUPLING_ROWS * self.couplings
+            + TENDON_ROWS * self.tendons
+        )
+        # Per row at most a joint stop's two rows per link and a dry friction row per dof, besides its dense rows.
+        constraints = 2 * cap + cap + dense_rows
         return {
             "links": cap,
             "dofs": cap,
             # A ball joint's 4 entries for its 3 dofs is the most a joint takes beyond its dofs.
             "configs": cap + cap // 3,
             "loops": max(self.loops, 1),
+            "couplings": max(self.couplings, 1),
+            "tendons": max(self.tendons, 1),
             "constraints": constraints,
             "rows": constraints,
-            "dense_rows": max(loop_rows, 1),
+            "dense_rows": max(dense_rows, 1),
             "cone": ROW_CONE,
             "imus": max(self.imus, 1),
             "rays": max(self.rays, 1),
@@ -185,8 +248,13 @@ class RowLayout:
     def fits(self, template: WorldTemplate) -> int:
         """The first class `template` fits; raises ValueError when it fits none."""
         size = max(template.link_count, template.dof_count)
-        if len(template.loops) > self.loops:
-            raise ValueError(f"a row takes at most {self.loops} loop closures")
+        for count, most, what in (
+            (len(template.loops), self.loops, "loop closures"),
+            (len(template.couplings), self.couplings, "couplings"),
+            (len(template.tendons), self.tendons, "tendons"),
+        ):
+            if count > most:
+                raise ValueError(f"a row takes at most {most} {what}")
         for index, (lanes, _) in enumerate(self.classes):
             if size <= lanes:
                 return index
@@ -235,6 +303,8 @@ class ArticulationRows:
             force=zeros((rows, dofs)),
             command=zeros((rows, dofs)),
             wrench=zeros((rows, links, 6)),
+            previous=zeros((rows, dofs)),
+            delay=zeros((rows,)),
         )
         self.dynamics = k.Dynamics(
             mass=zeros((rows, triangle)),
@@ -277,9 +347,10 @@ class ArticulationRows:
     def _empty_topology(self) -> dict[str, np.ndarray]:
         sizes = self.layout.sizes
         links, dofs, loops = sizes["links"], sizes["dofs"], sizes["loops"]
+        couplings, tendons = sizes["couplings"], sizes["tendons"]
         frames = np.zeros((links, 10))
         frames[:, 6] = 1.0
-        loop_frames = np.zeros((loops, 14))
+        loop_frames = np.zeros((loops, LOOP_FRAME_FIELDS))
         loop_frames[:, 3] = 1.0
         loop_frames[:, 10] = 1.0
         return {
@@ -288,8 +359,13 @@ class ArticulationRows:
             "frames": frames,
             "spans": np.zeros(links, dtype=np.int32),
             "dof_links": np.zeros(dofs, dtype=np.int32),
+            "weights": np.zeros((links, 2)),
             "loops": np.zeros((loops, 3), dtype=np.int32),
             "loop_frames": loop_frames,
+            "couplings": np.zeros((couplings, 2, dofs)),
+            "coupling_fields": np.zeros((couplings, COUPLING_FIELDS)),
+            "tendons": np.zeros((tendons, dofs)),
+            "tendon_fields": np.zeros((tendons, TENDON_FIELDS)),
         }
 
     # ---- queries -----------------------------------------------------------------------------------------------------
@@ -349,8 +425,8 @@ class ArticulationRows:
         empty = self._empty_topology()
         for name, values in empty.items():
             given = topology[name]
-            if name in ("loops", "loop_frames"):
-                given = given[: len(template.loops)]
+            if name in COUNTED:
+                given = given[: COUNTED[name](template)]
             values[tuple(slice(0, extent) for extent in given.shape)] = given
             getattr(self.topology, name)[row] = values.astype(
                 numpy_dtype(TOPOLOGY_TYPES.get(name, self.real))
@@ -388,6 +464,8 @@ class ArticulationRows:
         self.control.wrench[row] = np.zeros(
             (sizes["links"], 6), dtype=self.dtype
         )
+        self.control.previous[row] = np.zeros(sizes["dofs"], dtype=self.dtype)
+        self.control.delay[row] = self.dtype(0.0)
         self.rows.coupled[row] = np.int32(0)
         for name, values in sensor_row.items():
             getattr(self.sensor_layout, name)[row] = values.astype(
@@ -451,4 +529,6 @@ class ArticulationRows:
 @cache
 def placeholder(real) -> ArticulationRows:
     """The one empty row a scene without articulations passes."""
-    return ArticulationRows(RowLayout(real, ((CLASS_LANES[0], 1),), loops=0))
+    return ArticulationRows(
+        RowLayout(real, ((CLASS_LANES[0], 1),), loops=0, couplings=0, tendons=0)
+    )

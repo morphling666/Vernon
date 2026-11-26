@@ -4,6 +4,7 @@
 #include "robotics/robot_build.h"
 #include "utils/format.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <set>
@@ -41,7 +42,8 @@ Result<physics::CollisionFilter, std::string> geomFilter(const Model::Geom &geom
 }
 
 /// A geom's friction as MuJoCo's contact dimensions use it: condim 1 is frictionless, 3 slides, 4 also resists
-/// spinning and 6 also rolling. Two geoms take the larger of each, as MuJoCo does at equal priority.
+/// spinning and 6 also rolling. Two geoms take the larger of each, as MuJoCo does at equal priority. An authored
+/// softness is the material's soft constraint, MuJoCo's own.
 physics::ContactMaterial geomMaterial(const Model::Geom &geom) {
     physics::ContactMaterial contact;
     const f64 sliding = geom.condim == 1 ? 0.0 : geom.friction.x();
@@ -52,6 +54,7 @@ physics::ContactMaterial geomMaterial(const Model::Geom &geom) {
     contact.friction_combine = physics::ContactMaterial::Max;
     contact.restitution_combine = physics::ContactMaterial::Max;
     contact.priority = geom.priority;
+    contact.soft_constraint = geom.softness;
     return contact;
 }
 
@@ -146,6 +149,11 @@ private:
             anchors_[index] = anchor;
             bones[index] = parent_bone;
         }
+        auto constraints = articulationConstraints();
+        if (!constraints) {
+            return Err(std::move(constraints).unwrap_err());
+        }
+        skeleton.constraints = std::move(constraints).unwrap();
         if (auto attached = build_.skeleton(std::move(skeleton), true); !attached) {
             return attached;
         }
@@ -154,6 +162,69 @@ private:
             build_.body(PrefabAsset::Bone{0, bone}, bone, {});
         }
         return Ok(unit);
+    }
+
+    /// The body's frame at qpos0 in the world, through its ancestors' poses.
+    JointPose worldPose(usize body) const {
+        JointPose pose;
+        for (Option<usize> at = body; at && *at != 0; at = mjcf_.bodies[*at].parent) {
+            pose = framePose(mjcf_.bodies[*at].pose) * pose;
+        }
+        return pose;
+    }
+
+    /// Whether the body is welded to the world through jointless bodies, so it is no link of the articulation.
+    bool welded(usize body) const {
+        for (Option<usize> at = body; at && *at != 0; at = mjcf_.bodies[*at].parent) {
+            if (!mjcf_.bodies[*at].joints.empty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// MuJoCo's equalities and fixed tendons, a loop's frames in the bones holding its bodies' content. A side welded
+    /// to the world is the articulation's base, the second side, so a loop with its first welded swaps its sides.
+    Result<physics::ArticulationConstraints, std::string> articulationConstraints() const {
+        physics::ArticulationConstraints constraints;
+        for (const Model::Loop &loop : mjcf_.loops) {
+            const std::string described = loop.name.empty() ? std::string("an equality") : "equality " + loop.name;
+            const bool fixed1 = welded(loop.body1);
+            const bool fixed2 = welded(loop.body2);
+            if (fixed1 && fixed2) {
+                return Err(described + " joins two bodies welded to the world");
+            }
+            const bool swap = fixed1;
+            const usize link = swap ? loop.body2 : loop.body1;
+            const usize other = swap ? loop.body1 : loop.body2;
+            const JointPose frame_link = framePose(swap ? loop.frame2 : loop.frame1);
+            const JointPose frame_other = framePose(swap ? loop.frame1 : loop.frame2);
+            physics::LoopConstraint converted;
+            converted.kind = loop.kind == Model::Loop::Kind::Weld ? physics::LoopConstraint::Kind::Weld
+                                                                  : physics::LoopConstraint::Kind::Ball;
+            converted.link_a = mjcf_.bodies[link].name;
+            converted.frame_a = inBone(link, frame_link);
+            if (welded(other)) {
+                converted.frame_b = worldPose(other) * frame_other;
+            } else {
+                converted.link_b = mjcf_.bodies[other].name;
+                converted.frame_b = inBone(other, frame_other);
+            }
+            converted.softness = loop.softness;
+            constraints.loops.push_back(std::move(converted));
+        }
+        for (const Model::Tendon &tendon : mjcf_.tendons) {
+            constraints.tendons.push_back(physics::FixedTendon{tendon.name, tendon.joints, tendon.range,
+                                                               tendon.stiffness, tendon.spring, tendon.damping,
+                                                               tendon.frictionloss, tendon.softness});
+        }
+        for (const Model::Coupling &coupling : mjcf_.couplings) {
+            constraints.couplings.push_back(
+                physics::Coupling{coupling.kind == Model::Coupling::Kind::Tendon ? physics::Coupling::Kind::Tendon
+                                                                                 : physics::Coupling::Kind::Joint,
+                                  coupling.first, coupling.second, coupling.polynomial, coupling.softness});
+        }
+        return Ok(std::move(constraints));
     }
 
     static Result<SkeletonAsset::Joint, std::string> skeletonJoint(const Model::Joint &joint) {

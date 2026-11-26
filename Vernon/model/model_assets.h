@@ -94,6 +94,9 @@ struct SkeletonAsset {
     /// `joints[i]` moves `bones[i]`; a root's joint attaches it to what the skeleton is attached to, so its type is
     /// the base (fixed or free for a robot).
     std::vector<Joint> joints;
+    /// The closed loops, fixed tendons and couplings of the articulation its bodies make (MJCF `<equality>` and
+    /// `<tendon>`, a URDF `<mimic>`), naming its bones as links and its joints; the articulation's root takes them.
+    physics::ArticulationConstraints constraints;
 
     /// The index of the bone named `name`.
     Option<usize> find(std::string_view name) const;
@@ -103,6 +106,9 @@ struct SkeletonAsset {
     /// the bone's rest pose, and the bone's rest pose for the others, which are at rest in their origin.
     SpaceTransform jointOrigin(usize index) const;
     Result<Unit, std::string> validate() const;
+
+private:
+    Result<Unit, std::string> validateConstraints() const;
 };
 
 /// Key frames of joints named rather than indexed, so the animation plays on every skeleton that has the joints.

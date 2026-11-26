@@ -39,7 +39,15 @@ from engine.physics.template import (
 from rsl_rl.env import VecEnv
 from tensordict import TensorDict
 
-from legged_lab.vernon.terrain import TerrainCfg, generate
+from legged_lab.vernon import rewards as terms
+from legged_lab.vernon.sensors import (
+    Sensing,
+    SensorCfg,
+    Truth,
+    rotate,
+    rotate_inverse,
+)
+from legged_lab.vernon.terrain import HeightLookup, TerrainCfg, generate
 
 # A floating base's configuration is its rotation (w, x, y, z) then its position; its velocity is the angular velocity,
 # then the linear velocity of its origin, both along world axes. The joints follow, one coordinate each.
@@ -77,6 +85,24 @@ class RewardScales:
     feet_air_time: float = 0.0
     torques: float = 0.0
     joint_limits: float = 0.0
+    # Isaac Lab's quadruped terms (`rewards.py`). The feet's: sliding in contact, stumbling, and clearing
+    # `LocomotionCfg.swing_height` in swing. The gait's: the trot's diagonals in step (`LocomotionCfg.diagonals`),
+    # while commanded to move, and the spread of the feet's swing and stance times. The posture's: the base's height
+    # over the ground under the feet against `LocomotionCfg.standing_height`, the joints named by `LocomotionCfg.hips`
+    # off their stance, and the feet's links touching above their spheres. The effort's: the joints' mechanical
+    # power, and the joints off their stance under a zero command.
+    feet_slide: float = 0.0
+    feet_stumble: float = 0.0
+    swing_clearance: float = 0.0
+    trot: float = 0.0
+    # A swing or stance longer than `LocomotionCfg.longest_phase`, while commanded to move: the gait's cadence.
+    phase_overrun: float = 0.0
+    air_time_variance: float = 0.0
+    base_height: float = 0.0
+    hip_deviation: float = 0.0
+    shin_contact: float = 0.0
+    energy: float = 0.0
+    stand_still: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -86,28 +112,17 @@ class RandomizationCfg:
     priorities, a mass added at the base's center of mass, its rotational inertia scaled in proportion, a scale of
     each joint's position gains, and the stiffness (N/m) of the feet's spheres' contacts, drawn log-uniformly and damped
     critically under the robot's weight shared by its feet: from soft rubber to as stiff as the step resolves, where
-    the contact turns near-rigid. Every `push_seconds` each base is pushed to a horizontal velocity of up to
-    `push_speed` in each axis. None keeps the scene's values and pushes nothing."""
+    the contact turns near-rigid. Each world's commands reach its motors `latency` seconds after the policy acts, to
+    the nearest substep (`kernels.Control`). Every `push_seconds` each base is pushed to a horizontal velocity of up
+    to `push_speed` in each axis. None keeps the scene's values, acts at once and pushes nothing."""
 
     friction: tuple[float, float] | None = (0.5, 1.25)
     added_base_mass: tuple[float, float] | None = (-0.2, 0.3)
     gain_scale: tuple[float, float] | None = None
     foot_stiffness: tuple[float, float] | None = None
+    latency: tuple[float, float] | None = None
     push_seconds: float | None = None
     push_speed: float = 1.0
-
-
-@dataclass(frozen=True)
-class NoiseCfg:
-    """The amplitudes of uniform noise added to the policy's observations, in the observed units before scaling; the
-    critic observes the state as it is."""
-
-    lin_vel: float = 0.1
-    ang_vel: float = 0.2
-    gravity: float = 0.05
-    joint_q: float = 0.01
-    joint_v: float = 1.5
-    heights: float = 0.1
 
 
 @dataclass(frozen=True)
@@ -136,7 +151,9 @@ class LocomotionCfg:
     `terrain` the robot walks on the scene's ground from the origin; with one each world's robot starts on a tile
     of its own column and a level the curriculum moves it between, `spawn_spread` off its platform's center and
     turned by up to `spawn_yaw`. The critic observes the base's linear velocity, the policy too when
-    `observe_lin_vel`, as a robot whose state estimator gives it deploys."""
+    `observe_lin_vel`, as a robot whose state estimator gives it deploys. With `sensors` the policy observes what the
+    robot's sensors and estimator read (`sensors.py`), without them the state as it is; the critic always observes
+    the state."""
 
     scene: Path
     stance: dict[str, float]
@@ -161,12 +178,25 @@ class LocomotionCfg:
     # Links whose ground contact ends an episode, links whose contact is penalized, and the feet, by name suffix.
     terminate_on: tuple[str, ...] = ("body",)
     penalize_on: tuple[str, ...] = ("upper_leg", "hip")
+    # A foot is the one sphere of its link; the link's other shapes are its shin's.
     feet: tuple[str, ...] = ()
     air_time: float = 0.5
+    air_time_cap: float | None = None
+    longest_phase: float = 0.25
+    # How high (m) a swinging foot's sphere clears the ground at its lowest point.
+    swing_height: float = 0.08
+    # The base's height (m) over the mean ground under its feet.
+    standing_height: float = 0.3
+    # The feet of each diagonal, by the prefixes of their links' names, as (("FL", "RR"), ("FR", "RL")).
+    diagonals: tuple[tuple[str, str], tuple[str, str]] | None = None
+    # The joints held near their stance by `hip_deviation`, by name suffix.
+    hips: tuple[str, ...] = ()
+    # The share of resampled commands that are zero, which the robot is to stand still under.
+    still_fraction: float = 0.0
     soft_limits: float = 0.9
     rewards: RewardScales = field(default_factory=RewardScales)
     randomization: RandomizationCfg = field(default_factory=RandomizationCfg)
-    noise: NoiseCfg | None = None
+    sensors: SensorCfg | None = None
     terrain: TerrainCfg | None = None
     scan: ScanCfg | None = None
     spawn_spread: float = 0.0
@@ -174,16 +204,6 @@ class LocomotionCfg:
     # Candidate pairs per dynamic shape that a cooked step holds; a terrain's triangles need more than a plane.
     pairs_per_shape: int = training_tier.PAIRS_PER_SHAPE
     seed: int = 0
-
-
-def _rotate_inverse(
-    quaternion: torch.Tensor, vector: torch.Tensor
-) -> torch.Tensor:
-    """`vector` along world axes expressed along the axes of the rotation `quaternion` (w, x, y, z)."""
-    w = quaternion[:, 0:1]
-    axis = quaternion[:, 1:4]
-    twice = 2.0 * torch.cross(axis, vector, dim=1)
-    return vector - w * twice + torch.cross(axis, twice, dim=1)
 
 
 def _hold(
@@ -289,7 +309,12 @@ class VernonVecEnv(VecEnv):
         self.q = view("tree_state.q")[:, :configs]
         self.v = view("tree_state.v")[:, :dofs]
         self.command_storage = view("control.command")[:, :dofs]
+        self.previous_storage = view("control.previous")[:, :dofs]
+        self.delay_storage = view("control.delay")
+        self.applied = view("dynamics.applied")[:, :dofs]
         self.contact_forces = view("sensors.contact_forces")[:, : len(links)]
+        self.link_poses = view("sensors.link_poses")[:, : len(links)]
+        self.link_velocities = view("sensors.link_velocities")[:, : len(links)]
         self.heights = (
             view("sensors.heights")[:, : cfg.scan.rays().shape[0]]
             if cfg.scan is not None
@@ -323,7 +348,38 @@ class VernonVecEnv(VecEnv):
         self.terminal_links = matching(cfg.terminate_on)
         self.penalized_links = matching(cfg.penalize_on)
         self.feet = matching(cfg.feet)
-        self._randomize(robots, view("parameters.inertia")[:, : len(links)])
+        self.foot_center, self.foot_radius = self._foot_spheres(robot)
+        self.diagonals = None
+        if cfg.diagonals is not None:
+            names = [self.link_names[f] for f in self.feet.tolist()]
+
+            def foot(prefix: str) -> int:
+                (k,) = [
+                    k for k, name in enumerate(names) if name.startswith(prefix)
+                ]
+                return k
+
+            self.diagonals = tuple((foot(a), foot(b)) for a, b in cfg.diagonals)
+        joint_names = [""] * self.num_actions
+        for link in links:
+            if link["actuated"]:
+                joint_names[link["dof"] - BASE_DOFS] = link["joint"]
+        self.hips = torch.tensor(
+            [
+                k
+                for k, name in enumerate(joint_names)
+                if cfg.hips and name.endswith(cfg.hips)
+            ],
+            dtype=torch.long,
+            device=self.device,
+        )
+        self.ground = (
+            HeightLookup(self.terrain, self.device)
+            if self.terrain is not None
+            else None
+        )
+        self.inertia = view("parameters.inertia")[:, : len(links)]
+        self._randomize(robots, self.inertia)
 
         if self.terrain is not None:
             self.origins = torch.tensor(
@@ -355,14 +411,44 @@ class VernonVecEnv(VecEnv):
         self.actions = torch.zeros(n, self.num_actions, device=self.device)
         self.last_actions = torch.zeros_like(self.actions)
         self.last_joint_v = torch.zeros(n, self.num_actions, device=self.device)
-        self.air_time = torch.zeros(n, self.feet.numel(), device=self.device)
-        self.last_contacts = torch.zeros(
-            n, self.feet.numel(), dtype=torch.bool, device=self.device
-        )
+        self.phases = terms.FeetPhases(n, self.feet.numel(), self.device)
+        # Only the weighted terms are computed and logged.
         self.episode_sums: dict[str, torch.Tensor] = {
             name: torch.zeros(n, device=self.device)
-            for name in vars(cfg.rewards)
+            for name, scale in vars(cfg.rewards).items()
+            if scale
         }
+        foot_terms = {
+            "feet_air_time",
+            "feet_slide",
+            "feet_stumble",
+            "swing_clearance",
+            "trot",
+            "phase_overrun",
+            "air_time_variance",
+            "shin_contact",
+        }
+        if self.feet.numel() == 0 and foot_terms & self.episode_sums.keys():
+            raise ValueError(
+                f"the rewards {sorted(foot_terms & self.episode_sums.keys())} read the feet"
+            )
+        if "trot" in self.episode_sums and self.diagonals is None:
+            raise ValueError("the trot reward reads the feet's diagonals")
+        if "hip_deviation" in self.episode_sums and self.hips.numel() == 0:
+            raise ValueError("the hip deviation reward reads the hips")
+        self.sensing = None
+        if cfg.sensors is not None:
+            if self.feet.numel() == 0:
+                raise ValueError("leg odometry needs the feet")
+            self.sensing = Sensing(
+                cfg.sensors,
+                n,
+                self.num_actions,
+                self.feet.numel(),
+                cfg.dt,
+                self.device,
+                self.generator,
+            )
         self.reset_worlds(torch.arange(n, device=self.device))
         self._observe()
 
@@ -373,6 +459,54 @@ class VernonVecEnv(VecEnv):
         return low + (high - low) * torch.rand(
             shape, device=self.device, generator=self.generator
         )
+
+    def _foot_spheres(self, robot: dict) -> tuple[torch.Tensor, torch.Tensor]:
+        """Per foot its sphere's center in its link's frame and its radius, from the shape rows of `robot`."""
+        center = torch.zeros(self.feet.numel(), 3, device=self.device)
+        radius = torch.zeros(self.feet.numel(), device=self.device)
+        if self.feet.numel() == 0:
+            return center, radius
+
+        def storage(name: str) -> torch.Tensor:
+            return torch.from_dlpack(self.worlds.storage(name))
+
+        bodies, kinds = storage("shapes.body").long(), storage("shapes.kind")
+        geometry = storage("shapes.geometry")
+        for k, link in enumerate(self.feet.tolist()):
+            body = robot["links"][link]["body"]
+            rows = torch.nonzero(
+                (bodies == body) & (kinds == int(ShapeKind.SPHERE))
+            ).flatten()
+            if rows.numel() != 1:
+                raise ValueError(
+                    f"foot {self.link_names[link]} is one sphere of its link, not {rows.numel()}"
+                )
+            # A shape row's geometry is its size, then its center and rotation in its body's frame.
+            row = geometry[int(rows[0])].float().to(self.device)
+            radius[k], center[k] = row[0], row[3:6]
+        return center, radius
+
+    def ground_height(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+        """The terrain's height under world points (x, y); without a terrain the scene's ground, the plane z = 0."""
+        if self.ground is None:
+            return torch.zeros_like(x, dtype=torch.float32)
+        return self.ground(x, y)
+
+    def feet_state(self) -> tuple[torch.Tensor, torch.Tensor]:
+        """Per world and foot its sphere's center and that point's velocity, along world axes, as the step left them."""
+        poses = self.link_poses[:, self.feet].float()
+        velocities = self.link_velocities[:, self.feet].float()
+        center = rotate(
+            poses[..., 3:7], self.foot_center.expand_as(poses[..., 0:3])
+        )
+        return poses[..., 0:3] + center, velocities[
+            ..., 3:6
+        ] + torch.linalg.cross(velocities[..., 0:3], center, dim=-1)
+
+    def foot_clearance(self, positions: torch.Tensor) -> torch.Tensor:
+        """How high each foot's sphere's lowest point is over the ground under its center."""
+        ground = self.ground_height(positions[..., 0], positions[..., 1])
+        return positions[..., 2] - ground - self.foot_radius
 
     def _randomize(self, robots: list[dict], inertia: torch.Tensor) -> None:
         """Draws `cfg.randomization` per world into the held storages; `robots` are the worlds' articulations in world
@@ -410,6 +544,7 @@ class VernonVecEnv(VecEnv):
             rows = storage("shapes.material")[on_feet].long()
             stiffness = self.foot_stiffness[shape_world[on_feet]]
             load = inertia[0, :, 0].sum().float() / len(feet)
+            # The drawn stiffness takes the place of the soft constraint the robot asset gives the feet.
             materials[rows, MAT_STIFFNESS] = stiffness.to(materials.dtype)
             # A dissipation time of 2 sqrt(m / k) damps the foot's spring critically under its share m of the weight.
             materials[rows, MAT_DISSIPATION] = (
@@ -450,6 +585,14 @@ class VernonVecEnv(VecEnv):
         )
         self.actuators[..., ACT_KP] = self.kp.to(self.actuators.dtype)
         self.actuators[..., ACT_KV] = self.kv.to(self.actuators.dtype)
+        self.latency = None
+        if cfg.latency is not None:
+            # The next step's command replaces the one a longer latency still holds back.
+            if cfg.latency[1] > self.cfg.dt:
+                raise ValueError("a command's latency is at most a step")
+            self.latency = self._uniform(n, cfg.latency).to(
+                self.delay_storage.dtype
+            )
 
     def resample_commands(self, ids: torch.Tensor) -> None:
         count = ids.numel()
@@ -458,6 +601,9 @@ class VernonVecEnv(VecEnv):
         self.commands[ids, 0] = self._uniform(count, self.cfg.lin_vel_x)
         self.commands[ids, 1] = self._uniform(count, self.cfg.lin_vel_y)
         self.commands[ids, 2] = self._uniform(count, self.cfg.ang_vel_z)
+        if self.cfg.still_fraction:
+            still = self._uniform(count, (0.0, 1.0)) < self.cfg.still_fraction
+            self.commands[ids] *= ~still[:, None]
 
     def _update_curriculum(self, ids: torch.Tensor) -> None:
         """legged_gym's terrain curriculum: a robot that walked past its tile's edge moves a level up, one that walked
@@ -517,19 +663,31 @@ class VernonVecEnv(VecEnv):
         self.v[ids] = 0.0
         self.command_storage[ids] = 0.0
         self.command_storage[ids, BASE_DOFS:] = q[:, BASE_CONFIGS:]
+        self.previous_storage[ids] = self.command_storage[ids]
+        self.delay_storage[ids] = 0.0
         self.actions[ids] = 0.0
         self.last_actions[ids] = 0.0
         self.last_joint_v[ids] = 0.0
-        self.air_time[ids] = 0.0
-        self.last_contacts[ids] = False
+        self.phases.reset(ids)
         self.episode_length_buf[ids] = 0
         self.resample_commands(ids)
+        if self.sensing is not None:
+            self.sensing.reset(ids, self._truth())
 
     # ---- the VecEnv --------------------------------------------------------------------------------------------------
 
-    def _noise(self, values: torch.Tensor, amplitude: float) -> torch.Tensor:
-        return values + amplitude * (
-            2.0 * self._uniform(values.shape, (0.0, 1.0)) - 1.0
+    def _truth(self) -> Truth:
+        """The state the sensors read. The feet's centers move with their links' last sensing, as the step left it."""
+        q, v = self.q.float(), self.v.float()
+        _, foot_velocities = self.feet_state()
+        return Truth(
+            rotation=q[:, 0:4],
+            angular=v[:, 0:3],
+            linear=v[:, 3:6],
+            joint_q=q[:, BASE_CONFIGS:],
+            joint_v=v[:, BASE_DOFS:],
+            foot_forces=self.contact_forces[:, self.feet, 2].float(),
+            foot_velocities=foot_velocities,
         )
 
     def _observe(self) -> None:
@@ -537,47 +695,52 @@ class VernonVecEnv(VecEnv):
         rotation = q[:, 0:4]
         down = torch.zeros(self.num_envs, 3, device=self.device)
         down[:, 2] = -1.0
-        self.gravity_b = _rotate_inverse(rotation, down)
-        self.ang_vel_b = _rotate_inverse(rotation, v[:, 0:3])
-        self.lin_vel_b = _rotate_inverse(rotation, v[:, 3:6])
+        self.gravity_b = rotate_inverse(rotation, down)
+        self.ang_vel_b = rotate_inverse(rotation, v[:, 0:3])
+        self.lin_vel_b = rotate_inverse(rotation, v[:, 3:6])
         self.joint_q = q[:, BASE_CONFIGS:] - self.stance.float()
         self.joint_v = v[:, BASE_DOFS:]
+        true = {
+            "lin_vel": self.lin_vel_b,
+            "ang_vel": self.ang_vel_b,
+            "gravity": self.gravity_b,
+            "joint_q": self.joint_q,
+            "joint_v": self.joint_v,
+        }
+        sensed = true
+        if self.sensing is not None:
+            sensed = self.sensing.read()
+            sensed["joint_q"] = sensed["joint_q"] - self.stance.float()
         command_scale = torch.tensor((2.0, 2.0, 0.25), device=self.device)
-        lin_vel = (self.lin_vel_b, 2.0, "lin_vel")
-        terms = [lin_vel] if self.cfg.observe_lin_vel else []
+        terms = [("lin_vel", 2.0)] if self.cfg.observe_lin_vel else []
         terms += [
-            (self.ang_vel_b, 0.25, "ang_vel"),
-            (self.gravity_b, 1.0, "gravity"),
-            (self.commands, command_scale, None),
-            (self.joint_q, 1.0, "joint_q"),
-            (self.joint_v, 0.05, "joint_v"),
-            (self.actions, 1.0, None),
+            ("ang_vel", 0.25),
+            ("gravity", 1.0),
+            ("commands", command_scale),
+            ("joint_q", 1.0),
+            ("joint_v", 0.05),
+            ("actions", 1.0),
         ]
+        true["commands"] = sensed["commands"] = self.commands
+        true["actions"] = sensed["actions"] = self.actions
         scan = None
         if self.heights is not None:
             # The ground under each ray below the base at its nominal height; a ray that meets nothing reads far below.
             scan = (
                 q[:, 6:7] - self.cfg.base_height - self.heights.float()
             ).clamp(-1.0, 1.0)
+            true["heights"] = sensed["heights"] = scan
+            spread = self.cfg.sensors and self.cfg.sensors.heights
+            if spread:
+                sensed["heights"] = scan + spread * torch.randn(
+                    scan.shape, device=self.device, generator=self.generator
+                )
             if self.cfg.scan.in_policy:
-                terms.append((scan, 5.0, "heights"))
-        clean = torch.cat([value * scale for value, scale, _ in terms], dim=1)
-        noise = self.cfg.noise
-        if noise is None:
-            policy = clean
-        else:
-            policy = torch.cat(
-                [
-                    (
-                        self._noise(value, getattr(noise, name))
-                        if name
-                        else value
-                    )
-                    * scale
-                    for value, scale, name in terms
-                ],
-                dim=1,
-            )
+                terms.append(("heights", 5.0))
+        clean = torch.cat([true[name] * scale for name, scale in terms], dim=1)
+        policy = torch.cat(
+            [sensed[name] * scale for name, scale in terms], dim=1
+        )
         critic = (
             [clean]
             if self.cfg.observe_lin_vel
@@ -604,72 +767,129 @@ class VernonVecEnv(VecEnv):
         self._observe()
         return self.observations
 
-    def torques(self) -> torch.Tensor:
-        """The position servos' torques at the state the step ended in, as their gains and effort limits give them."""
-        target = self.command_storage[:, BASE_DOFS:].float()
-        tau = (
-            self.kp * (target - self.q[:, BASE_CONFIGS:].float())
-            - self.kv * self.joint_v
-        )
-        return torch.maximum(torch.minimum(tau, self.effort), -self.effort)
+    def masses(self) -> torch.Tensor:
+        """Each world's robot's mass (kg), its added base mass included."""
+        return self.inertia[..., 0].sum(dim=1).float()
 
-    def _feet_air_time(self) -> torch.Tensor:
-        """legged_gym's: the swing time beyond `air_time` of each foot landing this step, while commanded to move. A
-        contact counts over this step or the last, as one step's contact flickers on uneven ground."""
-        contact = self.contact_forces[:, self.feet, 2].float() > CONTACT_FORCE
-        touching = contact | self.last_contacts
-        self.last_contacts = contact
-        landed = (self.air_time > 0.0) & touching
-        self.air_time += self.cfg.dt
-        reward = ((self.air_time - self.cfg.air_time) * landed).sum(dim=1)
-        self.air_time *= ~touching
-        return reward * (self.commands[:, 0:2].norm(dim=1) > 0.1)
+    def torques(self) -> torch.Tensor:
+        """The motors' torques over the step's last substep, within their effort limits and torque-speed curves."""
+        return self.applied[:, BASE_DOFS:].float()
+
+    def _track_feet(self) -> None:
+        """Steps the feet's gait phases and keeps what the step's foot terms read: the feet's centers and their
+        velocities, their spheres' clearance, and the forces on their links."""
+        if self.feet.numel() == 0:
+            return
+        self.foot_positions, self.foot_velocities = self.feet_state()
+        self.clearance = self.foot_clearance(self.foot_positions)
+        self.foot_forces = self.contact_forces[:, self.feet].float()
+        self.phases.update(
+            self.foot_forces[..., 2] > CONTACT_FORCE,
+            self.clearance,
+            self.cfg.dt,
+        )
+
+    def _base_height(self) -> torch.Tensor:
+        """The base's height over the mean ground under its feet, or under itself without feet."""
+        q = self.q.float()
+        if self.feet.numel() == 0:
+            return q[:, 6] - self.ground_height(q[:, 4], q[:, 5])
+        ground = self.ground_height(
+            self.foot_positions[..., 0], self.foot_positions[..., 1]
+        )
+        return q[:, 6] - ground.mean(dim=1)
 
     def _rewards(self, terminated: torch.Tensor) -> torch.Tensor:
         cfg = self.cfg
         scales = cfg.rewards
-        forces = self.contact_forces.norm(dim=2)
         joint_q = self.q[:, BASE_CONFIGS:].float()
-        terms = {
-            "track_lin_vel_xy": torch.exp(
+        moving = ~terms.still(self.commands)
+        offsets = self.joint_q
+        # Each term is computed only when weighted.
+        compute = {
+            "track_lin_vel_xy": lambda: torch.exp(
                 -((self.commands[:, 0:2] - self.lin_vel_b[:, 0:2]) ** 2).sum(
                     dim=1
                 )
                 / cfg.tracking_sigma
             ),
-            "track_ang_vel_z": torch.exp(
+            "track_ang_vel_z": lambda: torch.exp(
                 -((self.commands[:, 2] - self.ang_vel_b[:, 2]) ** 2)
                 / cfg.tracking_sigma
             ),
-            "lin_vel_z": self.lin_vel_b[:, 2] ** 2,
-            "ang_vel_xy": (self.ang_vel_b[:, 0:2] ** 2).sum(dim=1),
-            "orientation": (self.gravity_b[:, 0:2] ** 2).sum(dim=1),
-            "joint_acc": (
+            "lin_vel_z": lambda: self.lin_vel_b[:, 2] ** 2,
+            "ang_vel_xy": lambda: (self.ang_vel_b[:, 0:2] ** 2).sum(dim=1),
+            "orientation": lambda: (self.gravity_b[:, 0:2] ** 2).sum(dim=1),
+            "joint_acc": lambda: (
                 ((self.joint_v - self.last_joint_v) / cfg.dt) ** 2
             ).sum(dim=1),
-            "action_rate": ((self.actions - self.last_actions) ** 2).sum(dim=1),
-            "collision": (forces[:, self.penalized_links] > 0.1)
-            .float()
-            .sum(dim=1),
-            "termination": terminated.float(),
-            "feet_air_time": self._feet_air_time(),
-            "torques": (self.torques() ** 2).sum(dim=1),
-            "joint_limits": (
+            "action_rate": lambda: (
+                (self.actions - self.last_actions) ** 2
+            ).sum(dim=1),
+            "collision": lambda: (
+                (self.contact_forces[:, self.penalized_links].norm(dim=2) > 0.1)
+                .float()
+                .sum(dim=1)
+            ),
+            "termination": lambda: terminated.float(),
+            "feet_air_time": lambda: (
+                terms.feet_air_time(self.phases, cfg.air_time, cfg.air_time_cap)
+                * moving
+            ),
+            "torques": lambda: (self.torques() ** 2).sum(dim=1),
+            "joint_limits": lambda: (
                 (self.soft_lower - joint_q).clamp(min=0.0)
                 + (joint_q - self.soft_upper).clamp(min=0.0)
             ).sum(dim=1),
+            "feet_slide": lambda: terms.feet_slide(
+                self.phases.contact, self.foot_velocities
+            ),
+            "feet_stumble": lambda: terms.feet_stumble(self.foot_forces),
+            "swing_clearance": lambda: terms.swing_clearance(
+                self.clearance, self.foot_velocities, cfg.swing_height
+            ),
+            "trot": lambda: terms.trot(self.phases, self.diagonals) * moving,
+            "phase_overrun": lambda: (
+                terms.phase_overrun(self.phases, cfg.longest_phase) * moving
+            ),
+            "air_time_variance": lambda: terms.air_time_variance(self.phases),
+            "base_height": lambda: terms.base_height(
+                self._base_height(), cfg.standing_height
+            ),
+            "hip_deviation": lambda: terms.joint_deviation(
+                offsets[:, self.hips]
+            ),
+            "shin_contact": lambda: terms.shin_contact(
+                self.foot_forces, self.clearance, CONTACT_FORCE
+            ),
+            "energy": lambda: terms.energy(self.torques(), self.joint_v),
+            "stand_still": lambda: terms.stand_still(self.commands, offsets),
         }
         total = torch.zeros(self.num_envs, device=self.device)
-        for name, value in terms.items():
+        for name, sums in self.episode_sums.items():
             # The termination penalty is per episode; the rest accrue per second.
             weighted = (
-                value
+                compute[name]()
                 * getattr(scales, name)
                 * (1.0 if name == "termination" else cfg.dt)
             )
-            self.episode_sums[name] += weighted
+            sums += weighted
             total += weighted
         return total.clamp(min=0.0) if cfg.only_positive_rewards else total
+
+    def _gait_log(self) -> dict[str, torch.Tensor]:
+        """The feet's gait this step, for the training log: the share of feet in contact, and the swings, stances
+        and swing apexes that ended this step (empty when none did, so the log's mean counts each once)."""
+        if self.feet.numel() == 0:
+            return {}
+        phases = self.phases
+        return {
+            "Gait/duty": phases.contact.float().mean(),
+            "Gait/swing_s": phases.last_air_time[phases.landed],
+            "Gait/stance_s": phases.last_contact_time[phases.lifted],
+            "Gait/apex_m": phases.last_apex[phases.landed],
+            "Gait/base_height_m": self._base_height().mean(),
+        }
 
     def _push(self) -> None:
         if not self.push_steps or self.common_steps % self.push_steps:
@@ -685,6 +905,9 @@ class VernonVecEnv(VecEnv):
         self.last_actions.copy_(self.actions)
         self.last_joint_v.copy_(self.v[:, BASE_DOFS:])
         self.actions.copy_(actions.clamp(-100.0, 100.0))
+        if self.latency is not None:
+            self.previous_storage.copy_(self.command_storage)
+            self.delay_storage.copy_(self.latency)
         self.command_storage[:, BASE_DOFS:] = (
             self.stance + self.cfg.action_scale * self.actions
         )
@@ -692,6 +915,8 @@ class VernonVecEnv(VecEnv):
         self._push()
         self.worlds.step(self.engine_steps)
         self.episode_length_buf += 1
+        if self.sensing is not None:
+            self.sensing.update(self._truth())
 
         self._observe()
         forces = self.contact_forces.norm(dim=2)
@@ -707,28 +932,31 @@ class VernonVecEnv(VecEnv):
             )
             xy = self.q[:, 4:6]
             time_outs |= ((xy < EDGE) | (xy > size - EDGE)).any(dim=1)
+        self._track_feet()
         rewards = self._rewards(terminated)
         dones = terminated | time_outs
 
-        extras: dict = {"time_outs": time_outs, "log": {}}
+        # rsl_rl logs the keys of an iteration's first step only, so every step gives every key, a step that ended
+        # no episode an empty tensor for the episodes' keys.
+        log = self._gait_log()
+        extras: dict = {"time_outs": time_outs, "log": log}
         done_ids = dones.nonzero(as_tuple=False).flatten()
-        if done_ids.numel() > 0:
-            seconds = self.episode_length_buf[done_ids].float() * self.cfg.dt
-            for name, sums in self.episode_sums.items():
-                extras["log"][f"Episode_Reward/{name}"] = (
-                    sums[done_ids] / seconds.clamp(min=self.cfg.dt)
-                ).mean()
-                sums[done_ids] = 0.0
-            extras["log"]["Episode/length_s"] = seconds.mean()
-            extras["log"]["Episode/terminated"] = (
-                terminated[done_ids].float().mean()
+        seconds = self.episode_length_buf[done_ids].float() * self.cfg.dt
+        ended = done_ids.numel() > 0
+        for name, sums in self.episode_sums.items():
+            per_second = sums[done_ids] / seconds.clamp(min=self.cfg.dt)
+            log[f"Episode_Reward/{name}"] = (
+                per_second.mean() if ended else per_second
             )
+            sums[done_ids] = 0.0
+        log["Episode/length_s"] = seconds.mean() if ended else seconds
+        finished = terminated[done_ids].float()
+        log["Episode/terminated"] = finished.mean() if ended else finished
+        if ended:
             self.reset_worlds(done_ids, curriculum=True)
-            if self.terrain is not None:
-                extras["log"]["Curriculum/terrain_level"] = (
-                    self.levels.float().mean()
-                )
             self._observe()
+        if self.terrain is not None:
+            log["Curriculum/terrain_level"] = self.levels.float().mean()
         resample = (
             (self.episode_length_buf % self.command_steps == 0)
             .nonzero(as_tuple=False)

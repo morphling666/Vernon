@@ -122,9 +122,9 @@ public:
 
     void useTiers(const std::string &tier_file) { checked(system_->useTiers(tier_file)); }
 
-    void hold(f64 time_step) {
+    void hold(f64 time_step, u32 pairs) {
         physics::PhysicsSystem::Context access(*world_);
-        checked(system_->hold(access, time_step));
+        checked(system_->hold(access, time_step, pairs));
     }
 
     void step(u32 count) {
@@ -403,7 +403,7 @@ void bindPhysics(nb::module_ m) {
         .def("measure", &Worlds::measure)
         .def("mount", &Worlds::mount, nb::arg("root"))
         .def("use_tiers", &Worlds::useTiers, nb::arg("tier_file"))
-        .def("hold", &Worlds::hold, nb::arg("time_step"))
+        .def("hold", &Worlds::hold, nb::arg("time_step"), nb::arg("pairs") = 0)
         .def("step", &Worlds::step, nb::arg("count") = 1)
         .def("release", &Worlds::release)
         .def_prop_ro("held", &Worlds::held)

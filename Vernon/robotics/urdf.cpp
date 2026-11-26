@@ -373,6 +373,16 @@ Result<Model::Joint, std::string> readJoint(const XMLElement &element) {
             return Err(describe(*dynamics) + " of joint " + parsed.name + " is negative");
         }
     }
+    if (const XMLElement *mimic = element.FirstChildElement("mimic")) {
+        auto joint = required(*mimic, "joint");
+        auto multiplier = optionalNumber(*mimic, "multiplier");
+        auto offset = optionalNumber(*mimic, "offset");
+        if (!joint || !multiplier || !offset) {
+            return Err(!joint ? joint.unwrap_err() : !multiplier ? multiplier.unwrap_err() : offset.unwrap_err());
+        }
+        parsed.mimic =
+            Model::Joint::Mimic{joint.unwrap(), multiplier.unwrap().value_or(1.0), offset.unwrap().value_or(0.0)};
+    }
     return Ok(std::move(parsed));
 }
 

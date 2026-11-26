@@ -108,6 +108,7 @@ from .kernels import (
     row_sizes,
     search_advance,
     sense,
+    soft_row,
 )
 from .kernels import State as TreeState
 from .kernels import constrain as constrain_trees
@@ -158,6 +159,7 @@ from .template import (
     MAT_RESTITUTION,
     MAT_RESTITUTION_COMBINE,
     MAT_ROLLING,
+    MAT_SOLREF,
     MAT_STIFFNESS,
     MAT_TORSIONAL,
 )
@@ -340,6 +342,41 @@ def side_terms(
     return masses, approach
 
 
+@vd.func
+def side_weight(model, topology, body):
+    """A side's translational `body_invweight0`, the diagonal MuJoCo weighs a soft contact by in place of the point's
+    Delassus diagonal: a link's at its tree's reference configuration (`Topology.weights`), a free body's or a
+    particle's inverse mass, none for a static side."""
+    weight = REAL(0.0)
+    if body >= 0:
+        mass = model.inertia[body, 0]
+        if mass > 0.0:
+            weight = 1.0 / mass
+        if ARTICULATED == 1:
+            if model.link[body, 0] >= 0:
+                weight = topology.weights[
+                    model.link[body, 0], model.link[body, 1], 0
+                ]
+    return weight
+
+
+@vd.func
+def relative_velocity(v, q, a_body, b_body, frame):
+    """Side A's witness's velocity and angular velocity less side B's at the bodies' velocities `v`, a static side
+    still: along the cone's axes, its rows' speeds (`side_rows`)."""
+    linear = vd.tensor.zeros(REAL, (3,))
+    angular = vd.tensor.zeros(REAL, (3,))
+    if a_body >= 0:
+        linear = linear + point_velocity(v, a_body, q[a_body][4:7], frame[9:12])
+        angular = angular + v[a_body][0:3]
+    if b_body >= 0:
+        linear = linear - point_velocity(
+            v, b_body, q[b_body][4:7], frame[12:15]
+        )
+        angular = angular - v[b_body][0:3]
+    return linear, angular
+
+
 @vd.params
 class LiveSlots:
     """The step's live contact slots, the buffer's prefix of the written pairs' manifolds and the SDF pairs found
@@ -381,6 +418,7 @@ def contact_rows(
     owners: vd.TensorView[vd.i32, (vd.dyn,), vd.read],
     model: BodyModel,
     q: vd.TensorView[REAL, (vd.dyn, 7), vd.read],
+    v: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
     free: vd.TensorView[REAL, (vd.dyn, 6), vd.read],
     materials: vd.TensorView[REAL, (vd.dyn, MAT_FIELDS), vd.read],
     settings: vd.TensorView[REAL, (SETTINGS,), vd.read],
@@ -411,6 +449,7 @@ def contact_rows(
         for e in vd.static(range(CONE_SIZE)):
             fields = fields.at[e, 0].set(1.0)
         normal_mass = REAL(1.0)
+        vacant = False
         # A stale slot names a pair past the written ones (`ContactBuffer`).
         if pair < vd.i32(pair_counts[0]):
             if pair >= 0:
@@ -473,7 +512,31 @@ def contact_rows(
                 compliance_time = (
                     material_a[MAT_DISSIPATION] + material_b[MAT_DISSIPATION]
                 )
+                # The soft constraint (solref, solimp, impratio) is a side's own, or of two the higher priority's,
+                # else mixed as MuJoCo mixes two geoms of equal `solmix`: solimp and standard solrefs averaged,
+                # direct solrefs the smaller of each entry.
+                soft_a = material_a[MAT_SOLREF] != 0.0
+                soft_b = material_b[MAT_SOLREF] != 0.0
+                averaged = (
+                    material_a[MAT_SOLREF] > 0.0
+                    and material_b[MAT_SOLREF] > 0.0
+                )
+                soft = vd.tensor.zeros(REAL, (8,))
+                for e in vd.static(range(8)):
+                    value_a = material_a[MAT_SOLREF + e]
+                    value_b = material_b[MAT_SOLREF + e]
+                    value = value_a
+                    if soft_b:
+                        if not soft_a or priority_b > priority_a:
+                            value = value_b
+                        elif priority_a == priority_b:
+                            value = vd.min(value_a, value_b)
+                            if e >= 2 or averaged:
+                                value = 0.5 * (value_a + value_b)
+                    soft = soft.at[e].set(value)
+                softened = soft_a or soft_b
                 if record[POINT_STIFFNESS] > 0.0:
+                    softened = False
                     stiffness = record[POINT_STIFFNESS]
                     compliance_time = (
                         material_a[MAT_HYDRO_DISSIPATION]
@@ -545,6 +608,31 @@ def contact_rows(
                         dissipation = compliance_time
                         rigid = False
                 stabilization = -distance / (h + dissipation)
+                # A side's stiffness is the contact's spring over a soft constraint. Short of touching a soft
+                # constraint's slot stays empty, as MuJoCo makes no constraint there, so the step that closes the
+                # gap ends inside it rather than stopping at the surface.
+                # A soft cone's rows hold back their speeds at the step's start by the factor `1 - h B` (`soft_row`).
+                kept = REAL(0.0)
+                linear = vd.tensor.zeros(REAL, (3,))
+                angular = vd.tensor.zeros(REAL, (3,))
+                if stiffness == 0.0 and softened:
+                    if distance < 0.0:
+                        linear, angular = relative_velocity(
+                            v, q, a_body, b_body, frame
+                        )
+                        regularization, stabilization, kept = soft_row(
+                            soft,
+                            distance,
+                            vd.abs(distance),
+                            vd.dot(normal, linear),
+                            side_weight(model, topology, a_body)
+                            + side_weight(model, topology, b_body),
+                            h,
+                        )
+                        tangential = regularization / soft[7]
+                        rigid = False
+                    else:
+                        vacant = True
                 # A rigid contact closing faster than the bounce speed leaves at the restitution's share of that
                 # speed; `R = s W` stops short of the target by s / (1 + s), which the target makes up.
                 if (
@@ -562,15 +650,24 @@ def contact_rows(
                 for row in vd.static(range(1, CONE_SIZE)):
                     if row < size:
                         share = tangential
+                        speed = vd.dot(tangent, linear)
+                        if row == 2:
+                            speed = vd.dot(bitangent, linear)
                         if row >= 3:
                             ratio = friction / rolling
+                            axis = bitangent
                             if row < first_roll:
                                 ratio = friction / torsional
+                                axis = normal
+                            elif row == first_roll:
+                                axis = tangent
                             share = tangential * ratio * ratio
+                            speed = vd.dot(axis, angular)
                         fields = fields.at[row, 0].set(share)
+                        fields = fields.at[row, 1].set(kept * speed)
         # No dof moves the point along the normal (a link its joints hold there, as a hinge about the normal): the
         # cone's normal impulse would act on nothing and its regularization vanish, so the slot stays empty.
-        if normal_mass <= CONE_DELASSUS_FLOOR:
+        if normal_mass <= CONE_DELASSUS_FLOOR or vacant:
             a_body = -1
             b_body = -1
             size = 0
@@ -4612,6 +4709,7 @@ class ContactStep(vd.Module):
                 tree.owners,
                 model,
                 state.q,
+                state.v,
                 free,
                 materials,
                 settings,

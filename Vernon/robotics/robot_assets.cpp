@@ -25,6 +25,9 @@ using physics::kinematics::JointPose;
 using Model = UrdfModel;
 
 constexpr u32 robot_manifest_version = 1;
+/// Raised whenever the URDF or MJCF importer cooks an unchanged source differently, since the cook skips a robot whose
+/// sources and manifest hash as before.
+constexpr u32 robot_cook_version = 5;
 
 Result<JointPose, std::string> originPose(const Model::Origin &origin) {
     auto rotation = utils::Rotation<f64, 3>::fromRollPitchYaw(origin.rpy);
@@ -183,6 +186,17 @@ private:
             }
             if (pending.size() == before) {
                 return Err("link " + pending.front()->name + " is in a cycle of joints");
+            }
+        }
+        // A mimic holds its joint near-rigidly, as MuJoCo's URDF import makes it a joint equality.
+        for (const Model::Joint &joint : urdf_.joints) {
+            if (joint.mimic) {
+                skeleton.constraints.couplings.push_back(
+                    physics::Coupling{physics::Coupling::Kind::Joint,
+                                      joint.name,
+                                      joint.mimic->joint,
+                                      {joint.mimic->offset, joint.mimic->multiplier, 0.0, 0.0, 0.0},
+                                      none});
             }
         }
         return build_.skeleton(std::move(skeleton), false);
@@ -540,6 +554,7 @@ CookKind robotCookKind() {
     CookKind kind;
     kind.manifest_suffix = robot_manifest_suffix;
     kind.type = "robot";
+    kind.version = robot_cook_version;
     kind.outputs = {{ArtifactType<physics::ColliderAsset>::extension, readArtifactHash<physics::ColliderAsset>},
                     {ArtifactType<physics::BodyAsset>::extension, readArtifactHash<physics::BodyAsset>},
                     {DocumentType<physics::PhysicsMaterialAsset>::suffix},

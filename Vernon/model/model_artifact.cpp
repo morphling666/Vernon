@@ -320,6 +320,148 @@ Option<physics::Interval> takeInterval(ArtifactDecoder &in) {
     return physics::Interval{lower, in.take<f64>()};
 }
 
+void putPose(BinarySerializer &out, const physics::kinematics::JointPose &pose) {
+    out << Eigen::Matrix3d(pose.rotation().matrix()) << Eigen::Vector3d(pose.translation());
+}
+
+physics::kinematics::JointPose takePose(ArtifactDecoder &in) {
+    const auto linear = in.take<Eigen::Matrix3d>();
+    const auto translation = in.take<Eigen::Vector3d>();
+    if (!in.failed()) {
+        if (auto rotation = utils::Rotation<f64, 3>::from(linear)) {
+            if (auto rigid = physics::kinematics::JointPose::from(rotation.unwrap(), translation)) {
+                return std::move(rigid).unwrap();
+            }
+        }
+        in.fail("a constraint frame is not rigid");
+    }
+    return {};
+}
+
+void putSoftness(BinarySerializer &out, const Option<physics::SoftConstraint> &softness) {
+    putFlag(out, softness.has_value());
+    if (softness) {
+        for (const f64 value : softness->solref) {
+            out << value;
+        }
+        for (const f64 value : softness->solimp) {
+            out << value;
+        }
+        out << softness->impratio;
+    }
+}
+
+Option<physics::SoftConstraint> takeSoftness(ArtifactDecoder &in) {
+    if (!in.flag()) {
+        return none;
+    }
+    physics::SoftConstraint softness;
+    for (f64 &value : softness.solref) {
+        value = in.take<f64>();
+    }
+    for (f64 &value : softness.solimp) {
+        value = in.take<f64>();
+    }
+    softness.impratio = in.take<f64>();
+    return softness;
+}
+
+void putName(BinarySerializer &out, const Option<std::string> &name) {
+    putFlag(out, name.has_value());
+    if (name) {
+        out << *name;
+    }
+}
+
+Option<std::string> takeName(ArtifactDecoder &in) {
+    if (!in.flag()) {
+        return none;
+    }
+    return in.take<std::string>();
+}
+
+void putConstraints(BinarySerializer &out, const physics::ArticulationConstraints &constraints) {
+    putCount(out, constraints.loops.size());
+    for (const physics::LoopConstraint &loop : constraints.loops) {
+        out << static_cast<u8>(loop.kind) << loop.link_a;
+        putName(out, loop.link_b);
+        putPose(out, loop.frame_a);
+        putPose(out, loop.frame_b);
+        putSoftness(out, loop.softness);
+    }
+    putCount(out, constraints.tendons.size());
+    for (const physics::FixedTendon &tendon : constraints.tendons) {
+        out << tendon.name;
+        putCount(out, tendon.joints.size());
+        for (const auto &[joint, coefficient] : tendon.joints) {
+            out << joint << coefficient;
+        }
+        putInterval(out, tendon.range);
+        out << tendon.stiffness << tendon.spring.lower << tendon.spring.upper << tendon.damping << tendon.frictionloss;
+        putSoftness(out, tendon.softness);
+    }
+    putCount(out, constraints.couplings.size());
+    for (const physics::Coupling &coupling : constraints.couplings) {
+        out << static_cast<u8>(coupling.kind) << coupling.first;
+        putName(out, coupling.second);
+        for (const f64 value : coupling.polynomial) {
+            out << value;
+        }
+        putSoftness(out, coupling.softness);
+    }
+}
+
+physics::ArticulationConstraints takeConstraints(ArtifactDecoder &in) {
+    physics::ArticulationConstraints constraints;
+    for (usize index = 0, loops = in.count(); index < loops && !in.failed(); ++index) {
+        physics::LoopConstraint loop;
+        const u8 kind = in.take<u8>();
+        if (kind != static_cast<u8>(physics::LoopConstraint::Kind::Weld) &&
+            kind != static_cast<u8>(physics::LoopConstraint::Kind::Ball)) {
+            in.fail("a loop constraint has an unknown kind");
+        }
+        loop.kind = static_cast<physics::LoopConstraint::Kind>(kind);
+        loop.link_a = in.take<std::string>();
+        loop.link_b = takeName(in);
+        loop.frame_a = takePose(in);
+        loop.frame_b = takePose(in);
+        loop.softness = takeSoftness(in);
+        constraints.loops.push_back(std::move(loop));
+    }
+    for (usize index = 0, tendons = in.count(); index < tendons && !in.failed(); ++index) {
+        physics::FixedTendon tendon;
+        tendon.name = in.take<std::string>();
+        for (usize at = 0, joints = in.count(); at < joints && !in.failed(); ++at) {
+            auto joint = in.take<std::string>();
+            tendon.joints.emplace_back(std::move(joint), in.take<f64>());
+        }
+        tendon.range = takeInterval(in);
+        tendon.stiffness = in.take<f64>();
+        tendon.spring.lower = in.take<f64>();
+        tendon.spring.upper = in.take<f64>();
+        tendon.damping = in.take<f64>();
+        tendon.frictionloss = in.take<f64>();
+        tendon.softness = takeSoftness(in);
+        constraints.tendons.push_back(std::move(tendon));
+    }
+    for (usize index = 0, couplings = in.count(); index < couplings && !in.failed(); ++index) {
+        physics::Coupling coupling;
+        const u8 kind = in.take<u8>();
+        if (kind > static_cast<u8>(physics::Coupling::Kind::Tendon)) {
+            in.fail("a coupling has an unknown kind");
+        }
+        coupling.kind = static_cast<physics::Coupling::Kind>(kind);
+        coupling.first = in.take<std::string>();
+        coupling.second = takeName(in);
+        for (f64 &value : coupling.polynomial) {
+            value = in.take<f64>();
+        }
+        coupling.softness = takeSoftness(in);
+        constraints.couplings.push_back(std::move(coupling));
+    }
+    return constraints;
+}
+
 } // namespace
 
 Result<Unit, std::string> encode(BinarySerializer &out, const MeshAsset &mesh) {
@@ -414,6 +556,7 @@ Result<Unit, std::string> encode(BinarySerializer &out, const SkeletonAsset &ske
         putInterval(out, joint.range);
         out << joint.damping << joint.frictionloss << joint.stiffness << joint.springref << joint.armature;
     }
+    putConstraints(out, skeleton.constraints);
     return Ok(unit);
 }
 
@@ -441,6 +584,9 @@ void decode(ArtifactDecoder &in, SkeletonAsset &skeleton) {
         joint.springref = in.take<f64>();
         joint.armature = in.take<f64>();
         skeleton.joints.push_back(std::move(joint));
+    }
+    if (!in.failed()) {
+        skeleton.constraints = takeConstraints(in);
     }
 }
 

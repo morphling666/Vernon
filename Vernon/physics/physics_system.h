@@ -130,7 +130,7 @@ public:
     static constexpr usize inertia_width = 10;
     static constexpr usize geometry_width = 10;
     /// A material row's fields, as template.py's `MAT_FIELDS`.
-    static constexpr usize material_width = 11;
+    static constexpr usize material_width = 19;
     /// A static shape row's world when it belongs to every world.
     static constexpr i32 every_world = -1;
     static constexpr usize filter_width = 3;
@@ -253,12 +253,13 @@ std::array<i32, 2> buildStaticTree(const std::vector<f64> &boxes, const std::vec
 /// points meet its deformables' surfaces (architecture.md 7.4): the deformables open their surfaces over the step
 /// before the continua step, which push the vertices they touch, and step after them.
 class PhysicsSystem
-    : public world::System<PhysicsSystem,
-                           world::Reads<const BodyInertia, const Collider, const WorldFromLocal, const Joint,
-                                        const Deformable, const DeformableAttachments, const Continuum,
-                                        const PhysicsWorld, const PhysicsSettings, const SelfCollision>,
-                           world::Writes<RigidMotion, PointMotion, ParentFromLocal, Rest, Articulation, Actuator,
-                                         HeightScan, ContactReport, DeformableState, ContinuumState>> {
+    : public world::System<
+          PhysicsSystem,
+          world::Reads<const BodyInertia, const Collider, const WorldFromLocal, const Joint, const Deformable,
+                       const DeformableAttachments, const Continuum, const PhysicsWorld, const PhysicsSettings,
+                       const SelfCollision, const ArticulationConstraints>,
+          world::Writes<RigidMotion, PointMotion, ParentFromLocal, Rest, Articulation, Actuator, HeightScan,
+                        ContactReport, DeformableState, ContinuumState>> {
 public:
     static constexpr world::Phase phase = world::Phase::Fixed;
 

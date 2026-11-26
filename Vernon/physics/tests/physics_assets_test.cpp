@@ -252,6 +252,17 @@ TEST(PhysicsDocumentTest, PhysicsMaterialsParseTheirSections) {
     ASSERT_TRUE(granular.unwrap().second.granular);
     EXPECT_EQ(granular.unwrap().second.granular->friction_angle, 30.0);
 
+    nlohmann::json foot = rubberJson();
+    foot["contact"]["soft_constraint"] = {{"solref", {0.02, 1.0}}, {"solimp", {0.015, 1.0, 0.022, 0.5, 2.0}}};
+    auto footed = parsePhysicsMaterial(foot);
+    ASSERT_TRUE(footed) << footed.unwrap_err();
+    const auto &soft_constraint = footed.unwrap().second.contact.soft_constraint;
+    ASSERT_TRUE(soft_constraint);
+    EXPECT_EQ(soft_constraint->solref, (std::array<f64, 2>{0.02, 1.0}));
+    EXPECT_EQ(soft_constraint->solimp, (std::array<f64, 5>{0.015, 1.0, 0.022, 0.5, 2.0}));
+    EXPECT_EQ(soft_constraint->impratio, 1.0) << "MuJoCo's default impratio";
+    EXPECT_FALSE(rubber.contact.soft_constraint) << "a material without one is near-rigid";
+
     const auto contact = [](const char *key, nlohmann::json value) {
         return [key, value](nlohmann::json &json) { json["contact"][key] = value; };
     };
@@ -282,12 +293,27 @@ TEST(PhysicsDocumentTest, PhysicsMaterialsParseTheirSections) {
          {[](nlohmann::json &json) { json["shell"]["thickness"] = 0.0; }, "shell thickness"},
          {[](nlohmann::json &json) { json["rod"]["radius"] = "thin"; }, "rod radius must be a number"},
          {[](nlohmann::json &json) { json["rod"]["bending"] = -1.0; }, "rod radius must be finite"},
-         {contact("priority", 1.5), "priority"}});
+         {contact("priority", 1.5), "priority"},
+         {contact("soft_constraint", {{"solref", {0.02, 1.0}}}), "soft_constraint needs its solimp"},
+         {contact("soft_constraint", {{"solref", {0.02}}, {"solimp", {0.9, 0.95, 0.001, 0.5, 2.0}}}),
+          "solref must be an array of 2 numbers"},
+         {contact("soft_constraint", {{"solref", {0.02, -1.0}}, {"solimp", {0.9, 0.95, 0.001, 0.5, 2.0}}}),
+          "a solref and a solimp MuJoCo accepts"},
+         {contact("soft_constraint",
+                  {{"solref", {0.02, 1.0}}, {"solimp", {0.9, 0.95, 0.001, 0.5, 2.0}}, {"impratio", 0.0}}),
+          "finite and positive impratio"},
+         {[](nlohmann::json &json) {
+              json["contact"]["contact_stiffness"] = 1e4;
+              json["contact"]["soft_constraint"] = {{"solref", {0.02, 1.0}}, {"solimp", {0.9, 0.95, 0.001, 0.5, 2.0}}};
+          },
+          "or its soft constraint, not both"}});
 }
 
 TEST(PhysicsDocumentTest, PhysicsMaterialsWriteWhatTheyParse) {
     nlohmann::json sand = rubberJson();
     sand["granular"] = {{"friction_angle", 30.0}};
+    sand["contact"]["soft_constraint"] = {
+        {"solref", {-2e4, -100.0}}, {"solimp", {0.9, 0.95, 0.001, 0.5, 2.0}}, {"impratio", 100.0}};
     const auto parsed = parsePhysicsMaterial(sand);
     ASSERT_TRUE(parsed) << parsed.unwrap_err();
     const auto &[id, material] = parsed.unwrap();

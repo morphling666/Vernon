@@ -46,6 +46,7 @@ desktop = [
     "torch==2.7.0; sys_platform != 'darwin'",
     "torchvision==0.22.0; sys_platform != 'darwin'",
     "torchaudio==2.7.0; sys_platform != 'darwin'",
+    "imageio[ffmpeg]>=2.34",
 ]
 # Uncomment this when you want to use isaaclab
 # isaaclab = ["isaaclab[isaacsim,all]==2.2.0; sys_platform != 'darwin'"]

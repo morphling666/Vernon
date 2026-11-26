@@ -78,6 +78,44 @@ class LoopKind(enum.IntEnum):
     BALL = 2
 
 
+class CouplingKind(enum.IntEnum):
+    """What a coupling's polynomial relates: two one-dof joints' coordinates, or two tendons' lengths."""
+
+    JOINT = 0
+    TENDON = 1
+
+
+# A soft constraint's fields in a row table: solref (2), then solimp (5); all 0 for a near-rigid row.
+SOFT_FIELDS = 7
+
+
+def soft_fields(solref, solimp) -> np.ndarray:
+    """MuJoCo's soft constraint (`physics::SoftConstraint`) as a row table's fields, zeros without one; raises
+    ValueError unless both or neither are given, in the ranges MuJoCo accepts."""
+    fields = np.zeros(SOFT_FIELDS)
+    if (solref is None) != (solimp is None):
+        raise ValueError("a soft constraint takes both a solref and a solimp")
+    if solref is None:
+        return fields
+    time, ratio = solref
+    dmin, dmax, width, mid, power = solimp
+    if not ((time > 0.0 and ratio > 0.0) or (time < 0.0 and ratio <= 0.0)):
+        raise ValueError(
+            "a solref is (timeconst, dampratio) or (-stiffness, -damping)"
+        )
+    if not (
+        0.0 <= dmin <= 1.0
+        and 0.0 <= dmax <= 1.0
+        and width >= 0.0
+        and 0.0 < mid < 1.0
+        and power >= 1.0
+    ):
+        raise ValueError("a solimp lies outside MuJoCo's ranges")
+    fields[0:2] = solref
+    fields[2:7] = solimp
+    return fields
+
+
 class MotorControl(enum.IntEnum):
     NONE = 0
     TORQUE = 1
@@ -103,6 +141,12 @@ class Material:
     # Kelvin-Voigt stiffness and damping; a stiffness of 0 is rigid.
     stiffness: float = 0.0
     damping: float = 0.0
+    # Or MuJoCo's soft constraint (`physics::SoftConstraint`): `solref` (timeconst, dampratio) or (-stiffness,
+    # -damping) and `solimp` (dmin, dmax, width, mid, power), both or neither.
+    solref: tuple[float, float] | None = None
+    solimp: tuple[float, float, float, float, float] | None = None
+    # MuJoCo's `<option impratio>`: the soft constraint's friction rows are `impratio` times stiffer than its normal.
+    impratio: float = 1.0
     friction_combine: Combine = Combine.AVERAGE
     restitution_combine: Combine = Combine.AVERAGE
     # A hydroelastic shape's pressure rises by `hydroelastic_modulus` over `hydroelastic_thickness` of depth (Pa, m);
@@ -115,8 +159,20 @@ class Material:
     # as MuJoCo's geom `priority`.
     priority: int = 0
 
+    def __post_init__(self) -> None:
+        soft_fields(self.solref, self.solimp)
+        if self.solref is None:
+            return
+        if self.stiffness > 0.0:
+            raise ValueError(
+                "a material is compliant by its stiffness or its soft constraint, not both"
+            )
+        if not self.impratio > 0.0:
+            raise ValueError("an impratio is positive")
+
     @property
     def dissipation(self) -> float:
+        """The Kelvin-Voigt time (s) of the material's stiffness."""
         return self.damping / self.stiffness if self.stiffness > 0.0 else 0.0
 
     @property
@@ -200,6 +256,55 @@ class Loop:
     position_b: np.ndarray
     rotation_b: np.ndarray
     name: str = ""
+    # MuJoCo's soft constraint on its rows (`soft_fields`), as an MJCF equality's solref and solimp; none is near-rigid.
+    solref: tuple[float, float] | None = None
+    solimp: tuple[float, float, float, float, float] | None = None
+
+
+@dataclass
+class Tendon:
+    """MuJoCo's fixed tendon: the length `offset + sum(coefficient * q)` over one-dof joints' coordinates, which a
+    spring of `stiffness` holds within `spring` (lengths, a dead band where they differ), damped by `damping` and dry
+    friction up to `frictionloss` along it, and `limit` bounds; `solref` and `solimp` soften the limit's rows."""
+
+    joints: tuple[tuple[int, float], ...]  # (link, coefficient)
+    offset: float = 0.0
+    limit: tuple[float, float] | None = None
+    stiffness: float = 0.0
+    spring: tuple[float, float] = (0.0, 0.0)
+    damping: float = 0.0
+    frictionloss: float = 0.0
+    solref: tuple[float, float] | None = None
+    solimp: tuple[float, float, float, float, float] | None = None
+    name: str = ""
+
+    def coefficients(self, template: WorldTemplate) -> np.ndarray:
+        """Its coefficient per dof of `template`."""
+        row = np.zeros(template.dof_count)
+        for link, coefficient in self.joints:
+            row[template.dof_starts[link]] += coefficient
+        return row
+
+
+@dataclass
+class Coupling:
+    """MuJoCo's joint or tendon equality: `first`'s coordinate (or tendon length) from its value at the coordinates'
+    zeros is `polynomial` (a0 .. a4) of `second`'s from its value there, or `a0` alone without a `second`. A joint
+    coupling names one-dof links, a tendon coupling the template's tendons."""
+
+    kind: CouplingKind
+    first: int
+    second: int = -1
+    polynomial: tuple[float, float, float, float, float] = (
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+    )
+    solref: tuple[float, float] | None = None
+    solimp: tuple[float, float, float, float, float] | None = None
+    name: str = ""
 
 
 def _vector(value, size: int = 3) -> np.ndarray:
@@ -227,6 +332,8 @@ class TemplateBuilder:
         self.links: list[Link] = []
         self.shapes: list[Shape] = []
         self.loops: list[Loop] = []
+        self.tendons: list[Tendon] = []
+        self.couplings: list[Coupling] = []
         self.materials: list[Material] = [ground_material or Material()]
         self._material_index: dict[Material, int] = {self.materials[0]: 0}
 
@@ -371,6 +478,8 @@ class TemplateBuilder:
         position_b=(0.0, 0.0, 0.0),
         rotation_b=IDENTITY_ROTATION,
         name: str = "",
+        solref=None,
+        solimp=None,
     ) -> int:
         if (
             not 0 <= link_a < len(self.links)
@@ -380,6 +489,7 @@ class TemplateBuilder:
             raise ValueError(
                 f"loop {name!r} joins links {link_a} and {link_b}, which are not two links"
             )
+        soft_fields(solref, solimp)
         self.loops.append(
             Loop(
                 kind=LoopKind(kind),
@@ -390,9 +500,35 @@ class TemplateBuilder:
                 position_b=_vector(position_b),
                 rotation_b=_unit_quaternion(rotation_b),
                 name=name,
+                solref=None if solref is None else tuple(solref),
+                solimp=None if solimp is None else tuple(solimp),
             )
         )
         return len(self.loops) - 1
+
+    def add_tendon(self, joints, **settings) -> int:
+        """A fixed tendon over `joints`, (link, coefficient) pairs of one-dof links; `settings` are `Tendon`'s."""
+        self.tendons.append(
+            Tendon(
+                joints=tuple(
+                    (int(link), float(coefficient))
+                    for link, coefficient in joints
+                ),
+                **settings,
+            )
+        )
+        return len(self.tendons) - 1
+
+    def add_coupling(
+        self, kind: CouplingKind, first: int, second: int = -1, **settings
+    ) -> int:
+        """An equality coupling `first` to `second`; `settings` are `Coupling`'s."""
+        self.couplings.append(
+            Coupling(
+                kind=CouplingKind(kind), first=first, second=second, **settings
+            )
+        )
+        return len(self.couplings) - 1
 
     def build(self, gravity=(0.0, 0.0, -GRAVITY)) -> WorldTemplate:
         template = WorldTemplate(
@@ -401,10 +537,36 @@ class TemplateBuilder:
             loops=list(self.loops),
             materials=list(self.materials),
             gravity=_vector(gravity),
+            tendons=list(self.tendons),
+            couplings=list(self.couplings),
         )
         template.validate()
         return template
 
+
+# Per loop: frame a's position and rotation on link a, frame b's on link b, then its soft constraint.
+LOOP_SOFT = 14
+LOOP_FRAME_FIELDS = LOOP_SOFT + SOFT_FIELDS
+# Per tendon: its length at the coordinates' zeros, its spring's stiffness and dead band, its damping and dry
+# friction, its limit (1 when limited, then lower and upper), the limit's soft constraint, and its reference weight
+# (`reference.ReferenceWeights`, `tree_rows.topology_row` writes it).
+TENDON_OFFSET = 0
+TENDON_STIFFNESS = 1
+TENDON_SPRING_LOW = 2
+TENDON_SPRING_HIGH = 3
+TENDON_DAMPING = 4
+TENDON_FRICTIONLOSS = 5
+TENDON_LIMITED = 6
+TENDON_LOWER = 7
+TENDON_UPPER = 8
+TENDON_SOFT = 9
+TENDON_WEIGHT = TENDON_SOFT + SOFT_FIELDS
+TENDON_FIELDS = TENDON_WEIGHT + 1
+# Per coupling: its polynomial's a0 .. a4, its soft constraint, then its reference weight, its sides' summed.
+COUPLING_POLYNOMIAL = 0
+COUPLING_SOFT = 5
+COUPLING_WEIGHT = COUPLING_SOFT + SOFT_FIELDS
+COUPLING_FIELDS = COUPLING_WEIGHT + 1
 
 # Per-dof joint parameters.
 DOF_ARMATURE = 0
@@ -443,7 +605,11 @@ MAT_RESTITUTION_COMBINE = 7
 MAT_PRESSURE_SLOPE = 8
 MAT_HYDRO_DISSIPATION = 9
 MAT_PRIORITY = 10
-MAT_FIELDS = 11
+# The soft constraint's solref (2), solimp (5) and impratio; a zero timeconst is none.
+MAT_SOLREF = 11
+MAT_SOLIMP = 13
+MAT_IMPRATIO = 18
+MAT_FIELDS = 19
 # Link inertia: mass, center (3), then the rotational inertia about the center (xx, yy, zz, xy, xz, yz).
 INERTIA_FIELDS = 10
 
@@ -464,6 +630,9 @@ def material_rows(materials) -> np.ndarray:
             material.pressure_slope,
             material.hydroelastic_dissipation,
             material.priority,
+            *(material.solref or (0.0, 0.0)),
+            *(material.solimp or (0.0,) * 5),
+            material.impratio if material.solref else 0.0,
         ]
     return result
 
@@ -523,6 +692,8 @@ class WorldTemplate:
     loops: list[Loop]
     materials: list[Material]
     gravity: np.ndarray
+    tendons: list[Tendon] = field(default_factory=list)
+    couplings: list[Coupling] = field(default_factory=list)
 
     # ---- sizes and offsets -------------------------------------------------------------------------------------------
 
@@ -672,7 +843,7 @@ class WorldTemplate:
     def loop_arrays(self) -> dict[str, np.ndarray]:
         count = max(len(self.loops), 1)
         ints = np.zeros((count, 3), dtype=np.int32)
-        frames = np.zeros((count, 14))
+        frames = np.zeros((count, LOOP_FRAME_FIELDS))
         frames[:, 3] = 1.0
         frames[:, 10] = 1.0
         for index, loop in enumerate(self.loops):
@@ -681,7 +852,59 @@ class WorldTemplate:
             frames[index, 3:7] = loop.rotation_a
             frames[index, 7:10] = loop.position_b
             frames[index, 10:14] = loop.rotation_b
+            frames[index, LOOP_SOFT : LOOP_SOFT + SOFT_FIELDS] = soft_fields(
+                loop.solref, loop.solimp
+            )
         return {"loop_ints": ints, "loop_frames": frames}
+
+    def tendon_arrays(self) -> dict[str, np.ndarray]:
+        """Per tendon its coefficient per dof, and its fields (`TENDON_*`)."""
+        count = max(len(self.tendons), 1)
+        coefficients = np.zeros((count, max(self.dof_count, 1)))
+        fields = np.zeros((count, TENDON_FIELDS))
+        for index, tendon in enumerate(self.tendons):
+            coefficients[index, : self.dof_count] = tendon.coefficients(self)
+            row = fields[index]
+            row[TENDON_OFFSET] = tendon.offset
+            row[TENDON_STIFFNESS] = tendon.stiffness
+            row[TENDON_SPRING_LOW], row[TENDON_SPRING_HIGH] = tendon.spring
+            row[TENDON_DAMPING] = tendon.damping
+            row[TENDON_FRICTIONLOSS] = tendon.frictionloss
+            if tendon.limit is not None:
+                row[TENDON_LIMITED] = 1.0
+                row[TENDON_LOWER], row[TENDON_UPPER] = tendon.limit
+            row[TENDON_SOFT : TENDON_SOFT + SOFT_FIELDS] = soft_fields(
+                tendon.solref, tendon.solimp
+            )
+        return {"tendons": coefficients, "tendon_fields": fields}
+
+    def coupling_arrays(self) -> dict[str, np.ndarray]:
+        """Per coupling the dof coefficients of its first side's value, then of its second's (`x`), so that its
+        constraint is `first . q - poly(second . q) = 0`; and its fields (`COUPLING_*`)."""
+        count = max(len(self.couplings), 1)
+        sides = np.zeros((count, 2, max(self.dof_count, 1)))
+        fields = np.zeros((count, COUPLING_FIELDS))
+        for index, coupling in enumerate(self.couplings):
+            for side, which in enumerate((coupling.first, coupling.second)):
+                if which < 0:
+                    continue
+                if coupling.kind is CouplingKind.JOINT:
+                    sides[index, side, self.dof_starts[which]] = 1.0
+                else:
+                    sides[index, side, : self.dof_count] = self.tendons[
+                        which
+                    ].coefficients(self)
+            fields[index, COUPLING_POLYNOMIAL : COUPLING_POLYNOMIAL + 5] = (
+                coupling.polynomial
+            )
+            if coupling.second < 0:
+                fields[
+                    index, COUPLING_POLYNOMIAL + 1 : COUPLING_POLYNOMIAL + 5
+                ] = 0.0
+            fields[index, COUPLING_SOFT : COUPLING_SOFT + SOFT_FIELDS] = (
+                soft_fields(coupling.solref, coupling.solimp)
+            )
+        return {"couplings": sides, "coupling_fields": fields}
 
     def rest_configuration(self) -> np.ndarray:
         """Every joint at its initial configuration, or at its rest frame (angles and offsets 0, identity rotations)."""
@@ -774,6 +997,53 @@ class WorldTemplate:
                 raise ValueError(
                     f"loop {loop.name!r} names a link that does not exist"
                 )
+        for tendon in self.tendons:
+            if not tendon.joints or any(
+                not 0 <= link < self.link_count
+                or JOINT_DOF[self.links[link].joint] != 1
+                or not np.isfinite(coefficient)
+                for link, coefficient in tendon.joints
+            ):
+                raise ValueError(
+                    f"tendon {tendon.name!r} runs over a link that is not a one-dof joint's, or by no finite coefficient"
+                )
+            values = (tendon.stiffness, tendon.damping, tendon.frictionloss)
+            if not all(np.isfinite(value) and value >= 0.0 for value in values):
+                raise ValueError(
+                    f"tendon {tendon.name!r} has negative or infinite dynamics"
+                )
+            if not tendon.spring[0] <= tendon.spring[1] or (
+                tendon.limit is not None
+                and not tendon.limit[0] < tendon.limit[1]
+            ):
+                raise ValueError(
+                    f"tendon {tendon.name!r} has a spring or limit whose lower side is not below its upper"
+                )
+            soft_fields(tendon.solref, tendon.solimp)
+        for coupling in self.couplings:
+            count = (
+                self.link_count
+                if coupling.kind is CouplingKind.JOINT
+                else len(self.tendons)
+            )
+            sides = (coupling.first,) + (
+                (coupling.second,) if coupling.second != -1 else ()
+            )
+            for which in sides:
+                if not 0 <= which < count or (
+                    coupling.kind is CouplingKind.JOINT
+                    and JOINT_DOF[self.links[which].joint] != 1
+                ):
+                    raise ValueError(
+                        f"coupling {coupling.name!r} names a joint that is not one-dof or a tendon that does not exist"
+                    )
+            if coupling.first == coupling.second or not np.all(
+                np.isfinite(coupling.polynomial)
+            ):
+                raise ValueError(
+                    f"coupling {coupling.name!r} couples a side to itself or by a polynomial that is not finite"
+                )
+            soft_fields(coupling.solref, coupling.solimp)
         if self.dof_count == 0:
             raise ValueError(
                 "a world template has at least one degree of freedom"

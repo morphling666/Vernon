@@ -81,6 +81,51 @@ articulation's stops and dry friction are solved with its own rows, and the rest
 - A compliant contact (`contact_stiffness > 0`) uses `R = 1 / (h k (h + tau))` when that is softer than near-rigid,
   resting at `m g / k`. Two materials' stiffnesses combine in series, a rigid one adding nothing, and their
   dissipation times `damping / stiffness` add, as in Drake.
+- A material's soft constraint (`SoftConstraint`, from an MJCF geom's `solref`/`solimp`) makes the normal row
+  MuJoCo's own rather than a spring fitted to it: at the depth r the impedance d from `solimp`'s spline,
+  `R = (1 - d) / d W` with W the side's reference weight (below), and the target `v + h aref`, `aref = -B v - K d r` at the
+  substep's starting velocity, B and K from `solref` (timeconst raised to `2 h` as MuJoCo's `refsafe` does).
+  `J v' + R p = v + h aref` is MuJoCo's `a + R f = aref` over a step. A fitted mass-relative frequency was tried
+  first and abandoned: Menagerie's Go2 foot impedance rises from 0.015 to 1 over 22 mm, so its stiffness grows
+  with depth and with the load the leg's servo presses, and a constant fitted at the weight alone sank the standing
+  Go2 34 mm below MuJoCo's; the row stands it within a millimeter, and a dropped ball tracks MuJoCo's to 0.1 mm.
+  A soft slot short of touching stays empty, as MuJoCo makes no constraint there, rather than speculative. Two
+  soft sides mix as MuJoCo's equal `solmix` does (or the higher priority's wins); a side's stiffness, or a
+  hydroelastic point, takes precedence over a soft constraint. Unauthored geoms stay near-rigid, not MuJoCo's
+  default softness.
+- A soft constraint's friction rows are MuJoCo's elliptic cone's too: sliding rows regularized by `R / impratio`
+  (MJCF `<option impratio>`, Menagerie's Go2 100), torsional and rolling rows by that times `(mu / mu_k)^2`, each
+  row's target its starting speed times `1 - h B` (`aref = -B v`, no position term). With the near-rigid friction
+  regularization and zero targets instead, SAP's convex cone lifted a slipping, spinning ball by `mu |v|` (13 cm/s
+  against MuJoCo's 3); the rows track MuJoCo's condim-6 ball to 0.1% over a second. The price is MuJoCo's: a held
+  tangential load creeps at the speed `R` sets (Go2's braced feet about 1.5 mm/s in both engines), so a material
+  that must hold hard is authored by stiffness, not by a soft constraint.
+- A soft row's W is MuJoCo's `invweight0`, not the current Delassus diagonal: per link the mean of `J A^-1 J^T`'s
+  translational (rotational) diagonal at its center of mass at the reference configuration (coordinates 0, the
+  armature on A; `reference.ReferenceWeights`), a contact's the two sides' translational sum, a connect's too, a
+  weld's position rows the same and its rotation rows the rotational sum, a coupling `c A0^-1 c^T` over its sides, a
+  tendon `c A0^-1 c^T`. A constant W keeps a soft constraint's softness from following the configuration; the exact
+  diagonal made Go2's feet about 10% softer than MuJoCo's and a weld's rows several times so. The hosts compute
+  the weights at upload as MuJoCo's `mj_setConst` does, rather than a device pass at the reference configuration,
+  which would need a per-row trigger in the one cooked step. Near-rigid rows keep the exact diagonal, which their
+  `R = s W` needs.
+- MuJoCo's equality rows: a joint or tendon coupling `first q - poly(second q) = 0` (references at coordinate 0,
+  MuJoCo's qpos0), a connect's three position rows and a weld's three more on the relative rotation's quaternion,
+  about half its angle (a soft loop's rotation rows are scaled by 1/2, since R takes the unscaled weight). A
+  connect's or weld's impedance is one, at the norm of all its rows' errors, as MuJoCo's. A weld acts at body2's
+  frame as body1 sees it, so an offset weld couples rotation and translation as MuJoCo's does. Couplings, connects
+  and tendons track MuJoCo to 1e-9 (1e-5 the connect, 5e-5 the weld, whose quaternion error differs at second order).
+- MuJoCo solves its constraints on M alone and integrates on `M + h D` (implicitfast's damping and actuator
+  derivatives); Vernon solves them on the matrix it integrates on, so a constraint's impulse already accounts for the
+  damping it acts against. They differ by about `h D / M` of the constraint force (1.5% for a 0.5 N m s damped
+  tendon at its limit); solving on M would let a stiff servo and a contact disagree within a step.
+- The equalities reach the rows as `ArticulationConstraints` on the articulation's root, from the skeleton asset
+  (MJCF `<equality>` and fixed `<tendon>`, a URDF `<mimic>` as a near-rigid joint coupling, as MuJoCo's URDF import
+  makes it). The importer resolves MuJoCo's frames at qpos0 as its compiler does: a connect's second point is its
+  anchor seen from body2, a weld's body1 frame is body2's anchor frame unless `relpose` gives it (used as is, the
+  anchor not applied), and sites replace both. A body welded to the world through jointless bodies is the base side,
+  since it is no link. A row takes 4 loops, 6 couplings and 2 tendons in the built-in tiers: the 64-lane solve's
+  dense rows (about 300 bytes of workgroup storage each) must fit Vulkan's 32 KiB, and mimics outnumber tendons.
 - SAP is inelastic, so restitution is a target velocity: a rigid contact closing within the step faster than
   `bounce_speed` (1 m/s, Box2D's) aims its normal at `e` times the approach of the free velocity, raised by the
   near-rigid regularization's shortfall `s / (1 + s)`, which is exact at a lone contact. Slower contacts stay
@@ -239,6 +284,19 @@ integrator rather than a split explicit pass, so they stay consistent with conta
   implicitly, so a joint at its stick limit still drifts; this is the one place a contact-free Go2 parts from MuJoCo's
   Euler step (under 3 mrad over 0.5 s of flailing; exact to rounding with either damping or friction loss removed,
   `test_go2_mujoco.py`). Matching it would make the stick decision disagree with the velocity the step integrates.
+- A DC motor's torque-speed curve bounds its force to `saturation (+-1 - gear v / velocity_limit)` within the effort
+  limit, Isaac Lab's `DCMotor`, at the substep's start speed. Go2's motors are motor assets its robot asset attaches
+  to its joints (`go2.robot.json`): 23.7 N m and 30.1 rad/s for hips and thighs, 45.43 N m and 15.7 rad/s for the
+  calves, Unitree's URDF limits, the saturation torque taken as the stall torque. The MJCF has no such curve, so the
+  data belongs to the robot asset, not the import.
+- The servo runs every substep (200 Hz at Go2's 5 ms), not at the real motor drivers' kHz rate: the implicit
+  linearization above keeps a stiff servo stable at the substep, which is what a faster explicit loop buys.
+- A command's latency (`Control.previous`, `Control.delay`) is the engine's, not the trainer's: each substep acts on
+  the previous command while the row's remaining delay exceeds half a substep, then takes a substep off it. A CUDA
+  training tier runs its substeps inside one Program, so a trainer switching commands between substeps would have to
+  step a substep at a time; in the engine, the CPU's one advance per substep and CUDA's substeps in one Program
+  agree to 6e-8 rad. Latency rounds to a substep and is at most a control step, since the next command replaces the
+  previous one.
 
 A revolute or prismatic joint's range (`JointLimit` lower and upper) is a one-sided constraint at each finite end,
 near-rigid and speculative like a contact: every step carries it, and its target velocity lets the joint run freely
@@ -490,6 +548,15 @@ placement and spawning.
   triangles are active, and a vertex is active if either of its edges is. When the witness on the triangle lies on
   an inactive feature (within `1e-9`, or `1e-5` in f32, of the triangle's size) the normal becomes the face normal,
   measured from A's deepest point along it, so a shape sliding over a flat mesh never catches on interior edges.
+- Triangles are one-sided: a surface is solid behind them. A soft contact (a material stiffness, as Menagerie's
+  Go2 feet) lets a shape sink deeper than its margin, so its core passes below a face's plane, and GJK then finds
+  the face from behind with a normal pointing down that pulls the shape further in; a Go2 trained on stiffer feet
+  stalled on rough terrain at 0.07 of 0.5 m/s this way. When GJK's normal opposes the face normal, the contact
+  takes the face normal and A's depth along it, as across an inactive edge; when A's deepest point is not over
+  the face (`over_face`), the pair is dropped and the neighboring face whose region holds it answers. This is the
+  SDF path's rule, which already leaves a point below a triangle's plane or past an inactive edge to the
+  neighboring face. A closed mesh or heightmap loses nothing by it; an open mesh is solid on its normal's back side
+  only, and a shape reaching it from behind is pushed out through its front.
 - Heightmaps triangulate as `geometry::Heightmap` does, so the C++ System and the Python pools pack the same
   triangles and active edges.
 - `merge_surfaces` runs after `pair_contacts`. A dynamic shape's pairs are contiguous in the broadphase order, and

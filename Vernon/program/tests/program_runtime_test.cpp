@@ -316,15 +316,25 @@ TEST(ProgramRuntimeTest, InvokesCudaProgramWithPersistentBindings) {
 #endif
 
 #if defined(VERNON_HAS_CPU_PROGRAM_TEST_ASSET)
-TEST(ProgramProviderTest, RejectsARootMountedTwice) {
+TEST(ProgramProviderTest, ARootMountedAgainListsWhatWasCookedIntoItSince) {
+    const auto root = std::filesystem::path(testing::TempDir()) / "vernon_program_remounted";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root);
     ProgramProvider provider;
     ASSERT_TRUE(provider.initialize());
-    const auto root = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu";
     ASSERT_TRUE(provider.mount(root));
-    auto duplicate = provider.mount(root);
-    ASSERT_FALSE(duplicate);
-    EXPECT_NE(duplicate.unwrap_err().find("already mounted"), std::string::npos);
+    EXPECT_FALSE(provider.load(asset::AssetId("tests/scale"), DeviceRole::Host));
+
+    const auto scale = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu" / "tests" / "scale";
+    std::filesystem::create_directories(root / "tests" / "scale");
+    std::filesystem::copy(scale, root / "tests" / "scale", std::filesystem::copy_options::recursive);
+    ASSERT_TRUE(provider.mount(root));
+    ASSERT_TRUE(provider.mount(root)) << "a root mounted again lists each copy once";
+    auto loaded = provider.load(asset::AssetId("tests/scale"), DeviceRole::Host);
+    ASSERT_TRUE(loaded) << loaded.unwrap_err();
+    EXPECT_TRUE(provider.validate());
     provider.shutdown();
+    std::filesystem::remove_all(root);
 }
 
 TEST(ProgramProviderTest, RejectsABundleMovedAwayFromItsId) {

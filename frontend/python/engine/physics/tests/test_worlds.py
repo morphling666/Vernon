@@ -4,6 +4,7 @@ position control on its feet, and the worlds of one batch step independently."""
 from pathlib import Path
 
 import numpy as np
+import pytest
 from engine import libvcore
 from engine.physics.template import (
     ACT_CONTROL,
@@ -110,6 +111,52 @@ def test_a_height_scan_and_scene_queries_read_the_ground():
     np.testing.assert_allclose(hits["distance"], [1.0, 0.95], atol=1e-9)
     np.testing.assert_allclose(hits["normal"], [[0.0, 0.0, 1.0]] * n, atol=1e-9)
     assert (hits["triangle"] == -1).all()
+    worlds.release()
+
+
+def test_a_pair_budget_holds_the_worlds_in_a_tier_with_room_for_it():
+    rows = {}
+    for pairs in (0, 300):
+        worlds = libvcore.physics.Worlds(str(SCENE), 1, "cpu")
+        worlds.hold(STEP, pairs=pairs)
+        rows[pairs] = np.asarray(worlds.storage("model.wrench")).shape[0]
+        worlds.release()
+    assert rows[300] > rows[0]
+
+    worlds = libvcore.physics.Worlds(str(SCENE), 1, "cpu")
+    with pytest.raises(Exception, match="5000 candidate pairs"):
+        worlds.hold(STEP, pairs=5000)
+    worlds.hold(STEP)
+    worlds.release()
+
+
+def test_a_delayed_command_acts_after_its_latency_as_one_written_then_would():
+    worlds, robots = _standing(2)
+    command = np.asarray(worlds.storage("control.command"))
+    previous = np.asarray(worlds.storage("control.previous"))
+    delay = np.asarray(worlds.storage("control.delay"))
+    worlds.step(40)
+    late, delayed = (robot["row"] for robot in robots)
+    bent = command[late].copy()
+    knees = [
+        link["dof"]
+        for link in robots[0]["links"]
+        if link["joint"].endswith("knee")
+    ]
+    bent[knees] -= 0.3
+    # Written now 2.4 steps delayed, which rounds to 2, and written 2 steps later to act at once.
+    previous[delayed] = command[delayed]
+    command[delayed] = bent
+    delay[delayed] = 2.4 * STEP
+    worlds.step(1)
+    assert abs(delay[delayed] - 1.4 * STEP) < 1e-12
+    worlds.step(1)
+    command[late] = bent
+    worlds.step(20)
+    q = np.asarray(worlds.storage("tree_state.q"))
+    configs = robots[0]["configs"]
+    np.testing.assert_array_equal(q[late, :configs], q[delayed, :configs])
+    assert delay[delayed] == 0.0
     worlds.release()
 
 

@@ -223,6 +223,11 @@ call (`runtime/architecture_v2.md` sections 6 and 7); what bounds a step is then
   spawns the template's prefabs into its own rows.
 - Held steps are queued with one in flight (`BatchPhysics::submit`), and the pair counts are read every 64 steps
   and on release, since each read waits for the device; a batch that outgrew its pairs is an error, not a redo.
+  A held step cannot be redone (torch's writes between steps are not replayed) nor moved a tier up (torch holds
+  views of the tier's storages), so the caller budgets the pairs up front: `hold(time_step, pairs)` takes the
+  smallest tier holding both the pairs found and the budget, on the CPU as `training_tier.tier_for` sizes a cooked
+  one. `vec_env` budgets `pairs_per_shape` per dynamic shape on both devices; at the bare count a braced Go2 on
+  flat ground (151 pairs) overflowed the CPU's 128-pair tier.
 - A training tier steps the cone its materials make (`PhysicsSystem::Measure::cone`, 3 rows without torsional or
   rolling friction), not the engine tiers' 6: at 4096 LittleDogs the islands' solve takes 9.2 ms per 20 ms step at
   3 rows against 17.2 at 6. With it the batch steps in 13.9 ms moving (6.9 standing) against 13.5 (6.5) on the
@@ -238,8 +243,8 @@ call (`runtime/architecture_v2.md` sections 6 and 7); what bounds a step is then
 - Each world can randomize its material rows, its masses and its spawned objects within the template's capacities.
   Materials and masses are randomized by writing the held storages: shapes of different worlds never share a material
   row, so a world's friction is its rows' (`vec_env.RandomizationCfg`: the robot's sliding friction, its feet's
-  contact stiffness and dissipation, a mass added at its base and a scale of each joint's servo gains, drawn per
-  world when the batch is held, and pushes written into the bases' velocities). A cooked tier reads a material's
+  contact stiffness and dissipation, a mass added at its base, a scale of each joint's servo gains and its commands'
+  latency, drawn per world when the batch is held, and pushes written into the bases' velocities). A cooked tier reads a material's
   compliance per contact, so soft feet need no other tier. A link's inertia is both its articulation row's and its body
   row's, and a write goes to both. Spawned objects per world are not randomized yet.
 - A batch can enable deformables or a continuum in only some of its worlds (a curriculum fraction), since an

@@ -18,7 +18,12 @@ from pathlib import Path
 import vernon_dsl as vd
 from vernon_dsl.program_assets import cook_program_asset
 
-from engine.physics.tree_rows import CLASS_LANES, ROW_LOOPS
+from engine.physics.tree_rows import (
+    CLASS_LANES,
+    ROW_COUPLINGS,
+    ROW_LOOPS,
+    ROW_TENDONS,
+)
 from engine.physics.world_step import Tier
 
 ROOT = (
@@ -78,6 +83,8 @@ def tier_for(
         substeps=substeps,
         cone=measured.cone,
         world_shapes=measured.world_shapes,
+        couplings=ROW_COUPLINGS,
+        tendons=ROW_TENDONS,
     )
 
 
@@ -115,6 +122,8 @@ def cook(tier: Tier, target: str, root: Path = ROOT) -> tuple[Path, Path]:
                 "substeps": tier.substeps,
                 "cone": tier.cone,
                 "row_loops": tier.loops,
+                "row_couplings": tier.couplings,
+                "row_tendons": tier.tendons,
                 "solver": _solver(),
                 "tiers": [
                     {

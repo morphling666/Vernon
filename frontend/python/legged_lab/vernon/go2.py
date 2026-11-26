@@ -1,17 +1,17 @@
 """Unitree Go2 (Menagerie's MJCF) walking over a curriculum of terrain, with legged_gym's rough-terrain task: its
-Go2 stance, its rewards, domain randomization and observation noise, the base's linear velocity observed as a state
-estimator gives it, and the height scan in the privileged critic only, so the policy walks blind as a Go2 without a
+Go2 stance, its rewards with Isaac Lab's quadruped terms for a trot (`rewards.py`) and its domain randomization, the policy observing what the Go2's IMU, encoders and foot sensors
+read with the base's linear velocity as its state estimator gives it (`sensors.py`), and the height scan in the privileged critic only, so the policy walks blind as a Go2 without a
 height map deploys."""
 
 from __future__ import annotations
 
 import math
 
+from legged_lab.vernon.sensors import SensorCfg
 from legged_lab.vernon.terrain import TerrainCfg
 from legged_lab.vernon.vec_env import (
     SCENES,
     LocomotionCfg,
-    NoiseCfg,
     RandomizationCfg,
     RewardScales,
     ScanCfg,
@@ -47,13 +47,37 @@ def go2_cfg(num_envs: int = 4096, **overrides) -> LocomotionCfg:
         terminate_on=("base",),
         penalize_on=("hip", "thigh"),
         feet=("calf",),
+        # A Go2 trots at 2 to 2.5 Hz with a duty factor near 0.5: swings of 0.2 to 0.25 s. Swings past 0.15 s earn
+        # until 0.25 s; legged_gym's 0.5 s threshold, uncapped, rewarded a 1.3 Hz gait.
+        air_time=0.15,
+        air_time_cap=0.25,
+        swing_height=0.08,
+        standing_height=0.30,
+        diagonals=(("FL", "RR"), ("FR", "RL")),
+        hips=("hip_joint",),
+        still_fraction=0.1,
         only_positive_rewards=True,
         rewards=RewardScales(
-            orientation=0.0,
+            # Turning tracked 0.64 of 1 rad/s at half the linear tracking's weight; Isaac Lab weighs them alike.
+            track_ang_vel_z=1.0,
+            orientation=-1.0,
             termination=0.0,
             feet_air_time=1.0,
             torques=-1e-5,
             joint_limits=-10.0,
+            feet_slide=-0.25,
+            feet_stumble=-1.0,
+            swing_clearance=-20.0,
+            trot=1.0,
+            # Phases of at most 0.25 s, the filtered contact's stance a step longer than the raw: 2 Hz or faster.
+            phase_overrun=-5.0,
+            air_time_variance=-1.0,
+            base_height=-10.0,
+            hip_deviation=-0.2,
+            shin_contact=-1.0,
+            # ANYmal-D's weight. The legged_gym gait drew 190 W at 0.4 m/s, a cost of transport near 3.
+            energy=-1e-3,
+            stand_still=-0.5,
         ),
         randomization=RandomizationCfg(
             friction=(0.5, 1.25),
@@ -62,10 +86,12 @@ def go2_cfg(num_envs: int = 4096, **overrides) -> LocomotionCfg:
             # From MuJoCo's Menagerie feet, which its foot `solimp` sinks 13 mm standing (between 3 and 5 kN/m here),
             # to near-rigid: a policy that knew one contact froze in a crouch under the other.
             foot_stiffness=(3e3, 1e6),
+            # The Go2's low-level loop and its link to the policy's computer hold a command back by up to 10 ms.
+            latency=(0.0, 0.01),
             push_seconds=15.0,
             push_speed=1.0,
         ),
-        noise=NoiseCfg(),
+        sensors=SensorCfg(),
         terrain=TerrainCfg(),
         scan=ScanCfg(link="base"),
         spawn_spread=1.0,

@@ -30,11 +30,35 @@ constexpr usize size_links = 0;
 constexpr usize size_dofs = 1;
 constexpr usize size_configs = 2;
 constexpr usize size_loops = 3;
-constexpr usize size_fields = 4;
+constexpr usize size_couplings = 4;
+constexpr usize size_tendons = 5;
+constexpr usize size_fields = 6;
 
 constexpr usize joint_fields = 5;
 constexpr usize frame_fields = 10;
 constexpr usize inertia_fields = 10;
+/// Per link MuJoCo's `body_invweight0`, translational then rotational (reference.py `ReferenceWeights`).
+constexpr usize weight_fields = 2;
+
+/// A soft constraint's fields: solref, then solimp; zeros for none.
+constexpr usize soft_fields = 7;
+constexpr usize loop_ints = 3;
+constexpr usize loop_soft = 14;
+constexpr usize loop_frame_fields = loop_soft + soft_fields;
+constexpr usize tendon_stiffness = 1;
+constexpr usize tendon_spring_low = 2;
+constexpr usize tendon_spring_high = 3;
+constexpr usize tendon_damping = 4;
+constexpr usize tendon_frictionloss = 5;
+constexpr usize tendon_limited = 6;
+constexpr usize tendon_lower = 7;
+constexpr usize tendon_upper = 8;
+constexpr usize tendon_soft = 9;
+constexpr usize tendon_weight = tendon_soft + soft_fields;
+constexpr usize tendon_fields = tendon_weight + 1;
+constexpr usize coupling_soft = 5;
+constexpr usize coupling_weight = coupling_soft + soft_fields;
+constexpr usize coupling_fields = coupling_weight + 1;
 
 constexpr usize dof_armature = 0;
 constexpr usize dof_damping = 1;
@@ -76,6 +100,8 @@ struct TreeLayout {
     u32 dofs{};
     u32 configs{};
     u32 loops{};
+    u32 couplings{};
+    u32 tendons{};
 
     u32 rowCount() const;
 };
@@ -122,8 +148,23 @@ struct TreeRow {
     std::vector<f64> actuators;
     /// Per dof its actuator's control.
     std::vector<f64> command;
+    /// Per link its reference weights (`tree::weight_fields`).
+    std::vector<f64> weights;
+    /// Per loop its kind and links (`tree::loop_ints`, the world -1) and its frames and soft constraint
+    /// (`tree::loop_frame_fields`, frames in the world for the world's side).
+    std::vector<i32> loops;
+    std::vector<f64> loop_frames;
+    /// Per coupling the dof coefficients of its first side, then of its second (`2 dofs`), and its fields
+    /// (`tree::coupling_fields`); per tendon its coefficient per dof and its fields (`tree::tendon_fields`).
+    std::vector<f64> couplings;
+    std::vector<f64> coupling_fields;
+    std::vector<f64> tendons;
+    std::vector<f64> tendon_fields;
 
     u32 linkCount() const { return static_cast<u32>(links.size()); }
+    u32 loopCount() const { return static_cast<u32>(loops.size() / tree::loop_ints); }
+    u32 couplingCount() const { return static_cast<u32>(coupling_fields.size() / tree::coupling_fields); }
+    u32 tendonCount() const { return static_cast<u32>(tendon_fields.size() / tree::tendon_fields); }
     /// The widest class extent the row needs.
     u32 width() const { return std::max(linkCount(), dofs); }
 
@@ -136,11 +177,13 @@ struct TreeRow {
                                                            const Eigen::VectorXd &model_q) const;
 };
 
-/// The articulation at a root as a row: `drives` by bone, `base` the root's pose in the world. Fails for a joint the
-/// rows have no type for (a planar joint), a floating joint below a link, or an actuator on a joint of other than one
-/// degree of freedom.
+/// The articulation at a root as a row: `drives` by bone, `base` the root's pose in the world, and its `constraints`
+/// when it has any. Fails for a joint the rows have no type for (a planar joint), a floating joint below a link, an
+/// actuator on a joint of other than one degree of freedom, a constraint naming no link, joint or tendon of it, or a
+/// mass matrix singular at the reference configuration.
 Result<TreeRow, std::string> buildTreeRow(const Articulation &articulation, const std::vector<BoneDrive> &drives,
-                                          const kinematics::JointPose &base);
+                                          const kinematics::JointPose &base,
+                                          const ArticulationConstraints *constraints = nullptr);
 
 /// Which articulation holds each row of a tier's layout. An articulation takes the lowest free row of the smallest
 /// class it fits, else of the next larger one, and keeps it while it lives and fits it, so its proxies' link column

@@ -40,6 +40,23 @@ Result<Unit, std::string> takeNumber(const nlohmann::json &json, const char *key
     return Ok(unit);
 }
 
+/// An array of exactly `Size` numbers; leaves `values` as they are when `json` has no `key`.
+template <usize Size>
+Result<Unit, std::string> takeNumbers(const nlohmann::json &json, const char *key, std::array<f64, Size> &values) {
+    const auto found = json.find(key);
+    if (found == json.end()) {
+        return Ok(unit);
+    }
+    if (!found->is_array() || found->size() != Size ||
+        !std::all_of(found->begin(), found->end(), [](const nlohmann::json &x) { return x.is_number(); })) {
+        return Err(std::string(key) + " must be an array of " + std::to_string(Size) + " numbers");
+    }
+    for (usize i = 0; i < Size; ++i) {
+        values[i] = (*found)[i].get<f64>();
+    }
+    return Ok(unit);
+}
+
 template <typename Enum, usize Size>
 Result<Unit, std::string> takeName(const nlohmann::json &json, const char *key,
                                    const std::array<std::pair<std::string_view, Enum>, Size> &names, Enum &value) {
@@ -468,6 +485,22 @@ Result<Unit, std::string> PhysicsMaterialAsset::validate() const {
     if (!nonNegative(material.contact_stiffness) || !nonNegative(material.contact_damping)) {
         return Err(std::string("a physics material's contact stiffness and damping must be finite and not negative"));
     }
+    if (const auto &soft = material.soft_constraint) {
+        const auto finite_value = [](f64 x) { return std::isfinite(x); };
+        const bool finite = std::all_of(soft->solref.begin(), soft->solref.end(), finite_value) &&
+                            std::all_of(soft->solimp.begin(), soft->solimp.end(), finite_value);
+        if (!finite || !soft->validReference() || !soft->validImpedance()) {
+            return Err(std::string("a physics material's soft constraint must have a solref and a solimp MuJoCo "
+                                   "accepts"));
+        }
+        if (!positive(soft->impratio)) {
+            return Err(std::string("a physics material's soft constraint must have a finite and positive impratio"));
+        }
+        if (material.contact_stiffness > 0.0) {
+            return Err(std::string("a physics material is compliant by its contact stiffness or its soft "
+                                   "constraint, not both"));
+        }
+    }
     if (!nonNegative(material.hydroelastic_modulus) || !nonNegative(material.hydroelastic_dissipation) ||
         !(material.hydroelastic_thickness > 0.0 && std::isfinite(material.hydroelastic_thickness))) {
         return Err(std::string("a physics material's hydroelastic modulus and dissipation must be finite and not "
@@ -577,12 +610,12 @@ Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysic
         return taken ? Option<std::string>(none) : Option<std::string>(std::move(taken).unwrap_err());
     };
 
-    auto contact =
-        takeSection(json, "contact",
-                    {"static_friction", "dynamic_friction", "rolling_friction", "torsional_friction", "restitution",
-                     "contact_stiffness", "contact_damping", "hydroelastic_modulus", "hydroelastic_thickness",
-                     "hydroelastic_dissipation", "friction_combine", "restitution_combine", "priority"},
-                    {});
+    auto contact = takeSection(json, "contact",
+                               {"static_friction", "dynamic_friction", "rolling_friction", "torsional_friction",
+                                "restitution", "contact_stiffness", "contact_damping", "soft_constraint",
+                                "hydroelastic_modulus", "hydroelastic_thickness", "hydroelastic_dissipation",
+                                "friction_combine", "restitution_combine", "priority"},
+                               {});
     if (!contact) {
         return Err(std::move(contact).unwrap_err());
     }
@@ -610,6 +643,21 @@ Result<std::pair<asset::AssetId, PhysicsMaterialAsset>, std::string> parsePhysic
                 return Err(std::string("priority must be an integer"));
             }
             material.priority = priority->get<int>();
+        }
+        auto soft = takeSection(values, "soft_constraint", {"solref", "solimp", "impratio"}, {"solref", "solimp"});
+        if (!soft) {
+            return Err(std::move(soft).unwrap_err());
+        }
+        if (const Option<const nlohmann::json *> &section = soft.unwrap()) {
+            SoftConstraint constraint;
+            for (auto taken : {takeNumbers(**section, "solref", constraint.solref),
+                               takeNumbers(**section, "solimp", constraint.solimp),
+                               takeNumber(**section, "impratio", constraint.impratio)}) {
+                if (auto error = failed(std::move(taken))) {
+                    return Err(std::move(*error));
+                }
+            }
+            material.soft_constraint = constraint;
         }
     }
     if (json.contains("density")) {
@@ -752,6 +800,11 @@ nlohmann::ordered_json physicsMaterialJson(const asset::AssetId &id, const Physi
                        {"friction_combine", combine(contact.friction_combine)},
                        {"restitution_combine", combine(contact.restitution_combine)},
                        {"priority", contact.priority}};
+    if (contact.soft_constraint) {
+        json["contact"]["soft_constraint"] = {{"solref", contact.soft_constraint->solref},
+                                              {"solimp", contact.soft_constraint->solimp},
+                                              {"impratio", contact.soft_constraint->impratio}};
+    }
     if (material.density) {
         json["density"] = *material.density;
     }

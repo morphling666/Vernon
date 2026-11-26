@@ -69,9 +69,9 @@ constexpr u32 no_shape = std::numeric_limits<u32>::max();
 /// An articulation row class's lanes (tree_rows.py `CLASS_LANES`).
 bool classLanes(u32 lanes) { return lanes == 16 || lanes == 32 || lanes == 64; }
 
-/// The articulation rows of `classes`, (lanes, rows) of ascending lanes, with `loops` loop closures each, as
-/// tree_rows.py `RowLayout` sizes them.
-Result<TreeLayout, std::string> rowLayout(const nlohmann::json &classes, u32 loops) {
+/// The articulation rows of `classes`, (lanes, rows) of ascending lanes, with `loops` loop closures, `couplings`
+/// couplings and `tendons` tendons each, as tree_rows.py `RowLayout` sizes them.
+Result<TreeLayout, std::string> rowLayout(const nlohmann::json &classes, u32 loops, u32 couplings, u32 tendons) {
     TreeLayout trees;
     u32 start = 0;
     for (const nlohmann::json &entry : classes) {
@@ -96,6 +96,8 @@ Result<TreeLayout, std::string> rowLayout(const nlohmann::json &classes, u32 loo
     // A ball joint's 4 entries for its 3 dofs is the most a joint takes beyond its dofs.
     trees.configs = cap + (cap / 3);
     trees.loops = std::max(loops, 1U);
+    trees.couplings = std::max(couplings, 1U);
+    trees.tendons = std::max(tendons, 1U);
     if (auto checked = TreeRows(trees).validate(); !checked) {
         return Err(std::move(checked).unwrap_err());
     }
@@ -169,6 +171,10 @@ Result<std::vector<u64>, std::string> storageShape(const program::ProgramParamet
             shape[axis] = *rows;
         } else if (axis == 1 && (name == "topology.loops" || name == "topology.loop_frames")) {
             shape[axis] = trees.loops;
+        } else if (axis == 1 && (name == "topology.couplings" || name == "topology.coupling_fields")) {
+            shape[axis] = trees.couplings;
+        } else if (axis == 1 && (name == "topology.tendons" || name == "topology.tendon_fields")) {
+            shape[axis] = trees.tendons;
         } else if (axis == 1 && (startsWith(name, "sensor_layout.") || startsWith(name, "sensors."))) {
             // The System places no IMU, so a row keeps one unused; the rays start at one and `uploadTrees` grows them
             // to the widest `HeightScan`.
@@ -778,6 +784,7 @@ struct PhysicsSystem::Cursors {
     world::ChangeCursor<PhysicsWorld> world_index;
     world::ChangeCursor<SelfCollision> self_collision;
     world::ChangeCursor<ContactReport> report;
+    world::ChangeCursor<ArticulationConstraints> constraints;
 
     /// Whether one of the components came or went, which the rows' structure follows from; else the entities whose
     /// body components changed, and whether a collider or a placement did, which the shape rows follow from.
@@ -803,9 +810,12 @@ struct PhysicsSystem::Cursors {
         take(world.changes(placement), true, true);
         take(world.changes(collider), false, true);
         // A world changes which rows meet, so a changed one restructures the rows as one that comes or goes does.
-        const world::Changes worlds = world.changes(world_index);
-        read.membership =
-            read.membership || !worlds.added.empty() || !worlds.removed.empty() || !worlds.changed.empty();
+        // A world changes which rows meet, and an articulation's constraints its row's tables, so a changed one
+        // restructures the rows as one that comes or goes does.
+        for (const world::Changes &marks : {world.changes(world_index), world.changes(constraints)}) {
+            read.membership =
+                read.membership || !marks.added.empty() || !marks.removed.empty() || !marks.changed.empty();
+        }
         // Which shapes meet and which report are shape columns; the System's own writes of a report are no change.
         for (const world::Changes &marks : {world.changes(self_collision), world.changes(report)}) {
             read.shapes = read.shapes || !marks.added.empty() || !marks.removed.empty();
@@ -1066,10 +1076,11 @@ tierStorages(const std::vector<const program::ProgramExecutable *> &executables,
 
 PhysicsSystem::PhysicsSystem(world::World &world, PhysicsOptions options, Option<Duration> fixed_step)
     : System(fixed_step), options_(std::move(options)),
-      cursors_(std::make_unique<Cursors>(Cursors{
-          world.cursor<RigidMotion>(), world.cursor<PointMotion>(), world.cursor<Articulation>(),
-          world.cursor<BodyInertia>(), world.cursor<ParentFromLocal>(), world.cursor<Rest>(), world.cursor<Collider>(),
-          world.cursor<PhysicsWorld>(), world.cursor<SelfCollision>(), world.cursor<ContactReport>()})) {
+      cursors_(std::make_unique<Cursors>(
+          Cursors{world.cursor<RigidMotion>(), world.cursor<PointMotion>(), world.cursor<Articulation>(),
+                  world.cursor<BodyInertia>(), world.cursor<ParentFromLocal>(), world.cursor<Rest>(),
+                  world.cursor<Collider>(), world.cursor<PhysicsWorld>(), world.cursor<SelfCollision>(),
+                  world.cursor<ContactReport>(), world.cursor<ArticulationConstraints>()})) {
     if (options_.tier_file.empty()) {
         options_.tier_file =
             std::filesystem::path(VERNON_COOKED_ASSET_DIR) / "builtin" / "physics" / "world_tiers.json";
@@ -1121,7 +1132,8 @@ Result<WorldTiers, std::string> WorldTiers::load(const std::filesystem::path &pa
         if (!entry.is_object() || !entry.contains("articulations")) {
             return failed("a tier has no articulation classes");
         }
-        auto trees = rowLayout(entry.at("articulations"), file.value("row_loops", 0U));
+        auto trees = rowLayout(entry.at("articulations"), file.value("row_loops", 0U), file.value("row_couplings", 0U),
+                               file.value("row_tendons", 0U));
         if (!trees) {
             return failed(std::move(trees).unwrap_err());
         }
@@ -1798,7 +1810,8 @@ Result<Unit, std::string> PhysicsSystem::packTree(Context &world, world::Entity 
             drives[bone].actuator_entity = joint;
         }
     }
-    auto built = buildTreeRow(articulation, drives, base);
+    const auto constraints = world.get<ArticulationConstraints>(root);
+    auto built = buildTreeRow(articulation, drives, base, constraints ? &constraints->get() : nullptr);
     if (!built) {
         return Err(described + ": " + std::move(built).unwrap_err());
     }
@@ -1876,6 +1889,12 @@ i32 PhysicsSystem::materialRow(const ContactMaterial &material, i32 world) {
                             pressure_slope,
                             material.hydroelastic_dissipation,
                             static_cast<f64>(material.priority)};
+    // A zero timeconst, which MuJoCo rejects, is a material without a soft constraint.
+    const SoftConstraint soft =
+        material.soft_constraint.value_or(SoftConstraint{{0.0, 0.0}, {0.0, 0.0, 0.0, 0.0, 0.0}, 0.0});
+    fields.insert(fields.end(), soft.solref.begin(), soft.solref.end());
+    fields.insert(fields.end(), soft.solimp.begin(), soft.solimp.end());
+    fields.push_back(soft.impratio);
     const auto [at, added] =
         material_rows_.try_emplace({world, fields}, static_cast<i32>(rows_.materials.size() / material_fields));
     if (added) {
@@ -2853,6 +2872,20 @@ Result<Unit, std::string> PhysicsSystem::uploadTrees(Loaded &step, usize tier) {
     }
     std::vector<i32> spans(rows * links, 0);
     std::vector<i32> dof_links(rows * dofs, 0);
+    std::vector<f64> weights(rows * links * tree::weight_fields, 0.0);
+    const usize loop_count = layout.loops;
+    const usize coupling_count = layout.couplings;
+    const usize tendon_count = layout.tendons;
+    std::vector<i32> loops(rows * loop_count * tree::loop_ints, 0);
+    std::vector<f64> loop_frames(rows * loop_count * tree::loop_frame_fields, 0.0);
+    for (usize at = 0; at < loop_frames.size(); at += tree::loop_frame_fields) {
+        loop_frames[at + 3] = 1.0;
+        loop_frames[at + 10] = 1.0;
+    }
+    std::vector<f64> couplings(rows * coupling_count * 2 * dofs, 0.0);
+    std::vector<f64> coupling_fields(rows * coupling_count * tree::coupling_fields, 0.0);
+    std::vector<f64> tendons(rows * tendon_count * dofs, 0.0);
+    std::vector<f64> tendon_fields(rows * tendon_count * tree::tendon_fields, 0.0);
     std::vector<i32> link_rows(rows * links, -1);
     std::vector<f64> inertia(rows * links * tree::inertia_fields, 0.0);
     std::vector<f64> dof_parameters(rows * dofs * tree::dof_fields, 0.0);
@@ -2866,6 +2899,9 @@ Result<Unit, std::string> PhysicsSystem::uploadTrees(Loaded &step, usize tier) {
     std::vector<f64> force(rows * dofs, 0.0);
     std::vector<f64> command(rows * dofs, 0.0);
     std::vector<f64> wrench(rows * links * 6, 0.0);
+    // A command's latency is only a held batch's caller's to write (`control.delay`); packed commands act at once.
+    const std::vector<f64> previous(rows * dofs, 0.0);
+    const std::vector<f64> delay(rows, 0.0);
     const auto place = [](const auto &values, auto &column, usize row, usize stride) {
         std::copy(values.begin(), values.end(), column.begin() + static_cast<std::ptrdiff_t>(row * stride));
     };
@@ -2887,10 +2923,32 @@ Result<Unit, std::string> PhysicsSystem::uploadTrees(Loaded &step, usize tier) {
         sizes[(row * tree::size_fields) + tree::size_links] = static_cast<i32>(packed.linkCount());
         sizes[(row * tree::size_fields) + tree::size_dofs] = static_cast<i32>(packed.dofs);
         sizes[(row * tree::size_fields) + tree::size_configs] = static_cast<i32>(packed.configs);
+        if (packed.loopCount() > loop_count || packed.couplingCount() > coupling_count ||
+            packed.tendonCount() > tendon_count) {
+            return Err("articulation " + world::describe(root) +
+                       " has more loops, couplings or tendons than a row of " + "its tier takes");
+        }
+        sizes[(row * tree::size_fields) + tree::size_loops] = static_cast<i32>(packed.loopCount());
+        sizes[(row * tree::size_fields) + tree::size_couplings] = static_cast<i32>(packed.couplingCount());
+        sizes[(row * tree::size_fields) + tree::size_tendons] = static_cast<i32>(packed.tendonCount());
         place(packed.joints, joints, row, links * tree::joint_fields);
         place(packed.frames, frames, row, links * tree::frame_fields);
         place(packed.spans, spans, row, links);
         place(packed.dof_links, dof_links, row, dofs);
+        place(packed.weights, weights, row, links * tree::weight_fields);
+        place(packed.loops, loops, row, loop_count * tree::loop_ints);
+        place(packed.loop_frames, loop_frames, row, loop_count * tree::loop_frame_fields);
+        place(packed.coupling_fields, coupling_fields, row, coupling_count * tree::coupling_fields);
+        place(packed.tendon_fields, tendon_fields, row, tendon_count * tree::tendon_fields);
+        // A row's dof coefficients widen to the layout's dofs.
+        for (usize side = 0; side < 2 * static_cast<usize>(packed.couplingCount()); ++side) {
+            std::copy_n(packed.couplings.begin() + static_cast<std::ptrdiff_t>(side * packed.dofs), packed.dofs,
+                        couplings.begin() + static_cast<std::ptrdiff_t>((((row * coupling_count * 2) + side) * dofs)));
+        }
+        for (usize t = 0; t < packed.tendonCount(); ++t) {
+            std::copy_n(packed.tendons.begin() + static_cast<std::ptrdiff_t>(t * packed.dofs), packed.dofs,
+                        tendons.begin() + static_cast<std::ptrdiff_t>((((row * tendon_count) + t) * dofs)));
+        }
         place(packed.inertia, inertia, row, links * tree::inertia_fields);
         place(packed.dof_parameters, dof_parameters, row, dofs * tree::dof_fields);
         place(packed.actuators, actuators, row, dofs * tree::act_fields);
@@ -2916,6 +2974,13 @@ Result<Unit, std::string> PhysicsSystem::uploadTrees(Loaded &step, usize tier) {
         {"topology.frames", {encode(frames, real), links * tree::frame_fields * r}},
         {"topology.spans", {bytesOf(spans), links * sizeof(i32)}},
         {"topology.dof_links", {bytesOf(dof_links), dofs * sizeof(i32)}},
+        {"topology.weights", {encode(weights, real), links * tree::weight_fields * r}},
+        {"topology.loops", {bytesOf(loops), loop_count * tree::loop_ints * sizeof(i32)}},
+        {"topology.loop_frames", {encode(loop_frames, real), loop_count * tree::loop_frame_fields * r}},
+        {"topology.couplings", {encode(couplings, real), coupling_count * 2 * dofs * r}},
+        {"topology.coupling_fields", {encode(coupling_fields, real), coupling_count * tree::coupling_fields * r}},
+        {"topology.tendons", {encode(tendons, real), tendon_count * dofs * r}},
+        {"topology.tendon_fields", {encode(tendon_fields, real), tendon_count * tree::tendon_fields * r}},
         {"parameters.inertia", {encode(inertia, real), links * tree::inertia_fields * r}},
         {"parameters.dofs", {encode(dof_parameters, real), dofs * tree::dof_fields * r}},
         {"parameters.actuators", {encode(actuators, real), dofs * tree::act_fields * r}},
@@ -2925,6 +2990,8 @@ Result<Unit, std::string> PhysicsSystem::uploadTrees(Loaded &step, usize tier) {
         {"control.force", {encode(force, real), dofs * r}},
         {"control.command", {encode(command, real), dofs * r}},
         {"control.wrench", {encode(wrench, real), links * 6 * r}},
+        {"control.previous", {encode(previous, real), dofs * r}},
+        {"control.delay", {encode(delay, real), r}},
         {"link_rows", {bytesOf(link_rows), links * sizeof(i32)}},
         {"sensor_layout.counts", {bytesOf(sensor_counts), 2 * sizeof(i32)}},
         {"sensor_layout.ray_links", {bytesOf(ray_links), sizeof(i32)}},

@@ -61,6 +61,10 @@ from .template import (
     ACT_LOW,
     ACT_SATURATION,
     ACT_VELOCITY_LIMIT,
+    COUPLING_FIELDS,
+    COUPLING_POLYNOMIAL,
+    COUPLING_SOFT,
+    COUPLING_WEIGHT,
     DOF_ARMATURE,
     DOF_DAMPING,
     DOF_FRICTIONLOSS,
@@ -69,6 +73,21 @@ from .template import (
     DOF_SPRINGREF,
     DOF_STIFFNESS,
     DOF_UPPER,
+    LOOP_FRAME_FIELDS,
+    LOOP_SOFT,
+    SOFT_FIELDS,
+    TENDON_DAMPING,
+    TENDON_FIELDS,
+    TENDON_FRICTIONLOSS,
+    TENDON_LIMITED,
+    TENDON_LOWER,
+    TENDON_OFFSET,
+    TENDON_SOFT,
+    TENDON_SPRING_HIGH,
+    TENDON_SPRING_LOW,
+    TENDON_STIFFNESS,
+    TENDON_UPPER,
+    TENDON_WEIGHT,
 )
 
 LINKS = vd.specialization("LINKS", vd.i32)
@@ -148,14 +167,16 @@ SIZE_LINKS = 0
 SIZE_DOFS = 1
 SIZE_CONFIGS = 2
 SIZE_LOOPS = 3
-SIZE_FIELDS = 4
+SIZE_COUPLINGS = 4
+SIZE_TENDONS = 5
+SIZE_FIELDS = 6
 
 
 @vd.params
 class Topology:
     """Per row its template's structure; links are in depth-first order (`template.py`)."""
 
-    # Links, dofs, configuration entries and loops; an empty row has no links.
+    # Links, dofs, configuration entries, loops, couplings and tendons; an empty row has no links.
     sizes: vd.TensorView[vd.i32, (vd.dyn, SIZE_FIELDS), vd.read]
     # Per link: parent, joint type, first dof, first configuration entry, tree root.
     joints: vd.TensorView[vd.i32, (vd.dyn, LINKS, 5), vd.read]
@@ -165,10 +186,26 @@ class Topology:
     # exactly when `j <= i < j + spans[j]`.
     spans: vd.TensorView[vd.i32, (vd.dyn, LINKS), vd.read]
     dof_links: vd.TensorView[vd.i32, (vd.dyn, DOFS), vd.read]
+    # Per link MuJoCo's `body_invweight0`, translational then rotational (`reference.ReferenceWeights`): the
+    # diagonal a soft row takes, so that its softness does not follow the configuration.
+    weights: vd.TensorView[REAL, (vd.dyn, LINKS, 2), vd.read]
     # Per loop: kind, link a, link b (-1 for the world).
     loops: vd.TensorView[vd.i32, (vd.dyn, vd.dyn, 3), vd.read]
-    # Per loop: frame a's position and rotation on link a, then frame b's on link b.
-    loop_frames: vd.TensorView[REAL, (vd.dyn, vd.dyn, 14), vd.read]
+    # Per loop: frame a's position and rotation on link a, then frame b's on link b, then its soft constraint
+    # (`template.LOOP_SOFT`).
+    loop_frames: vd.TensorView[
+        REAL, (vd.dyn, vd.dyn, LOOP_FRAME_FIELDS), vd.read
+    ]
+    # Per coupling the dof coefficients of its first side's value and of its second's, and its polynomial and soft
+    # constraint (`template.COUPLING_*`): its row holds `first . q - poly(second . q)` at 0.
+    couplings: vd.TensorView[REAL, (vd.dyn, vd.dyn, 2, DOFS), vd.read]
+    coupling_fields: vd.TensorView[
+        REAL, (vd.dyn, vd.dyn, COUPLING_FIELDS), vd.read
+    ]
+    # Per fixed tendon its coefficient per dof, its length `offset + coefficients . q`, and its fields
+    # (`template.TENDON_*`).
+    tendons: vd.TensorView[REAL, (vd.dyn, vd.dyn, DOFS), vd.read]
+    tendon_fields: vd.TensorView[REAL, (vd.dyn, vd.dyn, TENDON_FIELDS), vd.read]
 
 
 @vd.params
@@ -193,6 +230,11 @@ class Control:
     command: vd.TensorView[REAL, (vd.dyn, DOFS), vd.read]
     # Per link a torque and a force at its center of mass, along world axes.
     wrench: vd.TensorView[REAL, (vd.dyn, LINKS, 6), vd.read]
+    # A command's latency: while a row's `delay` (s) is above half a substep its actuators act on `previous`, the
+    # command the caller replaced, and each substep takes its step off it, so a command written with a delay d acts
+    # from the substep nearest d on. A delay of 0 acts on `command` at once.
+    previous: vd.TensorView[REAL, (vd.dyn, DOFS), vd.read]
+    delay: vd.TensorView[REAL, (vd.dyn,), vd.read_write]
 
 
 @vd.params
@@ -293,6 +335,152 @@ def dof_paths(topology, w, dofs):
 def moves(links, ends, e, link):
     """Whether dof `e`, of `dof_paths`, moves `link`; a negative link, the world, moves with none."""
     return links[e] <= link and link < ends[e]
+
+
+@vd.func
+def dof_positions(topology, state, w, dofs):
+    """Per dof below DOF_CAP its one-dof joint's coordinate, which tendons and couplings are linear in; 0 for a dof
+    of another joint or past the row's."""
+    positions = vd.tensor.zeros(REAL, (DOF_CAP,))
+    for e in vd.static(range(DOF_CAP)):
+        if e < dofs:
+            joint = topology.joints[w, topology.dof_links[w, e]]
+            if joint[1] == REVOLUTE or joint[1] == PRISMATIC:
+                positions = positions.at[e].set(state.q[w, joint[3]])
+    return positions
+
+
+@vd.func
+def dof_dot(coefficients, values, dofs):
+    """`coefficients . values` over the row's dofs."""
+    total = REAL(0.0)
+    for e in vd.static(range(DOF_CAP)):
+        if e < dofs:
+            total = total + coefficients[e] * values[e]
+    return total
+
+
+@vd.func
+def polynomial(fields, x):
+    """A coupling's polynomial `a0 + a1 x + ... + a4 x^4` and its slope at `x`, by Horner."""
+    value = fields[COUPLING_POLYNOMIAL + 4]
+    slope = REAL(0.0)
+    for power in vd.static(range(3, -1, -1)):
+        slope = slope * x + value
+        value = value * x + fields[COUPLING_POLYNOMIAL + power]
+    return value, slope
+
+
+@vd.func
+def soft_row(soft, position, depth, speed, diagonal, h):
+    """MuJoCo's soft constraint row (`physics::SoftConstraint`) at its violation `position` (a contact's distance,
+    below 0 inside; an equality's error; a limit's gap) and its speed `J v` at the substep's start: the impedance d at
+    `depth`, the violation's size (`|position|` for a one-row constraint, the norm of every row's for a connect or
+    weld), regularization `(1 - d) / d W` for the reference weight W, and the target `v + h aref` of its reference
+    acceleration `aref = -B v - K d position`, so that `J v' + R p` meets it as MuJoCo's `a + R f = aref` does; and
+    `1 - h B`, the share of its speed a friction row's target keeps, its reference acceleration being `-B v`. A
+    timeconst below two substeps is raised to it, as MuJoCo's `refsafe` does."""
+    dmin = vd.clamp(soft[2], REAL(1e-4), REAL(0.9999))
+    dmax = vd.clamp(soft[3], REAL(1e-4), REAL(0.9999))
+    width = soft[4]
+    mid = vd.clamp(soft[5], REAL(1e-4), REAL(0.9999))
+    power = vd.max(soft[6], REAL(1.0))
+    d = dmax
+    if width > 1e-15 and depth < width:
+        x = depth / width
+        y = x
+        if power != 1.0:
+            if x <= mid:
+                y = vd.pow(x, power) / vd.pow(mid, power - 1.0)
+            else:
+                y = 1.0 - vd.pow(1.0 - x, power) / vd.pow(
+                    1.0 - mid, power - 1.0
+                )
+        d = dmin + y * (dmax - dmin)
+    time = soft[0]
+    ratio = soft[1]
+    stiffness = -time / (dmax * dmax)
+    damping = -ratio / dmax
+    if time > 0.0:
+        time = vd.max(time, 2.0 * h)
+        stiffness = 1.0 / (dmax * dmax * time * time * ratio * ratio)
+        damping = 2.0 / (dmax * time)
+    regularization = (1.0 - d) / d * diagonal
+    target = speed - h * (damping * speed + stiffness * d * position)
+    return regularization, target, 1.0 - h * damping
+
+
+@vd.func
+def delassus(inverse, row, dofs):
+    """`row A^-1 row^T = |L^-1 row|^2` of a dense row over the dofs, by predict's packed L^-1."""
+    mass = REAL(0.0)
+    for i in vd.static(range(DOF_CAP)):
+        if i < dofs:
+            product = REAL(0.0)
+            for j in vd.static(range(i + 1)):
+                product = product + inverse[i * (i + 1) // 2 + j] * row[j]
+            mass = mass + product * product
+    return mass
+
+
+@vd.func
+def dense_terms(soft, error, depth, speed, mass, weight, h):
+    """A dense row's regularization and stabilization at its `error` (the gap of a one-sided row) and its speed at
+    the substep's start: MuJoCo's soft row on its reference `weight` at impedance `depth` where `soft` holds a
+    solref, else near-rigid on its Delassus diagonal `mass`."""
+    regularization = NEAR_RIGID_SCALE * vd.max(mass, LOOP_DELASSUS_FLOOR)
+    stabilization = -error / (h + h * INVERSE_PI)
+    if soft[0] != 0.0:
+        regularization, stabilization, unused_kept = soft_row(
+            soft, error, depth, speed, vd.max(weight, LOOP_DELASSUS_FLOOR), h
+        )
+    return regularization, stabilization
+
+
+@vd.func
+def put_dense_row(
+    jacobian,
+    row_fields,
+    constraint_fields,
+    bounds,
+    r,
+    row,
+    kind,
+    regularization,
+    stabilization,
+    bound,
+):
+    """Writes dense row `r` over the dofs as constraint `r` of `kind`, the dense rows' constraints being theirs."""
+    for e in vd.static(range(DOF_CAP)):
+        jacobian[r, e] = row[e]
+    row_fields[r, 0] = regularization
+    row_fields[r, 1] = stabilization
+    row_fields[r, 2] = 1.0
+    constraint_fields[r, 0] = kind
+    constraint_fields[r, 1] = r
+    constraint_fields[r, 2] = 1
+    constraint_fields[r, 3] = -1
+    bounds[r] = bound
+
+
+@vd.func
+def tendon_dense_rows(topology, w, t, positions, dofs):
+    """Tendon `t`'s dense rows: a near-rigid limit's two, a soft limit's one only while its length lies past a
+    bound (MuJoCo makes no row within them), and its dry friction's."""
+    fields = topology.tendon_fields[w, t]
+    count = 0
+    if fields[TENDON_LIMITED] > 0.5:
+        count = 2
+        if fields[TENDON_SOFT] != 0.0:
+            length = fields[TENDON_OFFSET] + dof_dot(
+                topology.tendons[w, t], positions, dofs
+            )
+            count = 0
+            if length < fields[TENDON_LOWER] or length > fields[TENDON_UPPER]:
+                count = 1
+    if fields[TENDON_FRICTIONLOSS] > 0.0:
+        count = count + 1
+    return count
 
 
 # ---- scratch access -------------------------------------------------------------------------------------------------
@@ -468,6 +656,7 @@ def predict(
         )
         links = vd.workgroup_uniform(row_links)
         dofs = vd.workgroup_uniform(row_dofs)
+        tendons = vd.workgroup_uniform(topology.sizes[w, SIZE_TENDONS])
         triangle = dofs * (dofs + 1) // 2
         h = settings[SET_STEP]
         dof_link, dof_end = dof_paths(topology, w, dofs)
@@ -712,6 +901,33 @@ def predict(
             parameter = parameters.dofs[w, lane]
             velocity = vectors[0, lane]
             force = control.force[w, lane] - parameter[DOF_DAMPING] * velocity
+            # The tendons' springs (explicit, toward their dead band) and dampers (implicit, as MuJoCo's
+            # implicitfast takes them), along each tendon's coefficients.
+            if tendons > 0:
+                positions = dof_positions(topology, state, w, dofs)
+                rates = vd.tensor.zeros(REAL, (DOF_CAP,))
+                for e in vd.static(range(DOF_CAP)):
+                    if e < dofs:
+                        rates = rates.at[e].set(vectors[0, e])
+                for t in range(tendons):
+                    coefficient = topology.tendons[w, t, lane]
+                    if coefficient != 0.0:
+                        fields = topology.tendon_fields[w, t]
+                        length = fields[TENDON_OFFSET] + dof_dot(
+                            topology.tendons[w, t], positions, dofs
+                        )
+                        tension = -fields[TENDON_DAMPING] * dof_dot(
+                            topology.tendons[w, t], rates, dofs
+                        )
+                        if length > fields[TENDON_SPRING_HIGH]:
+                            tension = tension - fields[TENDON_STIFFNESS] * (
+                                length - fields[TENDON_SPRING_HIGH]
+                            )
+                        elif length < fields[TENDON_SPRING_LOW]:
+                            tension = tension - fields[TENDON_STIFFNESS] * (
+                                length - fields[TENDON_SPRING_LOW]
+                            )
+                        force = force + coefficient * tension
             applied = REAL(0.0)
             stiffness = REAL(0.0)
             if joint[1] == REVOLUTE or joint[1] == PRISMATIC:
@@ -721,9 +937,12 @@ def predict(
                 )
                 actuator = parameters.actuators[w, lane]
                 if actuator[ACT_CONTROL] > 0.5:
+                    command = control.command[w, lane]
+                    if control.delay[w] > 0.5 * h:
+                        command = control.previous[w, lane]
                     motor, stiffness = motor_drive(
                         actuator,
-                        control.command[w, lane],
+                        command,
                         position,
                         velocity,
                         h,
@@ -735,6 +954,9 @@ def predict(
             vectors[2, lane] = stiffness
             dynamics.applied[w, lane] = applied
         vd.workgroup_barrier()
+        # After the barrier, as every dof's lane read the delay above.
+        if lane == 0:
+            control.delay[w] = vd.max(control.delay[w] - h, REAL(0.0))
 
         # CRBA by the lane's packed entries: A[i, j] = s_j^T Ic s_i when dof j's link is on dof i's link's path, plus
         # armature, implicit damping and the drives' stiffness on the diagonal.
@@ -758,12 +980,21 @@ def predict(
                 value = REAL(0.0)
                 link_i = topology.dof_links[w, i]
                 link_j = topology.dof_links[w, j]
+                # A tendon's implicit damping `h b c c^T` keeps only M's entries, as MuJoCo's implicitfast does: a
+                # damper across two trees, or two branches, is implicit on each dof alone.
                 if (
                     link_j <= link_i
                     and link_i < link_j + topology.spans[w, link_j]
                 ):
                     for e in vd.static(range(6)):
                         value = value + columns[j, e] * pushed[i, e]
+                    for t in range(tendons):
+                        value = value + (
+                            h
+                            * topology.tendon_fields[w, t, TENDON_DAMPING]
+                            * topology.tendons[w, t, i]
+                            * topology.tendons[w, t, j]
+                        )
                 if i == j:
                     value = (
                         value
@@ -908,20 +1139,32 @@ def constrain(
         for k in range(lane, dofs * (dofs + 1) // 2, LANES):
             inverse[k] = dynamics.inverse[w, k]
         vd.workgroup_barrier()
-        # Loop closures, on lane 0: equality rows on the cut joint's relative motion, near-rigid; each row is its
-        # own constraint.
-        loop_total = 0
+        # The dense rows, on lane 0, each its own constraint: the loop closures' equality rows on the cut joint's
+        # relative motion, the couplings' equality rows, then the tendons' limit and dry friction rows. Each is
+        # near-rigid, or MuJoCo's soft row where its soft constraint has a solref.
+        couplings = vd.workgroup_uniform(topology.sizes[w, SIZE_COUPLINGS])
+        tendons = vd.workgroup_uniform(topology.sizes[w, SIZE_TENDONS])
+        positions = dof_positions(topology, state, w, dofs)
+        dense_count = couplings
         for k in range(loops):
             loop_rows = 3
             if topology.loops[w, k, 0] == LOOP_REVOLUTE:
                 loop_rows = 5
             elif topology.loops[w, k, 0] == WELD:
                 loop_rows = 6
-            loop_total = loop_total + loop_rows
-        loop_total = vd.workgroup_uniform(loop_total)
+            dense_count = dense_count + loop_rows
+        for t in range(tendons):
+            dense_count = dense_count + tendon_dense_rows(
+                topology, w, t, positions, dofs
+            )
+        dense_count = vd.workgroup_uniform(dense_count)
         if lane == 0:
             zero3 = vd.tensor.zeros(REAL, (3,))
             eye = vd.tensor.eye(REAL, 3)
+            velocity = vd.tensor.zeros(REAL, (DOF_CAP,))
+            for e in vd.static(range(DOF_CAP)):
+                if e < dofs:
+                    velocity = velocity.at[e].set(state.v[w, e])
             r = 0
             for k in range(loops):
                 loop = topology.loops[w, k]
@@ -969,14 +1212,29 @@ def constrain(
                         0.5 * (vd.dot(yb, xa) - vd.dot(xb, ya))
                     )
                     loop_rows = 6
+                soft_loop = loop_frames[LOOP_SOFT] != 0.0
+                # MuJoCo takes one impedance for all of a connect's or weld's rows, at their errors' norm.
+                depth = REAL(0.0)
+                for q in vd.static(range(6)):
+                    if q < loop_rows:
+                        part = errors[q]
+                        if q >= 3 and soft_loop:
+                            part = 0.5 * part
+                        depth = depth + part * part
+                depth = vd.sqrt(depth)
                 for q in vd.static(range(6)):
                     if q < loop_rows:
                         linear = zero3
                         angular = zero3
+                        # A soft loop's rotation rows are MuJoCo's weld rows, on the relative rotation's quaternion,
+                        # about half its angle: R takes the unscaled reference weight, so the scale is not free.
+                        scale = REAL(1.0)
                         if q < 3:
                             linear = eye[q % 3]
                         else:
                             angular = column(rotation_a, q % 3)
+                            if soft_loop:
+                                scale = REAL(0.5)
                         row = vd.tensor.zeros(REAL, (DOF_CAP,))
                         for e in vd.static(range(DOF_CAP)):
                             spin = vd.Vector(
@@ -1002,32 +1260,134 @@ def constrain(
                                     )
                                     - vd.dot(angular, spin)
                                 )
-                            row = row.at[e].set(value)
-                            jacobian[r, e] = value
-                        mass = REAL(0.0)
-                        for i in vd.static(range(DOF_CAP)):
-                            if i < dofs:
-                                product = REAL(0.0)
-                                for j in vd.static(range(i + 1)):
-                                    product = (
-                                        product
-                                        + inverse[i * (i + 1) // 2 + j] * row[j]
-                                    )
-                                mass = mass + product * product
-                        c = r
-                        row_fields[r, 0] = NEAR_RIGID_SCALE * vd.max(
-                            mass, LOOP_DELASSUS_FLOOR
+                            row = row.at[e].set(scale * value)
+                        # MuJoCo weighs a connect's and a weld's position rows by the bodies' translational
+                        # weights, a weld's rotation rows by their rotational ones.
+                        weight = topology.weights[w, link_a, min(q // 3, 1)]
+                        if link_b >= 0:
+                            weight = (
+                                weight
+                                + topology.weights[w, link_b, min(q // 3, 1)]
+                            )
+                        regularization, stabilization = dense_terms(
+                            loop_frames[LOOP_SOFT : LOOP_SOFT + SOFT_FIELDS],
+                            scale * errors[q],
+                            depth,
+                            dof_dot(row, velocity, dofs),
+                            delassus(inverse, row, dofs),
+                            weight,
+                            h,
                         )
-                        row_fields[r, 1] = -errors[q] / (h + dissipation_rigid)
-                        row_fields[r, 2] = 1.0
-                        constraint_fields[c, 0] = EQUALITY
-                        constraint_fields[c, 1] = r
-                        constraint_fields[c, 2] = 1
-                        constraint_fields[c, 3] = -1
-                        bounds[c] = 0.0
+                        put_dense_row(
+                            jacobian,
+                            row_fields,
+                            constraint_fields,
+                            bounds,
+                            r,
+                            row,
+                            EQUALITY,
+                            regularization,
+                            stabilization,
+                            REAL(0.0),
+                        )
                         r = r + 1
-        constraint_total = loop_total
-        row_total = loop_total
+            # A coupling holds `first . q - poly(second . q)` at 0, its row the gradient of that.
+            for k in range(couplings):
+                sides = topology.couplings[w, k]
+                fields = topology.coupling_fields[w, k]
+                x = dof_dot(sides[1], positions, dofs)
+                value, slope = polynomial(fields, x)
+                row = vd.tensor.zeros(REAL, (DOF_CAP,))
+                for e in vd.static(range(DOF_CAP)):
+                    if e < dofs:
+                        row = row.at[e].set(sides[0, e] - slope * sides[1, e])
+                error = dof_dot(sides[0], positions, dofs) - value
+                regularization, stabilization = dense_terms(
+                    fields[COUPLING_SOFT : COUPLING_SOFT + SOFT_FIELDS],
+                    error,
+                    vd.abs(error),
+                    dof_dot(row, velocity, dofs),
+                    delassus(inverse, row, dofs),
+                    fields[COUPLING_WEIGHT],
+                    h,
+                )
+                put_dense_row(
+                    jacobian,
+                    row_fields,
+                    constraint_fields,
+                    bounds,
+                    r,
+                    row,
+                    EQUALITY,
+                    regularization,
+                    stabilization,
+                    REAL(0.0),
+                )
+                r = r + 1
+            # A limit's rows push the length back within its bounds, `sign (L - bound) >= 0`, as a joint stop's do.
+            for t in range(tendons):
+                fields = topology.tendon_fields[w, t]
+                coefficients = vd.tensor.zeros(REAL, (DOF_CAP,))
+                for e in vd.static(range(DOF_CAP)):
+                    if e < dofs:
+                        coefficients = coefficients.at[e].set(
+                            topology.tendons[w, t, e]
+                        )
+                length = fields[TENDON_OFFSET] + dof_dot(
+                    coefficients, positions, dofs
+                )
+                mass = delassus(inverse, coefficients, dofs)
+                speed = dof_dot(coefficients, velocity, dofs)
+                soft = fields[TENDON_SOFT : TENDON_SOFT + SOFT_FIELDS]
+                if fields[TENDON_LIMITED] > 0.5:
+                    gaps = vd.Vector(
+                        [
+                            length - fields[TENDON_LOWER],
+                            fields[TENDON_UPPER] - length,
+                        ]
+                    )
+                    for side in vd.static(range(2)):
+                        sign = 1.0 - 2.0 * side
+                        if soft[0] == 0.0 or gaps[side] < 0.0:
+                            regularization, stabilization = dense_terms(
+                                soft,
+                                gaps[side],
+                                vd.abs(gaps[side]),
+                                sign * speed,
+                                mass,
+                                fields[TENDON_WEIGHT],
+                                h,
+                            )
+                            put_dense_row(
+                                jacobian,
+                                row_fields,
+                                constraint_fields,
+                                bounds,
+                                r,
+                                sign * coefficients,
+                                NON_NEGATIVE,
+                                regularization,
+                                stabilization,
+                                REAL(0.0),
+                            )
+                            r = r + 1
+                if fields[TENDON_FRICTIONLOSS] > 0.0:
+                    put_dense_row(
+                        jacobian,
+                        row_fields,
+                        constraint_fields,
+                        bounds,
+                        r,
+                        coefficients,
+                        INTERVAL,
+                        FRICTION_REGULARIZATION
+                        * vd.max(mass, LOOP_DELASSUS_FLOOR),
+                        REAL(0.0),
+                        h * fields[TENDON_FRICTIONLOSS],
+                    )
+                    r = r + 1
+        constraint_total = dense_count
+        row_total = dense_count
         dense_total = row_total
 
         # Joint stops on every finite side, and dry friction, a dof per lane, on its one coordinate each.

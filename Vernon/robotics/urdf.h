@@ -94,6 +94,13 @@ struct UrdfModel {
         Option<f64> velocity;
         f64 damping{0.0};
         f64 friction{0.0};
+        /// The joint's position is `offset + multiplier` times `joint`'s.
+        struct Mimic {
+            std::string joint;
+            f64 multiplier{1.0};
+            f64 offset{0.0};
+        };
+        Option<Mimic> mimic;
     };
     struct Transmission {
         std::string name;

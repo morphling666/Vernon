@@ -9,7 +9,7 @@
 
 namespace vernon {
 
-inline constexpr u16 model_artifact_version = 12;
+inline constexpr u16 model_artifact_version = 13;
 
 template <> struct ArtifactType<MeshAsset> {
     static constexpr std::string_view extension = ".vmesh";

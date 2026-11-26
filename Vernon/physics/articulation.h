@@ -3,6 +3,7 @@
 
 #include "motor.h"
 #include "physics/kinematics/link_tree.h"
+#include "physics/physics_material.h"
 #include "world/access.h"
 #include "world/transform_hierarchy.h"
 
@@ -57,6 +58,52 @@ struct Actuator {
 /// The motor's force when its joint is at `position` moving at `velocity`: its servo's force toward its control,
 /// clamped to its effort limit and its DC saturation at the motor's velocity.
 f64 motorForce(const Actuator &actuator, f64 position, f64 velocity);
+
+/// Holds a frame on one link to a frame on another, or in the articulation's root space for none (template.py
+/// `Loop`): a ball's origins together, a weld's whole frames. Each frame is in its link's frame.
+struct LoopConstraint {
+    enum class Kind : u8 { Weld = 0, Ball = 2 };
+    Kind kind{Kind::Ball};
+    std::string link_a;
+    Option<std::string> link_b;
+    kinematics::JointPose frame_a;
+    kinematics::JointPose frame_b;
+    /// Near-rigid without one; MuJoCo's soft rows with one, its `impratio` unused.
+    Option<SoftConstraint> softness;
+};
+
+/// MuJoCo's fixed tendon (template.py `Tendon`): the length `sum coefficient q` over one-dof joints, a spring of
+/// `stiffness` toward the dead band `spring`, viscous `damping`, dry friction up to `frictionloss`, and a limit to
+/// `range`, soft by `softness`.
+struct FixedTendon {
+    std::string name;
+    std::vector<std::pair<std::string, f64>> joints;
+    Option<Interval> range;
+    f64 stiffness{0.0};
+    Interval spring;
+    f64 damping{0.0};
+    f64 frictionloss{0.0};
+    Option<SoftConstraint> softness;
+};
+
+/// MuJoCo's joint or tendon equality (template.py `Coupling`): `first = poly(second)` of joints' coordinates or of
+/// tendons' lengths, the polynomial's coefficients a0 .. a4, and `first = a0` without a second.
+struct Coupling {
+    enum class Kind : u8 { Joint = 0, Tendon = 1 };
+    Kind kind{Kind::Joint};
+    std::string first;
+    Option<std::string> second;
+    std::array<f64, 5> polynomial{0.0, 1.0, 0.0, 0.0, 0.0};
+    Option<SoftConstraint> softness;
+};
+
+/// The closed loops, tendons and couplings of the articulation rooted at its entity, naming links and joints by their
+/// `world::Name`s and tendons by theirs.
+struct ArticulationConstraints {
+    std::vector<LoopConstraint> loops;
+    std::vector<FixedTendon> tendons;
+    std::vector<Coupling> couplings;
+};
 
 /// Makes its entity the root of an articulated body, whose links are entities below it moved by their joints. The root
 /// is the model's massless base, placed in world space by a rigid transform with +z up: a model's gravity acts along

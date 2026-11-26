@@ -23,7 +23,13 @@ from engine.physics.continuum_pool import (
 from engine.physics.deformable_contact import ColliderCapacity, box_collider
 from engine.physics.deformable_coupling import RigidRows, TreeRows
 from engine.physics.ground import Plane
-from engine.physics.kernels import PRISMATIC
+from engine.physics.kernels import (
+    PRISMATIC,
+    SIZE_CONFIGS,
+    SIZE_DOFS,
+    SIZE_FIELDS,
+    SIZE_LINKS,
+)
 from engine.physics.mixed_step import MixedContinuumOptions, MixedContinuumWorld
 from engine.physics.template import GRAVITY, MAT_FIELDS, ShapeKind
 
@@ -311,8 +317,10 @@ def test_an_articulated_link_responds_through_its_system():
     columns[0, 0, 5] = 1.0
     frames = np.zeros((1, 1, 10))
     frames[0, 0, 0:7] = (0.0, 0.0, 1.0, 0.0, 0.0, z, 1.0)
+    sizes = np.zeros((1, SIZE_FIELDS), np.int32)
+    sizes[0, [SIZE_LINKS, SIZE_DOFS, SIZE_CONFIGS]] = 1
     pool.trees = TreeRows(
-        sizes=vd.storage.from_numpy(np.array([[1, 1, 1, 0]], np.int32)),
+        sizes=vd.storage.from_numpy(sizes),
         joints=vd.storage.from_numpy(
             np.array([[[-1, PRISMATIC, 0, 0, 0]]], np.int32)
         ),

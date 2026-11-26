@@ -154,8 +154,9 @@ Menagerie does not ship and MuJoCo never reads.
   and SDF geoms, ball-joint cone limits and plugins. Tendons and equality
   constraints are deferred: the batched solver already has loop-closure rows
   (filled from Python templates), but no C++ component spawns them from a
-  prefab yet. `solref`, `solimp` and `margin` are ignored: contacts and
-  limits are the engine's near-rigid ones, and `<option>` is the scene's, not
+  prefab yet. A geom's `solref`/`solimp` become its material's soft
+  constraint (specs/physics/design.md); `margin` is ignored, joint limits are
+  the engine's near-rigid ones, and `<option>` is the scene's, not
   the robot's (a sim-to-sim check matches gravity and step explicitly).
 - **Contact filtering is exact.** A collider's groups are
   `contype | conaffinity << 16` and its mask `conaffinity | contype << 16`, so
@@ -247,6 +248,19 @@ Deep RL", CoRL 2021) on Menagerie's `unitree_go2`:
 - The policy observes the base's linear velocity, as legged_gym, Isaac Lab and MuJoCo Playground policies do (a
   state estimator gives it on hardware). The height scan is the critic's only, so the policy deploys without a height
   map.
+- The policy observes what the robot's sensors read (`sensors.py`), not the state with uniform noise as legged_gym
+  adds: a gyro with a bias drawn per episode that walks randomly, an attitude estimate off by a per-episode error
+  (the gravity it observes), encoders quantized to 15 bits a turn, foot force sensors thresholded at 10 N that miss
+  2% of readings, and readings up to 10 ms late, interpolated between the last two. Its base velocity is a per-axis
+  Kalman filter's, as the Go2's onboard estimator and MIT Cheetah's (Bledt et al., "MIT Cheetah 3", IROS 2018) fuse
+  the IMU with leg kinematics. The filter predicts by the accelerometer's specific force, turned by the attitude
+  estimate, and corrects by the stance feet's odometry, the base's velocity less the foot sphere's center's. So a
+  slipping foot or a missed contact biases the estimate as it does on hardware, and white noise alone does not
+  model that.
+  - The sensors model at the policy's rate from the state the simulator gives: the link velocities `kernels.sense`
+    writes and the base's velocity differenced over the step. The batch has no IMU rows, so the twin and the batch
+    sense through the same torch module, and MuJoCo's twin reads its geoms' velocities and contact forces for it.
+  - The critic observes the state as it is.
 - Servo kp 35, kv 0.5, action scale 0.5, MuJoCo Playground's for this model. Menagerie gives each joint 2 N m s/rad
   of damping, which lags a 20 N m/rad servo by 0.125 s, too slow a leg to trot.
 - A torque motor's symmetric `ctrlrange` becomes its effort limit (see "MJCF import"), so the servo's torque stays
@@ -254,38 +268,102 @@ Deep RL", CoRL 2021) on Menagerie's `unitree_go2`:
 - Each world's foot spheres take a contact stiffness drawn log-uniformly from 3 kN/m (Menagerie's soft feet stand
   between 3 and 5 kN/m here) to 1 MN/m, near-rigid, damped critically under a quarter of the robot's weight. Trained
   on near-rigid feet alone, the policy folded into a 0.19 m crouch on MuJoCo's soft ones.
-- After 2000 iterations (53 min at 4096 worlds on one GPU) the blind policy tracks to 0.88 and the curriculum holds
-  at level 3.25 of 10, stairs of 9 cm: a height map in the policy, more iterations, or a gait reward would carry it
-  further.
+- After 2000 iterations (55 min at 4096 worlds on one GPU), with the sensors, the 0-10 ms command latency and the DC
+  motor curves, the blind policy tracks to 0.86 and the curriculum holds at level 3.1 of 10: a height map in the
+  policy, more iterations, or a gait reward would carry it further.
+- That gait missed a Go2's trot (`gait.py`, the same in Vernon and MuJoCo): 1.3 footfalls a second per foot at
+  0.5 m/s where a Go2 trots at 2 to 2.5 Hz, and 14 to 17 cm swings. legged_gym's air-time reward, uncapped past a
+  0.5 s threshold, pays for long slow swings.
+- Isaac Lab's quadruped terms (`rewards.py`, from `legged_lab.mdp.rewards` and its ANYmal-D and Spot configurations)
+  now shape the gait, reimplemented on the batch's tensors:
+  - Feet: sliding in contact, stumbling (a horizontal force above 5 times the vertical), and Spot's swing
+    clearance, a foot's squared error from 8 cm weighed by tanh(2 x its horizontal speed). A planted foot is not
+    held to the height, and a swinging one is held most at mid-swing.
+  - Gait: Spot's trot synchrony over the diagonals' air and contact times, while commanded to move, and the
+    variance of the feet's last swing and stance times. The air-time reward keeps legged_gym's form with a 0.15 s
+    threshold and a 0.25 s cap, Spot's capped mode time, so it pays for swings up to a 2 Hz trot and no longer ones.
+  - Cadence: each foot's current swing or stance past 0.25 s (`longest_phase`), while commanded to move. The capped
+    air-time reward stops paying for a long phase but does not price one, and a policy trained without this term
+    trotted at 1.2 to 1.4 Hz at 0.5 m/s; with it every walking command trots at 2.0 to 2.2 Hz. The term bounds the
+    phase in progress rather than the last one ended, so a foot held up or down is priced while it is held.
+  - Posture: the base's height over the mean ground under its feet (0.30 m), the base's tilt, the hips' L1
+    deviation from their stance, and contacts of the hips, thighs and calves. A foot's link is the sphere plus
+    the shin, and the batch senses force per link, not per shape, so a calf counts as touching above its sphere
+    when the link is in contact while its sphere clears the ground by 2 cm. A sphere meeting a riser counts too,
+    which is also a contact to avoid.
+  - Effort: the joints' mechanical power at ANYmal-D's weight, and the joints' L1 distance from their stance under
+    a zero command, which a tenth of the resampled commands are.
+  - The feet's centers and radii come from their spheres' shape rows, so no robot config repeats them.
+  - Only weighted terms are computed and logged. Every step logs every key, empty when no episode ended, because
+    rsl_rl logs an iteration's keys from its first step. `Gait/*` logs the duty factor and the swings, stances
+    and apexes that ended each step.
 
 `mujoco_go2.py` is the sim-to-sim twin: MuJoCo on the same MJCF with the engine's settings, rigid terrain only.
 
 - The step is `dt / substeps` with `implicitfast`, the integrator nearest the engine's servo, which is implicit in
   its velocity term and also evaluates its position error at `q + h v`; in the air the servos agree to a few
   milliradians over a second.
-- The terrain is an `hfield` of the same heights, transposed, flipped and turned 90° about z: MuJoCo splits a cell
-  along its other diagonal, which put block walls 2.4 cm apart; turned, both split alike and agree to 1e-5 m.
-- MuJoCo's Go2 stands 1.3 cm lower: Menagerie's foot `solimp` (0.015, 1, 0.022) lets the feet sink 12.8 mm, where the
-  engine ignores `solref`/`solimp` and its contacts are near-rigid. The stiffer the servo pressing the feet, the more
-  the soft feet part the two under open-loop targets (4 mm at kp 20, 1.6 cm at kp 35 over a second).
-- Matched contacts (`matched_contacts`) give the feet MuJoCo's default impedance, sliding friction only (condim 3, as
-  a training tier's cone) and `impratio` 1. Menagerie's `impratio` 100 makes friction stiff enough to hold a braced
-  stance, one leg's servo saturated against the others' planted feet, which Vernon's friction lets creep: put in
-  Vernon, the same stance and targets move off. Menagerie's foot `condim` 6 adds rolling and torsional friction.
+- Flat terrain is a plane. Other terrain is a static flex of the engine's own triangles (`_add_terrain`), split as
+  `geometry::Heightmap` splits a cell, not an `hfield`. MuJoCo collides a height field as a union of triangular
+  prisms: a foot near a cell's edge or diagonal touches a neighbor's side wall and its normal tilts, and
+  Menagerie's soft feet, sinking up to about 22 mm, wedge between two prisms' walls and hold there. That stalled the
+  twin on rough terrain and stairs, which an earlier reading blamed on Vernon's contact model.
+  - A flex triangle collides as itself thickened by its radius, `TERRAIN_RADIUS = 0.03`. The radius exceeds the
+    deepest a foot sinks, since a foot past the triangle's midplane is pushed out through its underside. The
+    vertices are lowered by the radius, so the thickened triangles' tops lie on the terrain; convex edges round by
+    3 cm, so stair noses are 3 cm round in the twin and sharp in Vernon.
+  - `mj_ray` does not hit flexes, so the twin's tests check the ground flex's vertices against the terrain rather
+    than casting rays, and the contact helpers find ground contacts by the world body or a flex's side (geom -1).
+- A geom's `solref`/`solimp` reach the engine as its material's soft constraint (specs/physics/design.md), so both
+  stand alike on Menagerie's soft feet: 0.270 m in Vernon and 0.272 m in MuJoCo walking at 0.5 m/s on flat ground.
+- Matched contacts (`matched_contacts`) give the feet MuJoCo's default impedance and `impratio` 1. Menagerie's
+  `impratio` 100 makes friction stiff enough to hold a braced stance, one leg's servo saturated against the others'
+  planted feet, which Vernon's friction lets creep: put in Vernon, the same stance and targets move off.
+- Both twins keep the feet's `condim` 6. The MJCF import gives Vernon its torsional (0.02 m) and rolling (0.01 m)
+  friction, and every tier's cone has their rows. An earlier matched twin dropped them (condim 3) and turned a
+  1 rad/s command at 1.15 rad/s where Vernon and Menagerie's contacts turn at 0.97 and 0.98; condim 4 alone, the
+  torsional row, brings it to 0.97.
 - `sim2sim.py` runs a policy closed-loop in both from one state per terrain and command, and replays the engine's
   actions open-loop in MuJoCo, comparing fall time, velocity tracking, height, duty factor, footfall rate and power,
   with MuJoCo's contacts as Menagerie authors them and matched.
-- Findings for the Go2 policy above (`model_1999_sim2sim.json` beside it), on flat, slope, rough and stairs:
-  - Turning (1 rad/s) transfers to both twins on every terrain: 0.95 to 0.98 rad/s on Menagerie's contacts,
-    1.13 matched, 0.96 in Vernon.
-  - On Menagerie's contacts the forward gait jams in the braced stance above and does not move; sideways it
-    reaches 0.06 of 0.5 m/s (0.26 on rough). Only 0.5 m/s forward on rough ground walks.
-  - Matched, sideways (0.45 to 0.49 m/s) and 0.5 m/s forward (0.41 to 0.45, but 0.25 on the slope, and a fall at
-    4.8 s up stairs) walk; at 1 m/s the robot reaches 0.7 to 0.9 m/s with twice Vernon's power and yaw drift, and
-    falls within 2.4 to 5.1 s on every terrain.
-  - Open loop on flat ground, matched MuJoCo stays within 1 cm of Vernon for 0.25 s and 2.5 to 4.5 cm for 0.5 s
-    (Menagerie's contacts: 2.3 to 8.4 cm by 0.5 s); after a second the gaits have parted, as any two contact models
-    part a trot.
-  - The remaining gap is the policy's narrow margin: it never met MuJoCo's friction or rolling resistance, and
-    pushes harder in MuJoCo's states than in its own. Training against MuJoCo-like friction (an impratio-like
-    friction stiffness, rolling friction on the feet) or with an action delay is the next lever.
+- The gate (`sim2sim.gate`, the run exits 1 on a failure) asks two questions apart, and tags each failure with the
+  one it answers. A policy that tracks poorly in both simulators fails the first, not the second.
+  - Policy: on Vernon, no fall over 6 s, the mean tracked velocity within 0.25 of the command on each axis
+    (`GATE_VELOCITY`) and its RMS error under 0.35 (`GATE_TRACKING`).
+  - Transfer: on each twin, no fall where Vernon stands, the mean velocity within 0.15 of Vernon's on each axis
+    (`GATE_TRANSFER_VELOCITY`), and the RMS error at most 0.1 over Vernon's (`GATE_TRANSFER_TRACKING`); open loop on
+    flat ground, the twin's base within 2 cm of Vernon's 0.25 s in (`GATE_REPLAY`). A quarter second is under one
+    trot cycle, so the open-loop bound checks the dynamics before two contact models part a gait.
+- Findings for the Go2 policy trained with the terms above (2000 iterations, 53 min; `model_1999_sim2sim.json` and
+  `model_1999_gait.json` beside it), with the flex terrain and the engine's one-sided triangles
+  (specs/physics/design.md, "Static surfaces"), on flat, slope, rough and stairs both ways:
+  - The policy passes everywhere: no fall, forward and sideways at 0.36 to 0.43 of 0.5 m/s and 0.80 to 0.86 of
+    1 m/s, turning at 0.97 of 1 rad/s. Training ended tracking to 0.82 (linear) and 0.83 (angular) at curriculum
+    level 2.15.
+  - Its gait meets every `gait.py` target in Vernon and MuJoCo alike: 2.0 to 2.2 footfalls a second per foot, duty
+    0.44 to 0.46, swings clearing 7 to 10 cm, the diagonals in step 93 to 99% of the time, the base 0.29 to 0.30 m
+    high with under 0.04 rad of pitch.
+  - Its joints take 170 to 280 W, a cost of transport of 2.2 to 3.1, and 83 to 86% of that is the MJCF's joint
+    damping (2 N m s/rad) and friction loss at the joints' speeds (`passive_w`), which the actuators make up.
+    Power has no gait target: a real Go2's cost of transport near 1 bounds lossless joints, not this model.
+  - On the stairs leading up, all four runs reach the top, 0.64 m up and 3.7 m out (15 s, 0.5 and 1 m/s, Vernon
+    and Menagerie's contacts), so the height map stays out of the policy.
+  - The transfer fails once: up the 8 cm stairs at 1 m/s on Menagerie's contacts the twin climbs at 0.75 m/s where
+    Vernon climbs at 0.86, an RMS error of 0.36 against 0.24. It holds over five starts perturbed by 1 mrad per
+    joint. Each of the matched twin's changes alone closes part of the gap and all of them together close it
+    (0.89 m/s), so no one contact parameter carries it; Menagerie's feet sinking 2 cm into the flex's 3 cm round
+    stair noses is the likely, unverified, cause.
+  - Vernon had stalled on the rough terrain at Menagerie's soft feet (0.07 of 0.5 m/s) while walking at every
+    stiffness of the training range. A foot sunk past a triangle's plane got a contact normal pointing down, which
+    held it in the ground. Triangles are now one-sided, and Vernon walks 0.42 m/s there.
+
+`play.py` plays a policy under keyboard commands in Vernon, the MuJoCo twin, or both from one start, and records MP4s.
+
+- The physics stays the training environment's single CPU world, and a render world mirrors it. The render world
+  imports the same MJCF, and each frame sets every link's transform in its parent's space from the batch's link
+  poses.
+- The window opens before the physics worlds: its asset service is a superset of the one the worlds would start
+  without a renderer, and a process has one service.
+- Each key press steps the velocity command, rather than a held key setting it, because MuJoCo's passive viewer
+  reports presses only, and both windows steer alike. The viewer's own shortcuts for the same letters toggle its
+  render flags, so it restores them every frame.

@@ -2,5 +2,15 @@
   "schema_version": 1,
   "type": "robot",
   "id": "robots/go2",
-  "source": "go2.xml"
+  "source": "go2.xml",
+  "actuators": [
+    {
+      "joints": ".*_(hip|thigh)_joint",
+      "motor": "robots/go2/hip_motor"
+    },
+    {
+      "joints": ".*_calf_joint",
+      "motor": "robots/go2/knee_motor"
+    }
+  ]
 }

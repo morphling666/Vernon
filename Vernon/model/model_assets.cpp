@@ -355,6 +355,64 @@ Result<Unit, std::string> SkeletonAsset::validate() const {
             return Err("joint '" + joint.name + "' has a spring but is not revolute or prismatic");
         }
     }
+    return validateConstraints();
+}
+
+Result<Unit, std::string> SkeletonAsset::validateConstraints() const {
+    const auto finite = [](auto values) {
+        return std::all_of(values.begin(), values.end(), [](f64 value) { return std::isfinite(value); });
+    };
+    const auto softValid = [](const Option<physics::SoftConstraint> &softness) {
+        return !softness || (softness->validReference() && softness->validImpedance());
+    };
+    const auto axial = [&](std::string_view name) {
+        const Option<usize> joint = findJoint(name);
+        return joint && (joints[*joint].type == JointType::Revolute || joints[*joint].type == JointType::Prismatic);
+    };
+    for (const physics::LoopConstraint &loop : constraints.loops) {
+        if (!find(loop.link_a) || (loop.link_b && !find(*loop.link_b))) {
+            return Err("a loop constraint of the skeleton names a bone it has not: '" + loop.link_a + "'" +
+                       (loop.link_b ? " or '" + *loop.link_b + "'" : std::string()));
+        }
+        if (!softValid(loop.softness)) {
+            return Err("the loop constraint on bone '" + loop.link_a + "' has a solref or solimp MuJoCo rejects");
+        }
+    }
+    std::set<std::string_view> tendon_names;
+    for (const physics::FixedTendon &tendon : constraints.tendons) {
+        if (tendon.name.empty() || !tendon_names.insert(tendon.name).second || tendon.joints.empty()) {
+            return Err("a tendon of the skeleton has no name, another tendon's or no joints: '" + tendon.name + "'");
+        }
+        for (const auto &[joint, coefficient] : tendon.joints) {
+            if (!axial(joint) || !std::isfinite(coefficient)) {
+                return Err("tendon '" + tendon.name + "' couples '" + joint +
+                           "', which is no revolute or prismatic joint, or by a coefficient that is not finite");
+            }
+        }
+        const std::array<f64, 5> passive{tendon.stiffness, tendon.damping, tendon.frictionloss, tendon.spring.lower,
+                                         tendon.spring.upper};
+        if (!finite(passive) || tendon.stiffness < 0.0 || tendon.damping < 0.0 || tendon.frictionloss < 0.0 ||
+            tendon.spring.lower > tendon.spring.upper || (tendon.range && !tendon.range->finiteAndOrdered()) ||
+            !softValid(tendon.softness)) {
+            return Err("tendon '" + tendon.name + "' has a negative or not finite spring, damping or friction loss, " +
+                       "an unordered spring length or range, or a solref or solimp MuJoCo rejects");
+        }
+    }
+    for (const physics::Coupling &coupling : constraints.couplings) {
+        const bool tendons = coupling.kind == physics::Coupling::Kind::Tendon;
+        const auto named = [&](const std::string &name) {
+            return tendons ? tendon_names.count(name) != 0 : axial(name);
+        };
+        if (!named(coupling.first) || (coupling.second && !named(*coupling.second))) {
+            return Err("a coupling of the skeleton names '" + coupling.first + "'" +
+                       (coupling.second ? " or '" + *coupling.second + "'" : std::string()) + ", which is no " +
+                       (tendons ? "tendon" : "revolute or prismatic joint") + " of it");
+        }
+        if (!finite(coupling.polynomial) || !softValid(coupling.softness)) {
+            return Err("the coupling of '" + coupling.first + "' has a coefficient that is not finite or a solref " +
+                       "or solimp MuJoCo rejects");
+        }
+    }
     return Ok(unit);
 }
 

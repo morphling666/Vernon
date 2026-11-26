@@ -36,6 +36,8 @@ struct PhysicsPlan {
         Entity root;
         std::vector<Entity> links;
         bool self_collision{false};
+        /// None for a skeleton without loops, tendons or couplings.
+        Option<ArticulationConstraints> constraints;
     };
     std::vector<std::pair<Entity, BodyInertia>> inertias;
     /// Node bodies with their world poses, which they keep when they leave their parents.
@@ -331,6 +333,10 @@ private:
             return Err(world::describe(articulated.root) + " is already the root of an articulation or a free body");
         }
         articulated.self_collision = prefab_.skeletons[index].self_collision;
+        const ArticulationConstraints &constraints = asset.constraints;
+        if (!constraints.loops.empty() || !constraints.tendons.empty() || !constraints.couplings.empty()) {
+            articulated.constraints = constraints;
+        }
         plan_.articulations.push_back(std::move(articulated));
         return Ok(unit);
     }
@@ -472,6 +478,9 @@ void apply(world::World &world, const PhysicsPlan &plan) {
         articulate(world, articulated.root, articulated.links).expect("a planned skeleton articulates");
         if (articulated.self_collision) {
             world.set(articulated.root, SelfCollision{}).expect("an articulated root is alive");
+        }
+        if (articulated.constraints) {
+            world.set(articulated.root, *articulated.constraints).expect("an articulated root is alive");
         }
     }
     for (const auto &[entity, deformable] : plan.deformables) {
