@@ -192,7 +192,7 @@ def instance_cull(
                         records, (batch, RECORD_INSTANCES), vd.u32(1)
                     )
                     # The slot is this invocation's alone, but a store through it is not provably so
-                    # (VernonDSL kernel_limitations.md), so the row is stored by exchange.
+                    # (VernonDSL docs/kernel_limitations.md), so the row is stored by exchange.
                     vd.atomic_exchange(rows, batch_offsets[batch] + taken, row)
                     member = member + vd.u32(1)
 

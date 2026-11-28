@@ -2,8 +2,8 @@
 
 Status: proposed, for review. Replaces per-object binding sets in
 `render/frame/scene_passes.cpp`; builds on VernonDSL
-`specs/program/graphics_storage_reads.md` (accepted),
-`specs/program/indirect_draws.md` (proposed) and
+`specs/program/graphics_storage_reads.md` (implemented),
+`proposals/program/indirect_draws.md` (proposed) and
 `specs/runtime/architecture_v2.md` (sections 7 and 11).
 
 ## 1. Problem
@@ -130,8 +130,8 @@ and one draw per shadow cascade.
 A pass's recording is persistent (`architecture_v2.md` section 7). Its
 structure is the sequence of pipelines, sets and draws; a draw's
 `instance_count`, `first_instance` and the bytes of `instances` are payload.
-The visible set changing therefore edits payload only (`SetCommand` and a
-table upload); the structure changes only when the sequence of state buckets
+The visible set changing therefore edits payload only (`ProgramRecording::setDraw`
+and a table upload); the structure changes only when the sequence of state buckets
 does.
 
 Requirements on the Runtime, which bound the per-frame cost by state changes
@@ -164,7 +164,7 @@ path is needed, because per-draw data lives in tables.
    stays single-threaded).
 
 Phases 2 and 3 run on the Vulkan high tier (architecture.md section 8.1),
-which VernonDSL `specs/performance.md` section 5 brings up on Windows and
+which VernonDSL `proposals/performance.md` section 5 brings up on Windows and
 Linux; the compatibility tier keeps phase 2's direct instanced draws.
 
 ## 8.1 Streaming as payload
@@ -187,7 +187,7 @@ Streaming therefore adds payload, not structure:
   tile's clumps from its layer weights and spawn fields into the instance
   list, with the same SplitMix64 stream per finest cell as `PlanetActor`
   uses on the CPU (design.md "Ground cover"), so the grass stays the same.
-  It needs 64-bit integers in kernels (VernonDSL `specs/performance.md`
+  It needs 64-bit integers in kernels (VernonDSL `proposals/performance.md`
   section 4.6). Cover is then neither entities nor proxies, and walking
   spawns none.
 

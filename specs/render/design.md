@@ -703,8 +703,8 @@ before the next starts:
    ScenePasses keeps, per pass, the draws its recording was recorded from and
    the command of each. A frame whose sorted draws keep their structure
    (pipeline, set identities, tile, debug group, index range) sends only the
-   changed draw values through `ProgramRecording::setDraw`, Runtime's
-   `SetCommand`; any other change records the pass again. Comparing draws
+   changed draw values through `ProgramRecording::setDraw`; any other change
+   records the pass again. Comparing draws
    rather than recordings is the choice: building a recording every frame
    to diff it cost more than the frame's culling (about 1 ms of 1.2 ms
    `prepare` for 1000 boxes, mostly command copies, allocation and set

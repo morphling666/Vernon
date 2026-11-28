@@ -720,7 +720,7 @@ The Editor's 60 fps was vsync (`--no-vsync` lifts it). "Before" created a
 native binding set per recorded draw (about 30 µs each) and copied every set
 frame of a pass into every draw, which grew quadratically. VernonDSL now
 builds a sealed set's native state once (partial binding sets, VernonDSL
-`program/recorded_draws.md` section 13) and shares one argument record per
+`specs/program/recorded_draws.md` section 12) and shares one argument record per
 pass. The remaining about 11 µs per draw is VernonDSL's per-draw planning
 and value filling, the OpenGL provider's per-draw retains and state lookups,
 and recording validation; the recorded-draws contract allows planning once

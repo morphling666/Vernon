@@ -822,7 +822,7 @@ mutations, and `world_fuzz_target.cpp` runs random sequences of operations.
 
 Roadmap step 6 (architecture.md sections 8 and 9), on the VernonDSL Host
 language (VernonDSL `specs/host/design.md`, with the planned features in
-`specs/host/roadmap.md`). `HostSystem` and Host applications
+`plans/host_language.md`). `HostSystem` and Host applications
 (`Vernon/api/host_system.h`, "Host applications") are implemented; plugins,
 profiles, reload and the debugging items are planned.
 

@@ -3137,7 +3137,9 @@ def solve_island_iterations(
     `J^T G J p`, the cones writing `G J p` and each member gathering its cones' shares from the sorted incidence, in
     slot order, so the sums need no atomics. CG stops at a residual of `tolerance` times the gradient's, or after the
     island's dofs. A phase reading what other lanes wrote to device scratch starts with a `storage_barrier()`, which
-    synchronizes the workgroup and makes those writes visible.
+    synchronizes the workgroup and makes those writes visible. So does every phase after scratch writes, even one
+    reading only its own lane's: a scattered element's writer is unproven, so validation takes any read of it across a
+    workgroup barrier for a cross-lane one.
 
     An articulation member (`articulated.py`) has `A` for its mass block and its row's constraints besides its links'
     cones, which its lane takes in each phase; its block is `A + J^T G J` over both. Its velocity goes to its row,
@@ -3188,7 +3190,7 @@ def solve_island_iterations(
                     vd.Vector([goal[0:3], goal[3:6] + shift]),
                 )
         partials[lane, 0] = REAL(tree_part)
-        vd.workgroup_barrier()
+        vd.storage_barrier()
         dofs = vd.workgroup_uniform(
             islands[island, 4] + vd.i32(lane_sums(partials)[0] + 0.5)
         )
@@ -3352,7 +3354,7 @@ def solve_island_iterations(
                                 impulse_part
                                 + scale * generalized[e] * generalized[e]
                             )
-                vd.workgroup_barrier()
+                vd.storage_barrier()
                 partials[lane, 0] = residual_part
                 partials[lane, 1] = momentum_part
                 partials[lane, 2] = impulse_part
@@ -3423,7 +3425,7 @@ def solve_island_iterations(
                         )
                         rz_part = rz_part - vd.dot(gradient, preconditioned)
                         gg_part = gg_part + vd.dot(gradient, gradient)
-                    vd.workgroup_barrier()
+                    vd.storage_barrier()
                     partials[lane, 0] = rz_part
                     partials[lane, 1] = gg_part
                     partials[lane, 2] = REAL(0.0)
@@ -3526,7 +3528,7 @@ def solve_island_iterations(
                             curvature_part = curvature_part + vd.dot(
                                 search, product
                             )
-                        vd.workgroup_barrier()
+                        vd.storage_barrier()
                         partials[lane, 0] = curvature_part
                         partials[lane, 1] = REAL(0.0)
                         partials[lane, 2] = REAL(0.0)
@@ -3598,7 +3600,7 @@ def solve_island_iterations(
                                 block_solve(scratch.blocks, m, moved, width),
                             )
                             rr_part = rr_part + vd.dot(moved, moved)
-                        vd.workgroup_barrier()
+                        vd.storage_barrier()
                         partials[lane, 0] = rz_part
                         partials[lane, 1] = rr_part
                         partials[lane, 2] = REAL(0.0)
@@ -3730,7 +3732,7 @@ def solve_island_iterations(
                             )
                             + elastic_slope
                         )
-                    vd.workgroup_barrier()
+                    vd.storage_barrier()
                     partials[lane, 0] = curvature_part
                     partials[lane, 1] = offset_part
                     partials[lane, 2] = slope_part
@@ -3812,7 +3814,7 @@ def solve_island_iterations(
                                 )
                                 first_part = first_part + elastic_first
                                 second_part = second_part + elastic_second
-                        vd.workgroup_barrier()
+                        vd.storage_barrier()
                         partials[lane, 0] = first_part
                         partials[lane, 1] = second_part
                         partials[lane, 2] = REAL(0.0)
@@ -3832,7 +3834,7 @@ def solve_island_iterations(
                             high,
                         )
                         attempt = attempt + 1
-                    vd.workgroup_barrier()
+                    vd.storage_barrier()
                     for b in range(lane, count, ISLAND_LANES):
                         body = vd.i32(members[start + b])
                         w = member_tree(model, body)

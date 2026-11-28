@@ -111,7 +111,7 @@ resource from a SurfaceMesh (section 5) run the same resolution.
 **Operators written in VernonDSL are compute kernels** over attribute and
 topology tensors; Host code only orchestrates which operators run. Bulk data
 then stays in device storages, which Host code allocates, views and passes
-to launches (VernonDSL `specs/host/roadmap.md`, "Device resources") but
+to launches (VernonDSL `plans/host_language.md`, "Device resources") but
 never loops over element by element. One operator then runs on the CPU
 backend for cooking and on the GPU for live edits. C++ operators register through the same interface.
 
@@ -336,7 +336,7 @@ Three tiers, one registry model keyed by type identity:
    features, mesh operators as kernels) and Host code (`@vd.host` systems
    and tools, run as CPython in development and compiled ahead of time for
    deployment, behind one reflection table in both; VernonDSL
-   `specs/host/design.md` and `specs/host/roadmap.md`). Python systems
+   `specs/host/design.md` and `plans/host_language.md`). Python systems
    extend desktop apps too, but not mobile or web. world/design.md
    "Systems from plugins" has the adapters, plugin manifests, build
    profiles and reload.
@@ -509,7 +509,7 @@ hand-written bindings; Host DSL and plugin registration arrive with step 6.
 
 ## 11. Open requirements on VernonDSL
 
-VernonDSL `specs/host/roadmap.md` plans first steps toward both; each still
+VernonDSL `plans/host_language.md` plans first steps toward both; each still
 needs its full design there before the step that depends on it.
 
 - **Region effects on Host functions.** Host functions have `pure`, `read`,
