@@ -89,7 +89,9 @@ Result<Unit, std::string> Skeleton::build(Pose world, const std::vector<Joint> &
             kinematic_graph_.addJoint(joint.name, "world", joint.name, FloatingJointParam{}, rest);
         }
     }
-    kinematic_graph_.finalize();
+    if (auto finalized = kinematic_graph_.finalize(); finalized.is_err()) {
+        return finalized;
+    }
     joints_.assign(kinematic_graph_.boneCount(), Entity{});
     for (const Joint &joint : joints) {
         joints_[kinematic_graph_.getJointId(joint.name)] = joint.entity;

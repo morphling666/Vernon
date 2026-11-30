@@ -209,7 +209,7 @@ Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRend
                                                         const std::string &prefix) -> Result<Unit, std::string> {
         for (const VertexColumn &column : vertex_columns) {
             auto bound = bindings.bind(prefix + geometry_group + column.field,
-                                       backend::table(state.placeholder_vertices, VERNON_DATA_F32, {1, column.width}));
+                                       program::table(state.placeholder_vertices, VERNON_DATA_F32, {1, column.width}));
             if (!bound) {
                 return bound;
             }
@@ -442,7 +442,7 @@ Result<program::ProgramGraphicsRecording, std::string> WindowSurface::record(UiR
         }
         auto bound = geometry.bind(
             std::string(geometry_group) + vertex_columns[column].field,
-            backend::table(vertex_buffers_[column], VERNON_DATA_F32, {vertex_count, vertex_columns[column].width}));
+            program::table(vertex_buffers_[column], VERNON_DATA_F32, {vertex_count, vertex_columns[column].width}));
         if (!bound) {
             return Err(std::move(bound).unwrap_err());
         }

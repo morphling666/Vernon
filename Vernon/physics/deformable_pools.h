@@ -128,11 +128,11 @@ public:
 
     /// The tiers cooked under `directory`, smallest first: `tier<k>_f64.world.json` for the host, `_f32` for a GPU.
     static Result<std::vector<DeformableTier>, std::string> tiers(const std::filesystem::path &directory,
-                                                                  program::DeviceRole role);
+                                                                  backend::DeviceRole role);
     /// Empty pools of `worlds` worlds on the smallest of `tiers` that holds them, on `role`'s device. With `recording`
     /// they record every input they take (`recording`).
     static Result<std::unique_ptr<DeformablePools>, std::string> create(std::vector<DeformableTier> tiers, u32 worlds,
-                                                                        program::DeviceRole role, bool recording);
+                                                                        backend::DeviceRole role, bool recording);
     /// Moves to the smallest tier holding `worlds` worlds and the deformables, when this one holds fewer worlds.
     Result<Unit, std::string> reserve(u32 worlds);
     /// The worlds the tier holds.
@@ -155,7 +155,7 @@ public:
     Result<Unit, std::string> setLibrary(ColliderLibrary library);
     /// Binds the rigid step the coupling reads and writes, whose Programs run on `role`'s device, none for none; a
     /// library entry's shape row and a holder's body row are rows of its storages.
-    void bindRigid(BatchPhysics *rigid, program::DeviceRole role) { rigid_.bind(rigid, role == role_); }
+    void bindRigid(BatchPhysics *rigid, backend::DeviceRole role) { rigid_.bind(rigid, role == role_); }
     /// Per body row the dofs of the system its response moves: 6 for a free body with mass, its articulation's for a
     /// link, 0 for a body that does not respond.
     void setResponseDofs(std::vector<u32> dofs) { response_dofs_ = std::move(dofs); }
@@ -238,7 +238,7 @@ private:
 
     std::vector<DeformableTier> tiers_;
     usize tier_{};
-    program::DeviceRole role_{program::DeviceRole::Host};
+    backend::DeviceRole role_{backend::DeviceRole::Host};
     std::unique_ptr<Layout> layout_;
     std::unique_ptr<BatchPhysics> batch_;
     std::vector<World> worlds_;

@@ -69,7 +69,7 @@ public:
 
     /// `role`'s copy of the Program `program_id`, through the asset service.
     static Result<std::shared_ptr<program::ProgramExecutable>, std::string> program(const std::string &program_id,
-                                                                                    program::DeviceRole role);
+                                                                                    backend::DeviceRole role);
     /// Allocates `storages` on the Programs' device, which they share, and binds them and `values` by name to each
     /// Program that reads them.
     static Result<std::unique_ptr<BatchPhysics>, std::string> create(std::vector<BatchProgram> programs,
@@ -79,7 +79,7 @@ public:
     /// `create` for the Programs, header, storages and values of the world file at `world_file`, the Programs on
     /// `role`'s device through the asset service.
     static Result<std::unique_ptr<BatchPhysics>, std::string> load(const std::filesystem::path &world_file,
-                                                                   program::DeviceRole role);
+                                                                   backend::DeviceRole role);
 
     u32 worlds() const { return worlds_; }
     f64 timeStep() const { return time_step_; }

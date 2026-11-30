@@ -594,6 +594,9 @@ backend using the compatibility tier, so the terrain viewer arrives early.
 - **A device matrix**, as VernonDSL's backend matrix: the rows of
   `VERNON_TEST_DEVICES` (`cmake/VernonTestDevices.cmake`) are `opengl`, the
   newest core context, and `opengl33`, capped at the compatibility floor.
+  macOS has no `opengl33` row: it creates a 4.1 core context whatever version
+  is asked for, so the device cannot be capped there, and its `opengl` row
+  already lacks compute and runs the compatibility tier.
   `vernon_add_gpu_tests` registers each GPU test once per row as
   `<test>@<device>`, run with `--vernon-device=<device>`, optionally narrowed
   by a per-row filter (only the frame tests run on `opengl33`). The shared

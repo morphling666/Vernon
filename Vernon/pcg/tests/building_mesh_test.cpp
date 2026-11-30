@@ -2,6 +2,7 @@
 
 #include "geometry/surface_mesh/mesh_attributes.h"
 
+#include <Eigen/LU>
 #include <gtest/gtest.h>
 
 #include <algorithm>

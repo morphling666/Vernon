@@ -20,8 +20,11 @@ VJP Module.
 
 ## Device roles and cooked copies
 
-A Program runs on one of three device roles (`program::DeviceRole`): the host
+A Program runs on one of three device roles (`backend::DeviceRole`): the host
 CPU, the graphics device the windows render with, or the compute device (CUDA).
+The roles and their devices are the backends' (`backend::Runtime`), below the
+Program layer; the Program provider loads a copy on the device
+`backend::Runtime::deviceRuntimeFor` gives its target.
 Each device that runs a Program cooks its own copy under the same id:
 `builtin/` for the CPU and OpenGL, `<target>/builtin/` for Vulkan, DirectX 12,
 Metal and CUDA. `cmake/VernonCookVariants.cmake` derives the copies from

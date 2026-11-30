@@ -221,8 +221,8 @@ struct DeformablePools::World {
 DeformablePools::~DeformablePools() = default;
 
 Result<std::vector<DeformableTier>, std::string> DeformablePools::tiers(const std::filesystem::path &directory,
-                                                                        program::DeviceRole role) {
-    const std::string suffix = role == program::DeviceRole::Host ? "_f64.world.json" : "_f32.world.json";
+                                                                        backend::DeviceRole role) {
+    const std::string suffix = role == backend::DeviceRole::Host ? "_f64.world.json" : "_f32.world.json";
     std::vector<DeformableTier> tiers;
     for (usize index = 0;; ++index) {
         const std::filesystem::path file = directory / ("tier" + std::to_string(index) + suffix);
@@ -269,7 +269,7 @@ DeformableCounts DeformablePools::counts(const DeformableDerivation &derived, bo
 }
 
 Result<std::unique_ptr<DeformablePools>, std::string>
-DeformablePools::create(std::vector<DeformableTier> tiers, u32 worlds, program::DeviceRole role, bool recording) {
+DeformablePools::create(std::vector<DeformableTier> tiers, u32 worlds, backend::DeviceRole role, bool recording) {
     const auto fitting =
         std::find_if(tiers.begin(), tiers.end(), [&](const DeformableTier &tier) { return tier.worlds >= worlds; });
     if (fitting == tiers.end()) {
@@ -285,7 +285,7 @@ DeformablePools::create(std::vector<DeformableTier> tiers, u32 worlds, program::
     }
     pools->record({{"op", "pools"},
                    {"tier", index},
-                   {"real", role == program::DeviceRole::Host ? "f64" : "f32"},
+                   {"real", role == backend::DeviceRole::Host ? "f64" : "f32"},
                    {"worlds", pools->tier().worlds}});
     return Ok(std::move(pools));
 }

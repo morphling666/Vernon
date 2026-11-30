@@ -249,7 +249,7 @@ ProgramTensorView ProgramTensorView::host(const void *data, VernonDataType dtype
     return ProgramTensorView(data, dtype, access, std::move(shape), std::move(byte_strides), byte_offset, byte_size);
 }
 
-ProgramTensor::ProgramTensor(SharedProgramRuntime runtime, VernonDataType dtype, VernonValueAccess access,
+ProgramTensor::ProgramTensor(backend::SharedDeviceRuntime runtime, VernonDataType dtype, VernonValueAccess access,
                              std::vector<u64> shape, std::vector<i64> byte_strides, usize byte_size)
     : runtime_(std::move(runtime)), storage_(std::make_shared<std::vector<std::max_align_t>>(
                                         (byte_size + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t))),
@@ -276,7 +276,7 @@ Result<Unit, std::string> ProgramTensor::download(void *data, usize size, usize 
     return Ok(unit);
 }
 
-ProgramExecutable::ProgramExecutable(SharedProgramRuntime runtime, VernonProgramExecutable *executable,
+ProgramExecutable::ProgramExecutable(backend::SharedDeviceRuntime runtime, VernonProgramExecutable *executable,
                                      std::vector<ProgramParameter> parameters,
                                      std::vector<VernonProgramGraphicsControlsView> graphics_controls,
                                      std::shared_ptr<ProgramGraphState> graph_state)
@@ -286,7 +286,7 @@ ProgramExecutable::ProgramExecutable(SharedProgramRuntime runtime, VernonProgram
 ProgramExecutable::~ProgramExecutable() { vernonRuntimeProgramExecutableDestroy(executable_); }
 
 Result<std::shared_ptr<ProgramExecutable>, std::string>
-ProgramExecutable::create(SharedProgramRuntime runtime, VernonProgramExecutable *executable,
+ProgramExecutable::create(backend::SharedDeviceRuntime runtime, VernonProgramExecutable *executable,
                           std::shared_ptr<ProgramGraphState> graph_state) {
     auto parameters = reflectParameters(executable);
     auto controls = reflectGraphicsControls(executable);
@@ -345,7 +345,7 @@ Result<ProgramTensor, std::string> ProgramExecutable::createTensor(VernonDataTyp
     return Ok(std::move(tensor));
 }
 
-ProgramAsset::ProgramAsset(std::string id, SharedProgramRuntime runtime, VernonProgramBundle *bundle)
+ProgramAsset::ProgramAsset(std::string id, backend::SharedDeviceRuntime runtime, VernonProgramBundle *bundle)
     : id_(std::move(id)), runtime_(std::move(runtime)), bundle_(bundle) {}
 
 ProgramAsset::~ProgramAsset() { vernonRuntimeProgramBundleDestroy(bundle_); }

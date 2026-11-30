@@ -507,12 +507,31 @@ TEST(ApiShutdownTest, ShuttingTheGraphicsDownDestroysTheViewportsLeft) {
     ASSERT_OK(vernon_engine_v0_world_create(&world));
     VernonEngineViewport viewport{};
     {
-        Application app("TestApp", 64, 64);
+        ApplicationConfig config;
+        config.window = GUIConfig{"TestApp", 64, 64};
+        Application app(std::move(config));
         const VernonEngineExtent extent{16, 16};
         ASSERT_OK(vernon_engine_v0_viewport_create(world, &extent, str("cubemaps/skybox"), &viewport));
     }
     EXPECT_EQ(vernon_engine_v0_viewport_destroy(viewport), vh::kInvalidHandle);
     EXPECT_STATUS(vernon_engine_v0_world_destroy(world), 0);
+}
+
+TEST(ApiApplicationTest, AHeldApplicationRefusesItsDestroyAndTheHoldMayEndAfterIt) {
+    VernonEngineApplication handle{};
+    ASSERT_OK(vernon_engine_v0_application_create(&handle));
+    Application *app = impl::handles::find(handle);
+    ASSERT_NE(app, nullptr);
+    auto hold = std::make_unique<Application::DeviceHold>(*app);
+    EXPECT_EQ(app->deviceHolds(), 1U);
+    EXPECT_NE(vernon_engine_v0_application_destroy(handle), 0);
+    EXPECT_TRUE(contains(lastErrorMessage(), "held by 1 physics worlds")) << lastErrorMessage();
+    EXPECT_EQ(impl::handles::find(handle), app);
+
+    // The sweep a Host app's exit runs destroys what is left without the Engine API's refusal.
+    EXPECT_TRUE(impl::handles::destroy_all<VernonEngineApplication>().ok());
+    EXPECT_EQ(impl::handles::find(handle), nullptr);
+    hold.reset();
 }
 
 } // namespace

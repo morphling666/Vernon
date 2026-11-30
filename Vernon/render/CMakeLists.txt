@@ -1,10 +1,6 @@
-cmake_minimum_required(VERSION 3.11)
-
-project(render)
-
 add_library(VernonRenderResource INTERFACE)
 target_include_directories(VernonRenderResource INTERFACE ${CMAKE_SOURCE_DIR}/Vernon)
-target_link_libraries(VernonRenderResource INTERFACE Vernon::Runtime)
+target_link_libraries(VernonRenderResource INTERFACE Vernon::Runtime VernonUtils)
 
 add_library(
     VernonRenderDevice STATIC
@@ -14,9 +10,9 @@ add_library(
     texture/texture_resource.cpp
     texture/texture_storage.cpp)
 target_include_directories(VernonRenderDevice PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
-target_link_libraries(VernonRenderDevice PUBLIC VernonRenderResource VernonBackendRuntime ${OpenCV_LIBS})
+target_link_libraries(VernonRenderDevice PUBLIC VernonRenderResource VernonBackendGraphics ${OpenCV_LIBS})
 
-# The cooker links only this library: VCore links the cooked built-ins, so VCore cannot build the cooker.
+# The cooker links only this library: the engine links the cooked built-ins, so the engine cannot build the cooker.
 add_library(
     VernonTextureAssetFormat STATIC
     texture/asset/texture_artifact.cpp
@@ -73,7 +69,6 @@ add_library(
 target_include_directories(VernonRenderFrame PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(VernonRenderFrame PUBLIC VernonRenderMaterial VernonRenderScene)
 
-set(RENDER_SOURCE
-    ${CMAKE_CURRENT_SOURCE_DIR}/render_asset_providers.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/texture/asset/texture_asset_provider.cpp
-    PARENT_SCOPE)
+add_library(VernonRender STATIC render_asset_providers.cpp texture/asset/texture_asset_provider.cpp)
+target_include_directories(VernonRender PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
+target_link_libraries(VernonRender PUBLIC VernonRenderFrame VernonTextureAssetFormat)

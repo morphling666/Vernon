@@ -11,7 +11,12 @@
 
 namespace vernon {
 
+/// The main window an application opens.
 struct GUIConfig {
+    std::string title{"Vernon"};
+    /// In the units of positions.
+    int width{1280};
+    int height{720};
     GUIDisplayFlags flags{Resizable};
     // .ini file path
     std::string ini_path;
@@ -23,11 +28,12 @@ struct GUIConfig {
     bool dock_space = false;
 };
 
-/// The main window, its ImGui context and renderer, and the host its views build into. A frame opens in `beginFrame`
-/// and closes, drawn, in `endFrame`; the schedule runs between them, so views draw into it.
+/// The main window, its ImGui context and renderer, and the host its views build into, on the process's graphics
+/// device and assets, which outlive it. A frame opens in `beginFrame` and closes, drawn, in `endFrame`; the schedule
+/// runs between them, so views draw into it.
 class GUI {
 public:
-    GUI(const std::string &name, int width, int height, const GUIConfig &config = GUIConfig());
+    explicit GUI(const GUIConfig &config);
     GUI(const GUI &) = delete;
     GUI &operator=(const GUI &) = delete;
     ~GUI();
@@ -54,7 +60,7 @@ public:
     }
 
 private:
-    // Destroyed last: the ImGui context and the renderer use its window and the graphics runtime it owns.
+    // Destroyed last: the ImGui context and the renderer use its window.
     MainWindow main_window_;
     GUIConfig config_;
     std::unique_ptr<UiRenderer> renderer_;

@@ -126,7 +126,13 @@ vh::Status animator_play(vernon::api::Animator &animator, std::string_view name,
 // Advances the playing clip by seconds and poses the skeletons.
 vh::Status animator_update(vernon::api::Animator &animator, double seconds);
 // An application without systems or a window, on the wall clock.
+// It starts the graphics device `--device` names (the build's default
+// without one; none for cpu or cuda, whose devices the process creates
+// on first use), with `--validation` and `--labels`, and the asset
+// service. Fails while another application lives.
 vh::Result<std::unique_ptr<vernon::Application>> application_create();
+// Fails, leaving the application alive, while physics worlds hold
+// its devices.
 // Receives the object behind `application`, whose handle is already gone.
 vh::Status application_destroy(std::unique_ptr<vernon::Application> application);
 // Runs one frame: the window's events, then the systems; fails when
@@ -141,9 +147,10 @@ vh::Result<bool> application_should_close(const vernon::Application &application
 // time since the previous one, as a replay or a test does; 0 restores
 // the wall clock. The first update advances nothing either way.
 vh::Status application_set_frame_step(vernon::Application &application, double step);
-// Opens the application's window, starting the graphics runtime and
-// the asset service; an application has at most one. Its views draw
-// into it, and the application runs until it closes.
+// Opens the application's window, which presents on its graphics
+// device; fails without one. An application has at most one window.
+// Its views draw into it, and the application runs until it
+// closes.
 vh::Status application_open_window(vernon::Application &application, std::string_view title, uint32_t width, uint32_t height, bool vsync);
 // Moves system, an instance of a Host class with `vernon_system`
 // meta, into the application's schedule on world (world/design.md, "A

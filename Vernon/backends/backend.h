@@ -44,8 +44,8 @@ struct DevicePreference {
 void setDevicePreference(const DevicePreference &preference);
 const DevicePreference &devicePreference();
 
-/// Points `preference` at the device `name`: opengl, opengl33 (OpenGL capped at 3.3), vulkan, directx or metal. A
-/// device the build cooks no Programs for cannot be asked for.
+/// Points `preference` at the device `name`: cpu, cuda, opengl, opengl33 (OpenGL capped at 3.3), vulkan, directx or
+/// metal. A device the build cooks no Programs for cannot be asked for.
 Result<Unit, std::string> selectDevice(DevicePreference &preference, std::string_view name);
 
 } // namespace vernon::backend

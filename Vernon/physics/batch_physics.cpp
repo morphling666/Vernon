@@ -58,7 +58,7 @@ std::vector<i64> rowMajorStrides(const std::vector<u64> &shape, usize element) {
 } // namespace
 
 Result<std::shared_ptr<program::ProgramExecutable>, std::string> BatchPhysics::program(const std::string &program_id,
-                                                                                       program::DeviceRole role) {
+                                                                                       backend::DeviceRole role) {
     auto provider = asset::AssetService::provider<program::ProgramProvider>();
     if (!provider) {
         return Err(std::move(provider).unwrap_err());
@@ -169,7 +169,7 @@ BatchPhysics::create(std::vector<BatchProgram> programs, BatchHeader header, std
 }
 
 Result<std::unique_ptr<BatchPhysics>, std::string> BatchPhysics::load(const std::filesystem::path &world_file,
-                                                                      program::DeviceRole role) {
+                                                                      backend::DeviceRole role) {
     const auto failed = [&](const std::string &error) -> Result<std::unique_ptr<BatchPhysics>, std::string> {
         return Err(world_file.string() + ": " + error);
     };
@@ -260,7 +260,8 @@ Result<BatchStorage::Memory, std::string> BatchPhysics::allocate(const void *dat
         return Ok(BatchStorage::Memory(std::move(host)));
     }
     // A GPU kernel cannot read host memory.
-    auto buffer = backend::DeviceBuffer::upload(executable.device(), data, size);
+    auto buffer = backend::DeviceBuffer::upload(executable.device(), data, size, VERNON_HAL_BUFFER_STORAGE,
+                                                backend::hostReachableMemory(executable.device()));
     if (!buffer) {
         return Err(std::move(buffer).unwrap_err());
     }
@@ -287,7 +288,7 @@ Result<Unit, std::string> BatchPhysics::bindAll() {
                     return Err(std::string("a GPU Program holds no f64 storage"));
                 }
                 return program.bindings->bind(
-                    storage.name, backend::table(std::get<std::shared_ptr<backend::DeviceBuffer>>(storage.memory),
+                    storage.name, program::table(std::get<std::shared_ptr<backend::DeviceBuffer>>(storage.memory),
                                                  storage.dtype, storage.shape, 0, parameter->access));
             }();
             if (!bound) {

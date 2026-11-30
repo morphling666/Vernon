@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 import torch
 from engine import libvcore
+from engine.application import application
 from engine.physics import training_tier
 from engine.physics.training_tier import Measured
 
@@ -53,10 +54,37 @@ def test_a_tier_refuses_sdf_shapes_without_their_pairs_and_rows_wider_than_every
         training_tier.tier_for(_measured(articulation_lanes=(65,)), substeps=1)
 
 
-@pytest.mark.skipif(
-    not torch.cuda.is_available(), reason="training tiers cook for CUDA"
+@pytest.mark.parametrize(
+    "device",
+    [
+        pytest.param(
+            "cuda",
+            marks=pytest.mark.skipif(
+                not torch.cuda.is_available(), reason="no CUDA device"
+            ),
+        ),
+        pytest.param(
+            "metal",
+            marks=pytest.mark.skipif(
+                not torch.backends.mps.is_available(), reason="no Metal device"
+            ),
+        ),
+    ],
 )
-def test_a_cooked_tier_steps_the_batch_as_the_engines_cpu_tiers_do(tmp_path):
+def test_a_cooked_tier_steps_the_batch_as_the_engines_cpu_tiers_do(
+    tmp_path, device
+):
+    with application(device) as app:
+        expected, q = _cpu_and_cooked(app, device, tmp_path)
+    # Both worlds stand on the ground after their drop; f32 rounding stays well inside a millimeter.
+    assert expected.shape == (2, 19)
+    assert np.all(expected[:, 6] > 0.1)
+    np.testing.assert_allclose(q, expected, atol=1e-3)
+
+
+def _cpu_and_cooked(app, device: str, root: Path):
+    """The robots' configurations after the same steps on the engine's CPU tiers and on a tier cooked for
+    `device`."""
     dt, steps = 0.005, 40
 
     def robot_rows(worlds):
@@ -64,7 +92,7 @@ def test_a_cooked_tier_steps_the_batch_as_the_engines_cpu_tiers_do(tmp_path):
             (robot["row"], robot["configs"]) for robot in worlds.articulations()
         ]
 
-    cpu = libvcore.physics.Worlds(str(SCENE), 2, "cpu")
+    cpu = libvcore.physics.Worlds(app, str(SCENE), 2)
     cpu.hold(dt)
     cpu.step(steps)
     configs = cpu.read("tree_state.q")
@@ -73,20 +101,17 @@ def test_a_cooked_tier_steps_the_batch_as_the_engines_cpu_tiers_do(tmp_path):
     )
     cpu.release()
 
-    cuda = libvcore.physics.Worlds(str(SCENE), 2, "cuda")
-    measured = cuda.measure()
+    gpu = libvcore.physics.Worlds(app, str(SCENE), 2, device)
+    measured = gpu.measure()
     measured["articulation_lanes"] = tuple(measured["articulation_lanes"])
     assert measured["cone"] == 3
     tier = training_tier.tier_for(Measured(**measured), substeps=1)
-    mount, tier_file = training_tier.cook(tier, "cuda", root=tmp_path)
-    cuda.mount(str(mount))
-    cuda.use_tiers(str(tier_file))
-    cuda.hold(dt)
-    cuda.step(steps)
-    configs = torch.from_dlpack(cuda.storage("tree_state.q")).cpu().numpy()
-    q = np.stack([configs[row, :width] for row, width in robot_rows(cuda)])
-    cuda.release()
-    # Both worlds stand on the ground after their drop; f32 rounding stays well inside a millimeter.
-    assert expected.shape == (2, 19)
-    assert np.all(expected[:, 6] > 0.1)
-    np.testing.assert_allclose(q, expected, atol=1e-3)
+    mount, tier_file = training_tier.cook(tier, device, root=root)
+    libvcore.physics.mount(app, str(mount))
+    gpu.use_tiers(str(tier_file))
+    gpu.hold(dt)
+    gpu.step(steps)
+    configs = torch.from_dlpack(gpu.storage("tree_state.q")).cpu().numpy()
+    q = np.stack([configs[row, :width] for row, width in robot_rows(gpu)])
+    gpu.release()
+    return expected, q

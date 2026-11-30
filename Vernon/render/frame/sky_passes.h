@@ -1,9 +1,14 @@
 #ifndef VERNON_RENDER_FRAME_SKY_PASSES_H
 #define VERNON_RENDER_FRAME_SKY_PASSES_H
 
+#include "render/frame/atmosphere.h"
 #include "render/frame/frame_feature.h"
+#include "render/frame/frame_values.h"
 
 namespace vernon::render {
+
+/// The `medium` Struct the atmosphere Programs read for `atmosphere`.
+StructFields mediumFields(const AtmosphereParameters &atmosphere);
 
 /// `lighting.radiance` as it reaches surfaces under a `sky` sky (FrameInputs::surface_radiance).
 Result<Eigen::Vector3f, std::string> surfaceRadiance(SkyKind sky, const FrameView &view, const FrameLighting &lighting);

@@ -307,7 +307,7 @@ Result<Unit, std::string> bindInstances(program::ProgramBindingSet &bindings, co
     }
     const u64 count = (rows->byteSize() / sizeof(u32)) - offset;
     for (auto bound :
-         {bindings.bind(prefix + "instances.row", backend::table(rows, VERNON_DATA_U32, {count}, offset * sizeof(u32))),
+         {bindings.bind(prefix + "instances.row", program::table(rows, VERNON_DATA_U32, {count}, offset * sizeof(u32))),
           bindings.bind(prefix + "instances.transforms", floats.unwrap()),
           bindings.bind(prefix + "instances.ids", uints.unwrap())}) {
         if (!bound) {
@@ -1116,7 +1116,7 @@ struct ScenePasses::State final : GeometryPassContext {
             }
             cull_buffers[tensor] = std::move(created).unwrap();
             cull.buffer(layout.name,
-                        backend::table(cull_buffers[tensor], layout.dtype, cullShape(id, 0), 0, layout.access));
+                        program::table(cull_buffers[tensor], layout.dtype, cullShape(id, 0), 0, layout.access));
         }
         for (const char *value : {"item_count", "total", "volumes", "batches", "reset_groups", "groups"}) {
             cull.value(value);
@@ -2156,7 +2156,7 @@ struct ScenePasses::State final : GeometryPassContext {
             buffer = std::move(created).unwrap();
             auto bound =
                 graph->setBuffer(cull_pass, layout.name,
-                                 backend::table(buffer, layout.dtype,
+                                 program::table(buffer, layout.dtype,
                                                 cullShape(tensor, buffer->byteSize() / sizeof(u32)), 0, layout.access));
             if (!bound) {
                 return bound;

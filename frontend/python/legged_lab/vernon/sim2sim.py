@@ -24,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from engine.application import Application, application
 from rsl_rl.runners import OnPolicyRunner
 from tensordict import TensorDict
 
@@ -247,6 +248,7 @@ def _replay_gaps(vernon: Trace, mujoco_trace: Trace, dt: float) -> dict:
 
 
 def evaluate(
+    app: Application,
     checkpoint: Path,
     terrains=TERRAINS,
     seconds: float = SECONDS,
@@ -254,8 +256,8 @@ def evaluate(
     twins=TWINS,
     replay: bool = True,
 ) -> dict:
-    """Per terrain and command the policy's runs in Vernon and each of `twins`, closed loop, and with `replay` the
-    twins replaying Vernon's actions open loop."""
+    """Per terrain and command the policy's runs in Vernon, on `app`'s CPU, and each of `twins`, closed loop, and with
+    `replay` the twins replaying Vernon's actions open loop."""
     report = {
         "checkpoint": str(checkpoint),
         "seconds": seconds,
@@ -274,7 +276,7 @@ def evaluate(
             episode_seconds=1e6,
             command_seconds=1e6,
         )
-        env = VernonVecEnv(cfg, device="cpu")
+        env = VernonVecEnv(cfg, app)
         if policy is None:
             policy = load_policy(checkpoint, env)
         steps = int(round(seconds / cfg.dt))
@@ -421,7 +423,8 @@ def main() -> None:
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--seconds", type=float, default=SECONDS)
     arguments = parser.parse_args()
-    report = evaluate(arguments.checkpoint, seconds=arguments.seconds)
+    with application("cpu") as app:
+        report = evaluate(app, arguments.checkpoint, seconds=arguments.seconds)
     _print(report)
     out = arguments.checkpoint.with_name(
         arguments.checkpoint.stem + "_sim2sim.json"

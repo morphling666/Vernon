@@ -90,7 +90,7 @@ function(
             DEPENDS
             ${ARGN}
             ${after})
-        target_link_libraries(VCore PRIVATE ${cook})
+        target_link_libraries(VernonBuiltinAssets INTERFACE ${cook})
     endforeach()
 endfunction()
 
@@ -184,4 +184,4 @@ foreach(_index RANGE ${_continuum_last_tier})
 endforeach()
 get_property(_physics_world_files GLOBAL PROPERTY VERNON_PHYSICS_WORLD_FILES)
 add_custom_target(VernonPhysicsWorlds DEPENDS ${_physics_world_files})
-add_dependencies(VCore VernonPhysicsWorlds)
+add_dependencies(VernonBuiltinAssets VernonPhysicsWorlds)

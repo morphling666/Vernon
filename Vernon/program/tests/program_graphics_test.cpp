@@ -20,7 +20,16 @@ namespace {
 
 class ProgramGraphicsTest : public AppTestEnvironment {};
 
-const std::filesystem::path opengl_test_programs = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "opengl";
+// Mounts each graphics target's copy of the test Programs; the provider loads the copy cooked for the running device.
+void mountTestPrograms() {
+    auto provider = asset::AssetService::provider<program::ProgramProvider>();
+    ASSERT_TRUE(provider) << provider.unwrap_err();
+    const std::filesystem::path graphics = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "graphics";
+    for (const std::filesystem::directory_entry &target : std::filesystem::directory_iterator(graphics)) {
+        auto mounted = provider.unwrap().get().mount(target.path());
+        ASSERT_TRUE(mounted) << mounted.unwrap_err();
+    }
+}
 
 std::shared_ptr<program::ProgramExecutable> resolveTestProgram(const std::string &id) {
     auto asset = asset::AssetService::load<program::ProgramAsset>(id);
@@ -36,9 +45,7 @@ protected:
 
     void SetUp() override {
         ProgramGraphicsTest::SetUp();
-        auto provider = asset::AssetService::provider<program::ProgramProvider>();
-        ASSERT_TRUE(provider) << provider.unwrap_err();
-        ASSERT_TRUE(provider.unwrap().get().mount(opengl_test_programs));
+        ASSERT_NO_FATAL_FAILURE(mountTestPrograms());
         pass_ = resolveTestProgram("tests/recorded_opaque");
         blended_ = resolveTestProgram("tests/recorded_blended");
         auto vertices = backend::DeviceBuffer::upload(full_triangle.data(), sizeof(full_triangle));
@@ -50,7 +57,7 @@ protected:
         descriptor.usage = render::TextureUsage::ColorAttachment | render::TextureUsage::TransferSource;
         ASSERT_TRUE(target_.createTexture(render::defaultResidentStorage(), descriptor, {}));
     }
-    program::ProgramBufferBinding position() const { return backend::table(vertices_, VERNON_DATA_F32, {3, 2}); }
+    program::ProgramBufferBinding position() const { return program::table(vertices_, VERNON_DATA_F32, {3, 2}); }
 
     std::shared_ptr<const program::ProgramSealedBindingSet>
     tintSet(const std::shared_ptr<const program::ProgramGraphicsPipeline> &pipeline, std::array<f32, 4> tint) const {
@@ -341,9 +348,7 @@ TEST_F(RecordedPassTest, RejectsMisuseBeforeTheRuntime) {
 }
 
 TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
-    auto provider = asset::AssetService::provider<program::ProgramProvider>();
-    ASSERT_TRUE(provider) << provider.unwrap_err();
-    ASSERT_TRUE(provider.unwrap().get().mount(opengl_test_programs));
+    ASSERT_NO_FATAL_FAILURE(mountTestPrograms());
     auto asset = asset::AssetService::load<program::ProgramAsset>("tests/triangle");
     ASSERT_TRUE(asset) << asset.unwrap_err();
     auto executable = asset.unwrap()->resolve();
@@ -361,7 +366,7 @@ TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
     ASSERT_TRUE(target.createTexture(render::defaultResidentStorage(), descriptor, {}));
 
     program::ProgramBindingSet bindings(executable.unwrap());
-    program::ProgramBufferBinding position = backend::table(vertices.unwrap(), VERNON_DATA_F32, {3, 2});
+    program::ProgramBufferBinding position = program::table(vertices.unwrap(), VERNON_DATA_F32, {3, 2});
     position.access = VERNON_ACCESS_READ;
     ASSERT_TRUE(bindings.bind("position", position));
     ASSERT_TRUE(bindings.validate());

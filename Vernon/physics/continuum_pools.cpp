@@ -269,8 +269,8 @@ struct ContinuumPools::World {
 ContinuumPools::~ContinuumPools() = default;
 
 Result<std::vector<ContinuumTier>, std::string> ContinuumPools::tiers(const std::filesystem::path &directory,
-                                                                      program::DeviceRole role) {
-    const std::string suffix = role == program::DeviceRole::Host ? "_f64.world.json" : "_f32.world.json";
+                                                                      backend::DeviceRole role) {
+    const std::string suffix = role == backend::DeviceRole::Host ? "_f64.world.json" : "_f32.world.json";
     std::vector<ContinuumTier> tiers;
     for (usize index = 0;; ++index) {
         const std::filesystem::path file = directory / ("tier" + std::to_string(index) + suffix);
@@ -290,7 +290,7 @@ Result<std::vector<ContinuumTier>, std::string> ContinuumPools::tiers(const std:
 }
 
 Result<std::unique_ptr<ContinuumPools>, std::string> ContinuumPools::create(std::vector<ContinuumTier> tiers,
-                                                                            u32 worlds, program::DeviceRole role) {
+                                                                            u32 worlds, backend::DeviceRole role) {
     const auto fitting =
         std::find_if(tiers.begin(), tiers.end(), [&](const ContinuumTier &tier) { return tier.worlds >= worlds; });
     if (fitting == tiers.end()) {
@@ -391,7 +391,7 @@ Result<Unit, std::string> ContinuumPools::setLibrary(ColliderLibrary library) {
     return writeLibraryTables(*batch_, library_, tier().worlds, tier().library, true);
 }
 
-Result<Unit, std::string> ContinuumPools::bindDeformables(BatchPhysics *deformables, program::DeviceRole role) {
+Result<Unit, std::string> ContinuumPools::bindDeformables(BatchPhysics *deformables, backend::DeviceRole role) {
     if (deformables != nullptr) {
         const BatchStorage *rows = deformables->find("state.x");
         if (rows == nullptr || rows->shape.empty()) {

@@ -11,10 +11,10 @@
 namespace vernon::program {
 
 struct ProgramGraphState {
-    ProgramGraphState(SharedProgramRuntime runtime, VernonProgramGraph *handle);
+    ProgramGraphState(backend::SharedDeviceRuntime runtime, VernonProgramGraph *handle);
     ~ProgramGraphState();
 
-    SharedProgramRuntime runtime;
+    backend::SharedDeviceRuntime runtime;
     VernonProgramGraph *handle{};
     std::vector<VernonProgramNodeId> nodes;
 };

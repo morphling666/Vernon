@@ -105,7 +105,7 @@ public:
         }
         program::ProgramBindingSet set(depth.program);
         for (auto bound :
-             {set.bind("geometry.grid", backend::table(grid_->coordinates, VERNON_DATA_F32, {grid_->vertex_count, 3})),
+             {set.bind("geometry.grid", program::table(grid_->coordinates, VERNON_DATA_F32, {grid_->vertex_count, 3})),
               set.bindValue(terrain_patch_constants, packed.unwrap().data(), packed.unwrap().size()),
               set.bind("geometry.heights", height_image.unwrap())}) {
             if (!bound) {

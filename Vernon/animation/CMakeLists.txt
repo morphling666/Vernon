@@ -1,7 +1,3 @@
-cmake_minimum_required(VERSION 3.11)
-
-project(animation)
-
-file(GLOB BASE_SOURCE *.cpp)
-
-add_library(animation STATIC ${BASE_SOURCE})
+add_library(VernonAnimation STATIC animation.cpp skeleton.cpp skin_animation_system.cpp)
+target_include_directories(VernonAnimation PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
+target_link_libraries(VernonAnimation PUBLIC VernonPhysics VernonWorld)

@@ -3,6 +3,8 @@
 #include "geometry/common/mesh_topology.h"
 
 #include <Eigen/Dense>
+#include <array>
+#include <cmath>
 
 namespace vernon {
 namespace geometry {
@@ -67,54 +69,90 @@ int QuickHull::furthestPoint(std::unordered_map<int, std::vector<int>> &convex_f
     return id;
 }
 
-SurfaceMesh QuickHull::generate() {
-    std::vector<Eigen::Vector3d> tetra;
-    std::vector<int> index;
-    std::unordered_map<int, std::vector<int>> convex_faces;
-    std::unordered_map<int, Eigen::Vector3d> convex_vertex;
-    // create tedrahedron
-    for (auto it = vertices.begin(); it != vertices.end(); ++it) {
-        tetra.emplace_back(it->second);
-        index.emplace_back(it->first);
-        if (tetra.size() == 3) {
-            Eigen::Vector3d e1 = (tetra[1] - tetra[0]).normalized();
-            Eigen::Vector3d e2 = (tetra[2] - tetra[0]).normalized();
-            if (e1.cross(e2).norm() < 1e-10) {
-                // degenrate case
-                tetra.pop_back();
-                index.pop_back();
+std::vector<int> QuickHull::initialTetrahedron() const {
+    const int count = static_cast<int>(vertices.size());
+    if (count < 4) {
+        return {};
+    }
+    // Seeding with the first points, in hash order, that pass absolute degeneracy tests leaves a thin mesh (e.g. the
+    // glider's fuselage plate) with no seed at all. The extreme points span the cloud whatever its scale and order.
+    std::array<int, 6> extremes{};
+    extremes.fill(0);
+    for (int i = 1; i < count; ++i) {
+        for (int axis = 0; axis < 3; ++axis) {
+            if (vertices.at(i)(axis) < vertices.at(extremes[2 * axis])(axis)) {
+                extremes[2 * axis] = i;
+            }
+            if (vertices.at(i)(axis) > vertices.at(extremes[2 * axis + 1])(axis)) {
+                extremes[2 * axis + 1] = i;
             }
         }
-        if (tetra.size() == 4) {
-            double orient = orientND(std::array<Eigen::Vector3d, 4>{tetra[0], tetra[1], tetra[2], tetra[3]});
-            if (std::abs(orient) < 1e-10) {
-                // degenrate case
-                tetra.pop_back();
-                index.pop_back();
-                continue;
+    }
+    int a = extremes[0];
+    int b = extremes[1];
+    for (int i : extremes) {
+        for (int j : extremes) {
+            if ((vertices.at(i) - vertices.at(j)).squaredNorm() > (vertices.at(a) - vertices.at(b)).squaredNorm()) {
+                a = i;
+                b = j;
             }
-            if (orient > 0) {
-                convex_vertex[index[0]] = tetra[0];
-                convex_vertex[index[1]] = tetra[1];
-                convex_vertex[index[2]] = tetra[2];
-                convex_vertex[index[3]] = tetra[3];
+        }
+    }
+    const Eigen::Vector3d &pa = vertices.at(a);
+    const Eigen::Vector3d axis = vertices.at(b) - pa;
+    const double scale = axis.norm();
+    if (scale == 0.0) {
+        return {};
+    }
+    const double tolerance = 1e-10 * scale;
+    int c = -1;
+    double farthest = tolerance * scale;
+    for (int i = 0; i < count; ++i) {
+        const double twice_area = axis.cross(vertices.at(i) - pa).norm();
+        if (twice_area > farthest) {
+            farthest = twice_area;
+            c = i;
+        }
+    }
+    if (c < 0) {
+        return {};
+    }
+    const Eigen::Vector3d normal = axis.cross(vertices.at(c) - pa).normalized();
+    int d = -1;
+    farthest = tolerance;
+    for (int i = 0; i < count; ++i) {
+        const double height = std::abs(normal.dot(vertices.at(i) - pa));
+        if (height > farthest) {
+            farthest = height;
+            d = i;
+        }
+    }
+    if (d < 0) {
+        return {};
+    }
+    return {a, b, c, d};
+}
 
-                convex_faces[0] = std::vector<int>{index[0], index[1], index[2]};
-                convex_faces[1] = std::vector<int>{index[1], index[0], index[3]};
-                convex_faces[2] = std::vector<int>{index[2], index[1], index[3]};
-                convex_faces[3] = std::vector<int>{index[0], index[2], index[3]};
-            } else {
-                convex_vertex[index[0]] = tetra[0];
-                convex_vertex[index[1]] = tetra[1];
-                convex_vertex[index[2]] = tetra[2];
-                convex_vertex[index[3]] = tetra[3];
-
-                convex_faces[0] = std::vector<int>{index[0], index[2], index[1]};
-                convex_faces[1] = std::vector<int>{index[0], index[1], index[3]};
-                convex_faces[2] = std::vector<int>{index[1], index[2], index[3]};
-                convex_faces[3] = std::vector<int>{index[2], index[0], index[3]};
-            }
-            break;
+SurfaceMesh QuickHull::generate() {
+    std::unordered_map<int, std::vector<int>> convex_faces;
+    std::unordered_map<int, Eigen::Vector3d> convex_vertex;
+    const std::vector<int> index = initialTetrahedron();
+    if (index.size() == 4) {
+        const std::array<Eigen::Vector3d, 4> tetra{vertices.at(index[0]), vertices.at(index[1]), vertices.at(index[2]),
+                                                   vertices.at(index[3])};
+        for (int i = 0; i < 4; ++i) {
+            convex_vertex[index[i]] = tetra[i];
+        }
+        if (orientND(tetra) > 0) {
+            convex_faces[0] = std::vector<int>{index[0], index[1], index[2]};
+            convex_faces[1] = std::vector<int>{index[1], index[0], index[3]};
+            convex_faces[2] = std::vector<int>{index[2], index[1], index[3]};
+            convex_faces[3] = std::vector<int>{index[0], index[2], index[3]};
+        } else {
+            convex_faces[0] = std::vector<int>{index[0], index[2], index[1]};
+            convex_faces[1] = std::vector<int>{index[0], index[1], index[3]};
+            convex_faces[2] = std::vector<int>{index[1], index[2], index[3]};
+            convex_faces[3] = std::vector<int>{index[2], index[0], index[3]};
         }
     }
     for (auto &idx : index) {

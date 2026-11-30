@@ -5,10 +5,12 @@ what it simulates, one robot, and once for all of them the rest, its ground. A g
 one more static heightmap all worlds share; the robots of different worlds stand on its tiles together without
 meeting. The engine holds the worlds in the storages of its step, and the environment reads observations from and
 writes actions into the robots' tree rows through torch views of the same memory (DLPack), so a step copies nothing
-between the simulator and torch. On CUDA the step is cooked for the batch when the environment starts
+between the simulator and torch. On CUDA and Metal the step is cooked for the batch when the environment starts
 (`training_tier`), with `substeps` substeps of `dt` sharing one broadphase; on the CPU the engine's linked steps take
 one substep, so an environment step is `substeps` steps of `dt / substeps`. The engine's CUDA stream orders with
-torch's default stream, so neither waits on the host for the other.
+torch's default stream, so neither waits on the host for the other. A device whose memory the host shares, such as
+Metal on Apple silicon, holds the storages in it, which torch views as CPU tensors; while torch views them, a step
+returns once the device finished it.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from engine import libvcore
+from engine import api, libvcore
 from engine.physics import training_tier
 from engine.physics.template import (
     ACT_CONTROL,
@@ -207,37 +209,48 @@ class LocomotionCfg:
 
 
 def _hold(
-    cfg: LocomotionCfg, worlds: libvcore.physics.Worlds, device: torch.device
+    cfg: LocomotionCfg,
+    app: api.Application,
+    worlds: libvcore.physics.Worlds,
+    physics: str,
 ) -> int:
-    """Holds the worlds on `device`, and returns the engine steps an environment step takes."""
+    """Holds the worlds on the `physics` device, and returns the engine steps an environment step takes."""
     measured = worlds.measure()
     measured["articulation_lanes"] = tuple(measured["articulation_lanes"])
     measured = training_tier.Measured(**measured)
     pairs = max(
         cfg.pairs_per_shape * (measured.shapes - measured.static_shapes), 1
     )
-    if device.type == "cpu":
+    if physics == "cpu":
         worlds.hold(cfg.dt / cfg.substeps, pairs=pairs)
         return cfg.substeps
     tier = training_tier.tier_for(measured, cfg.substeps, pairs=pairs)
-    mount, tier_file = training_tier.cook(tier, device.type)
-    worlds.mount(str(mount))
+    mount, tier_file = training_tier.cook(tier, physics)
+    libvcore.physics.mount(app, str(mount))
     worlds.use_tiers(str(tier_file))
     worlds.hold(cfg.dt)
     return 1
 
 
 class VernonVecEnv(VecEnv):
-    def __init__(self, cfg: LocomotionCfg, device: str = "cuda") -> None:
+    def __init__(
+        self,
+        cfg: LocomotionCfg,
+        app: api.Application,
+        device: str = "cpu",
+    ) -> None:
+        """The physics steps on the device of `app` that `device` names. Only CUDA's storages are torch CUDA tensors;
+        a graphics device must share its memory with the host, as Metal on Apple silicon does, and the environment's
+        CPU tensors view its storages. A discrete GPU's storages have no host address, so the environment cannot
+        start on one."""
         self.cfg = cfg
-        self.device = torch.device(device)
+        self.physics = device
+        self.device = torch.device("cuda" if self.physics == "cuda" else "cpu")
         self.num_envs = n = cfg.num_envs
         self.generator = torch.Generator(device=self.device).manual_seed(
             cfg.seed
         )
-        self.worlds = libvcore.physics.Worlds(
-            str(cfg.scene), n, self.device.type
-        )
+        self.worlds = libvcore.physics.Worlds(app, str(cfg.scene), n, device)
         self.terrain = generate(cfg.terrain) if cfg.terrain else None
         if self.terrain is not None:
             self.worlds.add_heightmap(
@@ -255,7 +268,7 @@ class VernonVecEnv(VecEnv):
                 )
         if cfg.scan is not None:
             self.worlds.height_scan(cfg.scan.link, cfg.scan.rays())
-        self.engine_steps = _hold(cfg, self.worlds, self.device)
+        self.engine_steps = _hold(cfg, app, self.worlds, self.physics)
 
         robots = sorted(
             self.worlds.articulations(), key=lambda robot: robot["world"]
@@ -761,6 +774,11 @@ class VernonVecEnv(VecEnv):
 
     def get_observations(self) -> TensorDict:
         return self.observations
+
+    def close(self) -> None:
+        """Drops the worlds and every tensor on their storages, so the application whose devices they hold can be
+        destroyed while something still refers to the environment; it is unusable after."""
+        self.__dict__.clear()
 
     def reset(self) -> TensorDict:
         self.reset_worlds(torch.arange(self.num_envs, device=self.device))

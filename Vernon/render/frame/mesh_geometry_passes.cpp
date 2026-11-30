@@ -549,8 +549,8 @@ struct Skinning {
             return bound;
         }
         for (auto skin_bound :
-             {set.bind("geometry.joints", backend::table(buffers.joints, VERNON_DATA_I32, {corners, 4})),
-              set.bind("geometry.weights", backend::table(buffers.weights, VERNON_DATA_F32, {corners, 4}))}) {
+             {set.bind("geometry.joints", program::table(buffers.joints, VERNON_DATA_I32, {corners, 4})),
+              set.bind("geometry.weights", program::table(buffers.weights, VERNON_DATA_F32, {corners, 4}))}) {
             if (!skin_bound) {
                 return skin_bound;
             }
@@ -656,8 +656,8 @@ struct Deforming {
             return Err(std::move(image).unwrap_err());
         }
         for (auto embedding_bound :
-             {set.bind("geometry.point", backend::table(buffers.point, VERNON_DATA_I32, {corners})),
-              set.bind("geometry.ring", backend::table(buffers.ring, VERNON_DATA_I32, {corners, 4})),
+             {set.bind("geometry.point", program::table(buffers.point, VERNON_DATA_I32, {corners})),
+              set.bind("geometry.ring", program::table(buffers.ring, VERNON_DATA_I32, {corners, 4})),
               set.bind("geometry.embedding", image.unwrap())}) {
             if (!embedding_bound) {
                 return embedding_bound;
@@ -724,7 +724,7 @@ struct Particling {
         if (!bound) {
             return bound;
         }
-        return set.bind("geometry.owner", backend::table(buffers.owner, VERNON_DATA_I32, {buffers.mesh.corners}));
+        return set.bind("geometry.owner", program::table(buffers.owner, VERNON_DATA_I32, {buffers.mesh.corners}));
     }
 };
 
@@ -946,11 +946,11 @@ Result<MeshBuffers, std::string> MeshBuffers::placeholder() {
 Result<Unit, std::string> MeshBuffers::bind(program::ProgramBindingSet &bindings, const std::string &prefix,
                                             const std::string &group) const {
     const std::string bound_group = prefix + group;
-    for (auto bound : {bindings.bind(bound_group + "position", backend::table(position, VERNON_DATA_F32, {corners, 3})),
-                       bindings.bind(bound_group + "normal", backend::table(normal, VERNON_DATA_F32, {corners, 3})),
-                       bindings.bind(bound_group + "tangent", backend::table(tangent, VERNON_DATA_F32, {corners, 4})),
-                       bindings.bind(bound_group + "uv0", backend::table(uv0, VERNON_DATA_F32, {corners, 2})),
-                       bindings.bind(bound_group + "color0", backend::table(color0, VERNON_DATA_F32, {corners, 4}))}) {
+    for (auto bound : {bindings.bind(bound_group + "position", program::table(position, VERNON_DATA_F32, {corners, 3})),
+                       bindings.bind(bound_group + "normal", program::table(normal, VERNON_DATA_F32, {corners, 3})),
+                       bindings.bind(bound_group + "tangent", program::table(tangent, VERNON_DATA_F32, {corners, 4})),
+                       bindings.bind(bound_group + "uv0", program::table(uv0, VERNON_DATA_F32, {corners, 2})),
+                       bindings.bind(bound_group + "color0", program::table(color0, VERNON_DATA_F32, {corners, 4}))}) {
         if (!bound) {
             return bound;
         }

@@ -24,11 +24,13 @@ TERRAIN = TerrainCfg(
 
 
 @pytest.fixture(scope="module")
-def env():
-    return VernonVecEnv(
+def env(app):
+    env = VernonVecEnv(
         go2_cfg(4, terrain=TERRAIN, spawn_spread=0.0, sensors=None),
-        device="cpu",
+        app,
     )
+    yield env
+    env.close()
 
 
 def _still(env, steps):
@@ -195,13 +197,13 @@ def test_each_worlds_feet_take_their_stiffness_damped_critically_and_the_rest_st
         assert torch.all(materials[material[others], MAT_STIFFNESS] == 0.0)
 
 
-def test_pushes_throw_the_bases_and_sensors_blur_only_the_policy():
+def test_pushes_throw_the_bases_and_sensors_blur_only_the_policy(app):
     cfg = go2_cfg(
         2,
         terrain=TERRAIN,
         randomization=RandomizationCfg(push_seconds=0.04, push_speed=1.0),
     )
-    env = VernonVecEnv(cfg, device="cpu")
+    env = VernonVecEnv(cfg, app)
     observations, _, _, _ = env.step(torch.zeros(2, env.num_actions))
     assert env.v[:, 3:5].abs().max() < 0.3
     clean = observations["critic"][:, :48]
@@ -216,14 +218,15 @@ def test_pushes_throw_the_bases_and_sensors_blur_only_the_policy():
     assert env.v[:, 3:5].abs().max() > 0.3
 
 
-def test_the_estimator_follows_a_standing_and_pushed_base():
+def test_the_estimator_follows_a_standing_and_pushed_base(app):
     """Standing, the feet's centers hold still and their sensors read stance; pushed, the base slides and the
     estimate follows it from the IMU and the feet that hold."""
     flat = TerrainCfg(
         proportions=(("flat", 1.0),), levels=1, columns=1, start_levels=1
     )
     env = VernonVecEnv(
-        go2_cfg(4, terrain=flat, spawn_spread=0.0, spawn_yaw=0.0), device="cpu"
+        go2_cfg(4, terrain=flat, spawn_spread=0.0, spawn_yaw=0.0),
+        app,
     )
     stance = torch.zeros(4, env.num_actions)
     for _ in range(50):

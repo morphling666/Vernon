@@ -38,7 +38,7 @@ using Rigid = utils::RigidTransform<f64, 3>;
 /// compute to rounding, which f32 widens.
 struct TestDevice {
     std::string name;
-    program::DeviceRole device;
+    backend::DeviceRole device;
     backend::DeviceBackend backend;
     std::string root;
     f64 exact;
@@ -47,17 +47,20 @@ struct TestDevice {
 void PrintTo(const TestDevice &device, std::ostream *out) { *out << device.name; }
 
 std::vector<TestDevice> testDevices() {
-    std::vector<TestDevice> devices{{"Cpu", program::DeviceRole::Host, backend::DeviceBackend::Cpu, "builtin", 1e-12}};
+    std::vector<TestDevice> devices{{"Cpu", backend::DeviceRole::Host, backend::DeviceBackend::Cpu, "builtin", 1e-12}};
 #if defined(VERNON_COOKS_VULKAN_PROGRAMS)
     devices.push_back(
-        {"Vulkan", program::DeviceRole::Graphics, backend::DeviceBackend::Vulkan, "vulkan/builtin", 2e-5});
+        {"Vulkan", backend::DeviceRole::Graphics, backend::DeviceBackend::Vulkan, "vulkan/builtin", 2e-5});
 #endif
 #if defined(VERNON_COOKS_DIRECTX_PROGRAMS)
     devices.push_back(
-        {"DirectX", program::DeviceRole::Graphics, backend::DeviceBackend::DirectX, "directx/builtin", 2e-5});
+        {"DirectX", backend::DeviceRole::Graphics, backend::DeviceBackend::DirectX, "directx/builtin", 2e-5});
+#endif
+#if defined(VERNON_COOKS_METAL_PROGRAMS)
+    devices.push_back({"Metal", backend::DeviceRole::Graphics, backend::DeviceBackend::Metal, "metal/builtin", 2e-5});
 #endif
 #if defined(VERNON_HAS_CUDA_RUNTIME)
-    devices.push_back({"Cuda", program::DeviceRole::Compute, backend::DeviceBackend::Cuda, "cuda/builtin", 2e-5});
+    devices.push_back({"Cuda", backend::DeviceRole::Compute, backend::DeviceBackend::Cuda, "cuda/builtin", 2e-5});
 #endif
     return devices;
 }
@@ -68,15 +71,15 @@ protected:
 
     void SetUp() override {
         const TestDevice &device = GetParam();
-        if (device.device == program::DeviceRole::Graphics) {
-            auto initialized = backend::Runtime::initialize(device.backend);
+        if (device.device == backend::DeviceRole::Graphics) {
+            backend::DevicePreference preference = backend::devicePreference();
+            preference.backend = device.backend;
+            auto initialized = backend::Runtime::initialize(preference);
             ASSERT_TRUE(initialized) << initialized.unwrap_err();
         }
         const std::filesystem::path cooked(VERNON_PHYSICS_COOKED_ASSETS);
         asset::AssetServiceConfig config;
-        config.addProvider<program::ProgramProvider>([]() -> Result<program::SharedProgramRuntime, std::string> {
-            return Ok(backend::Runtime::programRuntimeState());
-        });
+        config.addProvider<program::ProgramProvider>();
         ASSERT_TRUE(addPhysicsAssetProviders(config));
         config.mounts = {vernon_base_dir + "assets/builtin/", cooked / "builtin_models"};
         ASSERT_TRUE(asset::AssetService::init(std::move(config)));
@@ -207,7 +210,7 @@ protected:
     }
 
     /// What has a closed form, the rows' step matches to its solver's tolerance.
-    f64 solved() const { return GetParam().device == program::DeviceRole::Host ? 1e-9 : 1e-4; }
+    f64 solved() const { return GetParam().device == backend::DeviceRole::Host ? 1e-9 : 1e-4; }
 
     /// A scene a Schedule stepped alone, and the entities its build returned, which name the same in `world_`.
     struct Alone {
@@ -1675,7 +1678,7 @@ TEST_P(PhysicsSystemTest, ABoxDroppedOnAHammockComesToRestOnIt) {
     EXPECT_LT(*high, 0.05);
     EXPECT_LT(*high - *low, 3e-3) << "the box settles";
     const f64 push = std::accumulate(pushes.end() - 50, pushes.end(), 0.0) / 50.0;
-    const f64 balance = GetParam().device == program::DeviceRole::Host ? 0.02 : 0.05;
+    const f64 balance = GetParam().device == backend::DeviceRole::Host ? 0.02 : 0.05;
     EXPECT_NEAR(push, mass * gravity_acc, balance * mass * gravity_acc) << "the cloth bears the box's weight";
     const DeformablePools *pools = system_->deformablePools();
     ASSERT_NE(pools, nullptr);
@@ -1735,7 +1738,7 @@ TEST_P(PhysicsSystemTest, AHingedArmSweepingThroughACurtainLosesTheAngularMoment
     // A link takes its reactions within the step through its articulation's system.
     const f64 moment = boxInertia(mass, half)(2, 2) + mass * 0.3 * 0.3;
     const f64 taken = std::accumulate(swings.begin(), swings.end(), 0.0);
-    const f64 balance = GetParam().device == program::DeviceRole::Host ? 0.03 : 0.05;
+    const f64 balance = GetParam().device == backend::DeviceRole::Host ? 0.03 : 0.05;
     EXPECT_NEAR(moment * (speeds.back() - 2.0), taken, balance * std::abs(taken));
 }
 
@@ -1758,9 +1761,10 @@ TEST_P(PhysicsSystemTest, TwoSelfCollidingDeformablesRestOneOnTheOther) {
         if (point.head<2>().cwiseAbs().maxCoeff() > 0.2) {
             continue;
         }
-        const auto nearest = std::min_element(below.begin(), below.end(), [&](const auto &a, const auto &b) {
-            return (a - point).head<2>().squaredNorm() < (b - point).head<2>().squaredNorm();
-        });
+        const auto nearest =
+            std::min_element(below.begin(), below.end(), [&](const Eigen::Vector3d &a, const Eigen::Vector3d &b) {
+                return (a - point).head<2>().squaredNorm() < (b - point).head<2>().squaredNorm();
+            });
         EXPECT_GT(point.z(), nearest->z()) << "the free sheet rests on the hammock, not through it";
         EXPECT_LT(point.z(), nearest->z() + 0.03) << "the free sheet lies on the hammock";
         ++checked;
@@ -1881,7 +1885,7 @@ TEST_P(PhysicsSystemTest, ADeformableStepsOncePerCouplingIntervalAndStillBearsTh
     EXPECT_LT(*high, 0.05);
     EXPECT_LT(*high - *low, 3e-3) << "the box settles";
     const f64 push = std::accumulate(pushes.end() - 50, pushes.end(), 0.0) / 50.0;
-    const f64 balance = GetParam().device == program::DeviceRole::Host ? 0.02 : 0.05;
+    const f64 balance = GetParam().device == backend::DeviceRole::Host ? 0.02 : 0.05;
     EXPECT_NEAR(push, mass * gravity_acc, balance * mass * gravity_acc) << "the cloth bears the box's weight";
 }
 

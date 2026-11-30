@@ -1,4 +1,6 @@
-#include "program_provider.h"
+#include "program/core/program_provider.h"
+
+#include "backends/runtime.h"
 
 #include <algorithm>
 #include <fstream>
@@ -31,43 +33,25 @@ Result<std::vector<u8>, std::string> readBundle(const std::filesystem::path &pat
     return Ok(std::move(bytes));
 }
 
-Result<VernonHalDevice *, std::string> createHalDevice(VernonRuntimeBackend backend) {
-    VernonHalDeviceDescriptor descriptor{};
-    descriptor.struct_size = sizeof(descriptor);
-    descriptor.backend = backend;
-    VernonHalDevice *device = nullptr;
-    if (vernonHalCreateDevice(&descriptor, &device) != VERNON_HAL_OK) {
-        const VernonStringView error = vernonHalGetLastError();
-        return Err(error.data != nullptr && error.size != 0 ? std::string(error.data, error.size)
-                                                            : std::string("unknown error"));
-    }
-    return Ok(device);
-}
-
-bool isGraphicsTarget(VernonRuntimeBackend target) {
-    return target == VERNON_RUNTIME_OPENGL || target == VERNON_RUNTIME_OPENGL_ES || target == VERNON_RUNTIME_VULKAN ||
-           target == VERNON_RUNTIME_DIRECTX12 || target == VERNON_RUNTIME_METAL;
-}
-
-bool runsOn(DeviceRole role, VernonRuntimeBackend target) {
+bool runsOn(backend::DeviceRole role, VernonRuntimeBackend target) {
     switch (role) {
-    case DeviceRole::Host:
+    case backend::DeviceRole::Host:
         return target == VERNON_RUNTIME_CPU;
-    case DeviceRole::Graphics:
-        return target == VERNON_RUNTIME_CPU || isGraphicsTarget(target);
-    case DeviceRole::Compute:
+    case backend::DeviceRole::Graphics:
+        return target == VERNON_RUNTIME_CPU || backend::isGraphicsTarget(target);
+    case backend::DeviceRole::Compute:
         return target == VERNON_RUNTIME_CUDA;
     }
     return false;
 }
 
-const char *roleName(DeviceRole role) {
+const char *roleName(backend::DeviceRole role) {
     switch (role) {
-    case DeviceRole::Host:
+    case backend::DeviceRole::Host:
         return "host";
-    case DeviceRole::Graphics:
+    case backend::DeviceRole::Graphics:
         return "graphics";
-    case DeviceRole::Compute:
+    case backend::DeviceRole::Compute:
         return "compute";
     }
     return "unknown";
@@ -85,58 +69,6 @@ Option<std::string> copyId(const std::filesystem::path &root, const std::filesys
 } // namespace
 
 Result<Unit, std::string> ProgramProvider::initialize() { return Ok(unit); }
-
-Result<SharedProgramRuntime, std::string> ProgramProvider::runtimeForTarget(VernonRuntimeBackend target) {
-    if (isGraphicsTarget(target)) {
-        if (!program_runtime_resolver_) {
-            return Err("graphics Program bundles require an injected graphics runtime resolver");
-        }
-        if (graphics_runtime_ == nullptr) {
-            auto resolved = program_runtime_resolver_();
-            if (!resolved) {
-                return Err(std::move(resolved).unwrap_err());
-            }
-            graphics_runtime_ = std::move(resolved).unwrap();
-            if (graphics_runtime_ == nullptr || graphics_runtime_->context() == nullptr ||
-                !isGraphicsTarget(graphics_runtime_->backend())) {
-                graphics_runtime_.reset();
-                return Err("Graphics runtime resolver returned an incompatible Program runtime");
-            }
-        }
-        // A bundle cooked for another graphics backend is that backend's copy of a Program, under the same id.
-        if (graphics_runtime_->backend() != target) {
-            return Ok(SharedProgramRuntime{});
-        }
-        return Ok(graphics_runtime_);
-    }
-    if (target == VERNON_RUNTIME_CPU) {
-        if (cpu_runtime_ == nullptr) {
-            auto device = createHalDevice(VERNON_RUNTIME_CPU);
-            if (!device) {
-                return Err("Failed to create CPU Program runtime: " + std::move(device).unwrap_err());
-            }
-            cpu_runtime_ = std::make_shared<ProgramRuntimeState>(device.unwrap(), VERNON_RUNTIME_CPU);
-        }
-        return Ok(cpu_runtime_);
-    }
-#if defined(VERNON_HAS_CUDA_RUNTIME)
-    if (target == VERNON_RUNTIME_CUDA) {
-        if (cuda_runtime_ == nullptr) {
-            const VernonRuntimeCapabilities capabilities = vernonRuntimeGetCapabilities(VERNON_RUNTIME_CUDA);
-            if (!capabilities.available) {
-                return Err("CUDA Program runtime is unavailable: " + stringView(capabilities.diagnostic));
-            }
-            auto device = createHalDevice(VERNON_RUNTIME_CUDA);
-            if (!device) {
-                return Err("Failed to create CUDA Program runtime: " + std::move(device).unwrap_err());
-            }
-            cuda_runtime_ = std::make_shared<ProgramRuntimeState>(device.unwrap(), VERNON_RUNTIME_CUDA);
-        }
-        return Ok(cuda_runtime_);
-    }
-#endif
-    return Err("Program provider does not support the bundle target");
-}
 
 Result<Unit, std::string> ProgramProvider::mount(const std::filesystem::path &asset_root) {
     if (!std::filesystem::is_directory(asset_root)) {
@@ -171,11 +103,11 @@ Result<Unit, std::string> ProgramProvider::mount(const std::filesystem::path &as
 }
 
 Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(const asset::AssetId &asset_id) {
-    return load(asset_id, DeviceRole::Graphics);
+    return load(asset_id, backend::DeviceRole::Graphics);
 }
 
 Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(const asset::AssetId &asset_id,
-                                                                            DeviceRole role) {
+                                                                            backend::DeviceRole role) {
     auto valid = asset_id.validate();
     if (!valid) {
         return Err(std::move(valid).unwrap_err());
@@ -202,7 +134,7 @@ Result<asset::AssetHandle<ProgramAsset>, std::string> ProgramProvider::load(cons
         if (!runsOn(role, target)) {
             continue;
         }
-        auto runtime = runtimeForTarget(target);
+        auto runtime = backend::Runtime::deviceRuntimeFor(target);
         if (!runtime) {
             return Err(std::move(runtime).unwrap_err());
         }
@@ -236,7 +168,7 @@ Result<Unit, std::string> ProgramProvider::validate() const {
     for (usize role = 0; role < loaded_.size(); ++role) {
         for (const auto &[id, asset] : loaded_[role]) {
             if (asset == nullptr || asset->id() != id || copies_.count(id) == 0 ||
-                !runsOn(static_cast<DeviceRole>(role), asset->backend())) {
+                !runsOn(static_cast<backend::DeviceRole>(role), asset->backend())) {
                 return Err("Program provider holds an invalid asset " + id);
             }
         }
@@ -259,16 +191,10 @@ void ProgramProvider::shutdown() {
     clear();
     copies_.clear();
     roots_.clear();
-#if defined(VERNON_HAS_CUDA_RUNTIME)
-    cuda_runtime_.reset();
-#endif
-    cpu_runtime_.reset();
-    graphics_runtime_.reset();
 }
 
-Result<Unit, std::string> addProgramAssetProviders(asset::AssetServiceConfig &config,
-                                                   ProgramRuntimeResolver program_runtime_resolver) {
-    config.addProvider<ProgramProvider>(std::move(program_runtime_resolver));
+Result<Unit, std::string> addProgramAssetProviders(asset::AssetServiceConfig &config) {
+    config.addProvider<ProgramProvider>();
     return Ok(unit);
 }
 

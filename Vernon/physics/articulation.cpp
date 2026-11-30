@@ -98,7 +98,9 @@ Result<Unit, std::string> articulate(world::World &world, world::Entity root, co
                            names.at(link), joint->get().param, rest->get());
         joint_of.emplace(link, parent);
     }
-    skeleton->finalize();
+    if (auto finalized = skeleton->finalize(); finalized.is_err()) {
+        return finalized;
+    }
 
     const kinematics::KinematicGraph &graph = skeleton->kinematicGraph();
     Articulation built{skeleton,

@@ -8,6 +8,7 @@
 #include "utils/types.h"
 
 #include <algorithm>
+#include <limits>
 #include <vector>
 
 namespace vernon::geometry {
@@ -179,8 +180,11 @@ public:
             } else {
                 T b = d1.dot(d2);
                 T denom = a * e - b * b;
-                // parallel segments: any s works, the clamps below pick the matching t
-                if (denom != 0.0) {
+                // parallel segments: any s works, the clamps below pick the matching t. denom is a*e*sin^2 of the
+                // angle between them, so axes parallel up to rounding (of float inputs, or of denom itself) count as
+                // parallel rather than turning the rounding into an arbitrary s.
+                const T parallel = std::max<T>(T(1e-12), 16 * std::numeric_limits<T>::epsilon());
+                if (denom > parallel * a * e) {
                     s = std::clamp<T>((b * f - c * e) / denom, 0.0, 1.0);
                 } else {
                     s = 0.0;

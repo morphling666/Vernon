@@ -58,7 +58,9 @@ def generate_ios_app(
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
-    *appstate = new vernon::Application("iOS app", 800, 600);
+    vernon::ApplicationConfig config;
+    config.window = vernon::GUIConfig{"iOS app", 800, 600};
+    *appstate = new vernon::Application(std::move(config));
     return SDL_APP_CONTINUE;
 }
 

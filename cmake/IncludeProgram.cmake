@@ -2,10 +2,6 @@ set(VERNON_DSL_SOURCE_DIR
     ""
     CACHE PATH "Optional local VernonDSL checkout override")
 
-if(NOT TARGET VCore)
-    message(FATAL_ERROR "IncludeProgram.cmake must be included after creating VCore")
-endif()
-
 find_program(VERNON_UV_EXECUTABLE uv REQUIRED)
 if(VERNON_DSL_SOURCE_DIR)
     if(NOT EXISTS "${VERNON_DSL_SOURCE_DIR}/source/lib/runtime/CMakeLists.txt")
@@ -45,7 +41,6 @@ set(_vernon_include_current_dir "${CMAKE_INCLUDE_CURRENT_DIR}")
 set(CMAKE_INCLUDE_CURRENT_DIR OFF)
 add_subdirectory("${_vernon_runtime_source_dir}" "${CMAKE_BINARY_DIR}/VernonRuntime")
 set(CMAKE_INCLUDE_CURRENT_DIR "${_vernon_include_current_dir}")
-target_link_libraries(VCore PUBLIC Vernon::Runtime)
 
 # The cooker must come from the same VernonDSL as the Runtime above, so a local checkout cooks with its own Python
 # sources and compiler module rather than the vernon-lang wheel installed in this project.

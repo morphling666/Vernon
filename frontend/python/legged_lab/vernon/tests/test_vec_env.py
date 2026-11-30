@@ -8,8 +8,10 @@ from legged_lab.vernon.vec_env import RandomizationCfg, VernonVecEnv
 
 
 @pytest.fixture(scope="module")
-def env():
-    return VernonVecEnv(littledog_cfg(4), device="cpu")
+def env(app):
+    env = VernonVecEnv(littledog_cfg(4), app)
+    yield env
+    env.close()
 
 
 def _still(env, steps):
@@ -98,7 +100,7 @@ def test_each_world_draws_its_friction_into_material_rows_of_its_own_and_its_mas
     assert torch.equal(storage("model.inertia")[bases], tree)
 
 
-def test_a_world_slides_by_its_own_friction():
+def test_a_world_slides_by_its_own_friction(app):
     cfg = littledog_cfg(
         2,
         randomization=RandomizationCfg(
@@ -106,7 +108,7 @@ def test_a_world_slides_by_its_own_friction():
         ),
         seed=5,
     )
-    env = VernonVecEnv(cfg, device="cpu")
+    env = VernonVecEnv(cfg, app)
     assert abs(float(env.friction[0] - env.friction[1])) > 0.3
     _still(env, 10)
     start = env.q[:, 4].clone()

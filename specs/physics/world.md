@@ -214,10 +214,12 @@ call (`runtime/architecture_v2.md` sections 6 and 7); what bounds a step is then
 
 ## 8. Training
 
-- A training batch is a scene used as a template: `libvcore.physics.Worlds(scene, N, device)` loads it N times
+- A training batch is a scene used as a template: `libvcore.physics.Worlds(app, scene, N, device)` loads it N times
   (`api::readSceneBatch`), each copy of its simulated entities tagged with its `PhysicsWorld` and its static ones
-  shared once, and holds the batch on the device (`PhysicsSystem::hold`). On CUDA, `training_tier.py` cooks the exact
-  tier the System measured (`measure`) and the System mounts it; on the CPU the engine's linked tiers step it. Torch
+  shared once, and holds the batch on the application's device `device` names (`PhysicsSystem::hold`), holding off
+  the application's destroy until it goes. On CUDA, `training_tier.py` cooks the exact tier the System measured
+  (`measure`) and mounts it into the application's assets (`libvcore.physics.mount(app, root)`); on the CPU the
+  engine's linked tiers step it. Torch
   reads and writes the held storages through DLPack (`legged_lab/vernon/vec_env.py` over
   `littledog_flat.scene.json`). As Isaac Lab clones one environment's prims per environment, every world of a batch
   spawns the template's prefabs into its own rows.

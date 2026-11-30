@@ -21,10 +21,10 @@
 namespace vernon::physics {
 
 /// Where each part of the world steps, which depends on the machine rather than the scene (`PhysicsSettings`): on a
-/// device role (program::DeviceRole), the host in f64 or the graphics or compute device in f32, with the step Programs
+/// device role (backend::DeviceRole), the host in f64 or the graphics or compute device in f32, with the step Programs
 /// cooked for that device, which the asset service holds.
 struct PhysicsOptions {
-    program::DeviceRole device{program::DeviceRole::Host};
+    backend::DeviceRole device{backend::DeviceRole::Host};
     /// The step tiers (assets/builtin/physics/world_tiers.json); empty for the engine's cooked copy. A tier's Program
     /// is `physics/world/tier<bodies>` unless its `program` names another, then `_f64` or `_f32` by the device.
     std::filesystem::path tier_file;
@@ -33,13 +33,13 @@ struct PhysicsOptions {
     std::filesystem::path deformable_tiers;
     /// Where the deformables step, apart from the rigid world: a GPU step costs a few milliseconds per call whatever
     /// its size, which a millisecond rigid step on the CPU does not.
-    program::DeviceRole deformable_device{program::DeviceRole::Host};
+    backend::DeviceRole deformable_device{backend::DeviceRole::Host};
     /// Whether the deformable pools record every input they take (`DeformablePools::recording`).
     bool record_deformables{false};
     /// The directory of the cooked continuum tiers (`ContinuumPools::tiers`), empty for the engine's cooked ones, and
     /// where the continua step.
     std::filesystem::path continuum_tiers;
-    program::DeviceRole continuum_device{program::DeviceRole::Host};
+    backend::DeviceRole continuum_device{backend::DeviceRole::Host};
 };
 
 /// The SAP solves' Newton iterations and tolerances and their line searches' (bodies.py `SolverOptions`), per real
@@ -75,7 +75,7 @@ struct WorldTiers {
     SolverSettings solver;
 
     /// Reads `path` for the device role `device`: f64 tiers and solver settings for the host, else f32.
-    static Result<WorldTiers, std::string> load(const std::filesystem::path &path, program::DeviceRole device);
+    static Result<WorldTiers, std::string> load(const std::filesystem::path &path, backend::DeviceRole device);
 };
 
 /// The storages `tier`'s Programs `executables` read, each once, in reals `real`, each at the extents the tier's

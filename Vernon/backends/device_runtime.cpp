@@ -1,14 +1,14 @@
-#include "program_runtime.h"
+#include "backends/device_runtime.h"
 
 #include <cassert>
 
-namespace vernon::program {
+namespace vernon::backend {
 
-ProgramRuntimeState::ProgramRuntimeState(VernonHalDevice *device, VernonRuntimeBackend backend, void *window,
-                                         void *graphics_context)
+DeviceRuntime::DeviceRuntime(VernonHalDevice *device, VernonRuntimeBackend backend, void *window,
+                             void *graphics_context)
     : device_(device), backend_(backend), window_(window), graphics_context_(graphics_context) {}
 
-ProgramRuntimeState::~ProgramRuntimeState() {
+DeviceRuntime::~DeviceRuntime() {
     if (device_ == nullptr) {
         return;
     }
@@ -17,4 +17,4 @@ ProgramRuntimeState::~ProgramRuntimeState() {
     (void)status;
 }
 
-} // namespace vernon::program
+} // namespace vernon::backend

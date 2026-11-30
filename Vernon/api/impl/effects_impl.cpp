@@ -1,6 +1,9 @@
 #include "api/c_values.h"
 #include "api/generated/vernon_engine_api_impl.h"
+#include "utils/format.hpp"
 #include "world/schedule.h"
+
+#include <string_view>
 
 namespace vernon::api::impl {
 namespace {
@@ -36,7 +39,12 @@ vh::Status allow(const VhCall &call, const world::World &world) {
 
 vh::Status allow(const VhCall &call, const SceneViewport & /*viewport*/) { return allowIo(call); }
 
-vh::Status allow(const VhCall &call, const Application & /*app*/) {
+vh::Status allow(const VhCall &call, const Application &app) {
+    // Refused here, before the call takes the application from its handle, so a refused destroy leaves it alive.
+    if (std::string_view(call.symbol) == "vernon_engine_v0_application_destroy" && app.deviceHolds() != 0) {
+        return vh::fail(utils::format("the application's devices are held by {} physics worlds; destroy them first",
+                                      app.deviceHolds()));
+    }
     // Changing the application changes the schedule or the clock every system runs by.
     return call.effect == VH_EFFECT_READ ? vh::Status{} : toVh(world::checkEffect());
 }

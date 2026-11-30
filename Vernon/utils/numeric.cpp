@@ -45,16 +45,6 @@ Eigen::Vector3f projection(const Eigen::Vector3f &normal, const Eigen::Vector3f 
     return dir - orth;
 }
 
-void dumpPixelToFile(const std::string &filename, int width, int height, void *pixels) {
-    cv::Mat img(height, width, CV_8UC4, pixels);
-    for (int i = 0; i < height / 2; ++i) {
-        cv::Mat tmp = img.row(i).clone();
-        img.row(i) = img.row(height - 1 - i) + 0;
-        img.row(height - 1 - i) = tmp + 0;
-    }
-    cv::imwrite(filename, img);
-}
-
 int firstMissingPositive(vector<int> &nums) {
     int n = nums.size();
     for (int i = 0; i < n; ++i) {

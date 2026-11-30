@@ -157,14 +157,16 @@ def test_passive_power_prices_the_mjcfs_joint_losses():
 
 
 @pytest.fixture(scope="module")
-def env():
+def env(app):
     flat = TerrainCfg(
         proportions=(("flat", 1.0),), levels=1, columns=1, start_levels=1
     )
-    return VernonVecEnv(
+    env = VernonVecEnv(
         go2_cfg(4, terrain=flat, spawn_spread=0.0, spawn_yaw=0.0, sensors=None),
-        device="cpu",
+        app,
     )
+    yield env
+    env.close()
 
 
 def test_the_feet_are_their_spheres_and_a_standing_go2_rests_on_them(env):

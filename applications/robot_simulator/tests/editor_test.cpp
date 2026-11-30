@@ -40,8 +40,10 @@ protected:
         std::error_code error;
         std::filesystem::remove_all(directory_, error);
         ASSERT_TRUE(std::filesystem::create_directories(directory_, error)) << error.message();
-        editor_ = std::make_unique<RobotSim>(false);
-        editor_->setFixedFrameStep(Duration{1.0 / 60.0});
+        ApplicationConfig config = RobotSim::defaultConfig();
+        config.window->vsync = false;
+        config.fixed_frame_step = Duration{1.0 / 60.0};
+        editor_ = std::make_unique<RobotSim>(std::move(config));
         // Parallel tests' windows take the desktop's focus from one another, and ImGui releases every held key when
         // its window loses focus, so a key a test holds would let go midway.
         ImGui::GetIO().ConfigDebugIgnoreFocusLoss = true;

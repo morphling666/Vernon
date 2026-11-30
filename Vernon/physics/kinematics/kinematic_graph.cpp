@@ -1,5 +1,8 @@
 #include "kinematic_graph.h"
-#include "utils/log.h"
+#include "utils/format.hpp"
+
+#include <algorithm>
+#include <unordered_set>
 
 namespace vernon {
 namespace physics {
@@ -17,98 +20,134 @@ JointPose poseOf(const utils::Rotation<f64, 3> &rotation, const Eigen::Vector3d 
 
 } // namespace
 
-KinematicGraph::KinematicGraph() {}
-
 void KinematicGraph::addBone(const std::string &name, const Eigen::Vector3d &origin) {
-    connect_graph_.addNode(name);
-    bones_[name] = origin;
+    bones_.push_back({name, origin});
 }
 
 void KinematicGraph::addJoint(const std::string &name, const std::string &parent_bone, const std::string &child_bone,
                               JointParam param, const JointPose &rest) {
-    if (connect_graph_.node(child_bone) && connect_graph_.node(child_bone)->in_degree >= 1) {
-        chord_joints_.insert(name);
-    } else {
-        connect_graph_.addEdge(parent_bone, child_bone, name);
-    }
-    JointNode node;
-    node.param = std::move(param);
-    node.parent_bone_name = parent_bone;
-    node.child_bone_name = child_bone;
-    node.rest = rest;
-    joints_[name] = std::move(node);
+    joints_.push_back({name, parent_bone, child_bone, std::move(param), rest});
 }
 
-void KinematicGraph::numbering() {
-    int bone_idx = 0;
-    bone_index_.clear();
-    bone_name_index_.clear();
-
-    connect_graph_.DFS("world", [&](utils::GraphNode<std::string> *node) {
-        int id = bone_idx++;
-        bone_index_[id] = node->identifier;
-        bone_name_index_[node->identifier] = id;
-
-        if (connect_graph_.node(node->identifier)->in_degree) {
-            const std::string &j_name =
-                connect_graph_.edge(connect_graph_.pred(node->identifier).begin()->first, node->identifier)->attr;
-            joints_[j_name].id = id;
-            joint_index_[id] = j_name;
-        }
-    });
-
-    // Chord joints
-    int j_id = static_cast<int>(bones_.size());
-    for (auto &chord : chord_joints_) {
-        joints_[chord].id = j_id;
-        joint_index_[j_id] = chord;
-        ++j_id;
+std::vector<std::string> KinematicGraph::unjointedBones() const {
+    std::unordered_set<std::string> moved;
+    for (const Joint &joint : joints_) {
+        moved.insert(joint.child_bone);
     }
-
-    // update parent-children relation
-    for (auto &node : connect_graph_.nodes()) {
-        int link_id = bone_name_index_[node.second->identifier];
-        for (auto &succ_node : connect_graph_.succ(node.first)) {
-            children_bones_[link_id].emplace_back(bone_name_index_[succ_node.first]);
-        }
-        for (auto &pred_node : connect_graph_.pred(node.first)) {
-            parent_bone_[link_id] = bone_name_index_[pred_node.first];
+    std::vector<std::string> unjointed;
+    for (usize bone = 1; bone < bones_.size(); ++bone) {
+        if (moved.count(bones_[bone].name) == 0) {
+            unjointed.push_back(bones_[bone].name);
         }
     }
-    // update joint succ/pred link info
-    for (auto &kv : joints_) {
-        int jid = kv.second.id;
-        pred_bone_of_joint_[jid] = bone_name_index_[kv.second.parent_bone_name];
-        succ_bone_of_joint_[jid] = bone_name_index_[kv.second.child_bone_name];
+    return unjointed;
+}
+
+Result<Unit, std::string> KinematicGraph::numbering() {
+    if (bones_.empty()) {
+        return Err(std::string("a kinematic graph needs a base bone"));
     }
-    // update link path to root
-    for (auto it = bones_.begin(); it != bones_.end(); ++it) {
-        std::string cur_name = it->first;
-        int link_id = bone_name_index_[it->first];
-        while (connect_graph_.node(cur_name)->in_degree) {
-            path_joints_[link_id].emplace_back(bone_name_index_[cur_name]);
-            cur_name = connect_graph_.pred(cur_name).begin()->second->identifier;
+    bone_by_name_.clear();
+    for (usize bone = 0; bone < bones_.size(); ++bone) {
+        if (!bone_by_name_.emplace(bones_[bone].name, bone).second) {
+            return Err("two bones are named '" + bones_[bone].name + "'");
         }
     }
+    joint_by_name_.clear();
+    for (usize joint = 0; joint < joints_.size(); ++joint) {
+        if (!joint_by_name_.emplace(joints_[joint].name, joint).second) {
+            return Err("two joints are named '" + joints_[joint].name + "'");
+        }
+    }
+
+    // By added joint, its parent and child bones; by added bone, its tree joint and the tree joints out of it.
+    std::vector<std::pair<usize, usize>> ends(joints_.size());
+    std::vector<Option<usize>> tree_joint(bones_.size());
+    std::vector<std::vector<usize>> tree_joints_out(bones_.size());
+    std::vector<usize> chords;
+    for (usize joint = 0; joint < joints_.size(); ++joint) {
+        const auto parent = bone_by_name_.find(joints_[joint].parent_bone);
+        const auto child = bone_by_name_.find(joints_[joint].child_bone);
+        if (parent == bone_by_name_.end() || child == bone_by_name_.end()) {
+            return Err("joint '" + joints_[joint].name + "' names a bone the graph lacks");
+        }
+        if (child->second == 0) {
+            return Err("joint '" + joints_[joint].name + "' moves the base bone '" + bones_[0].name + "'");
+        }
+        ends[joint] = {parent->second, child->second};
+        if (tree_joint[child->second]) {
+            chords.push_back(joint);
+        } else {
+            tree_joint[child->second] = joint;
+            tree_joints_out[parent->second].push_back(joint);
+        }
+    }
+
+    // Every bone has at most one tree joint and the base none, so what the base reaches through them is a tree.
+    std::vector<int> bone_id(bones_.size(), -1);
+    bone_of_id_.clear();
+    std::vector<usize> pending{0};
+    while (!pending.empty()) {
+        const usize bone = pending.back();
+        pending.pop_back();
+        bone_id[bone] = static_cast<int>(bone_of_id_.size());
+        bone_of_id_.push_back(bone);
+        const std::vector<usize> &out = tree_joints_out[bone];
+        for (auto joint = out.rbegin(); joint != out.rend(); ++joint) {
+            pending.push_back(ends[*joint].second);
+        }
+    }
+    for (usize bone = 0; bone < bones_.size(); ++bone) {
+        if (bone_id[bone] < 0) {
+            return Err("bone '" + bones_[bone].name + "' is not joined to the base bone '" + bones_[0].name + "'");
+        }
+    }
+
+    joint_id_.assign(joints_.size(), 0);
+    joint_of_id_.assign(joints_.size() + 1, Option<usize>{});
+    for (usize id = 1; id < bone_of_id_.size(); ++id) {
+        const usize joint = *tree_joint[bone_of_id_[id]];
+        joint_id_[joint] = static_cast<int>(id);
+        joint_of_id_[id] = joint;
+    }
+    for (usize chord = 0; chord < chords.size(); ++chord) {
+        const usize id = bone_of_id_.size() + chord;
+        joint_id_[chords[chord]] = static_cast<int>(id);
+        joint_of_id_[id] = chords[chord];
+    }
+
+    parent_bone_.assign(bones_.size(), -1);
+    children_bones_.assign(bones_.size(), {});
+    for (usize id = 0; id < bone_of_id_.size(); ++id) {
+        const usize bone = bone_of_id_[id];
+        if (tree_joint[bone]) {
+            parent_bone_[id] = bone_id[ends[*tree_joint[bone]].first];
+        }
+        for (const usize joint : tree_joints_out[bone]) {
+            children_bones_[id].push_back(bone_id[ends[joint].second]);
+        }
+    }
+    pred_bone_of_joint_.assign(joints_.size() + 1, -1);
+    succ_bone_of_joint_.assign(joints_.size() + 1, -1);
+    for (usize joint = 0; joint < joints_.size(); ++joint) {
+        pred_bone_of_joint_[joint_id_[joint]] = bone_id[ends[joint].first];
+        succ_bone_of_joint_[joint_id_[joint]] = bone_id[ends[joint].second];
+    }
+    return Ok(unit);
 }
 
 void KinematicGraph::buildMetaData() {
-    int num_bones = boneCount();
-    int num_joints = static_cast<int>(joints_.size());
-
-    // Compute DOF, config_length, and joint start indices
-    dof_ = 0;
-    config_length_ = 0;
-    joint_start_index_.resize(num_bones, 0);
-    joint_config_start_index_.resize(num_bones, 0);
-    rest_.resize(num_bones);
+    const int num_bones = boneCount();
+    joint_start_index_.assign(num_bones, 0);
+    joint_config_start_index_.assign(num_bones, 0);
+    rest_.assign(num_bones, JointPose{});
 
     int dof_idx = 0;
     int config_idx = 0;
     for (int i = 1; i < num_bones; ++i) {
         joint_start_index_[i] = dof_idx;
         joint_config_start_index_[i] = config_idx;
-        const JointNode &joint = joints_[joint_index_[i]];
+        const Joint &joint = joints_[*joint_of_id_[i]];
         dof_idx += joint.param.dof();
         config_idx += joint.param.configLength();
         rest_[i] = joint.rest;
@@ -117,59 +156,122 @@ void KinematicGraph::buildMetaData() {
     config_length_ = config_idx;
 }
 
-void KinematicGraph::finalize() {
-    // assign ids to bones and joints
-    numbering();
-
+Result<Unit, std::string> KinematicGraph::finalize() {
+    if (auto numbered = numbering(); numbered.is_err()) {
+        return numbered;
+    }
     buildMetaData();
+#ifndef NDEBUG
+    if (auto valid = validate(); !valid) {
+        VERNON_PANIC("KinematicGraph::finalize broke its numbering: {}", valid.unwrap_err());
+    }
+#endif
+    return Ok(unit);
 }
 
-const std::string &KinematicGraph::boneName(int id) const { return bone_index_.at(id); }
+Result<Unit, std::string> KinematicGraph::validate() const {
+    const usize bones = bones_.size();
+    const usize joints = joints_.size();
+    if (bone_of_id_.size() != bones || parent_bone_.size() != bones || children_bones_.size() != bones ||
+        joint_id_.size() != joints || joint_of_id_.size() != joints + 1 || pred_bone_of_joint_.size() != joints + 1 ||
+        succ_bone_of_joint_.size() != joints + 1 || joint_start_index_.size() != bones ||
+        joint_config_start_index_.size() != bones || rest_.size() != bones) {
+        return Err(std::string("the tables are not sized to the bones and joints"));
+    }
+    if (bones == 0 || bone_of_id_[0] != 0 || parent_bone_[0] != -1) {
+        return Err(std::string("bone 0 is not the base, the first bone added"));
+    }
+    std::vector<bool> numbered(bones, false);
+    for (const usize bone : bone_of_id_) {
+        if (bone >= bones || numbered[bone]) {
+            return Err(std::string("the bone ids do not number every added bone once"));
+        }
+        numbered[bone] = true;
+    }
+    if (joint_of_id_[0]) {
+        return Err(std::string("id 0 names a joint"));
+    }
+    for (usize joint = 0; joint < joints; ++joint) {
+        const int id = joint_id_[joint];
+        if (id < 1 || id > static_cast<int>(joints) || !joint_of_id_[id] || *joint_of_id_[id] != joint) {
+            return Err("joint '" + joints_[joint].name + "' and its id do not map to each other");
+        }
+        const auto parent = bone_by_name_.find(joints_[joint].parent_bone);
+        const auto child = bone_by_name_.find(joints_[joint].child_bone);
+        const auto isBone = [&](int bone) { return bone >= 0 && bone < static_cast<int>(bones); };
+        if (parent == bone_by_name_.end() || child == bone_by_name_.end() || !isBone(pred_bone_of_joint_[id]) ||
+            !isBone(succ_bone_of_joint_[id]) || bone_of_id_[pred_bone_of_joint_[id]] != parent->second ||
+            bone_of_id_[succ_bone_of_joint_[id]] != child->second) {
+            return Err("joint '" + joints_[joint].name + "' does not join the bones it names");
+        }
+    }
+    usize children = 0;
+    for (usize id = 1; id < bones; ++id) {
+        const int parent = parent_bone_[id];
+        if (parent < 0 || parent >= static_cast<int>(id)) {
+            return Err("bone '" + boneName(static_cast<int>(id)) + "' is numbered before its parent");
+        }
+        if (pred_bone_of_joint_[id] != parent || succ_bone_of_joint_[id] != static_cast<int>(id)) {
+            return Err("bone '" + boneName(static_cast<int>(id)) + "' is not moved by the tree joint of its id");
+        }
+        const std::vector<int> &siblings = children_bones_[parent];
+        if (std::find(siblings.begin(), siblings.end(), static_cast<int>(id)) == siblings.end()) {
+            return Err("bone '" + boneName(static_cast<int>(id)) + "' is missing from its parent's children");
+        }
+        children += children_bones_[id].size();
+    }
+    if (children + children_bones_[0].size() != bones - 1) {
+        return Err(std::string("the children lists hold bones other than the non-base ones"));
+    }
+    int dof = 0;
+    int config = 0;
+    for (usize id = 1; id < bones; ++id) {
+        if (joint_start_index_[id] != dof || joint_config_start_index_[id] != config) {
+            return Err("the state of joint '" + jointName(static_cast<int>(id)) +
+                       "' does not follow its predecessor's");
+        }
+        const JointParam &param = joints_[*joint_of_id_[id]].param;
+        dof += param.dof();
+        config += param.configLength();
+    }
+    if (dof != dof_ || config != config_length_) {
+        return Err(std::string("the degrees of freedom or the configuration length are not the tree joints' sum"));
+    }
+    return Ok(unit);
+}
 
-const Eigen::Vector3d &KinematicGraph::boneOrigin(int id) const { return bones_.at(bone_index_.at(id)); }
+const std::string &KinematicGraph::boneName(int id) const { return bones_.at(bone_of_id_.at(id)).name; }
 
-const std::string &KinematicGraph::jointName(int id) const { return joint_index_.at(id); }
+const Eigen::Vector3d &KinematicGraph::boneOrigin(int id) const { return bones_.at(bone_of_id_.at(id)).origin; }
+
+const std::string &KinematicGraph::jointName(int id) const { return joints_.at(*joint_of_id_.at(id)).name; }
 
 int KinematicGraph::getJointId(const std::string &name) const {
-    auto iter = joints_.find(name);
-    if (iter == joints_.end()) {
-        return -1;
-    }
-    return iter->second.id;
+    const auto found = joint_by_name_.find(name);
+    return found == joint_by_name_.end() ? -1 : joint_id_[found->second];
 }
 
 const JointParam *KinematicGraph::getJointParamById(int id) const {
-    auto iter = joint_index_.find(id);
-    if (iter == joint_index_.end()) {
+    if (id < 0 || id >= static_cast<int>(joint_of_id_.size()) || !joint_of_id_[id]) {
         return nullptr;
     }
-    return &joints_.at(iter->second).param;
+    return &joints_[*joint_of_id_[id]].param;
 }
 
 int KinematicGraph::parentBone(int bone_id) const {
-    auto iter = parent_bone_.find(bone_id);
-    if (iter == parent_bone_.end()) {
-        return -1;
-    }
-    return iter->second;
+    return bone_id < 0 || bone_id >= static_cast<int>(parent_bone_.size()) ? -1 : parent_bone_[bone_id];
 }
 
 const std::vector<int> &KinematicGraph::childBones(int bone_id) const { return children_bones_.at(bone_id); }
 
 int KinematicGraph::predBoneOfJoint(int joint_id) const {
-    auto it = pred_bone_of_joint_.find(joint_id);
-    if (it == pred_bone_of_joint_.end()) {
-        return -1;
-    }
-    return it->second;
+    return joint_id < 0 || joint_id >= static_cast<int>(pred_bone_of_joint_.size()) ? -1
+                                                                                    : pred_bone_of_joint_[joint_id];
 }
 
 int KinematicGraph::succBoneOfJoint(int joint_id) const {
-    auto it = succ_bone_of_joint_.find(joint_id);
-    if (it == succ_bone_of_joint_.end()) {
-        return -1;
-    }
-    return it->second;
+    return joint_id < 0 || joint_id >= static_cast<int>(succ_bone_of_joint_.size()) ? -1
+                                                                                    : succ_bone_of_joint_[joint_id];
 }
 
 std::pair<int, int> KinematicGraph::stateOffset(int joint_id) const {

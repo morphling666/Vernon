@@ -24,7 +24,8 @@ public:
     /// `rest` is the joint's frame, which is also its child link's frame, in the parent link's frame at rest.
     void addJoint(const std::string &name, const std::string &parent_link, const std::string &child_link,
                   JointParam param, const JointPose &rest = {});
-    void finalize();
+    /// Fails as KinematicGraph::finalize does.
+    Result<Unit, std::string> finalize();
 
     [[nodiscard]] const BodyInertia &boneInertia(int bone_id) const { return bone_inertias_.at(bone_id); }
 

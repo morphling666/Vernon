@@ -13,9 +13,9 @@ Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::upload(const vo
     return upload(Runtime::halDevice(), data, byte_size, usage);
 }
 
-Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::upload(VernonHalDevice *device, const void *data,
-                                                                        usize byte_size, u32 usage) {
-    auto result = create(device, byte_size, usage);
+Result<std::shared_ptr<DeviceBuffer>, std::string>
+DeviceBuffer::upload(VernonHalDevice *device, const void *data, usize byte_size, u32 usage, VernonHalMemory memory) {
+    auto result = create(device, byte_size, usage, memory);
     if (!result) {
         return result;
     }
@@ -31,19 +31,53 @@ Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::create(usize by
 }
 
 Result<std::shared_ptr<DeviceBuffer>, std::string> DeviceBuffer::create(VernonHalDevice *device, usize byte_size,
-                                                                        u32 usage) {
-    std::shared_ptr<DeviceBuffer> result(new DeviceBuffer(byte_size));
+                                                                        u32 usage, VernonHalMemory memory) {
+    std::shared_ptr<DeviceBuffer> result(new DeviceBuffer(byte_size, memory));
     VernonHalBufferDescriptor descriptor{};
     descriptor.struct_size = sizeof(descriptor);
     descriptor.size = byte_size;
     descriptor.usage = usage;
-    descriptor.memory = VERNON_HAL_MEMORY_DEVICE;
+    descriptor.memory = memory;
     if (vernonHalCreateBuffer(device, &descriptor, &result->buffer_) != VERNON_HAL_OK) {
         result->buffer_ = nullptr;
         return Err(halLastError("Failed to create a device buffer"));
     }
     return Ok(std::move(result));
 }
+
+VernonHalMemory hostReachableMemory(VernonHalDevice *device) {
+    return (vernonHalDeviceGetMemories(device) & (1u << VERNON_HAL_MEMORY_UNIFIED)) != 0 ? VERNON_HAL_MEMORY_UNIFIED
+                                                                                         : VERNON_HAL_MEMORY_DEVICE;
+}
+
+namespace {
+
+bool onHost(VernonHalBuffer *buffer) {
+    return vernonHalDeviceGetBackend(vernonHalBufferGetDevice(buffer)) == VERNON_RUNTIME_CPU;
+}
+
+Option<void *> address(VernonHalBuffer *buffer) {
+    void *data = nullptr;
+    if (vernonHalBufferGetAddress(buffer, &data) != VERNON_HAL_OK || data == nullptr) {
+        return none;
+    }
+    return data;
+}
+
+} // namespace
+
+Option<void *> DeviceBuffer::hostAddress() const {
+    if (memory_ == VERNON_HAL_MEMORY_UNIFIED) {
+        void *data = nullptr;
+        if (vernonHalBufferMap(buffer_, &data) != VERNON_HAL_OK || data == nullptr) {
+            return none;
+        }
+        return data;
+    }
+    return onHost(buffer_) ? address(buffer_) : none;
+}
+
+Option<void *> DeviceBuffer::deviceAddress() const { return onHost(buffer_) ? none : address(buffer_); }
 
 Result<Unit, std::string> DeviceBuffer::write(const void *data, usize byte_size) {
     if (byte_size != byte_size_) {
@@ -84,33 +118,6 @@ Result<Unit, std::string> DeviceBuffer::read(usize byte_offset, void *data, usiz
         return Err(halLastError("Failed to read a device buffer"));
     }
     return Ok(unit);
-}
-
-program::ProgramBufferBinding table(const std::shared_ptr<DeviceBuffer> &buffer, VernonDataType dtype,
-                                    std::vector<u64> shape, usize byte_offset, VernonValueAccess access) {
-    constexpr i64 element_bytes = 4;
-    if (dtype != VERNON_DATA_F32 && dtype != VERNON_DATA_U32 && dtype != VERNON_DATA_I32) {
-        utils::raw_panic("a device buffer table holds 4-byte elements");
-    }
-    std::vector<i64> byte_strides(shape.size());
-    i64 stride = element_bytes;
-    for (usize axis = shape.size(); axis-- > 0;) {
-        byte_strides[axis] = stride;
-        stride *= static_cast<i64>(shape[axis]);
-    }
-    if (byte_offset > buffer->byteSize() || static_cast<u64>(stride) > buffer->byteSize() - byte_offset) {
-        utils::raw_panic("a device buffer table does not fit in its buffer");
-    }
-    program::ProgramBufferBinding binding;
-    binding.buffer = buffer->handle();
-    binding.dtype = dtype;
-    binding.access = access;
-    binding.shape = std::move(shape);
-    binding.byte_strides = std::move(byte_strides);
-    binding.byte_offset = byte_offset;
-    binding.byte_size = buffer->byteSize() - byte_offset;
-    binding.retained_resource = buffer;
-    return binding;
 }
 
 } // namespace vernon::backend

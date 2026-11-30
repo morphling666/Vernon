@@ -8,7 +8,6 @@
 #include <functional>
 #include <memory>
 #include <string>
-#include <typeindex>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -82,7 +81,7 @@ public:
             return Err("AssetService is not initialized");
         }
         using AssetType = typename ConcreteProvider::AssetType;
-        const auto found = instance_->providers_.find(std::type_index(typeid(AssetType)));
+        const auto found = instance_->providers_.find(utils::typeKey<AssetType>());
         if (found == instance_->providers_.end()) {
             return Err("No asset provider is registered for the requested type");
         }
@@ -106,31 +105,29 @@ private:
     Result<Unit, std::string> registerProviderImpl(std::unique_ptr<IAssetProvider> provider);
 
     template <typename T> Result<Unit, std::string> unregisterProviderImpl() {
-        const auto found = providers_.find(std::type_index(typeid(T)));
+        const auto found = providers_.find(utils::typeKey<T>());
         if (found == providers_.end()) {
             return Err("No asset provider is registered for the requested type");
         }
         found->second->shutdown();
         providers_.erase(found);
-        provider_order_.erase(std::remove(provider_order_.begin(), provider_order_.end(), std::type_index(typeid(T))),
+        provider_order_.erase(std::remove(provider_order_.begin(), provider_order_.end(), utils::typeKey<T>()),
                               provider_order_.end());
         return Ok(unit);
     }
 
     template <typename T> Result<AssetHandle<T>, std::string> loadImpl(const AssetId &asset_id) {
-        const auto found = providers_.find(std::type_index(typeid(T)));
+        const auto found = providers_.find(utils::typeKey<T>());
         if (found == providers_.end()) {
             return Err("No asset provider is registered for the requested type");
         }
-        auto *provider = dynamic_cast<TypedAssetProvider<T> *>(found->second.get());
-        if (provider == nullptr) {
-            return Err("Registered asset provider type does not match its key");
-        }
-        return provider->load(asset_id);
+        // The key is the provider's asset type, so this is its provider; a `dynamic_cast` would compare the template's
+        // RTTI, which a binary built with hidden visibility does not share.
+        return static_cast<TypedAssetProvider<T> *>(found->second.get())->load(asset_id);
     }
 
     template <typename T> Result<Unit, std::string> clearImpl() {
-        const auto found = providers_.find(std::type_index(typeid(T)));
+        const auto found = providers_.find(utils::typeKey<T>());
         if (found == providers_.end()) {
             return Err("No asset provider is registered for the requested type");
         }
@@ -143,9 +140,11 @@ private:
     void clearImpl();
     void shutdownImpl();
 
-    static std::unique_ptr<AssetService> instance_;
-    std::unordered_map<std::type_index, std::unique_ptr<IAssetProvider>> providers_;
-    std::vector<std::type_index> provider_order_;
+    // Owned by `init` and `destroy` only, never by static destruction, which would free assets holding device objects
+    // after the HAL statics they unregister from.
+    static AssetService *instance_;
+    std::unordered_map<utils::TypeKey, std::unique_ptr<IAssetProvider>, utils::TypeKeyHash> providers_;
+    std::vector<utils::TypeKey> provider_order_;
     std::vector<std::filesystem::path> mounted_roots_;
 };
 

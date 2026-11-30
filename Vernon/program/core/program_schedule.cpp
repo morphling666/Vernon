@@ -1,6 +1,6 @@
 #include "program/core/program_schedule.h"
 
-#include "program/core/program_runtime.h"
+#include "backends/device_runtime.h"
 
 #include <algorithm>
 #include <utility>

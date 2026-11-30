@@ -19,7 +19,7 @@ std::shared_ptr<LinkTree> makeTwoRevoluteArmWithLimits(const JointLimit &limit) 
     sk->addJoint("joint1", LinkTree::base_link, "link1", RevoluteJointParam(Eigen::Vector3f(0, 1, 0), limit));
     sk->addJoint("joint2", "link1", "link2", RevoluteJointParam(Eigen::Vector3f(1, 0, 0), limit),
                  JointPose::from({}, Eigen::Vector3d(0, 0, -1)).expect("finite"));
-    sk->finalize();
+    sk->finalize().unwrap();
     return sk;
 }
 
@@ -169,7 +169,7 @@ TEST(JacobianIkQPTest, SphericalJointQP) {
     skeleton.addLink("link2", unitLink({0, 0, -0.5}));
     skeleton.addJoint("ball", LinkTree::base_link, "link1", SphericalJointParam{});
     skeleton.addJoint("hinge", "link1", "link2", RevoluteJointParam(Eigen::Vector3f(0, 0, 1)));
-    skeleton.finalize();
+    skeleton.finalize().unwrap();
     const int tip = boneOf(skeleton, "hinge");
 
     Eigen::VectorXd q = Eigen::VectorXd::Zero(skeleton.configLength());

@@ -1,12 +1,15 @@
 #include "py_physics.h"
 
 #include "api/scene_batch.h"
-#include "app/asset_bootstrap.h"
+#include "app/ui/application.h"
 #include "asset/asset_service.h"
+#include "backends/device_buffer.h"
+#include "backends/runtime.h"
 #include "physics/articulation.h"
 #include "physics/physics_components.h"
 #include "physics/physics_system.h"
 #include "program/core/program_provider.h"
+#include "py_gui.h"
 #include "world/name.h"
 #include "world/transform_hierarchy.h"
 
@@ -68,33 +71,52 @@ template <typename T> nb::ndarray<nb::numpy, T> owned(std::vector<T> values, std
     return nb::ndarray<nb::numpy, T>(held->data(), shape.size(), shape.data(), owner);
 }
 
-vernon::program::DeviceRole roleOf(const std::string &device) {
-    if (device == "cpu") {
-        return vernon::program::DeviceRole::Host;
+/// The role of the application's device `device` names (`backend::selectDevice`): cpu and cuda are the process's,
+/// and a graphics API must be the application's graphics device.
+vernon::backend::DeviceRole roleOf(const std::string &device) {
+    vernon::backend::DevicePreference preference;
+    checked(vernon::backend::selectDevice(preference, device));
+    const vernon::backend::DeviceRole role = vernon::backend::deviceRole(preference.backend);
+    if (role != vernon::backend::DeviceRole::Graphics) {
+        return role;
     }
-    if (device == "cuda") {
-        return vernon::program::DeviceRole::Compute;
+    if (!vernon::backend::Runtime::initialized()) {
+        throw nb::value_error(
+            ("the application has no graphics device to step on " + device + "; create it with --device " + device)
+                .c_str());
     }
-    throw nb::value_error("held physics worlds step on \"cpu\" or \"cuda\"");
+    if (vernon::backend::Runtime::graphicsBackend() != preference.backend) {
+        throw nb::value_error(("the application's graphics device is not " + device).c_str());
+    }
+    return role;
 }
 
-/// A scene loaded as the template of `worlds` worlds, its physics System, and the storages it holds them in.
+/// Mounts the cooked Programs under `root` into the application's assets, as a cook into a live root
+/// (`training_tier.py`) adds them.
+void mount(const VernonEngineApplication &app, const std::string &root) {
+    vernon::applicationOf(app);
+    auto provider = checked(vernon::asset::AssetService::provider<vernon::program::ProgramProvider>());
+    checked(provider.get().mount(root));
+}
+
+/// A scene loaded as the template of `worlds` worlds, its physics System, and the storages it holds them in, stepped
+/// on the application's device `device` names, whose destruction it holds off.
 class Worlds {
 public:
-    Worlds(const std::string &scene, u32 worlds, const std::string &device) : device_(device) {
-        const vernon::program::DeviceRole role = roleOf(device);
-        if (!vernon::asset::AssetService::initialized()) {
-            checked(vernon::asset::AssetService::init(checked(vernon::createSimulationAssetConfig())));
-        }
+    Worlds(const VernonEngineApplication &app, const std::string &scene, u32 worlds, const std::string &device)
+        : hold_(vernon::applicationOf(app)) {
+        const vernon::backend::DeviceRole role = roleOf(device);
         world_ = std::make_unique<world::World>(world::WorldOptions{1});
         world_->addDerivation<vernon::TransformHierarchy>();
         batch_ = checked(vernon::api::readSceneBatch(*world_, scene, worlds));
-        physics::PhysicsOptions options;
-        options.device = role;
-        options.deformable_device = role;
-        options.continuum_device = role;
-        system_ = std::make_unique<physics::PhysicsSystem>(*world_, options);
+        options_.device = role;
+        options_.deformable_device = role;
+        options_.continuum_device = role;
+        system_ = std::make_unique<physics::PhysicsSystem>(*world_, options_);
     }
+
+    Worlds(const Worlds &) = delete;
+    Worlds &operator=(const Worlds &) = delete;
 
     nb::dict measure() {
         physics::PhysicsSystem::Context access(*world_);
@@ -115,11 +137,6 @@ public:
         return out;
     }
 
-    void mount(const std::string &root) {
-        auto provider = checked(vernon::asset::AssetService::provider<vernon::program::ProgramProvider>());
-        checked(provider.get().mount(root));
-    }
-
     void useTiers(const std::string &tier_file) { checked(system_->useTiers(tier_file)); }
 
     void hold(f64 time_step, u32 pairs) {
@@ -132,6 +149,11 @@ public:
         physics::PhysicsSystem::Context access(*world_);
         for (u32 i = 0; i < count; ++i) {
             checked(system_->advance(access));
+        }
+        // A host view is a raw pointer torch reads at once, with no queue to order it after the step; a CUDA view's
+        // reads are ordered on the stream the step shares with torch.
+        if (host_viewed_ && system_->held()) {
+            checked(system_->heldBatch()->finish());
         }
     }
 
@@ -309,8 +331,10 @@ public:
     }
 
     /// The storage's own memory, host or CUDA, for `torch.from_dlpack` or `numpy.from_dlpack`. It stays valid while
-    /// the worlds are held and the storage keeps its shape.
+    /// the worlds are held and the storage keeps its shape. Once a host view was given, each step is done when it
+    /// returns (`step`).
     nb::ndarray<nb::array_api> storage(const std::string &name) {
+        checked(batch()->finish());
         const physics::BatchStorage &found = storageNamed(name);
         void *data = nullptr;
         int32_t device_type = nb::device::cpu::value;
@@ -318,12 +342,19 @@ public:
             data = (*host)->data();
         } else {
             const auto &buffer = std::get<std::shared_ptr<vernon::backend::DeviceBuffer>>(found.memory);
-            if (vernonHalBufferGetAddress(buffer->handle(), &data) != VERNON_HAL_OK || data == nullptr) {
+            if (const vernon::Option<void *> mapped = buffer->hostAddress()) {
+                data = *mapped;
+            } else if (const vernon::Option<void *> address = buffer->deviceAddress();
+                       address &&
+                       vernonHalDeviceGetBackend(vernonHalBufferGetDevice(buffer->handle())) == VERNON_RUNTIME_CUDA) {
+                // The engine's CUDA runtime takes the default device.
+                data = *address;
+                device_type = nb::device::cuda::value;
+            } else {
                 throw nb::buffer_error("the storage's device gives its buffers no address; read and write it instead");
             }
-            // The engine's CUDA runtime takes the default device.
-            device_type = nb::device::cuda::value;
         }
+        host_viewed_ = host_viewed_ || device_type == nb::device::cpu::value;
         std::vector<size_t> shape(found.shape.begin(), found.shape.end());
         return nb::ndarray<nb::array_api>(data, shape.size(), shape.data(), nb::handle(), nullptr, dtypeOf(found.dtype),
                                           device_type, 0);
@@ -419,7 +450,10 @@ private:
         return *found;
     }
 
-    std::string device_;
+    // First, so that it is destroyed last: the System's device objects go before the application can be destroyed.
+    vernon::Application::DeviceHold hold_;
+    physics::PhysicsOptions options_;
+    bool host_viewed_{false};
     std::unique_ptr<world::World> world_;
     vernon::api::SceneBatch batch_;
     std::unique_ptr<physics::PhysicsSystem> system_;
@@ -430,11 +464,11 @@ private:
 namespace vernon {
 
 void bindPhysics(nb::module_ m) {
+    m.def("mount", &mount, nb::arg("app"), nb::arg("root"));
     nb::class_<Worlds>(m, "Worlds")
-        .def(nb::init<const std::string &, u32, const std::string &>(), nb::arg("scene"), nb::arg("worlds"),
-             nb::arg("device"))
+        .def(nb::init<const VernonEngineApplication &, const std::string &, u32, const std::string &>(), nb::arg("app"),
+             nb::arg("scene"), nb::arg("worlds"), nb::arg("device") = "cpu", nb::keep_alive<1, 2>())
         .def("measure", &Worlds::measure)
-        .def("mount", &Worlds::mount, nb::arg("root"))
         .def("use_tiers", &Worlds::useTiers, nb::arg("tier_file"))
         .def("hold", &Worlds::hold, nb::arg("time_step"), nb::arg("pairs") = 0)
         .def("step", &Worlds::step, nb::arg("count") = 1)

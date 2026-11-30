@@ -20,8 +20,10 @@ def _checkpoint() -> Path:
 
 
 @pytest.fixture(scope="module")
-def session():
-    return Session(_checkpoint(), "both", "stairs_up", seed=0)
+def session(app):
+    session = Session(app, _checkpoint(), "both", "stairs_up", seed=0)
+    yield session
+    session.env.close()
 
 
 def _read_obj(path: Path):

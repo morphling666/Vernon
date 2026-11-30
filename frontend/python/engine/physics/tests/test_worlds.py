@@ -26,10 +26,10 @@ STEP = 0.005
 STANCE = {"hip_pitch": 0.6, "knee": -1.2}
 
 
-def _standing(count: int):
+def _standing(app, count: int):
     """`count` worlds of the scene held at STEP, each robot commanded to STANCE; per world its robot's row and
     layout."""
-    worlds = libvcore.physics.Worlds(str(SCENE), count, "cpu")
+    worlds = libvcore.physics.Worlds(app, str(SCENE), count)
     worlds.hold(STEP)
     robots = sorted(worlds.articulations(), key=lambda robot: robot["world"])
     actuators = np.asarray(worlds.storage("parameters.actuators"))
@@ -53,8 +53,8 @@ def _standing(count: int):
     return worlds, robots
 
 
-def test_littledog_stands_on_its_four_feet():
-    worlds, (robot,) = _standing(1)
+def test_littledog_stands_on_its_four_feet(app):
+    worlds, (robot,) = _standing(app, 1)
     worlds.step(240)
     row, links = robot["row"], robot["links"]
     q = np.asarray(worlds.storage("tree_state.q"))[row, : robot["configs"]]
@@ -80,8 +80,8 @@ def test_littledog_stands_on_its_four_feet():
     worlds.release()
 
 
-def test_a_height_scan_and_scene_queries_read_the_ground():
-    worlds = libvcore.physics.Worlds(str(SCENE), 2, "cpu")
+def test_a_height_scan_and_scene_queries_read_the_ground(app):
+    worlds = libvcore.physics.Worlds(app, str(SCENE), 2)
     worlds.hold(STEP)
     base = worlds.articulations()[0]["links"][0]["name"]
     worlds.release()
@@ -114,24 +114,26 @@ def test_a_height_scan_and_scene_queries_read_the_ground():
     worlds.release()
 
 
-def test_a_pair_budget_holds_the_worlds_in_a_tier_with_room_for_it():
+def test_a_pair_budget_holds_the_worlds_in_a_tier_with_room_for_it(app):
     rows = {}
     for pairs in (0, 300):
-        worlds = libvcore.physics.Worlds(str(SCENE), 1, "cpu")
+        worlds = libvcore.physics.Worlds(app, str(SCENE), 1)
         worlds.hold(STEP, pairs=pairs)
         rows[pairs] = np.asarray(worlds.storage("model.wrench")).shape[0]
         worlds.release()
     assert rows[300] > rows[0]
 
-    worlds = libvcore.physics.Worlds(str(SCENE), 1, "cpu")
+    worlds = libvcore.physics.Worlds(app, str(SCENE), 1)
     with pytest.raises(Exception, match="5000 candidate pairs"):
         worlds.hold(STEP, pairs=5000)
     worlds.hold(STEP)
     worlds.release()
 
 
-def test_a_delayed_command_acts_after_its_latency_as_one_written_then_would():
-    worlds, robots = _standing(2)
+def test_a_delayed_command_acts_after_its_latency_as_one_written_then_would(
+    app,
+):
+    worlds, robots = _standing(app, 2)
     command = np.asarray(worlds.storage("control.command"))
     previous = np.asarray(worlds.storage("control.previous"))
     delay = np.asarray(worlds.storage("control.delay"))
@@ -160,14 +162,14 @@ def test_a_delayed_command_acts_after_its_latency_as_one_written_then_would():
     worlds.release()
 
 
-def test_worlds_of_a_batch_step_independently():
-    alone, (robot,) = _standing(1)
+def test_worlds_of_a_batch_step_independently(app):
+    alone, (robot,) = _standing(app, 1)
     alone.step(40)
     expected = np.asarray(alone.storage("tree_state.q"))[
         robot["row"], : robot["configs"]
     ].copy()
 
-    batch, robots = _standing(3)
+    batch, robots = _standing(app, 3)
     q = np.asarray(batch.storage("tree_state.q"))
     q[robots[1]["row"], 6] += 0.3
     batch.step(40)

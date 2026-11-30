@@ -19,24 +19,22 @@ constexpr std::string_view usage =
 } // namespace
 
 int main(int argc, char **argv) {
-    bool vsync = true;
+    vernon::ApplicationConfig config = vernon::RobotSim::defaultConfig();
     bool simulate = false;
     double orbit = 0.0;
     // Zero runs until the window closes.
     long long frames = 0;
-    bool frame_stats = false;
     std::vector<std::string> opened;
     std::string demo;
-    vernon::backend::DevicePreference device = vernon::backend::devicePreference();
     for (int arg = 1; arg < argc; ++arg) {
         const std::string_view option(argv[arg]);
         const bool has_value = arg + 1 < argc;
         if (option == "--no-vsync") {
-            vsync = false;
+            config.window->vsync = false;
         } else if (option == "--labels") {
-            device.labels = true;
+            config.device.labels = true;
         } else if (option == "--validation") {
-            device.validation = true;
+            config.device.validation = true;
         } else if (option == "--simulate") {
             simulate = true;
         } else if (option == "--open" && has_value) {
@@ -48,9 +46,9 @@ int main(int argc, char **argv) {
         } else if (option == "--frames" && has_value) {
             frames = std::strtoll(argv[++arg], nullptr, 10);
         } else if (option == "--frame-stats") {
-            frame_stats = true;
+            config.frame_stats = true;
         } else if (option == "--device" && has_value) {
-            if (auto selected = vernon::backend::selectDevice(device, argv[++arg]); !selected) {
+            if (auto selected = vernon::backend::selectDevice(config.device, argv[++arg]); !selected) {
                 std::cerr << "--device " << selected.unwrap_err() << '\n';
                 return 2;
             }
@@ -59,8 +57,7 @@ int main(int argc, char **argv) {
             return 2;
         }
     }
-    vernon::backend::setDevicePreference(device);
-    vernon::RobotSim simulator(vsync);
+    vernon::RobotSim simulator(std::move(config));
     for (std::string &path : opened) {
         simulator.open(std::move(path));
     }
@@ -88,7 +85,6 @@ int main(int argc, char **argv) {
     }
     simulator.simulate(simulate);
     simulator.orbit(orbit);
-    simulator.setFrameStats(frame_stats);
 
     for (long long frame = 0; (frames <= 0 || frame < frames) && !simulator.shouldClose(); ++frame) {
         if (auto updated = simulator.update(); updated.is_err()) {

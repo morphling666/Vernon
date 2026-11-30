@@ -13,7 +13,7 @@ std::filesystem::path normalizedRoot(const std::filesystem::path &path) {
 
 } // namespace
 
-std::unique_ptr<AssetService> AssetService::instance_;
+AssetService *AssetService::instance_ = nullptr;
 
 Result<Unit, std::string> AssetService::init() {
     if (instance_ != nullptr) {
@@ -26,7 +26,7 @@ Result<Unit, std::string> AssetService::init(AssetServiceConfig config) {
     if (instance_ != nullptr) {
         return Err("AssetService is already initialized");
     }
-    instance_.reset(new AssetService());
+    instance_ = new AssetService();
     for (auto &provider : config.providers) {
         auto registered = registerProvider(std::move(provider));
         if (!registered) {
@@ -51,7 +51,8 @@ void AssetService::destroy() {
         return;
     }
     instance_->shutdownImpl();
-    instance_.reset();
+    delete instance_;
+    instance_ = nullptr;
 }
 
 Result<Unit, std::string> AssetService::registerProvider(std::unique_ptr<IAssetProvider> provider) {
@@ -65,7 +66,7 @@ Result<Unit, std::string> AssetService::registerProviderImpl(std::unique_ptr<IAs
     if (provider == nullptr) {
         return Err("Cannot register a null asset provider");
     }
-    const std::type_index type = provider->assetType();
+    const utils::TypeKey type = provider->assetType();
     if (providers_.count(type) != 0) {
         return Err("An asset provider is already registered for the requested type");
     }

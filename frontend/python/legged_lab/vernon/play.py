@@ -17,7 +17,6 @@ run after that much simulated time, as a recording script does.
 from __future__ import annotations
 
 import argparse
-import gc
 import queue
 import tempfile
 import time
@@ -219,7 +218,12 @@ class Session:
     terrain and the starts, and the MuJoCo twin."""
 
     def __init__(
-        self, checkpoint: Path, sims: str, terrain: str, seed: int
+        self,
+        app: api.Application,
+        checkpoint: Path,
+        sims: str,
+        terrain: str,
+        seed: int,
     ) -> None:
         self.cfg = go2_cfg(
             1,
@@ -231,7 +235,7 @@ class Session:
             command_seconds=1e6,
             seed=seed,
         )
-        self.env = VernonVecEnv(self.cfg, device="cpu")
+        self.env = VernonVecEnv(self.cfg, app)
         self.policy = load_policy(checkpoint, self.env)
         self.vernon = sims in ("vernon", "both")
         self.twin = (
@@ -693,20 +697,23 @@ def main() -> None:
     )
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
+    with application.application() as app:
+        _play(app, args)
 
-    app = None
-    session = recorder = mujoco_view = None
+
+def _play(app: api.Application, args: argparse.Namespace) -> None:
+    recorder = mujoco_view = None
     try:
         if args.sim != "mujoco":
-            # The window starts the asset service the physics worlds then share; they would start a narrower one.
-            app = api.Application.create()
             app.open_window("Go2 in Vernon", *WINDOW, True)
-        session = Session(args.checkpoint, args.sim, args.terrain, args.seed)
+        session = Session(
+            app, args.checkpoint, args.sim, args.terrain, args.seed
+        )
         if args.command is not None:
             session.command[:] = np.clip(args.command, *session.limits.T)
         recorder = Recorder(args.record, 1.0 / session.cfg.dt)
         mujoco_view = MujocoView(session) if session.twin is not None else None
-        if app is not None:
+        if args.sim != "mujoco":
             play_vernon(
                 app, session, recorder, mujoco_view, args.terrain, args.seconds
             )
@@ -717,11 +724,6 @@ def main() -> None:
             recorder.close()
         if mujoco_view is not None:
             mujoco_view.close()
-        # The policy's runner and the environment hold each other; the worlds go before the app's services do.
-        del session, mujoco_view
-        gc.collect()
-        if app is not None:
-            app.destroy()
 
 
 if __name__ == "__main__":

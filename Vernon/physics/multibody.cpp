@@ -46,14 +46,14 @@ IKResult<T> MultibodyMinimalCoordinates<T>::inverseKinematics(const std::vector<
     a[0].template segment<3>(3) = -g;
     for (int i = 1; i < link_num; ++i) {
         int start_idx = velocityStart(i);
-        ik_result.joint_param[i] = graph().calcJointKinematics<T>(i, q, gv);
+        ik_result.joint_param[i] = graph().template calcJointKinematics<T>(i, q, gv);
         JointKinematics<T> &param = ik_result.joint_param[i];
 
         int parent_idx = graph().parentBone(i);
         int dof = jointDof(i);
 
         // Featherstone: X[λ(i)][i] = XJ(q_i) * XT(i)
-        ik_result.X[parent_idx][i] = param.XJ * graph().treeTransform<T>(i);
+        ik_result.X[parent_idx][i] = param.XJ * graph().template treeTransform<T>(i);
         ik_result.X[i][parent_idx] = spatialTransformReverse<T>(ik_result.X[parent_idx][i]);
         if (parent_idx) {
             ik_result.X[0][i] = ik_result.X[parent_idx][i] * ik_result.X[0][parent_idx];

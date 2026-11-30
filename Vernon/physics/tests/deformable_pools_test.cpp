@@ -20,7 +20,7 @@ constexpr f64 frame = 1.0 / 60.0;
 
 struct TestDevice {
     std::string name;
-    program::DeviceRole role;
+    backend::DeviceRole role;
     backend::DeviceBackend backend;
     std::string root;
     f64 tolerance;
@@ -29,17 +29,20 @@ struct TestDevice {
 void PrintTo(const TestDevice &device, std::ostream *out) { *out << device.name; }
 
 std::vector<TestDevice> testDevices() {
-    std::vector<TestDevice> devices{{"Cpu", program::DeviceRole::Host, backend::DeviceBackend::Cpu, "builtin", 1e-12}};
+    std::vector<TestDevice> devices{{"Cpu", backend::DeviceRole::Host, backend::DeviceBackend::Cpu, "builtin", 1e-12}};
 #if defined(VERNON_COOKS_VULKAN_PROGRAMS)
     devices.push_back(
-        {"Vulkan", program::DeviceRole::Graphics, backend::DeviceBackend::Vulkan, "vulkan/builtin", 1e-6});
+        {"Vulkan", backend::DeviceRole::Graphics, backend::DeviceBackend::Vulkan, "vulkan/builtin", 1e-6});
 #endif
 #if defined(VERNON_COOKS_DIRECTX_PROGRAMS)
     devices.push_back(
-        {"DirectX", program::DeviceRole::Graphics, backend::DeviceBackend::DirectX, "directx/builtin", 1e-6});
+        {"DirectX", backend::DeviceRole::Graphics, backend::DeviceBackend::DirectX, "directx/builtin", 1e-6});
+#endif
+#if defined(VERNON_COOKS_METAL_PROGRAMS)
+    devices.push_back({"Metal", backend::DeviceRole::Graphics, backend::DeviceBackend::Metal, "metal/builtin", 1e-6});
 #endif
 #if defined(VERNON_HAS_CUDA_RUNTIME)
-    devices.push_back({"Cuda", program::DeviceRole::Compute, backend::DeviceBackend::Cuda, "cuda/builtin", 1e-6});
+    devices.push_back({"Cuda", backend::DeviceRole::Compute, backend::DeviceBackend::Cuda, "cuda/builtin", 1e-6});
 #endif
     return devices;
 }
@@ -48,14 +51,14 @@ class DeformablePoolsTest : public ::testing::TestWithParam<TestDevice> {
 protected:
     void SetUp() override {
         const TestDevice &device = GetParam();
-        if (device.role == program::DeviceRole::Graphics) {
-            auto initialized = backend::Runtime::initialize(device.backend);
+        if (device.role == backend::DeviceRole::Graphics) {
+            backend::DevicePreference preference = backend::devicePreference();
+            preference.backend = device.backend;
+            auto initialized = backend::Runtime::initialize(preference);
             ASSERT_TRUE(initialized) << initialized.unwrap_err();
         }
         asset::AssetServiceConfig config;
-        config.addProvider<program::ProgramProvider>([]() -> Result<program::SharedProgramRuntime, std::string> {
-            return Ok(backend::Runtime::programRuntimeState());
-        });
+        config.addProvider<program::ProgramProvider>();
         ASSERT_TRUE(asset::AssetService::init(std::move(config)));
         auto provider = asset::AssetService::provider<program::ProgramProvider>();
         ASSERT_TRUE(provider) << provider.unwrap_err();

@@ -207,7 +207,8 @@ NB_MODULE(libvcore, m) {
         .value("MiddleButton", vn::MiddleButton)
         .export_values();
 
-    vernon_engine_v0_nanobind(m.def_submodule("api", "The Engine C API."));
+    nb::module_ api = m.def_submodule("api", "The Engine C API.");
+    vernon_engine_v0_nanobind(api);
     vn::bindPlanar(m.def_submodule("planar", "Polygon areas and road areas in meters."));
     vn::bindPlacementIndex(m.def_submodule("placement_index", "Region and footprint indices for placement."));
     vn::bindDeformables(

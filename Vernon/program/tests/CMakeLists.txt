@@ -5,12 +5,7 @@ add_executable(ProgramRuntimeTests program_runtime_test.cpp)
 target_link_libraries(ProgramRuntimeTests PRIVATE VernonProgramCore GTest::gtest_main)
 
 add_executable(ProgramGraphicsTests program_graphics_test.cpp)
-target_link_libraries(
-    ProgramGraphicsTests
-    PRIVATE VernonEngine
-            VernonBackendOpenGL
-            VernonBackendRuntime
-            GTest::gtest_main)
+target_link_libraries(ProgramGraphicsTests PRIVATE VernonEngine GTest::gtest)
 
 add_custom_target(ProgramUnitTests DEPENDS ProgramCoreUnitTests ProgramRuntimeTests ProgramGraphicsTests)
 
@@ -22,32 +17,27 @@ target_compile_definitions(ProgramRuntimeTests
 target_compile_definitions(ProgramGraphicsTests
                            PRIVATE VERNON_PROGRAM_TEST_ASSET_ROOT="${VERNON_PROGRAM_TEST_ASSET_ROOT}")
 
-vernon_add_program_asset(
-    ProgramTestOpenGLTriangle
-    SOURCE
-    "${_vernon_test_programs}:triangle"
-    TARGET
-    opengl
-    OUTPUT_DIRECTORY
-    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl/tests/triangle")
-vernon_add_program_asset(
-    ProgramTestOpenGLRecordedOpaque
-    SOURCE
-    "${_vernon_test_programs}:recorded_opaque"
-    TARGET
-    opengl
-    OUTPUT_DIRECTORY
-    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl/tests/recorded_opaque")
-vernon_add_program_asset(
-    ProgramTestOpenGLRecordedBlended
-    SOURCE
-    "${_vernon_test_programs}:recorded_blended"
-    TARGET
-    opengl
-    OUTPUT_DIRECTORY
-    "${VERNON_PROGRAM_TEST_ASSET_ROOT}/opengl/tests/recorded_blended")
-target_link_libraries(ProgramGraphicsTests PRIVATE ProgramTestOpenGLTriangle ProgramTestOpenGLRecordedOpaque
-                                                   ProgramTestOpenGLRecordedBlended)
+# Each graphics device's copy of a graphics Program is under graphics/<target>/, all with the same id; the test mounts
+# every one and the Program provider loads the running device's. OpenGL copies cook at GLSL 330 so the 3.3 device runs
+# them too.
+foreach(_target IN LISTS VERNON_GRAPHICS_TARGETS)
+    set(_cook_options)
+    if(_target STREQUAL "opengl")
+        set(_cook_options COOK_OPTIONS --opengl-version 330)
+    endif()
+    foreach(_program triangle recorded_opaque recorded_blended)
+        vernon_add_program_asset(
+            ProgramTest_${_target}_${_program}
+            SOURCE
+            "${_vernon_test_programs}:${_program}"
+            TARGET
+            ${_target}
+            ${_cook_options}
+            OUTPUT_DIRECTORY
+            "${VERNON_PROGRAM_TEST_ASSET_ROOT}/graphics/${_target}/tests/${_program}")
+        target_link_libraries(ProgramGraphicsTests PRIVATE ProgramTest_${_target}_${_program})
+    endforeach()
+endforeach()
 
 # The cooker emits host CPU objects, which a cross build cannot link.
 if(NOT CMAKE_CROSSCOMPILING)
@@ -94,4 +84,4 @@ endif()
 include(GoogleTest)
 gtest_discover_tests(ProgramCoreUnitTests)
 gtest_discover_tests(ProgramRuntimeTests)
-gtest_discover_tests(ProgramGraphicsTests)
+vernon_add_gpu_tests(ProgramGraphicsTests)

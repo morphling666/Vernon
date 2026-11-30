@@ -1,16 +1,9 @@
-cmake_minimum_required(VERSION 3.11)
-
-project(editor)
-
-file(
-    GLOB
-    BASE_SOURCE
+add_library(
+    VernonEditor STATIC
     editor_camera.cpp
     inspector.cpp
     selection.cpp
     transform_gizmo.cpp
     viewport.cpp)
-
-set(EDITOR_SOURCE
-    ${BASE_SOURCE}
-    PARENT_SCOPE)
+target_include_directories(VernonEditor PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
+target_link_libraries(VernonEditor PUBLIC VernonApp VernonModel VernonScene)

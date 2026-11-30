@@ -1,8 +1,37 @@
 #include "program/core/program_binding.h"
 
+#include "utils/panic.hpp"
+
 #include <utility>
 
 namespace vernon::program {
+
+ProgramBufferBinding table(const std::shared_ptr<backend::DeviceBuffer> &buffer, VernonDataType dtype,
+                           std::vector<u64> shape, usize byte_offset, VernonValueAccess access) {
+    constexpr i64 element_bytes = 4;
+    if (dtype != VERNON_DATA_F32 && dtype != VERNON_DATA_U32 && dtype != VERNON_DATA_I32) {
+        utils::raw_panic("a device buffer table holds 4-byte elements");
+    }
+    std::vector<i64> byte_strides(shape.size());
+    i64 stride = element_bytes;
+    for (usize axis = shape.size(); axis-- > 0;) {
+        byte_strides[axis] = stride;
+        stride *= static_cast<i64>(shape[axis]);
+    }
+    if (byte_offset > buffer->byteSize() || static_cast<u64>(stride) > buffer->byteSize() - byte_offset) {
+        utils::raw_panic("a device buffer table does not fit in its buffer");
+    }
+    ProgramBufferBinding binding;
+    binding.buffer = buffer->handle();
+    binding.dtype = dtype;
+    binding.access = access;
+    binding.shape = std::move(shape);
+    binding.byte_strides = std::move(byte_strides);
+    binding.byte_offset = byte_offset;
+    binding.byte_size = buffer->byteSize() - byte_offset;
+    binding.retained_resource = buffer;
+    return binding;
+}
 
 Result<Unit, std::string> ProgramBindingSet::bind(const std::string &name, const ProgramBufferBinding &buffer) {
     const ProgramParameter *parameter = program_ != nullptr ? program_->findParameter(name) : nullptr;

@@ -2,8 +2,6 @@
 #define UTILS_H
 
 #include <Eigen/Eigen>
-#include <opencv2/imgcodecs.hpp>
-#include <opencv2/opencv.hpp>
 #include <random>
 #include <unordered_set>
 namespace vernon {
@@ -114,8 +112,6 @@ float triangleArea(Eigen::Matrix<float, Dynamic, 1> &v1, Eigen::Matrix<float, Dy
                    Eigen::Matrix<float, Dynamic, 1> &v3) {
     return ((v2 - v1).cross(v3 - v1)).norm() / 2.0;
 }
-
-void dumpPixelToFile(const std::string &filename, int width, int height, void *pixels);
 
 int firstMissingPositive(std::vector<int> &nums);
 

@@ -18,6 +18,16 @@ from the graph and the inertias from the skeleton. `Robot::mass()`, `inertia()` 
 inertias with the links' world poses, since callers want them in world space and the graph doesn't know where the
 robot stands.
 
+Bones are numbered depth-first with each bone's children in the order their joints were added, and a forest's roots
+in the order their links were added, so a model's bone and coordinate order follows its source document (an MJCF's
+legs FL, FR, RL, RR) on every platform. The graph stores bones and joints in vectors in the order they were added
+and every traversal walks those; its name maps only find entries. Hash map iteration order differs between standard
+libraries (libc++ walks a small map in reverse insertion order, MSVC in insertion order), which once gave Go2 a
+different joint order on macOS than on Windows and MuJoCo. The first joint into a bone is its tree joint; a later one
+is a loop-closing chord, numbered after every tree joint in the order the chords were added. `finalize()` fails
+rather than numbering a graph with a duplicate name, a joint naming an unknown bone, a joint moving the base, or a
+bone not joined to the base.
+
 `restConfiguration()` is the zero configuration, except that spherical and floating joints get the identity
 quaternion. An all-zero vector holds no rotation for those joints, so anything that starts a multibody or robot
 from scratch takes its configuration from here.
@@ -388,6 +398,21 @@ combination).
   ordering relies on torch using the legacy default stream, which serializes with the Step's launches; a torch stream
   of its own would need an explicit event between them. On the CPU the views are copies that the env uploads before
   and downloads after each Step.
+- Physics never names a memory home. A GPU batch's storages take `backend::hostReachableMemory`: unified memory
+  where the device has it (Apple silicon, an integrated Vulkan or D3D12 GPU), which there is the device's own memory
+  at full speed, and device memory elsewhere. A flag on the physics options or the batch header was rejected: the
+  home is a fact of the device, not of the caller, and on a device with unified memory choosing device memory only
+  loses host access. The batch only submits and finishes, one step in flight, and has no view API: a buffer says
+  where its bytes are with the HAL's two capabilities, `DeviceBuffer::hostAddress` (the unified mapping or a CPU
+  buffer's address) and `deviceAddress` (an address kernels take, such as CUDA's), and only the DLPack bridge maps
+  them to a framework's device type, so no backend enum restates which device a pointer belongs to.
+- The wait for a host view lives in the DLPack bridge (`Worlds` in `py_physics.cpp`), the one place that hands a
+  raw host pointer to a framework with no queue to order its reads after the step: once it gave a host view, its
+  `step` finishes the step before returning. A CUDA view needs no wait, since torch's kernels run on the stream the
+  step shares, so CUDA training keeps its step in flight. Per-storage view leases tracked by the batch were
+  rejected: a trainer holds its views for the whole run, so tracking only rediscovered the bridge's own fact while
+  coupling physics to its consumers. Asynchrony on a unified-memory GPU would need torch to take the buffers as
+  device tensors ordered by a shared queue or event, which torch's DLPack import does not offer for Metal.
 
 ## Pools of free bodies and shapes
 
@@ -930,7 +955,10 @@ cooked per capacity tier (`world_step.py`): f64 for the CPU, f32 for each GPU ba
   contact kernels.
 - The step's settings are the scene's `PhysicsSettings` (gravity, the still speed, spin and rest time that put a
   body to sleep, and the deformable and continuum steps), saved with the scene; at most one entity holds it, and
-  without it the defaults apply. The step devices are the application's (`PhysicsOptions`), not the scene's.
+  without it the defaults apply. The step devices are the application's (`PhysicsOptions`), not the scene's. From
+  Python, `libvcore.physics.Worlds(app, scene, worlds, device)` steps on the device of `app` that `device` names:
+  cpu or cuda, or a graphics API, which must be the application's graphics device. A cooked tier's Programs mount
+  into the application's assets (`libvcore.physics.mount(app, root)`).
 - The f64 tiers are serial (`ContactStep`'s `serial`), shaped for the CPU, which runs a workgroup's lanes one after
   another and resumes every lane at every barrier, about 13 ns per lane and barrier. So the workgroups that only
   stride their work (an iterative island's, a world's refit) take one lane, the workgroup island classes are solved

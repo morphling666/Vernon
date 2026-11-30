@@ -44,7 +44,8 @@ void invokeScaleProgram(const std::filesystem::path &root, VernonRuntimeBackend 
     auto provider = asset::AssetService::provider<ProgramProvider>();
     ASSERT_TRUE(provider) << provider.unwrap_err();
     ASSERT_TRUE(provider.unwrap().get().mount(root));
-    const DeviceRole role = target == VERNON_RUNTIME_CUDA ? DeviceRole::Compute : DeviceRole::Host;
+    const backend::DeviceRole role =
+        target == VERNON_RUNTIME_CUDA ? backend::DeviceRole::Compute : backend::DeviceRole::Host;
     auto asset = provider.unwrap().get().load(asset::AssetId("tests/scale"), role);
     ASSERT_TRUE(asset) << asset.unwrap_err();
     auto executable = asset.unwrap()->resolve();
@@ -323,14 +324,14 @@ TEST(ProgramProviderTest, ARootMountedAgainListsWhatWasCookedIntoItSince) {
     ProgramProvider provider;
     ASSERT_TRUE(provider.initialize());
     ASSERT_TRUE(provider.mount(root));
-    EXPECT_FALSE(provider.load(asset::AssetId("tests/scale"), DeviceRole::Host));
+    EXPECT_FALSE(provider.load(asset::AssetId("tests/scale"), backend::DeviceRole::Host));
 
     const auto scale = std::filesystem::path(VERNON_PROGRAM_TEST_ASSET_ROOT) / "cpu" / "tests" / "scale";
     std::filesystem::create_directories(root / "tests" / "scale");
     std::filesystem::copy(scale, root / "tests" / "scale", std::filesystem::copy_options::recursive);
     ASSERT_TRUE(provider.mount(root));
     ASSERT_TRUE(provider.mount(root)) << "a root mounted again lists each copy once";
-    auto loaded = provider.load(asset::AssetId("tests/scale"), DeviceRole::Host);
+    auto loaded = provider.load(asset::AssetId("tests/scale"), backend::DeviceRole::Host);
     ASSERT_TRUE(loaded) << loaded.unwrap_err();
     EXPECT_TRUE(provider.validate());
     provider.shutdown();

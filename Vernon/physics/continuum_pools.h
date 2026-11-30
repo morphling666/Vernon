@@ -104,10 +104,10 @@ public:
 
     /// The tiers cooked under `directory`, smallest first: `tier<k>_f64.world.json` for the host, `_f32` for a GPU.
     static Result<std::vector<ContinuumTier>, std::string> tiers(const std::filesystem::path &directory,
-                                                                 program::DeviceRole role);
+                                                                 backend::DeviceRole role);
     /// Empty pools of `worlds` worlds on the smallest of `tiers` that holds them, on `role`'s device.
     static Result<std::unique_ptr<ContinuumPools>, std::string> create(std::vector<ContinuumTier> tiers, u32 worlds,
-                                                                       program::DeviceRole role);
+                                                                       backend::DeviceRole role);
     /// Moves to the smallest tier holding `worlds` worlds and the regions, when this one holds fewer worlds.
     Result<Unit, std::string> reserve(u32 worlds);
     u32 worlds() const { return tier().worlds; }
@@ -127,12 +127,12 @@ public:
     Result<Unit, std::string> setLibrary(ColliderLibrary library);
     /// Binds the rigid step the coupling reads and writes, whose Programs run on `role`'s device, none for none; a
     /// library entry's shape row and a followed body row are rows of its storages.
-    void bindRigid(BatchPhysics *rigid, program::DeviceRole role) { rigid_.bind(rigid, role == role_); }
+    void bindRigid(BatchPhysics *rigid, backend::DeviceRole role) { rigid_.bind(rigid, role == role_); }
     /// Binds the deformable pools whose surfaces the points meet in each step (architecture.md 7.4,
     /// `DeformablePools::storages`), whose Programs run on `role`'s device, none for none. Their worlds are this
     /// pool's from the first; they open their surfaces over each step before it and step over it after it, holding
     /// its response as a push.
-    Result<Unit, std::string> bindDeformables(BatchPhysics *deformables, program::DeviceRole role);
+    Result<Unit, std::string> bindDeformables(BatchPhysics *deformables, backend::DeviceRole role);
     /// Opens a coupling interval of `interval`.
     Result<Unit, std::string> open(f64 interval);
 
@@ -195,7 +195,7 @@ private:
 
     std::vector<ContinuumTier> tiers_;
     usize tier_{};
-    program::DeviceRole role_{program::DeviceRole::Host};
+    backend::DeviceRole role_{backend::DeviceRole::Host};
     std::unique_ptr<Layout> layout_;
     std::unique_ptr<BatchPhysics> batch_;
     std::vector<World> worlds_;

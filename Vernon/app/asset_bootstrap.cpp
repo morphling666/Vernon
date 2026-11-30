@@ -32,40 +32,12 @@ std::vector<std::filesystem::path> engineBuiltinAssetRoots() {
 
 Result<asset::AssetServiceConfig, std::string> createEngineAssetConfig() {
     asset::AssetServiceConfig config;
-    auto render_providers = render::addRenderAssetProviders(config);
+    auto render_providers = backend::Runtime::initialized() ? render::addRenderAssetProviders(config)
+                                                            : render::material::addMaterialAssetProviders(config);
     if (!render_providers) {
         return Err(std::move(render_providers).unwrap_err());
     }
-    auto program_providers =
-        program::addProgramAssetProviders(config, []() -> Result<program::SharedProgramRuntime, std::string> {
-            if (!backend::Runtime::initialized()) {
-                return Err("Program graphics runtime is not initialized");
-            }
-            return Ok(backend::Runtime::programRuntimeState());
-        });
-    if (!program_providers) {
-        return Err(std::move(program_providers).unwrap_err());
-    }
-    if (auto scene_providers = addSceneAssetProviders(config); !scene_providers) {
-        return Err(std::move(scene_providers).unwrap_err());
-    }
-    if (auto physics_providers = physics::addPhysicsAssetProviders(config); !physics_providers) {
-        return Err(std::move(physics_providers).unwrap_err());
-    }
-    config.mounts = engineBuiltinAssetRoots();
-    return Ok(std::move(config));
-}
-
-Result<asset::AssetServiceConfig, std::string> createSimulationAssetConfig() {
-    asset::AssetServiceConfig config;
-    if (auto materials = render::material::addMaterialAssetProviders(config); !materials) {
-        return Err(std::move(materials).unwrap_err());
-    }
-    auto program_providers =
-        program::addProgramAssetProviders(config, []() -> Result<program::SharedProgramRuntime, std::string> {
-            return Err("a simulation without a renderer has no graphics Program runtime");
-        });
-    if (!program_providers) {
+    if (auto program_providers = program::addProgramAssetProviders(config); !program_providers) {
         return Err(std::move(program_providers).unwrap_err());
     }
     if (auto scene_providers = addSceneAssetProviders(config); !scene_providers) {

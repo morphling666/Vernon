@@ -56,9 +56,7 @@ protected:
 
     void SetUp() override {
         asset::AssetServiceConfig config;
-        config.addProvider<program::ProgramProvider>([]() -> Result<program::SharedProgramRuntime, std::string> {
-            return Ok(backend::Runtime::programRuntimeState());
-        });
+        config.addProvider<program::ProgramProvider>();
         auto assets = asset::AssetService::init(std::move(config));
         ASSERT_TRUE(assets) << assets.unwrap_err();
         auto provider = asset::AssetService::provider<program::ProgramProvider>();

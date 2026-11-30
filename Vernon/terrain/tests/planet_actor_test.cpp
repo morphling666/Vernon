@@ -554,8 +554,8 @@ TEST_F(PlanetActorTest, GrassCoversGrassyLeavesWithTallGrassWhereMonstersAppearT
                                                        (((center.second + 0.5) / finest) * 2.0) - 1.0)
                                    .normalized();
     // The anchor, and the eye the selection overload grows grass around, stand at the field.
-    const GlobalPosition anchor{std::asin(up.z()) * 180.0 / EIGEN_PI, std::atan2(up.y(), up.x()) * 180.0 / EIGEN_PI,
-                                0.0};
+    const f64 degrees = 180.0 / EIGEN_PI;
+    const GlobalPosition anchor{std::asin(up.z()) * degrees, std::atan2(up.y(), up.x()) * degrees, 0.0};
     const Eigen::Vector3d field_center = anchor.getENUBasis().transpose() * ((up - anchor.gpsToUnit()) * 100.0);
 
     PlanetActor actor(&planet, &world_, {}, nullptr, testProps());
@@ -631,8 +631,8 @@ TEST_F(PlanetActorTest, VegetationFieldsBloomWithTheirFlowersAmidTheLawn) {
                                    .cubeFaceToXYZ<f64>(fid, (((center.first + 0.5) / finest) * 2.0) - 1.0,
                                                        (((center.second + 0.5) / finest) * 2.0) - 1.0)
                                    .normalized();
-    const GlobalPosition anchor{std::asin(up.z()) * 180.0 / EIGEN_PI, std::atan2(up.y(), up.x()) * 180.0 / EIGEN_PI,
-                                0.0};
+    const f64 degrees = 180.0 / EIGEN_PI;
+    const GlobalPosition anchor{std::asin(up.z()) * degrees, std::atan2(up.y(), up.x()) * degrees, 0.0};
     const Eigen::Vector3d field_center = anchor.getENUBasis().transpose() * ((up - anchor.gpsToUnit()) * 100.0);
 
     PlanetActor actor(&planet, &world_, {}, nullptr, testProps());
@@ -661,8 +661,8 @@ TEST_F(PlanetActorTest, WildflowersSprinkleOnlyLushGrassAndTheLawnThinsWithItsWe
                                    ->cubeFaceToXYZ<f64>(fid, (((center.first + 0.5) / finest) * 2.0) - 1.0,
                                                         (((center.second + 0.5) / finest) * 2.0) - 1.0)
                                    .normalized();
-    const GlobalPosition anchor{std::asin(up.z()) * 180.0 / EIGEN_PI, std::atan2(up.y(), up.x()) * 180.0 / EIGEN_PI,
-                                0.0};
+    const f64 degrees = 180.0 / EIGEN_PI;
+    const GlobalPosition anchor{std::asin(up.z()) * degrees, std::atan2(up.y(), up.x()) * degrees, 0.0};
 
     /// The flowers and lawn clumps a leaf grows whose cells all weigh `grass` of grass and the rest dirt.
     const auto grow = [&](u8 grass) {

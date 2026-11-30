@@ -51,12 +51,14 @@ code paths are compiled only when `Vernon::Runtime` exports a
 cooked, and so whether a process may ask for it, is
 `VERNON_COOKS_<TARGET>_PROGRAMS` (`program/design.md`).
 
-Only one native `MainWindow` may exist at a time. It initializes
-`backend::Runtime` after making its OpenGL context current and shuts the runtime
-down immediately before destroying that context. `Application` first destroys
-systems; `GUI` then destroys UI and asset GPU resources before the `MainWindow`.
-A completed shutdown permits a later application or test to initialize a new
-runtime.
+Only one native `MainWindow` may exist at a time. `Application` initializes
+`backend::Runtime` before any window (`app/design.md`); for OpenGL the runtime
+creates the context on a hidden window, and `MainWindow` makes that same context
+current on its visible window, which presents on the runtime's device and fails
+to open without one. `Application` first destroys systems; `GUI` then destroys
+UI and asset GPU resources before the `MainWindow`, and the application shuts
+the asset service and then the runtime down last. A completed shutdown permits
+a later application or test to initialize a new runtime.
 
 `ProgramProvider` finds a Program by its id: the copy of `a/b/name` is the
 version-1 bundle `a/b/name/name.program.json` under a mounted root (see
@@ -123,7 +125,8 @@ Engine built-in Programs, such as `pipelines/cube_map` from
 `frontend/python/engine/render/shader/cube_map.py`, cook into
 `<build>/assets/builtin/`, which mirrors the source `assets/builtin/` layout.
 `createEngineAssetConfig()` mounts the authored root under `vernon_base_dir`
-and the cooked root from VCore's `VERNON_COOKED_ASSET_DIR`. The asset service
+and the cooked root from `VERNON_COOKED_ASSET_DIR`, which `VernonApp` compiles
+in. The asset service
 rejects duplicate ids across mounts, so a stale cooked copy in the source tree
 fails loudly instead of shadowing the build output. A packaged application
 installs both roots; neither is generated at runtime.

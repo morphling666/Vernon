@@ -9,11 +9,9 @@ namespace vernon {
 // the built-in models are cooked into a root of their own.
 std::vector<std::filesystem::path> engineBuiltinAssetRoots();
 
+/// The engine's providers over its built-in roots, with Programs on the process's devices (`backend::Runtime`). Made
+/// after the graphics device, if the process has one: textures live on it, so a process without one serves none.
 Result<asset::AssetServiceConfig, std::string> createEngineAssetConfig();
-
-/// The built-ins a simulation without a renderer loads: scenes, physics, materials and compute Programs. Graphics
-/// Programs fail to load.
-Result<asset::AssetServiceConfig, std::string> createSimulationAssetConfig();
 
 } // namespace vernon
 

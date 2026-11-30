@@ -243,18 +243,25 @@ class Animator:
     meta=vd.meta(cpp="vernon::Application", header="app/ui/application.h"),
 )
 class Application:
-    """An application: its schedule of systems, its clock and its window.
-    Destroying it removes its systems, then, with a window, destroys every
-    viewport and terrain, which draw with the window, and then the window.
-    Worlds outlive it."""
+    """An application: the process's graphics device and asset service,
+    its schedule of systems, its clock and its window. Destroying it
+    removes its systems, then, with a graphics device, destroys every
+    viewport and terrain, which draw with it, then the window, the assets
+    and the device. Worlds outlive it."""
 
     @staticmethod
     @vd.extern(effects="io", abi="status")
     def create() -> Application:
-        """An application without systems or a window, on the wall clock."""
+        """An application without systems or a window, on the wall clock.
+        It starts the graphics device `--device` names (the build's default
+        without one; none for cpu or cuda, whose devices the process creates
+        on first use), with `--validation` and `--labels`, and the asset
+        service. Fails while another application lives."""
 
     @vd.extern(effects="io", abi="status", meta=vd.meta(destroys="application"))
-    def destroy(self) -> None: ...
+    def destroy(self) -> None:
+        """Fails, leaving the application alive, while physics worlds hold
+        its devices."""
 
     @vd.extern(effects="io", abi="status")
     def update(self) -> None:
@@ -280,9 +287,10 @@ class Application:
     def open_window(
         self, title: str, width: u32, height: u32, vsync: bool
     ) -> None:
-        """Opens the application's window, starting the graphics runtime and
-        the asset service; an application has at most one. Its views draw
-        into it, and the application runs until it closes."""
+        """Opens the application's window, which presents on its graphics
+        device; fails without one. An application has at most one window.
+        Its views draw into it, and the application runs until it
+        closes."""
 
     @vd.extern(effects="io", abi="status")
     def add_system(self, world: World, system: S) -> None:

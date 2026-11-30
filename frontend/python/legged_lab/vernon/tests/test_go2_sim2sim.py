@@ -24,7 +24,7 @@ from legged_lab.vernon.terrain import TerrainCfg
 from legged_lab.vernon.vec_env import RandomizationCfg, VernonVecEnv
 
 
-def _pair(proportions, matched_contacts=False, latency=None, sensors=None):
+def _pair(app, proportions, matched_contacts=False, latency=None, sensors=None):
     cfg = go2_cfg(
         1,
         terrain=TerrainCfg(
@@ -39,7 +39,7 @@ def _pair(proportions, matched_contacts=False, latency=None, sensors=None):
         spawn_spread=0.0,
         spawn_yaw=0.0,
     )
-    env = VernonVecEnv(cfg, device="cpu")
+    env = VernonVecEnv(cfg, app)
     if matched_contacts:
         # The feet are the robot's only soft materials; the twin's take MuJoCo's default impedance too.
         materials = torch.from_dlpack(env.worlds.storage("materials"))
@@ -57,8 +57,8 @@ def _pair(proportions, matched_contacts=False, latency=None, sensors=None):
     )
 
 
-def test_the_twin_steps_the_environments_robot_at_its_settings():
-    env, twin = _pair((("flat", 1.0),))
+def test_the_twin_steps_the_environments_robot_at_its_settings(app):
+    env, twin = _pair(app, (("flat", 1.0),))
     model = twin.model
     assert model.opt.timestep == pytest.approx(env.cfg.dt / env.cfg.substeps)
     assert model.opt.gravity == pytest.approx((0.0, 0.0, -9.80665))
@@ -74,10 +74,10 @@ def test_the_twin_steps_the_environments_robot_at_its_settings():
     assert np.allclose(model.actuator_forcerange[:, 1], env.effort.numpy())
 
 
-def test_the_ground_flex_is_the_environments_terrain():
+def test_the_ground_flex_is_the_environments_terrain(app):
     """The twin's terrain triangles, their tops a radius above them, lie on Vernon's: points inside them sit at the
     terrain's height, which they would not across a cell split along the other diagonal."""
-    env, twin = _pair((("stairs_up", 0.5), ("obstacles", 0.5)))
+    env, twin = _pair(app, (("stairs_up", 0.5), ("obstacles", 0.5)))
     model = twin.model
     assert model.nflex == 1 and model.flex_dim[0] == 2
     vertices = model.flex_vert.reshape(-1, 3)
@@ -122,18 +122,20 @@ def _swing(env, twin, hold_base=False, amplitude=0.15, hertz=2.0):
     return env.q[0].numpy(), q
 
 
-def test_open_loop_servo_targets_move_the_legs_alike_in_the_air():
+def test_open_loop_servo_targets_move_the_legs_alike_in_the_air(app):
     """The servos agree to a few milliradians; Vernon's servo damps by its position error at the step's end, and
     MuJoCo's joints' friction loss is a soft constraint."""
-    vernon, q = _swing(*_pair((("flat", 1.0),)), hold_base=True)
+    vernon, q = _swing(*_pair(app, (("flat", 1.0),)), hold_base=True)
     assert np.sqrt(((vernon[7:] - q[7:]) ** 2).mean()) < 0.01
 
 
-def test_a_target_step_runs_the_legs_up_their_motors_torque_speed_curves_alike_in_both():
+def test_a_target_step_runs_the_legs_up_their_motors_torque_speed_curves_alike_in_both(
+    app,
+):
     """Thighs stepped 1.5 rad and calves 1.1 rad in the air accelerate until the DC curve takes the torque the speed
     costs: the thighs peak near 28% of their motors' no-load speed and the calves near 59%, against 39% and 73% at
     the effort limit alone, and MuJoCo's bounded forces peak where Vernon's do."""
-    env, twin = _pair((("flat", 1.0),))
+    env, twin = _pair(app, (("flat", 1.0),))
     assert torch.all(env.actuators[..., ACT_FLAGS].int() & ACT_HAS_DC != 0)
     limits = env.actuators[
         0, :, [ACT_EFFORT, ACT_SATURATION, ACT_VELOCITY_LIMIT]
@@ -172,20 +174,24 @@ def test_a_target_step_runs_the_legs_up_their_motors_torque_speed_curves_alike_i
     assert 0.5 < vernon[~np.array(thighs) & driven].min() < 0.65
 
 
-def test_a_commands_latency_delays_both_alike():
+def test_a_commands_latency_delays_both_alike(app):
     """A 10 ms latency holds each step's targets back two 5 ms substeps in both, which agree to 4 mrad where the legs
     lag the undelayed swing by 8."""
-    vernon, q = _swing(*_pair((("flat", 1.0),), latency=0.01), hold_base=True)
+    vernon, q = _swing(
+        *_pair(app, (("flat", 1.0),), latency=0.01), hold_base=True
+    )
     assert np.sqrt(((vernon[7:] - q[7:]) ** 2).mean()) < 0.006
-    prompt, _ = _swing(*_pair((("flat", 1.0),)), hold_base=True)
+    prompt, _ = _swing(*_pair(app, (("flat", 1.0),)), hold_base=True)
     assert np.sqrt(((vernon[7:] - prompt[7:]) ** 2).mean()) > 0.006
 
 
-def test_open_loop_servo_targets_move_both_alike_on_the_ground_on_menageries_soft_feet():
+def test_open_loop_servo_targets_move_both_alike_on_the_ground_on_menageries_soft_feet(
+    app,
+):
     """Standing, the bases stay within centimeters and the joints within a few hundredths of a radian over the second.
     Menagerie's foot `solimp` sinks the feet a centimeter or more into the ground, and Vernon's feet, taking it as
     their soft constraint, sink alike: the bases stand at one height."""
-    env, twin = _pair((("flat", 1.0),))
+    env, twin = _pair(app, (("flat", 1.0),))
     vernon, q = _swing(env, twin)
     assert np.linalg.norm(vernon[4:6] - q[4:6]) < 0.03
     assert np.sqrt(((vernon[7:] - q[7:]) ** 2).mean()) < 0.03
@@ -194,9 +200,9 @@ def test_open_loop_servo_targets_move_both_alike_on_the_ground_on_menageries_sof
     assert abs(vernon[6] - q[6]) < 0.004
 
 
-def test_the_sensors_read_a_standing_robot_alike_in_both():
+def test_the_sensors_read_a_standing_robot_alike_in_both(app):
     """The feet's force sensors carry the robot's weight in both, read stance, and both estimates hold still."""
-    env, twin = _pair((("flat", 1.0),), sensors=SensorCfg())
+    env, twin = _pair(app, (("flat", 1.0),), sensors=SensorCfg())
     env.reset()
     twin.set_state(env.q[0].numpy(), env.v[0].numpy())
     stance = np.zeros(env.num_actions)
@@ -252,8 +258,10 @@ def test_the_gate_tells_a_policy_that_tracks_poorly_in_both_from_one_that_does_n
     assert any("0.30 off the command" in f for f in failures)
 
 
-def test_matched_contacts_give_the_feet_mujocos_default_impedance_and_keep_the_torsional_friction_vernon_has():
-    env, twin = _pair((("flat", 1.0),), matched_contacts=True)
+def test_matched_contacts_give_the_feet_mujocos_default_impedance_and_keep_the_torsional_friction_vernon_has(
+    app,
+):
+    env, twin = _pair(app, (("flat", 1.0),), matched_contacts=True)
     model = twin.model
     assert model.opt.impratio == 1.0
     materials = torch.from_dlpack(env.worlds.storage("materials"))
@@ -271,19 +279,19 @@ def test_matched_contacts_give_the_feet_mujocos_default_impedance_and_keep_the_t
         )
 
 
-def test_matched_contacts_keep_both_alike_on_the_ground():
+def test_matched_contacts_keep_both_alike_on_the_ground(app):
     """With the feet at MuJoCo's default impedance in both, near-rigid, the bases stand at one height; they drift
     apart as far as with Menagerie's contacts, which the second's shuffling feet slipping differently sets."""
-    env, twin = _pair((("flat", 1.0),), matched_contacts=True)
+    env, twin = _pair(app, (("flat", 1.0),), matched_contacts=True)
     vernon, q = _swing(env, twin)
     assert abs(vernon[6] - q[6]) < 0.002
     assert np.linalg.norm(vernon[4:6] - q[4:6]) < 0.03
     assert np.sqrt(((vernon[7:] - q[7:]) ** 2).mean()) < 0.03
 
 
-def test_both_stand_alike_on_the_top_step_of_box_stairs():
+def test_both_stand_alike_on_the_top_step_of_box_stairs(app):
     """Box stairs are colliders in both: on a pyramid's top slab the swinging robots stand at one height above it."""
-    env, twin = _pair((("stairs_up", 1.0),), matched_contacts=True)
+    env, twin = _pair(app, (("stairs_up", 1.0),), matched_contacts=True)
     assert len(env.terrain.boxes) == 8
     stairs = [
         g
@@ -298,11 +306,11 @@ def test_both_stand_alike_on_the_top_step_of_box_stairs():
     assert 0.2 < vernon[6] - top < 0.35
 
 
-def test_braced_feet_creep_as_mujocos_soft_friction_lets_them():
+def test_braced_feet_creep_as_mujocos_soft_friction_lets_them(app):
     """Thighs swung toward each other press the feet inward against the ground. MuJoCo's soft friction rows yield
     to a held load at a speed their regularization sets, so Menagerie's feet creep a few millimeters over two
     seconds; Vernon's, on the same soft constraint, creep as far."""
-    env, twin = _pair((("flat", 1.0),))
+    env, twin = _pair(app, (("flat", 1.0),))
     env.reset()
     twin.set_state(env.q[0].numpy(), env.v[0].numpy())
     brace = np.zeros(env.num_actions)

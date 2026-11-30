@@ -26,7 +26,7 @@ engine writes the implementations and nothing generated.
   `api` too, so a component's saved names are its schema names and are
   written once; applications saving scenes link `VernonApi`.
 - The Python extension stays one module, `libvcore`: a second extension
-  linking VCore statically would duplicate every process-wide registry
+  linking the engine's archives would duplicate every process-wide registry
   (geometry kinds, the AssetService), and objects of one could not be passed
   to the other. `libvcore` compiles the generated nanobind file with
   `VERNON_ENGINE_NANOBIND_HOSTED`, which drops its `NB_MODULE`, and calls

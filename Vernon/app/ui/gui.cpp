@@ -1,6 +1,4 @@
 #include "gui.h"
-#include "app/asset_bootstrap.h"
-#include "asset/asset_service.h"
 #include "backends/runtime.h"
 #include "env.h"
 #include "imgui.h"
@@ -13,8 +11,8 @@
 
 namespace vernon {
 
-GUI::GUI(const std::string &name, int width, int height, const GUIConfig &config)
-    : main_window_(name, width, height, config.flags), config_(config) {
+GUI::GUI(const GUIConfig &config)
+    : main_window_(config.title, config.width, config.height, config.flags), config_(config) {
     // Setup Dear ImGui context
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -39,15 +37,7 @@ GUI::GUI(const std::string &name, int width, int height, const GUIConfig &config
         ImGui_ImplSDL3_InitForOther(main_window_.window());
     }
     io.Fonts->AddFontFromFileTTF((vernon_base_dir + "Vernon/external/imgui/misc/fonts/DroidSans.ttf").data(), 16.0f);
-    auto asset_config = createEngineAssetConfig();
-    if (!asset_config) {
-        VERNON_PANIC("Failed to create engine asset config: {}", asset_config.unwrap_err());
-    }
-    auto assets_initialized = asset::AssetService::init(std::move(asset_config).unwrap());
-    if (!assets_initialized) {
-        VERNON_PANIC("Failed to initialize AssetService: {}", assets_initialized.unwrap_err());
-    }
-    // The renderer loads its Program through the AssetService.
+    // The renderer loads its Program through the application's AssetService.
     auto renderer = UiRenderer::install(main_window_.window(), main_window_.glContext(), config_.vsync);
     if (!renderer) {
         VERNON_PANIC("Failed to install the UI renderer: {}", renderer.unwrap_err());
@@ -130,10 +120,8 @@ void GUI::endFrame() {
 }
 
 GUI::~GUI() {
-    // The host's images and the renderer go before the assets and the graphics runtime they came from.
     host_ = ui::Host();
     renderer_.reset();
-    asset::AssetService::destroy();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
 }

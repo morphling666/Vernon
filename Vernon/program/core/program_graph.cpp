@@ -15,7 +15,7 @@ VernonStringView stringView(const std::string &value) { return {value.data(), va
 
 } // namespace
 
-ProgramGraphState::ProgramGraphState(SharedProgramRuntime runtime_value, VernonProgramGraph *handle_value)
+ProgramGraphState::ProgramGraphState(backend::SharedDeviceRuntime runtime_value, VernonProgramGraph *handle_value)
     : runtime(std::move(runtime_value)), handle(handle_value) {}
 
 ProgramGraphState::~ProgramGraphState() { vernonRuntimeProgramGraphDestroy(handle); }

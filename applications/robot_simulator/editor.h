@@ -251,7 +251,10 @@ private:
 
 class RobotSim : public Application {
 public:
-    explicit RobotSim(bool vsync = true);
+    /// The editor's window, with its layout file and dock space, on the process's default device.
+    static ApplicationConfig defaultConfig();
+
+    explicit RobotSim(ApplicationConfig config = defaultConfig());
     ~RobotSim() override;
 
     /// Opens the model, URDF or scene file in the next update, as the Assets browser does.

@@ -365,6 +365,12 @@ undefined.
 - V-HACD's own triangles are not used: each piece's points go through
   `QuickHull`, whose triangles `ConvexHull` joins into facets, and pieces
   that bound no volume (V-HACD slivers) are dropped.
+- **QuickHull seeds from extreme points.** The initial tetrahedron is the
+  farthest pair among the six axis-extreme points, the point farthest from
+  their line, and the point farthest from that plane, each beyond 1e-10 of the
+  pair's distance. Taking the first points in hash order that passed absolute
+  collinearity and coplanarity tests found no seed for the glider's fuselage
+  plate (0.44 x 0.11 x 0.0025), leaving it an empty hull.
 
 ## Discrete exterior calculus
 

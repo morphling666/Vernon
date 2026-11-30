@@ -201,7 +201,7 @@ Result<ImportedScene, std::string> importObj(const std::filesystem::path &path) 
         } else if (keyword == "mtllib") {
             std::string value;
             ss >> value;
-            materials = loadMtlMaterials(path.has_parent_path() ? path.parent_path().append(value) : value);
+            materials = loadMtlMaterials(path.parent_path() / value);
         } else if (keyword == "o") {
             object_name.clear();
             ss >> object_name;

@@ -3,6 +3,7 @@
 #include "api/host_app.h"
 #include "api/host_system.h"
 #include "backends/backend.h"
+#include "backends/runtime.h"
 #include "utils/format.hpp"
 
 #include <chrono>
@@ -51,24 +52,27 @@ Result<Option<std::string>, std::string> option(std::string_view name) {
 } // namespace
 
 vh::Result<std::unique_ptr<Application>> application_create() {
-    // Read before the window opens, which creates the device.
+    ApplicationConfig config;
     if (const Option<std::string> device = commandLineOption("device")) {
-        backend::DevicePreference preference = backend::devicePreference();
-        if (auto selected = backend::selectDevice(preference, *device); !selected) {
+        if (auto selected = backend::selectDevice(config.device, *device); !selected) {
             return vh::fail("--device " + selected.unwrap_err());
         }
-        backend::setDevicePreference(preference);
     }
-    auto app = std::make_unique<Application>();
-    app->setFrameStats(static_cast<bool>(commandLineOption("frame-stats")));
-    return app;
+    config.device.validation = config.device.validation || static_cast<bool>(commandLineOption("validation"));
+    config.device.labels = config.device.labels || static_cast<bool>(commandLineOption("labels"));
+    config.frame_stats = static_cast<bool>(commandLineOption("frame-stats"));
+    auto created = Application::create(std::move(config));
+    if (!created) {
+        return vh::fail("application_create: " + std::move(created).unwrap_err());
+    }
+    return std::move(created).unwrap();
 }
 
 vh::Status application_destroy(std::unique_ptr<Application> app) {
     app->schedule().clear();
     vh::Status destroyed;
-    // Viewports and terrains draw with the window's graphics runtime, which goes with it.
-    if (app->getGUI() != nullptr) {
+    // Viewports and terrains draw with the graphics device, which goes with the application.
+    if (backend::Runtime::initialized()) {
         vh::Status terrains = handles::destroy_all<VernonEngineTerrain>();
         vh::Status viewports = handles::destroy_all<VernonEngineViewport>();
         destroyed = terrains.ok() ? std::move(viewports) : std::move(terrains);
@@ -108,13 +112,15 @@ vh::Status application_set_frame_step(Application &app, double step) {
 
 vh::Status application_open_window(Application &app, std::string_view title, uint32_t width, uint32_t height,
                                    bool vsync) {
-    if (app.getGUI() != nullptr) {
-        return vh::fail("application_open_window: the application has a window already");
-    }
     GUIConfig config;
+    config.title = std::string(title);
+    config.width = static_cast<int>(width);
+    config.height = static_cast<int>(height);
     config.dock_space = true;
     config.vsync = vsync;
-    app.addGUI(std::string(title), static_cast<int>(width), static_cast<int>(height), config);
+    if (auto opened = app.openWindow(config); !opened) {
+        return vh::fail("application_open_window: " + std::move(opened).unwrap_err());
+    }
     return {};
 }
 

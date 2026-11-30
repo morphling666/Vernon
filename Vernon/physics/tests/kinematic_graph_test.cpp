@@ -18,7 +18,7 @@ std::shared_ptr<LinkTree> makeFixedBaseTwoRevolute() {
     sk->addLink("link2", unitLink({0, 0, -1}));
     sk->addJoint("joint1", "world", "link1", RevoluteJointParam(Eigen::Vector3f(0, 1, 0)));
     sk->addJoint("joint2", "link1", "link2", RevoluteJointParam(Eigen::Vector3f(1, 0, 0)), translation({0, 0, -1}));
-    sk->finalize();
+    sk->finalize().unwrap();
     return sk;
 }
 
@@ -26,7 +26,7 @@ std::shared_ptr<LinkTree> makeChainWithFixedJoint() {
     auto sk = std::make_shared<LinkTree>();
     sk->addLink("link1", unitLink({0, 0, -1}));
     sk->addJoint("fixed_joint", "world", "link1", FixedJointParam{});
-    sk->finalize();
+    sk->finalize().unwrap();
     return sk;
 }
 
@@ -34,7 +34,7 @@ std::shared_ptr<LinkTree> makeSphericalChain() {
     auto sk = std::make_shared<LinkTree>();
     sk->addLink("link1", unitLink({0, 0, -0.5}));
     sk->addJoint("ball", "world", "link1", SphericalJointParam{});
-    sk->finalize();
+    sk->finalize().unwrap();
     return sk;
 }
 
@@ -45,11 +45,93 @@ std::shared_ptr<LinkTree> makeFloatingBaseTwoRevolute() {
     sk->addLink("link2", unitLink({0, 0, -1}));
     sk->addJoint("joint1", "body", "link1", RevoluteJointParam(Eigen::Vector3f(0, 1, 0)));
     sk->addJoint("joint2", "link1", "link2", RevoluteJointParam(Eigen::Vector3f(1, 0, 0)), translation({0, 0, -1}));
-    sk->finalize();
+    sk->finalize().unwrap();
     return sk;
 }
 
+JointParam hinge() { return RevoluteJointParam(Eigen::Vector3f(0, 0, 1)); }
+
+bool failsWith(KinematicGraph &graph, const std::string &part) {
+    auto finalized = graph.finalize();
+    return finalized.is_err() && finalized.unwrap_err().find(part) != std::string::npos;
+}
+
 } // namespace
+
+// --- Numbering ---
+
+TEST(KinematicGraphTest, BonesAreNumberedDepthFirstThroughTheJointsInTheOrderTheyWereAdded) {
+    KinematicGraph graph;
+    for (const char *bone : {"base", "leg", "foot", "arm", "hand"}) {
+        graph.addBone(bone);
+    }
+    graph.addJoint("arm_joint", "base", "arm", hinge());
+    graph.addJoint("foot_joint", "leg", "foot", hinge());
+    graph.addJoint("leg_joint", "base", "leg", hinge());
+    graph.addJoint("hand_joint", "arm", "hand", hinge());
+    graph.addJoint("loop_joint", "hand", "foot", hinge());
+    ASSERT_TRUE(graph.finalize().is_ok());
+    ASSERT_TRUE(graph.validate().is_ok());
+
+    // The base's joints in the order added: arm's subtree, then leg's; a parent precedes its children.
+    const std::vector<std::string> bones{"base", "arm", "hand", "leg", "foot"};
+    const std::vector<int> parents{-1, 0, 1, 0, 3};
+    ASSERT_EQ(graph.boneCount(), 5);
+    for (int id = 0; id < graph.boneCount(); ++id) {
+        EXPECT_EQ(graph.boneName(id), bones[id]);
+        EXPECT_EQ(graph.parentBone(id), parents[id]) << bones[id];
+    }
+    EXPECT_EQ(graph.childBones(0), (std::vector<int>{1, 3}));
+    for (int id = 1; id < graph.boneCount(); ++id) {
+        EXPECT_EQ(graph.succBoneOfJoint(id), id) << "a tree joint shares its bone's id";
+    }
+    EXPECT_EQ(graph.jointName(1), "arm_joint");
+    EXPECT_EQ(graph.jointName(3), "leg_joint");
+    EXPECT_EQ(graph.jointName(4), "foot_joint");
+
+    // The second joint into the foot closes a loop, so it is a chord, numbered after every tree joint.
+    ASSERT_EQ(graph.jointCount(), 5);
+    EXPECT_EQ(graph.getJointId("loop_joint"), 5);
+    EXPECT_EQ(graph.predBoneOfJoint(5), 2);
+    EXPECT_EQ(graph.succBoneOfJoint(5), 4);
+    EXPECT_EQ(graph.degreeOfFreedom(), 4) << "a chord adds no coordinates";
+}
+
+TEST(KinematicGraphTest, FinalizeRejectsAGraphItCannotNumber) {
+    KinematicGraph empty;
+    EXPECT_TRUE(failsWith(empty, "needs a base bone"));
+
+    KinematicGraph bones;
+    bones.addBone("base");
+    bones.addBone("base");
+    EXPECT_TRUE(failsWith(bones, "two bones are named 'base'"));
+
+    KinematicGraph joints;
+    joints.addBone("base");
+    joints.addBone("a");
+    joints.addBone("b");
+    joints.addJoint("joint", "base", "a", hinge());
+    joints.addJoint("joint", "a", "b", hinge());
+    EXPECT_TRUE(failsWith(joints, "two joints are named 'joint'"));
+
+    KinematicGraph unknown;
+    unknown.addBone("base");
+    unknown.addJoint("joint", "base", "missing", hinge());
+    EXPECT_TRUE(failsWith(unknown, "joint 'joint' names a bone the graph lacks"));
+
+    KinematicGraph base;
+    base.addBone("base");
+    base.addBone("a");
+    base.addJoint("joint", "a", "base", hinge());
+    EXPECT_TRUE(failsWith(base, "moves the base bone 'base'"));
+
+    KinematicGraph detached;
+    detached.addBone("base");
+    detached.addBone("a");
+    detached.addBone("b");
+    detached.addJoint("joint", "a", "b", hinge());
+    EXPECT_TRUE(failsWith(detached, "bone 'a' is not joined to the base bone 'base'"));
+}
 
 // --- Topology queries after finalize ---
 

@@ -1,17 +1,29 @@
-cmake_minimum_required(VERSION 3.11)
-
-project(physics)
-
-file(GLOB BASE_SOURCE *.cpp)
-file(GLOB KINEMATIC_SOURCE kinematics/*.cpp)
-
-set(PHYSICS_SOURCE
-    ${BASE_SOURCE} ${KINEMATIC_SOURCE}
-    PARENT_SCOPE)
-
-# add_library(physics_engine STATIC ${BASE_SOURCE} ${KINEMATIC_SOURCE}) add_library(physics_engine SHARED ${BASE_SOURCE}
-# ${KINEMATIC_SOURCE})
-
-# if (${QT_BACKEND}) target_link_libraries(physics_engine PRIVATE Qt${QT_VERSION_MAJOR}::OpenGLWidgets) else()
-# target_link_libraries(physics_engine PRIVATE jsoncpp tinyxml2 ${OpenCV_LIBS} ${OpenGLLIB} ${CocoaLIB} ${IOKitLIB}
-# ${CoreVideoLIB} glfw) endif()
+add_library(
+    VernonPhysics STATIC
+    articulation.cpp
+    batch_physics.cpp
+    continuum_pools.cpp
+    deformable_colliders.cpp
+    deformable_derivation.cpp
+    deformable_pools.cpp
+    ground_patch.cpp
+    kinematics/jacobian_ik.cpp
+    kinematics/joint_param.cpp
+    kinematics/kinematic_graph.cpp
+    kinematics/link_tree.cpp
+    motor.cpp
+    multibody.cpp
+    physics_assets.cpp
+    physics_system.cpp
+    physics_traits.cpp
+    pool_tables.cpp
+    tree_rows.cpp)
+target_include_directories(VernonPhysics PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
+target_link_libraries(
+    VernonPhysics
+    PUBLIC VernonGeometry
+           VernonMath
+           VernonProgramCore
+           VernonWorld
+           nlohmann_json::nlohmann_json)
+target_compile_definitions(VernonPhysics PRIVATE VERNON_COOKED_ASSET_DIR="${VERNON_COOKED_ASSET_DIR}/")

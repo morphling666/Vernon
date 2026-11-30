@@ -38,7 +38,7 @@ function(vernon_add_host_app name)
         ${APP_DEPENDS})
     add_executable(${name} "${root}/Vernon/api/host_app_main.cpp")
     target_compile_definitions(${name} PRIVATE VERNON_HOST_APP_ID="${APP_ID}")
-    target_link_libraries(${name} PRIVATE VernonApi Vernon::Runtime ${name}Module)
+    target_link_libraries(${name} PRIVATE ${name}Module VernonApi)
     if(WIN32)
         add_custom_command(
             TARGET ${name}

@@ -1,4 +1,7 @@
 #include "application.h"
+#include "app/asset_bootstrap.h"
+#include "asset/asset_service.h"
+#include "backends/runtime.h"
 #include "render/frame/render_graph.h"
 #include "utils/format.hpp"
 
@@ -8,8 +11,70 @@
 
 namespace vernon {
 
-Application::Application(std::string name, int width, int height, const GUIConfig &config) {
-    addGUI(std::move(name), width, height, config);
+Result<Application::Services, std::string> Application::Services::start(const backend::DevicePreference &device) {
+    if (backend::Runtime::initialized() || asset::AssetService::initialized()) {
+        return Err(std::string("the process runs another application, which holds the devices and the assets"));
+    }
+    if (backend::deviceRole(device.backend) == backend::DeviceRole::Graphics) {
+        if (auto initialized = backend::Runtime::initialize(device); !initialized) {
+            return Err(std::move(initialized).unwrap_err());
+        }
+    }
+    auto config = createEngineAssetConfig();
+    if (!config) {
+        backend::Runtime::shutdown();
+        return Err("the asset service: " + std::move(config).unwrap_err());
+    }
+    if (auto assets = asset::AssetService::init(std::move(config).unwrap()); !assets) {
+        backend::Runtime::shutdown();
+        return Err("the asset service: " + std::move(assets).unwrap_err());
+    }
+    Services services;
+    services.started_ = true;
+    return Ok(std::move(services));
+}
+
+Application::Services Application::Services::startOrPanic(const backend::DevicePreference &device) {
+    auto started = start(device);
+    if (!started) {
+        VERNON_PANIC("Failed to start the application's services: {}", started.unwrap_err());
+    }
+    return std::move(started).unwrap();
+}
+
+Application::Services::~Services() {
+    if (started_) {
+        asset::AssetService::destroy();
+        backend::Runtime::shutdown();
+    }
+}
+
+Application::Application(Services services, const ApplicationConfig &config)
+    : services_(std::move(services)), fixed_frame_step_(config.fixed_frame_step) {
+    frame_stats_.enabled = config.frame_stats;
+}
+
+Result<std::unique_ptr<Application>, std::string> Application::create(ApplicationConfig config) {
+    auto services = Services::start(config.device);
+    if (!services) {
+        return Err(std::move(services).unwrap_err());
+    }
+    std::unique_ptr<Application> app(new Application(std::move(services).unwrap(), config));
+    if (config.window) {
+        if (auto opened = app->openWindow(*config.window); !opened) {
+            return Err(std::move(opened).unwrap_err());
+        }
+    }
+    return Ok(std::move(app));
+}
+
+Application::Application(ApplicationConfig config) : Application(Services::startOrPanic(config.device), config) {
+    if (!config.window) {
+        return;
+    }
+    if (auto opened = openWindow(*config.window); !opened) {
+        VERNON_PANIC("{}", opened.unwrap_err());
+    }
 
 #ifdef __EMSCRIPTEN__
     EMSCRIPTEN_MAINLOOP_BEGIN {
@@ -21,10 +86,16 @@ Application::Application(std::string name, int width, int height, const GUIConfi
 #endif
 }
 
-GUI &Application::addGUI(std::string name, int width, int height, const GUIConfig &config) {
-    VERNON_EXPECT(gui_ == nullptr, "Application supports only one graphics environment");
-    gui_ = std::make_unique<GUI>(std::move(name), width, height, config);
-    return *gui_;
+Result<GUI *, std::string> Application::openWindow(const GUIConfig &config) {
+    if (gui_ != nullptr) {
+        return Err(std::string("the application has a window already"));
+    }
+    if (!backend::Runtime::initialized()) {
+        return Err(std::string("the application has no graphics device to present a window on; its device is the "
+                               "CPU or CUDA"));
+    }
+    gui_ = std::make_unique<GUI>(config);
+    return Ok(gui_.get());
 }
 
 bool Application::shouldClose() const {

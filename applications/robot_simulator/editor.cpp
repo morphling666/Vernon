@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "api/prefab_instance.h"
 #include "api/scene_file.h"
+#include "backends/device_runtime.h"
 #include "backends/runtime.h"
 #include "demo_scenes.h"
 #include "editor/editor_camera.h"
@@ -12,7 +13,6 @@
 #include "model/mesh_build.h"
 #include "model/model.h"
 #include "physics/physics_components.h"
-#include "program/core/program_runtime.h"
 #include "robotics/locomotion/quadruped.h"
 #include "robotics/robot.h"
 #include "scene/camera.h"
@@ -677,9 +677,16 @@ void EditorView::viewport(const Context &world, ui::Ui &ui, const EditorState &s
     }
 }
 
-RobotSim::RobotSim(bool vsync)
-    : Application("Vernon", 1280, 720,
-                  GUIConfig{Resizable, vernon_base_dir + "applications/robot_simulator/imgui.ini", -1, vsync, true}) {
+ApplicationConfig RobotSim::defaultConfig() {
+    GUIConfig window;
+    window.ini_path = vernon_base_dir + "applications/robot_simulator/imgui.ini";
+    window.dock_space = true;
+    ApplicationConfig config;
+    config.window = std::move(window);
+    return config;
+}
+
+RobotSim::RobotSim(ApplicationConfig config) : Application(std::move(config)) {
     world_.addDerivation<TransformHierarchy>();
     world_.addDerivation<RenderProxies>();
 
@@ -716,13 +723,13 @@ RobotSim::RobotSim(bool vsync)
                                           .viewport();
     physics::PhysicsOptions physics_options;
     // The deformables are cooked for these graphics backends alone.
-    const program::SharedProgramRuntime graphics =
-        backend::Runtime::initialized() ? backend::Runtime::programRuntimeState() : nullptr;
+    const backend::SharedDeviceRuntime graphics =
+        backend::Runtime::initialized() ? backend::Runtime::graphicsDeviceRuntime() : nullptr;
     if (graphics != nullptr &&
         (graphics->backend() == VERNON_RUNTIME_VULKAN || graphics->backend() == VERNON_RUNTIME_DIRECTX12 ||
          graphics->backend() == VERNON_RUNTIME_METAL)) {
-        physics_options.deformable_device = program::DeviceRole::Graphics;
-        physics_options.continuum_device = program::DeviceRole::Graphics;
+        physics_options.deformable_device = backend::DeviceRole::Graphics;
+        physics_options.continuum_device = backend::DeviceRole::Graphics;
     }
     schedule()
         .add<physics::PhysicsSystem>(world_, std::move(physics_options), Duration{RobotControlSystem::step})

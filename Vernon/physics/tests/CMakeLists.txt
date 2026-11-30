@@ -13,8 +13,8 @@ if(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:osqp> $<TARGET_FILE_DIR:PhysicsUnitTests>)
 endif()
 
-# The physics System's tiers and builtin deformables and continua, which VCore cooks and links. The cooker emits host
-# CPU objects, which a cross build cannot link.
+# The physics System's tiers and builtin deformables and continua, which VernonEngine cooks and links. The cooker emits
+# host CPU objects, which a cross build cannot link.
 if(NOT CMAKE_CROSSCOMPILING)
     add_dependencies(PhysicsUnitTests VernonPhysicsWorlds)
     target_compile_definitions(PhysicsUnitTests PRIVATE VERNON_PHYSICS_COOKED_ASSETS="${VERNON_COOKED_ASSET_DIR}")

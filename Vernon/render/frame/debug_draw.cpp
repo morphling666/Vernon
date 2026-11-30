@@ -83,7 +83,7 @@ Result<Unit, std::string> DebugDraw::setup(RenderGraphBuilder &builder, const Fr
                                               const std::string &prefix) -> Result<Unit, std::string> {
         for (const VertexColumn &column : vertex_columns) {
             auto bound = bindings.bind(prefix + lines_group + column.field,
-                                       backend::table(placeholder_, VERNON_DATA_F32, columnShape(column, 1)));
+                                       program::table(placeholder_, VERNON_DATA_F32, columnShape(column, 1)));
             if (!bound) {
                 return bound;
             }
@@ -164,7 +164,7 @@ Result<program::ProgramGraphicsRecording, std::string> DebugDraw::record(const s
         }
         auto bound = set.bind(
             std::string(lines_group) + vertex_columns[column].field,
-            backend::table(buffer.unwrap(), VERNON_DATA_F32, columnShape(vertex_columns[column], vertex_count)));
+            program::table(buffer.unwrap(), VERNON_DATA_F32, columnShape(vertex_columns[column], vertex_count)));
         if (!bound) {
             return Err(std::move(bound).unwrap_err());
         }

@@ -74,22 +74,22 @@ TEST(TextureHalMappingTest, CoversEveryHalImageTypeFormatAndUsage) {
 TEST(BackendRuntimeTest, RejectsDuplicateInitializationAndAllowsReinitialization) {
     constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow first("BackendRuntimeTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
-    EXPECT_FALSE(backend::Runtime::initialize(backend::DeviceBackend::OpenGL));
-    first.destroy();
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
+    EXPECT_FALSE(backend::Runtime::initialize(backend::devicePreference()));
+    backend::Runtime::shutdown();
     ASSERT_FALSE(backend::Runtime::initialized());
 
-    MainWindow second("BackendRuntimeTest", test_window_size, test_window_size, 0);
+    // A window presents on the device and leaves it to the Runtime.
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
+    MainWindow window("BackendRuntimeTest", test_window_size, test_window_size, 0);
+    window.destroy();
     EXPECT_TRUE(backend::Runtime::initialized());
-    second.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(BackendRuntimeTest, ResidentStorageOwnsTextureLifetimeAndRejectsStaleHandles) {
-    constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow window("BackendRuntimeHalTextureTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage &storage = defaultResidentStorage();
     TextureCreateInfo info;
@@ -115,14 +115,12 @@ TEST(BackendRuntimeTest, ResidentStorageOwnsTextureLifetimeAndRejectsStaleHandle
     EXPECT_NE(second.unwrap().generation, stale.generation);
     storage.release(second.unwrap());
     storage.flush();
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(TextureStorageTest, RejectsStaleAllocationGenerationAndDefersDeletion) {
-    constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow window("TextureStorageDeferTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage storage(backend::Runtime::halDevice());
     TextureCreateInfo info;
@@ -153,7 +151,7 @@ TEST(TextureStorageTest, RejectsStaleAllocationGenerationAndDefersDeletion) {
     storage.flush();
     storage.release(second.unwrap());
     storage.flush();
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(TextureStorageTest, VirtualStorageFailsExplicitlyByDimension) {
@@ -172,10 +170,8 @@ TEST(TextureStorageTest, VirtualStorageFailsExplicitlyByDimension) {
 }
 
 TEST(TextureStorageTest, ImportedStorageTracksTheAdoptedImageWithoutOwningIt) {
-    constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow window("TextureImportedTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage owner(backend::Runtime::halDevice());
     Texture2DDescriptor descriptor;
@@ -219,14 +215,12 @@ TEST(TextureStorageTest, ImportedStorageTracksTheAdoptedImageWithoutOwningIt) {
     EXPECT_EQ(imported.activeResourceCount(), 0U);
     owned.releaseTexture();
     owner.flush();
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(TextureValueTest, UploadWritesOnlyItsRegionOfAnExistingTexture) {
-    constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow window("TextureRegionUploadTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage storage(backend::Runtime::halDevice());
     Texture2DDescriptor descriptor;
@@ -257,13 +251,12 @@ TEST(TextureValueTest, UploadWritesOnlyItsRegionOfAnExistingTexture) {
     EXPECT_FALSE(texture.uploadTexture({&region, 1}));
     texture.releaseTexture();
     EXPECT_FALSE(texture.uploadTexture({&region, 1}));
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(TextureValueTest, CaptureShowsTwoChannelTexturesAsRedAndGreen) {
     backend::Runtime::shutdown();
-    MainWindow window("TextureTwoChannelCaptureTest", 64, 64, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage storage(backend::Runtime::halDevice());
     Texture2DDescriptor descriptor;
@@ -284,7 +277,7 @@ TEST(TextureValueTest, CaptureShowsTwoChannelTexturesAsRedAndGreen) {
     EXPECT_EQ(captured.unwrap().at<cv::Vec4b>(0, 0), cv::Vec4b(0, 0, 255, 255));
     EXPECT_EQ(captured.unwrap().at<cv::Vec4b>(0, 1), cv::Vec4b(0, 255, 0, 255));
     texture.releaseTexture();
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(TextureCreateInfoTest, ShapeRulesFollowDimension) {
@@ -329,10 +322,8 @@ TEST(TextureCreateInfoTest, ShapeRulesFollowDimension) {
 }
 
 TEST(TextureValueTest, CopiesShareAllocationAndRecreateDetachesOneValue) {
-    constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow window("TextureValueCopyTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage storage(backend::Runtime::halDevice());
     Texture2DDescriptor descriptor;
@@ -353,14 +344,12 @@ TEST(TextureValueTest, CopiesShareAllocationAndRecreateDetachesOneValue) {
     copy.releaseTexture();
     storage.flush();
     EXPECT_EQ(storage.activeResourceCount(), 1U);
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(TextureValueTest, CreationPreservesTextureAndDefaultSamplerDescriptors) {
-    constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow window("TextureValueDescriptorTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage storage(backend::Runtime::halDevice());
     Texture2DDescriptor descriptor;
@@ -378,14 +367,12 @@ TEST(TextureValueTest, CreationPreservesTextureAndDefaultSamplerDescriptors) {
     EXPECT_EQ(texture.descriptor().size, descriptor.size);
     EXPECT_EQ(texture.descriptor().format, TextureFormat::RGBA8SRGB);
     EXPECT_EQ(texture.defaultSampler(), sampler);
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(TextureValueTest, ResidentTexture3DUploadPreservesAllDimensions) {
-    constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow window("TextureValue3DTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage storage(backend::Runtime::halDevice());
     Texture3DDescriptor descriptor;
@@ -398,14 +385,12 @@ TEST(TextureValueTest, ResidentTexture3DUploadPreservesAllDimensions) {
     Texture3D texture;
     ASSERT_TRUE(texture.createTexture(storage, descriptor, {&upload, 1}));
     EXPECT_EQ(texture.descriptor().size, descriptor.size);
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(TextureStorageTest, RejectsInvalidDescriptorEnumsBeforeDeviceCreation) {
-    constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow window("TextureInvalidDescriptorTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage storage(backend::Runtime::halDevice());
     TextureCreateInfo info;
@@ -414,14 +399,12 @@ TEST(TextureStorageTest, RejectsInvalidDescriptorEnumsBeforeDeviceCreation) {
     auto created = storage.create(info, {}, {}, false);
     ASSERT_FALSE(created);
     EXPECT_NE(created.unwrap_err().find("invalid"), std::string::npos);
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(TextureStorageTest, ResidentCubeTexturePreservesFaceLayers) {
-    constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow window("TextureCubeTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage storage(backend::Runtime::halDevice());
     const TextureCreateInfo info = textureCreateInfo(TextureCubeMapDescriptor{});
@@ -439,14 +422,12 @@ TEST(TextureStorageTest, ResidentCubeTexturePreservesFaceLayers) {
     TextureUpload out_of_range = uploads[0];
     out_of_range.array_layer = texture_cube_face_count;
     EXPECT_FALSE(storage.create(info, {}, {&out_of_range, 1}, false));
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 TEST(TextureValueTest, LayeredTexturesUploadEveryLayerAndBindTheirDimension) {
-    constexpr int test_window_size = 64;
     backend::Runtime::shutdown();
-    MainWindow window("TextureLayeredTest", test_window_size, test_window_size, 0);
-    ASSERT_TRUE(backend::Runtime::initialized());
+    ASSERT_TRUE(backend::Runtime::initialize(backend::devicePreference()));
 
     ResidentTextureStorage storage(backend::Runtime::halDevice());
     constexpr u32 layer_count = 3;
@@ -487,7 +468,7 @@ TEST(TextureValueTest, LayeredTexturesUploadEveryLayerAndBindTheirDimension) {
     TextureCubeArray rejected;
     EXPECT_FALSE(rejected.createTexture(storage, TextureCubeArrayDescriptor{1, cube_count}, {&past_last_cube, 1}));
     EXPECT_FALSE(rejected.valid());
-    window.destroy();
+    backend::Runtime::shutdown();
 }
 
 } // namespace

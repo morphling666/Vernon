@@ -1100,7 +1100,7 @@ Option<WorldTier> PhysicsSystem::tier() const {
     return tier_ ? Option<WorldTier>(tiers_.tiers[*tier_]) : Option<WorldTier>(none);
 }
 
-Result<WorldTiers, std::string> WorldTiers::load(const std::filesystem::path &path, program::DeviceRole device) {
+Result<WorldTiers, std::string> WorldTiers::load(const std::filesystem::path &path, backend::DeviceRole device) {
     const auto failed = [&](const std::string &error) -> Result<WorldTiers, std::string> {
         return Err(path.string() + ": " + error);
     };
@@ -1119,7 +1119,7 @@ Result<WorldTiers, std::string> WorldTiers::load(const std::filesystem::path &pa
     if (cone < 3 || cone > 6 || file.value("substeps", 0) < 1) {
         return failed("its tiers do not step cones of three to six rows over at least one substep");
     }
-    const std::string real = device == program::DeviceRole::Host ? "f64" : "f32";
+    const std::string real = device == backend::DeviceRole::Host ? "f64" : "f32";
     auto solver = solverSettings(file.at("solver").value(real, nlohmann::json{}));
     if (!solver) {
         return failed(std::move(solver).unwrap_err());
@@ -2235,7 +2235,7 @@ Result<std::unique_ptr<PhysicsSystem::Loaded>, std::string> PhysicsSystem::loadT
     BatchHeader header;
     header.worlds = capacities.worlds;
     header.substeps = tiers_.substeps;
-    header.real = options_.device == program::DeviceRole::Host ? VERNON_DATA_F64 : VERNON_DATA_F32;
+    header.real = options_.device == backend::DeviceRole::Host ? VERNON_DATA_F64 : VERNON_DATA_F32;
     auto storages = tierStorages({executable.unwrap().get(), queries.unwrap().get()}, capacities, header.real);
     if (!storages) {
         return failed(std::move(storages).unwrap_err());

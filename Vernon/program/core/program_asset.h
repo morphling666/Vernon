@@ -1,7 +1,7 @@
 #ifndef VERNON_PROGRAM_ASSET_H
 #define VERNON_PROGRAM_ASSET_H
 
-#include "program/core/program_runtime.h"
+#include "backends/device_runtime.h"
 #include "utils/result.hpp"
 #include "utils/types.h"
 
@@ -141,10 +141,10 @@ public:
 private:
     friend class ProgramExecutable;
     friend class ProgramBindingSet;
-    ProgramTensor(SharedProgramRuntime runtime, VernonDataType dtype, VernonValueAccess access, std::vector<u64> shape,
-                  std::vector<i64> byte_strides, usize byte_size);
+    ProgramTensor(backend::SharedDeviceRuntime runtime, VernonDataType dtype, VernonValueAccess access,
+                  std::vector<u64> shape, std::vector<i64> byte_strides, usize byte_size);
 
-    SharedProgramRuntime runtime_;
+    backend::SharedDeviceRuntime runtime_;
     std::shared_ptr<std::vector<std::max_align_t>> storage_;
     VernonDataType dtype_{};
     VernonValueAccess access_{};
@@ -182,15 +182,15 @@ private:
     friend class ProgramInvocation;
     friend class ProgramSchedule;
     friend class ProgramVjpSchedule;
-    ProgramExecutable(SharedProgramRuntime runtime, VernonProgramExecutable *executable,
+    ProgramExecutable(backend::SharedDeviceRuntime runtime, VernonProgramExecutable *executable,
                       std::vector<ProgramParameter> parameters,
                       std::vector<VernonProgramGraphicsControlsView> graphics_controls,
                       std::shared_ptr<ProgramGraphState> graph_state = {});
     static Result<std::shared_ptr<ProgramExecutable>, std::string>
-    create(SharedProgramRuntime runtime, VernonProgramExecutable *executable,
+    create(backend::SharedDeviceRuntime runtime, VernonProgramExecutable *executable,
            std::shared_ptr<ProgramGraphState> graph_state = {});
 
-    SharedProgramRuntime runtime_;
+    backend::SharedDeviceRuntime runtime_;
     VernonProgramExecutable *executable_{};
     std::vector<ProgramParameter> parameters_;
     std::vector<VernonProgramGraphicsControlsView> graphics_controls_;
@@ -199,7 +199,7 @@ private:
 
 class ProgramAsset {
 public:
-    ProgramAsset(std::string id, SharedProgramRuntime runtime, VernonProgramBundle *bundle);
+    ProgramAsset(std::string id, backend::SharedDeviceRuntime runtime, VernonProgramBundle *bundle);
     ProgramAsset(const ProgramAsset &) = delete;
     ProgramAsset &operator=(const ProgramAsset &) = delete;
     ~ProgramAsset();
@@ -214,7 +214,7 @@ private:
     Result<std::shared_ptr<ProgramExecutable>, std::string> resolve(const VernonProgramVariantSelector *selector) const;
 
     std::string id_;
-    SharedProgramRuntime runtime_;
+    backend::SharedDeviceRuntime runtime_;
     VernonProgramBundle *bundle_{};
 };
 

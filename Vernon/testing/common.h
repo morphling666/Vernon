@@ -12,10 +12,16 @@ namespace vernon {
 
 class AppTestEnvironment : public testing::Test {
 protected:
-    AppTestEnvironment(int width = 1024, int height = 768) : test_app("TestApp", width, height) {
-        test_app.setFixedFrameStep(Duration{1.0 / 60.0});
-    }
+    AppTestEnvironment(int width = 1024, int height = 768) : test_app(testConfig(width, height)) {}
     Application test_app;
+
+private:
+    static ApplicationConfig testConfig(int width, int height) {
+        ApplicationConfig config;
+        config.window = GUIConfig{"TestApp", width, height};
+        config.fixed_frame_step = Duration{1.0 / 60.0};
+        return config;
+    }
 };
 
 /// Runs the application for N frames and captures the last frame of `viewport`'s window, by default the main window.

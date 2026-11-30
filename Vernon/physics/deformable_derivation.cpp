@@ -411,7 +411,9 @@ Eigen::Vector3d triangleWeights(const Eigen::Vector3d &point, const Eigen::Vecto
     const f64 denominator = (d11 * d22) - (d12 * d12);
     const f64 v = ((d22 * e1.dot(d)) - (d12 * e2.dot(d))) / denominator;
     const f64 w = ((d11 * e2.dot(d)) - (d12 * e1.dot(d))) / denominator;
-    return {1.0 - v - w, v, w};
+    // `closest` lies on the triangle, so a negative weight is rounding at an edge or corner.
+    const Eigen::Vector3d weights = Eigen::Vector3d(1.0 - v - w, v, w).cwiseMax(0.0);
+    return weights / weights.sum();
 }
 
 /// `adjacency` lists every corner of the `per`-cornered elements `flat` once, at its own vertex, as a CSR over `n`.

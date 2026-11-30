@@ -56,7 +56,7 @@ def _rotate(quaternion: np.ndarray, vector: np.ndarray) -> np.ndarray:
 class _Pair:
     """The engine's and MuJoCo's Go2 from one MJCF, `edit` applied to its text, started in one state."""
 
-    def __init__(self, directory: Path, edit=lambda text: text):
+    def __init__(self, app, directory: Path, edit=lambda text: text):
         text = edit(GO2.read_text()).replace(
             'meshdir="assets"',
             f'meshdir="{(GO2.parent / "assets").as_posix()}"',
@@ -64,7 +64,7 @@ class _Pair:
         source = directory / "go2.xml"
         source.write_text(text)
         self.worlds = libvcore.physics.Worlds(
-            str(_scene(directory, source)), 1, "cpu"
+            app, str(_scene(directory, source)), 1
         )
         self.worlds.hold(DT)
         row = self.worlds.articulations()[0]["row"]
@@ -127,11 +127,12 @@ class _Pair:
         return worst
 
 
-def test_go2_without_joint_friction_steps_as_mujoco(tmp_path):
+def test_go2_without_joint_friction_steps_as_mujoco(app, tmp_path):
     """Damping, armature, the inertias and the torque motors all match: the state agrees to rounding until a knee
     reaches its stop, and the links, whose poses the engine reports in single precision, to that. There the engine's
     speculative limit halts the joint at the stop within the step, while MuJoCo lets it pass and pushes it back."""
     worst = _Pair(
+        app,
         tmp_path,
         lambda text: text.replace('frictionloss="0.2"', 'frictionloss="0"'),
     ).run(250)
@@ -139,17 +140,17 @@ def test_go2_without_joint_friction_steps_as_mujoco(tmp_path):
     assert worst["position"] < 1e-6 and worst["rotation"] < 1e-6, worst
 
 
-def test_go2_without_damping_takes_joint_friction_as_mujoco(tmp_path):
+def test_go2_without_damping_takes_joint_friction_as_mujoco(app, tmp_path):
     """Before the undamped legs hit their stops, friction loss sticks and slips as MuJoCo's does."""
     worst = _Pair(
-        tmp_path, lambda text: text.replace('damping="2"', 'damping="0"')
+        app, tmp_path, lambda text: text.replace('damping="2"', 'damping="0"')
     ).run(25)
     assert worst["q"] < 1e-12 and worst["v"] < 1e-10, worst
 
 
-def test_go2_with_damped_friction_stays_near_mujoco(tmp_path):
+def test_go2_with_damped_friction_stays_near_mujoco(app, tmp_path):
     """MuJoCo solves friction loss against the undamped mass and then integrates damping implicitly, so a joint it
     holds still drifts; the engine solves friction against the damped step, which holds it. The legs part by under
     3 mrad over half a second."""
-    worst = _Pair(tmp_path).run(250)
+    worst = _Pair(app, tmp_path).run(250)
     assert worst["q"] < 3e-3 and worst["v"] < 0.2, worst

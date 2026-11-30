@@ -3,12 +3,11 @@
 
 #include "joint_param.h"
 #include "physics/kinematics_result.h"
-#include "utils/graph.h"
+#include "utils/option.hpp"
+#include "utils/result.hpp"
 #include "utils/typed_transform.hpp"
-#include <memory>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace vernon {
@@ -19,22 +18,32 @@ using JointPose = utils::RigidTransform<f64, 3>;
 
 /// Bones connected by joints. A bone moves with the joint into it: bone i's joint is joint i, whose frame is placed
 /// in the frame of its parent bone's joint, or of the base bone 0 for a joint out of it.
+///
+/// Ids follow the order bones and joints are added. The base, bone 0, is the first bone added; the others are numbered
+/// depth-first through the joints out of each bone in the order they were added, so a parent precedes its children.
+/// The first joint into a bone is its tree joint, and any later one a chord (closed-loop) joint; the chords take the
+/// ids after the tree joints', in the order they were added.
 class KinematicGraph {
 public:
-    KinematicGraph();
-
     /// `origin` is the bone's origin in its joint's frame, which effectors on the bone track.
     void addBone(const std::string &name, const Eigen::Vector3d &origin = Eigen::Vector3d::Zero());
     /// `rest` is the joint's frame in its parent frame at the rest configuration.
     void addJoint(const std::string &name, const std::string &parent_bone, const std::string &child_bone,
                   JointParam param, const JointPose &rest = {});
-    /// Numbers bones and joints from the base bone "world"; call after the last bone and joint are added.
-    void finalize();
+    /// The bones but the base that no joint moves, in the order they were added.
+    std::vector<std::string> unjointedBones() const;
+    /// Numbers the bones and joints; call after the last bone and joint are added. Fails when two bones or two joints
+    /// share a name, a joint names a bone the graph lacks or moves the base, or a bone is not joined to the base.
+    Result<Unit, std::string> finalize();
+    /// Checks a finalized graph's numbering: the id maps invert each other, parents precede their children, every
+    /// joint's ends match its bones, chords follow the tree joints, and the state offsets add up. Fails naming the
+    /// first broken invariant.
+    Result<Unit, std::string> validate() const;
 
     int degreeOfFreedom() const { return dof_; }
     int configLength() const { return config_length_; }
     int boneCount() const { return static_cast<int>(bones_.size()); }
-    int jointCount() const { return joints_.size(); }
+    int jointCount() const { return static_cast<int>(joints_.size()); }
 
     const std::string &boneName(int id) const;
     const Eigen::Vector3d &boneOrigin(int id) const;
@@ -47,8 +56,6 @@ public:
     int predBoneOfJoint(int joint_id) const;
     int succBoneOfJoint(int joint_id) const;
 
-    utils::DirectedGraph<std::string, std::string> &connectGraph() { return connect_graph_; }
-    const utils::DirectedGraph<std::string, std::string> &connectGraph() const { return connect_graph_; }
     std::pair<int, int> stateOffset(int joint_id) const;
 
     /// Tree transform XT(i): fixed spatial transform from parent body frame to
@@ -149,47 +156,44 @@ public:
                                                             const Eigen::VectorXd &dq, double dt) const;
 
 private:
-    struct JointNode {
-        int id{0};
+    struct Bone {
+        std::string name;
+        Eigen::Vector3d origin;
+    };
+    /// Names its bones, which `finalize` resolves, so bones and joints may be added in any order.
+    struct Joint {
+        std::string name;
+        std::string parent_bone;
+        std::string child_bone;
         JointParam param;
-        std::string parent_bone_name;
-        std::string child_bone_name;
         JointPose rest;
     };
 
-    void numbering();
+    Result<Unit, std::string> numbering();
     void buildMetaData();
 
-    // node is bone, edge is joint
-    utils::DirectedGraph<std::string, std::string> connect_graph_;
-    // {name, origin}
-    std::unordered_map<std::string, Eigen::Vector3d> bones_;
-    // {name, joint}
-    std::unordered_map<std::string, JointNode> joints_;
+    // As added, in the order they were added. Every traversal iterates these, never the name maps, which only find
+    // entries; that keeps the ids independent of hashing.
+    std::vector<Bone> bones_;
+    std::vector<Joint> joints_;
 
-    // 0 to NB
-    std::unordered_map<int, std::string> bone_index_;
-    // {name, id}
-    std::unordered_map<std::string, int> bone_name_index_;
-    // 1 to NJ
-    std::unordered_map<int, std::string> joint_index_;
-    // lambda(i) parent link of i
-    std::unordered_map<int, int> parent_bone_;
-    // mu(i) children links of link i
-    std::unordered_map<int, std::vector<int>> children_bones_;
-    // p(i) precedent links of joint i
-    std::unordered_map<int, int> pred_bone_of_joint_;
-    // s(i) successive links of joint i
-    std::unordered_map<int, int> succ_bone_of_joint_;
-    // k(i) joints between link i and base link
-    std::unordered_map<int, std::vector<int>> path_joints_;
-
+    // Filled by `finalize`.
+    std::unordered_map<std::string, usize> bone_by_name_;
+    std::unordered_map<std::string, usize> joint_by_name_;
+    // By added joint.
+    std::vector<int> joint_id_;
+    // By bone id: the added bone, lambda(i) (-1 for the base) and mu(i).
+    std::vector<usize> bone_of_id_;
+    std::vector<int> parent_bone_;
+    std::vector<std::vector<int>> children_bones_;
+    // By joint id, 1 to jointCount(); entry 0 names no joint. The added joint, p(i) and s(i).
+    std::vector<Option<usize>> joint_of_id_;
+    std::vector<int> pred_bone_of_joint_;
+    std::vector<int> succ_bone_of_joint_;
+    // By tree joint id.
     std::vector<int> joint_start_index_;
     std::vector<int> joint_config_start_index_;
-    // By joint id.
     std::vector<JointPose> rest_;
-    // constraint joints(closed-loop joints)
-    std::unordered_set<std::string> chord_joints_;
 
     int dof_{0};
     int config_length_{0};

@@ -53,7 +53,8 @@ read-only mounts.
 
 The cooker is the standalone host tool `VernonTextureCooker`, built from
 `VernonTextureAssetFormat` (the format and cook code only). It cannot live in
-VCore because VCore links the cooked built-ins it produces. Cross-compiled
+the engine's module libraries because the engine links the cooked built-ins it
+produces. Cross-compiled
 builds pass a host-built cooker as `VERNON_HOST_TEXTURE_COOKER`.
 `vernon_add_texture_assets()` cooks one authored root into one cooked root.
 The cook first cooks everything, and only then prunes the cooked texture
@@ -143,10 +144,14 @@ Generic `AssetService` includes no render, geometry, or scene resources. Adding
 an asset type requires a provider and registration in the owning layer's
 factory, not another runtime or module abstraction.
 
-Bootstrap order is `GraphicsRuntime`, `createEngineAssetConfig()`, then
-`AssetService::init(config)`. Shutdown destroys `AssetService` before
-`GraphicsRuntime`, keeping provider GPU resources inside the graphics runtime
-lifetime.
+Bootstrap order is `backend::Runtime`, `createEngineAssetConfig()`, then
+`AssetService::init(config)`, which `Application` runs (`app/design.md`).
+Shutdown destroys `AssetService` before `Runtime`, keeping provider GPU
+resources inside the graphics runtime lifetime. `createEngineAssetConfig()` is
+the only engine configuration: with no graphics device it registers the
+material providers in place of the render ones, so a CPU application still
+loads scenes and Programs but has no texture providers, which upload to the
+graphics device.
 
 # Model assets
 
@@ -189,11 +194,13 @@ whose ids share one namespace and one output root.
 
 ## Build dependency
 
-The cooker links VCore, and VCore links the cooked built-in Programs and
-textures, so VCore cannot depend on the built-in model cook. The cook output
-is its own mount root, `builtin_models/`, and the INTERFACE target
-`VernonEngine` (VCore plus the model cook) is what executables and modules
-that create an engine asset config link, which orders them after the cook.
+The cooker links the module libraries it cooks with, and none of them links a
+cooked built-in, so no cook it runs can depend on itself. The cook output is
+its own mount root, `builtin_models/`. The INTERFACE target
+`VernonBuiltinAssets` holds every cooked built-in: the Programs, the textures
+and the model cook. `VernonEngine` (the module libraries plus
+`VernonBuiltinAssets`) is what executables and modules that create an engine
+asset config link, which orders them after the cooks.
 
 ## Shared artifact and document providers
 

@@ -28,7 +28,7 @@ using Rigid = utils::RigidTransform<f64, 3>;
 using Rotation = utils::Rotation<f64, 3>;
 using Shape = ColliderAsset::Shape;
 
-Rigid pose(f64 angle, const Eigen::Vector3d &axis, const Eigen::Vector3d &translation) {
+Rigid pose(f64 angle, const Eigen::Vector3d &axis, const Eigen::Vector3d &translation = Eigen::Vector3d::Zero()) {
     return Rigid::from(Rotation::from(Eigen::AngleAxisd(angle, axis).toRotationMatrix()).unwrap(), translation)
         .unwrap();
 }
@@ -441,8 +441,7 @@ TEST(FillInertiaTest, DensityFillsEachShapeWherePosesPutThem) {
              pose(0.7, Eigen::Vector3d(1.0, 1.0, 0.0).normalized(), {0.0, 0.0, 0.05}),
          none},
         {geometry::Capsule3f(0.2F, 0.1F),
-         pose(0.6, Eigen::Vector3d::UnitX(), {0.0, -0.05, -0.3}) * pose(-EIGEN_PI / 2, Eigen::Vector3d::UnitX(), {}),
-         none},
+         pose(0.6, Eigen::Vector3d::UnitX(), {0.0, -0.05, -0.3}) * pose(-EIGEN_PI / 2, Eigen::Vector3d::UnitX()), none},
         {geometry::Cylinderf(0.2F, 0.08F), pose(0.3, Eigen::Vector3d::UnitY(), {0.25, 0.25, 0.25}), none}};
     for (usize index = 0; index < shapes.size(); ++index) {
         for (usize other = index + 1; other < shapes.size(); ++other) {

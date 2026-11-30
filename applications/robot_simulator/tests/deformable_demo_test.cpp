@@ -4,6 +4,7 @@
 #include "api/scene_file.h"
 #include "app/asset_bootstrap.h"
 #include "asset/asset_service.h"
+#include "backends/device_runtime.h"
 #include "backends/runtime.h"
 #include "model/deformable_mesh.h"
 #include "model/model_asset_providers.h"
@@ -11,7 +12,6 @@
 #include "physics/physics_components.h"
 #include "physics/physics_system.h"
 #include "program/core/program_provider.h"
-#include "program/core/program_runtime.h"
 #include "render/material/asset/material_provider.h"
 #include "testing/common.h"
 #include "world/name.h"
@@ -41,9 +41,7 @@ protected:
         ASSERT_TRUE(render::material::addMaterialAssetProviders(config));
         ASSERT_TRUE(addSceneAssetProviders(config));
         ASSERT_TRUE(physics::addPhysicsAssetProviders(config));
-        config.addProvider<program::ProgramProvider>([]() -> Result<program::SharedProgramRuntime, std::string> {
-            return Ok(backend::Runtime::programRuntimeState());
-        });
+        config.addProvider<program::ProgramProvider>();
         config.mounts = engineBuiltinAssetRoots();
         auto assets = asset::AssetService::init(std::move(config));
         ASSERT_TRUE(assets) << assets.unwrap_err();
@@ -267,11 +265,11 @@ protected:
         ASSERT_NO_FATAL_FAILURE(placeBed());
         ASSERT_TRUE(world_.alive(bed_));
         physics::PhysicsOptions options;
-        const program::SharedProgramRuntime graphics =
-            backend::Runtime::initialized() ? backend::Runtime::programRuntimeState() : nullptr;
+        const backend::SharedDeviceRuntime graphics =
+            backend::Runtime::initialized() ? backend::Runtime::graphicsDeviceRuntime() : nullptr;
         if (graphics != nullptr &&
             (graphics->backend() == VERNON_RUNTIME_VULKAN || graphics->backend() == VERNON_RUNTIME_DIRECTX12)) {
-            options.continuum_device = program::DeviceRole::Graphics;
+            options.continuum_device = backend::DeviceRole::Graphics;
         }
         auto added =
             schedule_.add<physics::PhysicsSystem>(world_, std::move(options), Duration{RobotControlSystem::step});

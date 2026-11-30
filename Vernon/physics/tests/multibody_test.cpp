@@ -24,7 +24,7 @@ void addTwoRevolute(LinkTree &skeleton, const std::string &base) {
 void makePendulum(LinkTree &skeleton) {
     skeleton.addLink("link1", unitLink({0, 0, -1}));
     skeleton.addJoint("joint1", LinkTree::base_link, "link1", RevoluteJointParam(Eigen::Vector3f(0, 1, 0)));
-    skeleton.finalize();
+    skeleton.finalize().unwrap();
 }
 
 } // namespace
@@ -32,7 +32,7 @@ void makePendulum(LinkTree &skeleton) {
 TEST(MultiBodyTest, FixedBase) {
     LinkTree skeleton;
     addTwoRevolute(skeleton, LinkTree::base_link);
-    skeleton.finalize();
+    skeleton.finalize().unwrap();
     EXPECT_EQ(skeleton.degreeOfFreedom(), 2);
     EXPECT_EQ(skeleton.configLength(), 2);
 
@@ -108,7 +108,7 @@ TEST(MultiBodyTest, FloatingBase) {
     LinkTree skeleton;
     skeleton.addLink("body", BodyInertia{10.0, Eigen::Matrix3d::Identity()});
     addTwoRevolute(skeleton, "body");
-    skeleton.finalize();
+    skeleton.finalize().unwrap();
     EXPECT_EQ(skeleton.degreeOfFreedom(), 8);
     EXPECT_EQ(skeleton.configLength(), 9);
 
@@ -138,7 +138,7 @@ TEST(MultiBodyTest, ModelsEachLinksInertiaAboutItsOrigin) {
     LinkTree skeleton;
     skeleton.addLink("bob", BodyInertia{2.0, Eigen::Vector3d(1, 3, 5).asDiagonal(), Eigen::Vector3d(0, 0, -1)});
     skeleton.addJoint("hinge", LinkTree::base_link, "bob", RevoluteJointParam(Eigen::Vector3f::UnitY()));
-    skeleton.finalize();
+    skeleton.finalize().unwrap();
 
     MultibodyMinimalCoordinates<double> model(&skeleton);
     const Eigen::VectorXd zero = Eigen::VectorXd::Zero(1);

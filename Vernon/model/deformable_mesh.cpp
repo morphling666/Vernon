@@ -25,8 +25,9 @@ localPose(const Access &world, world::Entity entity, const std::vector<Eigen::Ve
         local_from_world = rigid->get().inverse();
     }
     std::vector<Eigen::Vector3f> particles(positions.size());
-    std::transform(positions.begin(), positions.end(), particles.begin(),
-                   [&](const Eigen::Vector3d &point) { return local_from_world.mapPoint(point).cast<f32>(); });
+    std::transform(
+        positions.begin(), positions.end(), particles.begin(),
+        [&](const Eigen::Vector3d &point) -> Eigen::Vector3f { return local_from_world.mapPoint(point).cast<f32>(); });
     return Ok(std::make_shared<const render::DeformedPose>(std::move(particles)));
 }
 

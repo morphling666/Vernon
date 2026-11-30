@@ -16,6 +16,7 @@
 #include "render/frame/instance_table.h"
 #include "render/frame/post_passes.h"
 #include "render/frame/selection_outline.h"
+#include "render/frame/sky_passes.h"
 #include "render/material/asset/material_binding.h"
 #include "render/readback.h"
 #include "render/scene/mesh_geometry.h"
@@ -306,11 +307,11 @@ protected:
 
     void bindGeometry(program::ProgramBindingSet &bindings, const std::string &prefix) const {
         const std::string name = prefix + "geometry.";
-        EXPECT_TRUE(bindings.bind(name + "position", backend::table(positions_, VERNON_DATA_F32, {4, 3})));
-        EXPECT_TRUE(bindings.bind(name + "normal", backend::table(normals_, VERNON_DATA_F32, {4, 3})));
-        EXPECT_TRUE(bindings.bind(name + "tangent", backend::table(tangents_, VERNON_DATA_F32, {4, 4})));
-        EXPECT_TRUE(bindings.bind(name + "uv0", backend::table(uvs_, VERNON_DATA_F32, {4, 2})));
-        EXPECT_TRUE(bindings.bind(name + "color0", backend::table(colors_, VERNON_DATA_F32, {4, 4})));
+        EXPECT_TRUE(bindings.bind(name + "position", program::table(positions_, VERNON_DATA_F32, {4, 3})));
+        EXPECT_TRUE(bindings.bind(name + "normal", program::table(normals_, VERNON_DATA_F32, {4, 3})));
+        EXPECT_TRUE(bindings.bind(name + "tangent", program::table(tangents_, VERNON_DATA_F32, {4, 4})));
+        EXPECT_TRUE(bindings.bind(name + "uv0", program::table(uvs_, VERNON_DATA_F32, {4, 2})));
+        EXPECT_TRUE(bindings.bind(name + "color0", program::table(colors_, VERNON_DATA_F32, {4, 4})));
     }
 
     program::ProgramIndexedDraw quadDraw() const {
@@ -337,7 +338,7 @@ protected:
         ASSERT_TRUE(transforms) << transforms.unwrap_err();
         auto ids = programImageBinding(instances_.uints());
         ASSERT_TRUE(ids) << ids.unwrap_err();
-        EXPECT_TRUE(bindings.bind(prefix + "instances.row", backend::table(rows.unwrap(), VERNON_DATA_U32, {1})));
+        EXPECT_TRUE(bindings.bind(prefix + "instances.row", program::table(rows.unwrap(), VERNON_DATA_U32, {1})));
         EXPECT_TRUE(bindings.bind(prefix + "instances.transforms", transforms.unwrap()));
         EXPECT_TRUE(bindings.bind(prefix + "instances.ids", ids.unwrap()));
     }
@@ -1590,6 +1591,13 @@ TEST_F(FrameGraphLabelTest, ForwardDrawsGroupByMaterialInstance) {
     addSphere({-1.5, 0.0, -5.0}, lit_);
     addSphere({1.5, 0.0, -5.0}, unlit_);
     compile();
+    const VernonRuntimeCapabilities capabilities = test::testDeviceCapabilities();
+    if (!(backend::ApiVersion{4, 3} <=
+          backend::ApiVersion{capabilities.api_version_major, capabilities.api_version_minor}) &&
+        !SDL_GL_ExtensionSupported("GL_KHR_debug")) {
+        GTEST_SKIP() << "the GL " << capabilities.api_version_major << "." << capabilities.api_version_minor
+                     << " context has no debug groups: they need GL 4.3 or KHR_debug";
+    }
     // The engine's GL loader resolves these only for GL 4.3 contexts; KHR_debug provides them on older ones.
     const auto message_control =
         reinterpret_cast<PFNGLDEBUGMESSAGECONTROLPROC>(SDL_GL_GetProcAddress("glDebugMessageControl"));
@@ -3197,10 +3205,19 @@ TEST_F(RenderGraphCompileTest, APersistentFrameRelativeTextureStartsOverAtZeroWh
     RenderGraphBuilder builder;
     const GraphTexture state = builder.createTexture({"state", TextureDimension::Texture2D, TextureFormat::RGBA16Float,
                                                       FrameRelative{}, TextureLifetime::Persistent, true});
-    transmittance(builder, state);
+    const GraphPass pass = transmittance(builder, state).pass();
     auto compiled = std::move(builder).compile(frame_extent);
     ASSERT_TRUE(compiled) << compiled.unwrap_err();
     const std::unique_ptr<RenderGraph> graph = std::move(compiled).unwrap();
+    // A medium that scatters and absorbs nothing over Earth's radii; zero radii would put the ground and the top of
+    // the atmosphere at the planet's center.
+    AtmosphereParameters empty;
+    empty.rayleigh_scattering.setZero();
+    empty.mie_scattering.setZero();
+    empty.mie_extinction.setZero();
+    empty.ozone_absorption.setZero();
+    auto medium = setStruct(*graph, {pass}, "medium", mediumFields(empty));
+    ASSERT_TRUE(medium) << medium.unwrap_err();
     auto invoked = graph->invoke();
     ASSERT_TRUE(invoked) << invoked.unwrap_err();
     auto finished = graph->finish();

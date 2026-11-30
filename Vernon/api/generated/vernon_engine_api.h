@@ -268,9 +268,17 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_animator_play(VernonEngineAnimator an
 /* Advances the playing clip by seconds and poses the skeletons. */
 /* effects: write */
 VERNON_ENGINE_API int32_t vernon_engine_v0_animator_update(VernonEngineAnimator animator, double seconds);
-/* An application without systems or a window, on the wall clock. */
+/* An application without systems or a window, on the wall clock.
+ * It starts the graphics device `--device` names (the build's default
+ * without one; none for cpu or cuda, whose devices the process creates
+ * on first use), with `--validation` and `--labels`, and the asset
+ * service. Fails while another application lives.
+ */
 /* effects: io */
 VERNON_ENGINE_API int32_t vernon_engine_v0_application_create(VernonEngineApplication *out);
+/* Fails, leaving the application alive, while physics worlds hold
+ * its devices.
+ */
 /* effects: io */
 VERNON_ENGINE_API int32_t vernon_engine_v0_application_destroy(VernonEngineApplication application);
 /* Runs one frame: the window's events, then the systems; fails when
@@ -292,9 +300,10 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_application_should_close(VernonEngine
  */
 /* effects: write */
 VERNON_ENGINE_API int32_t vernon_engine_v0_application_set_frame_step(VernonEngineApplication application, double step);
-/* Opens the application's window, starting the graphics runtime and
- * the asset service; an application has at most one. Its views draw
- * into it, and the application runs until it closes.
+/* Opens the application's window, which presents on its graphics
+ * device; fails without one. An application has at most one window.
+ * Its views draw into it, and the application runs until it
+ * closes.
  */
 /* effects: io */
 VERNON_ENGINE_API int32_t vernon_engine_v0_application_open_window(VernonEngineApplication application, VhStrArg title, uint32_t width, uint32_t height, bool vsync);

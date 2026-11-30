@@ -588,12 +588,15 @@ robot.add<ActuatorSink>(motors);                  // Present: reads committed co
   index paged by 4096 entries allocated on first use. Archetypes are
   rejected (architecture.md section 7.1).
 - The world keys a type's table, derivation and trait index by the
-  type's `type_info` with its hash computed once per binary, not by
-  `std::type_index`: MSVC's `type_info::hash_code` hashes the decorated
-  name on every call, which made `each` cost 40 ns per row. Dense slot
-  numbers were rejected: they differ between binaries, so a world could
-  not cross a DLL boundary, while name hashes and `type_info` equality
-  agree across binaries.
+  type's name (`utils::TypeKey`) with its hash computed once per binary,
+  not by `std::type_index`: MSVC's `type_info::hash_code` hashes the
+  decorated name on every call, which made `each` cost 40 ns per row.
+  Dense slot numbers were rejected: they differ between binaries, so a
+  world could not cross a DLL boundary. `type_info` identity was rejected
+  too: on Apple ARM64 a binary built with hidden visibility (the Python
+  module) has RTTI unique to it, so its `type_info` and `hash_code` differ
+  from the engine's for the same type; names agree on every platform.
+  The AssetService keys providers the same way.
 - Removal moves the last row into the hole, so references into a table are
   invalidated by adding or removing that type. While any `each` runs, the
   world rejects emplacing, removing and destroying with a panic; they go

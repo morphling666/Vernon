@@ -31,6 +31,8 @@ PlanetCamera planetCamera(const FrameView &view, const FrameSky &sky) {
 
 Eigen::Vector3d sunDirection(const FrameLighting &lighting) { return lighting.direction.cast<f64>().normalized(); }
 
+} // namespace
+
 StructFields mediumFields(const AtmosphereParameters &atmosphere) {
     return {{"rayleigh_scattering", xyz0(atmosphere.rayleigh_scattering)},
             {"mie_scattering", xyz0(atmosphere.mie_scattering)},
@@ -45,6 +47,8 @@ StructFields mediumFields(const AtmosphereParameters &atmosphere) {
             {"ozone_center", {atmosphere.ozone_center}},
             {"ozone_half_width", {atmosphere.ozone_half_width}}};
 }
+
+namespace {
 
 StructFields atmosphereViewFields(const PlanetCamera &camera, const FrameLighting &lighting) {
     return {{"camera", xyz0(camera.position)},

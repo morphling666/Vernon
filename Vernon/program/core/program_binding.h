@@ -1,6 +1,7 @@
 #ifndef VERNON_PROGRAM_BINDING_H
 #define VERNON_PROGRAM_BINDING_H
 
+#include "backends/device_buffer.h"
 #include "program/core/program_asset.h"
 
 #include <Eigen/Eigen>
@@ -54,6 +55,12 @@ struct ProgramSamplerBinding {
     const VernonHalSampler *sampler{};
     std::shared_ptr<void> retained_resource;
 };
+
+/// Binds `buffer` from `byte_offset` on as a dense row-major tensor of 4-byte `dtype` elements. The tensor must fit
+/// in the buffer.
+ProgramBufferBinding table(const std::shared_ptr<backend::DeviceBuffer> &buffer, VernonDataType dtype,
+                           std::vector<u64> shape, usize byte_offset = 0,
+                           VernonValueAccess access = VERNON_ACCESS_READ);
 
 class ProgramBindingSet {
 public:
@@ -171,7 +178,7 @@ private:
     Result<Unit, std::string> validateMutation() const;
 
     std::shared_ptr<ProgramExecutable> program_;
-    SharedProgramRuntime runtime_state_;
+    backend::SharedDeviceRuntime runtime_state_;
     VernonRuntimeContext *runtime_{};
     std::vector<const ProgramParameter *> parameters_by_slot_;
     std::vector<std::optional<BindingRecord>> bindings_;

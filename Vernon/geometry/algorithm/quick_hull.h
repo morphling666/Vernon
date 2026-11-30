@@ -21,6 +21,8 @@ public:
     SurfaceMesh generate();
 
 private:
+    /// Ids of four points spanning a tetrahedron of the cloud's scale, or empty when the cloud is flat.
+    std::vector<int> initialTetrahedron() const;
     bool aboveFace(int v_id, const std::vector<int> &face);
     int furthestPoint(std::unordered_map<int, std::vector<int>> &convex_faces, int face_id);
     std::unordered_set<int> unassigned_points;

@@ -6,13 +6,46 @@ code in Python mode and AOT Host code: `api.Application.create()` makes one,
 `app.destroy` destroys it, with its systems and every API object. Host code
 adds its systems with `app.add_system(world, system)`; this adds Python ones,
 which run only in Python mode, as `add_system(app, world, system)`.
+`application()` makes one for code that is not a Host app, such as training
+and tests.
 """
+
+import gc
+import sys
+import traceback
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from engine import api
 from engine.lib_loader import libvcore
 from engine.system import Clock, System, event_name, is_event, open_cursor
 
 Application = api.Application
+
+
+@contextmanager
+def application(device: str | None = None) -> Iterator[Application]:
+    """An application on the device `--device` names, or on `device`, whose
+    graphics device it is when that is a graphics API; destroyed on exit.
+    Destroying it fails while physics worlds hold its devices, so the caller
+    drops its references to them first and the exit collects the cycles. An
+    error leaving the block drops the locals of the finished frames it passed
+    through, whose worlds would otherwise hold the application."""
+    if device is not None:
+        libvcore.set_command_line(["--device", device])
+    try:
+        app = Application.create()
+    finally:
+        libvcore.set_command_line(sys.argv[1:])
+    try:
+        yield app
+    except BaseException as error:
+        # Frames still running, such as the caller's, keep their locals.
+        traceback.clear_frames(error.__traceback__)
+        raise
+    finally:
+        gc.collect()
+        app.destroy()
 
 
 def _runner(system: System, world):

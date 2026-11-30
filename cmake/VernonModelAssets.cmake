@@ -8,8 +8,8 @@ include_guard(GLOBAL)
 # cook. The cook writes and prunes cooked textures too, so OUTPUT_DIRECTORY may not overlap any texture or model cook
 # output.
 #
-# The cooker links VCore, so VCore itself cannot depend on a model cook; link <name> into what mounts its output.
-# Cross-compiled builds cannot run the cooker they build, so they cook with VERNON_HOST_MODEL_COOKER.
+# The cooker links the engine's module libraries, so they cannot depend on a model cook; link <name> into what mounts
+# its output. Cross-compiled builds cannot run the cooker they build, so they cook with VERNON_HOST_MODEL_COOKER.
 
 set(VERNON_HOST_MODEL_COOKER
     ""

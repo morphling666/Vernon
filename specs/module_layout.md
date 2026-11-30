@@ -3,10 +3,11 @@
 ## Ownership
 
 - `asset` owns only the generic asset service;
-- `program` owns the Program model: assets, bindings, invocations, recordings
-  and graphs over VernonRuntime;
-- `backends` own the Engine Runtime (`backend::Runtime`) and the OpenGL
-  loader and bootstrap;
+- `backends` own the process's devices: the Engine Runtime
+  (`backend::Runtime`), each device's HAL device and runtime context
+  (`DeviceRuntime`), device buffers, and the OpenGL loader and bootstrap;
+- `program` owns the Program model over those devices: assets, bindings,
+  invocations, recordings, graphs and the Program asset provider;
 - `render` owns textures, materials, the render scene and the FrameGraph;
 - `app` composes runtimes and asset providers.
 
@@ -17,7 +18,9 @@ A module includes only modules on lines above its own:
 ```text
 utils                                types, containers, serialization, log
 math  geometry  world  asset         world: the ECS and transform_hierarchy
-backends  program  physics  animation  pcg
+backends  pcg                        backends: devices; no Program types
+program                              Programs on the backends' devices
+physics  animation
 render
 scene                                World <-> render bridge (records, proxies, viewport)
 model  robotics  terrain             model: import, cook, prefabs; terrain: tile runtime
@@ -41,21 +44,28 @@ editor  app  api  bindings           tools/: executables; testing/: shared test 
 - `backends/` keeps its name: VernonDSL's headers own the `rhi/` include
   prefix.
 
-Each directory has a CMake target with explicit public and private
-dependencies. `VCore` aggregates them for applications and the Python module
-and compiles no duplicate copies of their sources.
+Each directory has a static CMake target with explicit public and private
+dependencies, and each source compiles into exactly one of them.
+`VernonEngine` aggregates them with the cooked built-ins for applications,
+tests and the Python module.
+
+A process holds exactly one copy of each process-wide state (the Runtime, the
+AssetService, the registries), so the engine's archives link into exactly one
+image: each executable, or `libvcore`, links them itself. No shared library
+holds a copy beside an executable that links the archives too. Mobile and
+wasm apps, which link the engine as a shared image, get `VCore`: the module
+archives whole and the API, and nothing else.
 
 ## Source layout
 
 ```text
 Vernon/
   asset/      asset_handle, asset_provider, asset_service
+  backends/   backend, runtime, device_runtime, device_buffer
+    OpenGL/   opengl_bootstrap, gl3/ or gles3/ loader
   program/
     core/     program_asset, program_binding, program_invocation,
-              program_recording, program_graph, program_provider,
-              program_runtime
-  backends/   backend, runtime
-    OpenGL/   opengl_bootstrap, gl3/ or gles3/ loader
+              program_recording, program_graph, program_provider
   render/
     texture/  texture, texture_storage, texture_resource, sampler_cache
       asset/  texture_asset, texture_artifact, texture_compiler, texture_cook,
@@ -64,7 +74,7 @@ Vernon/
       asset/  material_asset, material_binding, material_provider,
               surface_material
     scene/    render_scene, geometry_table
-    frame/    frame_graph, render_graph, device_buffer and the passes
+    frame/    frame_graph, render_graph and the passes
     light/, camera, readback, render_asset_providers
   app/        asset_bootstrap, ui/
 ```
@@ -83,28 +93,53 @@ than belonging to one.
 Arrows point from a consumer to a dependency.
 
 ```text
-VernonProgramCore --------> VernonAsset, Vernon::Runtime
-VernonBackendOpenGL ------> Vernon::Runtime
-VernonBackendRuntime -----> VernonBackendOpenGL, VernonProgramCore
+VernonUtils --------------> VernonSerialization
+VernonMath ---------------> VernonUtils
+VernonGeometry -----------> VernonSurfaceMesh, VernonUtils
+VernonPcg ----------------> VernonGeometry
+VernonBackendOpenGL ------> Vernon::Runtime, VernonSystemLibraries
+VernonBackendRuntime -----> Vernon::Runtime
+VernonBackendGraphics ----> VernonBackendRuntime, VernonBackendOpenGL
+VernonProgramCore --------> VernonAsset, VernonBackendRuntime
 VernonRenderResource -----> Vernon::Runtime            (interface)
-VernonRenderDevice -------> VernonRenderResource, VernonBackendRuntime
+VernonRenderDevice -------> VernonRenderResource, VernonBackendGraphics
 VernonTextureAssetFormat -> VernonRenderResource
-VernonRenderScene
+VernonRenderScene --------> VernonSurfaceMesh
 VernonRenderMaterial -----> VernonProgramCore, VernonRenderDevice
 VernonRenderFrame --------> VernonRenderMaterial, VernonRenderScene
-VCore --------------------> all of the above
+VernonRender -------------> VernonRenderFrame, VernonTextureAssetFormat
+VernonPhysics ------------> VernonGeometry, VernonMath, VernonProgramCore,
+                            VernonWorld
+VernonAnimation ----------> VernonPhysics, VernonWorld
+VernonScene --------------> VernonAsset, VernonRender, VernonWorld
+VernonModel --------------> VernonAnimation, VernonGeometry, VernonPhysics,
+                            VernonRender, VernonScene
+VernonRobotics -----------> VernonMath, VernonModel, VernonPhysics
+VernonTerrain ------------> VernonModel, VernonPcg, VernonScene
+VernonApp ----------------> VernonImGui, VernonModel, VernonPhysics,
+                            VernonRender
+VernonEditor -------------> VernonApp, VernonModel, VernonScene
+VernonEngine -------------> every module above, VernonBuiltinAssets
+                                                       (interface)
+VernonApi ----------------> VernonEngine
 ```
 
 Rules:
 
 1. `VernonAsset` depends only on utility and platform code.
-2. `VernonProgramCore` does not depend on render, scene, editor, or a native
-   graphics backend. It exposes backend-neutral HAL objects (`VernonHal.h`).
-3. `VernonRenderResource` contains no Program, scene, or GL loader includes.
-4. Only `backends/` includes the GL loader. Render, scene, editor and
+2. `VernonBackendRuntime` includes no Program header: a Program binding of a
+   device buffer (`program::table`) is the Program layer's. It links no SDL or
+   GL loader; `VernonBackendGraphics` creates and destroys the graphics device
+   with them.
+3. `VernonProgramCore` does not depend on render, scene, editor, or a native
+   graphics backend. It exposes backend-neutral HAL objects (`VernonHal.h`),
+   and its provider runs each Program copy on the device
+   `backend::Runtime::deviceRuntimeFor` gives its target.
+4. `VernonRenderResource` contains no Program, scene, or GL loader includes.
+5. Only `backends/` includes the GL loader. Render, scene, editor and
    applications use HAL objects and Programs; tests that assert native
    state are the only exception.
-5. Source lists are explicit. Recursive or cross-module globs hide accidental
+6. Source lists are explicit. Recursive or cross-module globs hide accidental
    dependencies. Every target sets its own include directories.
 
 ## Asset ownership
