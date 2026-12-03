@@ -1,7 +1,7 @@
 #pragma once
 #ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
 #define VERNON_GEOMETRY_COMMON_COMMON_HPP
-#include "macro.h"
+#include "env.h"
 #include "utils/common.hpp"
 #include "utils/numeric.h"
 #include "utils/option.hpp"

@@ -161,11 +161,12 @@ TEST_P(DeformableDemoTest, StepsWhatItMeets) {
     }
     ASSERT_EQ(deformables_.size(), 1U);
     const world::Entity deformable = deformables_.front();
-    // The canvas's stiffness-proportional damping is weak at the loaded sheet's few hertz, so the box rebounds in it
-    // for about 2 s; its height is checked once the bodies hold still.
+    // The canvas's stiffness-proportional damping is weak at the loaded sheet's few hertz, so the box and ball rebound
+    // in it by about a centimetre for 3 s, and how they rebound changes with their contact meshes (e.g. the ball's
+    // QuickHull triangulation); their heights are checked once the bodies hold still, to a few millimetres.
     std::vector<f64> settled;
     if (GetParam() == DeformableDemo::Hammock) {
-        ASSERT_NO_FATAL_FAILURE(run(2.0));
+        ASSERT_NO_FATAL_FAILURE(run(3.5));
         for (const std::string name : {"box", "ball"}) {
             settled.push_back(position(body(name)).z());
         }

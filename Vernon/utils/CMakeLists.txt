@@ -4,7 +4,6 @@ target_link_libraries(VernonSerialization PUBLIC nlohmann_json::nlohmann_json Ei
 
 add_library(
     VernonUtils STATIC
-    ${CMAKE_SOURCE_DIR}/Vernon/env.cpp
     base64.cpp
     graph.cpp
     log.cpp
