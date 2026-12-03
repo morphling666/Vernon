@@ -2,6 +2,7 @@
 #define MARCHING_CUBES_H
 
 #include "geometry/common/octree.h"
+#include <memory>
 #include <unordered_map>
 
 namespace vernon {

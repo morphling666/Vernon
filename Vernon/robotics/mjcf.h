@@ -18,6 +18,32 @@
 namespace vernon {
 namespace robotics {
 
+// The geom shapes live outside MjcfModel because std::variant must see their default member initializers: inside the
+// enclosing class GCC (CWG 1397) treats them as not default constructible and deletes Shape's default constructor.
+namespace mjcf_shape {
+struct Sphere {
+    f64 radius{0.0};
+};
+/// Capsules and cylinders lie along z, centered on the origin.
+struct Capsule {
+    f64 radius{0.0};
+    f64 half_length{0.0};
+};
+struct Cylinder {
+    f64 radius{0.0};
+    f64 half_length{0.0};
+};
+struct Box {
+    Eigen::Vector3d half_extents{Eigen::Vector3d::Zero()};
+};
+/// The half space below z = 0.
+struct Plane {};
+struct Mesh {
+    /// An index into `MjcfModel::meshes`.
+    usize asset{0};
+};
+} // namespace mjcf_shape
+
 /// A MuJoCo MJCF model (https://mujoco.readthedocs.io/en/stable/XMLreference.html) as MuJoCo's compiler resolves it:
 /// includes expanded, every element's defaults class applied, angles in radians, orientations as quaternions and
 /// actuators in their general affine form. Lengths are meters; file paths are resolved against the compiler's
@@ -31,27 +57,12 @@ struct MjcfModel {
         Eigen::Quaterniond rotation{Eigen::Quaterniond::Identity()};
     };
 
-    struct Sphere {
-        f64 radius{0.0};
-    };
-    /// Capsules and cylinders lie along z, centered on the origin.
-    struct Capsule {
-        f64 radius{0.0};
-        f64 half_length{0.0};
-    };
-    struct Cylinder {
-        f64 radius{0.0};
-        f64 half_length{0.0};
-    };
-    struct Box {
-        Eigen::Vector3d half_extents{Eigen::Vector3d::Zero()};
-    };
-    /// The half space below z = 0.
-    struct Plane {};
-    struct Mesh {
-        /// An index into `meshes`.
-        usize asset{0};
-    };
+    using Sphere = mjcf_shape::Sphere;
+    using Capsule = mjcf_shape::Capsule;
+    using Cylinder = mjcf_shape::Cylinder;
+    using Box = mjcf_shape::Box;
+    using Plane = mjcf_shape::Plane;
+    using Mesh = mjcf_shape::Mesh;
     using Shape = std::variant<Sphere, Capsule, Cylinder, Box, Plane, Mesh>;
 
     struct Geom {

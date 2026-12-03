@@ -75,7 +75,10 @@ void GUI::beginFrame() {
         processEvent(&event);
     }
     frame_started_ = false;
-    if (SDL_GetWindowFlags(main_window_.window()) & SDL_WINDOW_MINIMIZED) {
+    // The window surface presents nothing to a window these flags name (WindowSurface::acquire), so no present paces
+    // the loop.
+    if ((SDL_GetWindowFlags(main_window_.window()) &
+         (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED)) != 0) {
         SDL_Delay(10);
         return;
     }

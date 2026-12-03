@@ -46,6 +46,7 @@
 #include <numeric>
 #include <set>
 #include <sstream>
+#include <string_view>
 
 namespace vernon::render {
 namespace {
@@ -2918,8 +2919,16 @@ TEST_F(FrameGraphExtensionTest, TheDeviceStaysWithinTheTestDevicesVersion) {
         GTEST_SKIP() << "the test device takes the newest version";
     }
     const VernonRuntimeCapabilities capabilities = test::testDeviceCapabilities();
-    EXPECT_TRUE((backend::ApiVersion{capabilities.api_version_major, capabilities.api_version_minor} <= *max_version))
-        << capabilities.api_version_major << "." << capabilities.api_version_minor;
+    const backend::ApiVersion version{capabilities.api_version_major, capabilities.api_version_minor};
+    if (!(version <= *max_version) && backend::devicePreference().backend == backend::DeviceBackend::OpenGL) {
+        // Mesa (llvmpipe, WSL's d3d12) answers a core profile request with its newest core version, which the GL spec
+        // allows, so no context it creates stays within the cap.
+        const auto *gl_version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
+        if (gl_version != nullptr && std::string_view(gl_version).find("Mesa") != std::string_view::npos) {
+            GTEST_SKIP() << "Mesa creates its newest core version whatever version is asked for: " << gl_version;
+        }
+    }
+    EXPECT_TRUE((version <= *max_version)) << capabilities.api_version_major << "." << capabilities.api_version_minor;
 }
 
 TEST_F(FrameGraphExtensionTest, AFeatureNeedingWhatItsTierLacksIsRejected) {

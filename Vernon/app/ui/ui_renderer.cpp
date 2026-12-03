@@ -17,6 +17,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -51,6 +52,58 @@ using backend::halLastError;
 ImTextureID textureKey(const render::Texture2D &texture) {
     return static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(texture.resource().get()));
 }
+
+/// `requested` where the surface offers it. A mode that does not wait for vertical blank falls back to the other such
+/// mode, which X11 and Wayland drivers often offer instead of IMMEDIATE, and then to FIFO, which every surface offers.
+/// The fallback trades tearing for latency: MAILBOX never tears where IMMEDIATE may, and IMMEDIATE may tear where
+/// MAILBOX would not. The UI only wants presents that do not wait; a host that needs exactly one of them must check
+/// `present_modes` itself rather than reuse this.
+VernonHalPresentMode offeredPresentMode(u32 offered, VernonHalPresentMode requested) {
+    const auto offers = [offered](VernonHalPresentMode mode) { return (offered & (1U << mode)) != 0; };
+    if (offers(requested) || requested == VERNON_HAL_PRESENT_FIFO) {
+        return requested;
+    }
+    const VernonHalPresentMode other =
+        requested == VERNON_HAL_PRESENT_IMMEDIATE ? VERNON_HAL_PRESENT_MAILBOX : VERNON_HAL_PRESENT_IMMEDIATE;
+    return offers(other) ? other : VERNON_HAL_PRESENT_FIFO;
+}
+
+#if !defined(__APPLE__)
+/// The native window of the video driver SDL runs on: one process may run X11 or Wayland on Linux.
+Result<Unit, std::string> describeNativeWindow(SDL_Window *window, VernonHalSurfaceDescriptor &descriptor) {
+    const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+    const char *driver = SDL_GetCurrentVideoDriver();
+    const std::string_view video_driver = driver != nullptr ? driver : "";
+    if (video_driver == "x11") {
+        descriptor.window_system = VERNON_HAL_WINDOW_SYSTEM_XLIB;
+        descriptor.native.xlib.display =
+            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr);
+        descriptor.native.xlib.window =
+            static_cast<u64>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
+        if (descriptor.native.xlib.display == nullptr || descriptor.native.xlib.window == 0) {
+            return Err("SDL gives no X11 display and window for a window surface");
+        }
+        return Ok(unit);
+    }
+    if (video_driver == "wayland") {
+        descriptor.window_system = VERNON_HAL_WINDOW_SYSTEM_WAYLAND;
+        descriptor.native.wayland.display =
+            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr);
+        descriptor.native.wayland.surface =
+            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr);
+        if (descriptor.native.wayland.display == nullptr || descriptor.native.wayland.surface == nullptr) {
+            return Err("SDL gives no Wayland display and surface for a window surface");
+        }
+        return Ok(unit);
+    }
+    descriptor.native.win32_window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+    if (descriptor.native.win32_window == nullptr) {
+        return Err(utils::format("A device-owned window surface needs a Win32, X11 or Wayland window, not SDL's {}",
+                                 video_driver));
+    }
+    return Ok(unit);
+}
+#endif
 
 f32 colorChannel(ImU32 color, u32 shift) { return static_cast<f32>((color >> shift) & 0xFFU) / 255.0F; }
 
@@ -191,10 +244,9 @@ Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRend
         }
         descriptor.native.metal_layer = SDL_Metal_GetLayer(surface->metal_view_);
 #else
-        descriptor.native.win32_window =
-            SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
-        if (descriptor.native.win32_window == nullptr) {
-            return Err("A device-owned window surface needs a Win32 window");
+        auto described = describeNativeWindow(window, descriptor);
+        if (!described) {
+            return Err(std::move(described).unwrap_err());
         }
 #endif
     }
@@ -202,6 +254,12 @@ Result<std::unique_ptr<WindowSurface>, std::string> WindowSurface::create(UiRend
         surface->surface_ = nullptr;
         return Err(halLastError("Failed to create a window surface"));
     }
+    VernonHalSurfaceCapabilities capabilities{};
+    capabilities.struct_size = sizeof(capabilities);
+    if (vernonHalSurfaceGetCapabilities(surface->surface_, &capabilities) != VERNON_HAL_OK) {
+        return Err(halLastError("Failed to query a window surface"));
+    }
+    surface->present_mode_ = offeredPresentMode(capabilities.present_modes, present_mode);
 
     // Every draw binds its own geometry and texture sets over these.
     const render::PlaceholderBinder geometry = [&state](program::ProgramBindingSet &bindings,
@@ -298,6 +356,12 @@ Result<Unit, std::string> WindowSurface::configure(std::array<u32, 2> extent) {
 }
 
 Result<Option<VernonHalSurfaceImage>, std::string> WindowSurface::acquire() {
+    // X11 and Wayland return no presented image of a window they do not show, so a FIFO present to it would block
+    // inside the driver; the HAL cannot tell, because Vulkan reports no window state. A Wayland compositor also stops
+    // releasing images of a window it covers or moves to another workspace, which SDL reports as occluded.
+    if ((SDL_GetWindowFlags(window_) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED)) != 0) {
+        return Ok(Option<VernonHalSurfaceImage>(none));
+    }
     // A window resized between the size query and the acquire reports out of date; the second attempt reconfigures,
     // at its new size if it has one.
     for (u32 attempt = 0; attempt < 2; ++attempt) {
