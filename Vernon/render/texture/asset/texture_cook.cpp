@@ -75,8 +75,9 @@ Result<CookedTextureDescriptor, std::string> readCookedManifest(const nlohmann::
     const bool escapes = std::any_of(uri.begin(), uri.end(),
                                      [](const std::filesystem::path &part) { return part == ".." || part == "."; });
     if (uri.empty() || uri.is_absolute() || uri.has_root_name() || escapes ||
-        uri.extension() != texture_artifact_extension) {
-        return Err("Cooked texture artifact uri must be a relative .vtex path below its manifest");
+        !endsWith(uri.filename().string(), texture_artifact_extension)) {
+        return Err("Cooked texture artifact uri must be a relative " + std::string(texture_artifact_extension) +
+                   " path below its manifest");
     }
     descriptor.artifact_path = manifest_path.parent_path() / uri;
     auto hash = parseTextureHash(artifact.at("content_hash").get<std::string>());
@@ -253,8 +254,9 @@ Result<TextureCookSummary, std::string> cookTextureAssets(const std::filesystem:
     for (std::filesystem::recursive_directory_iterator entry(output_root, error), end; !error && entry != end;
          entry.increment(error)) {
         const std::string file = entry->path().filename().string();
-        const bool cooked_texture =
-            endsWith(file, cooked_texture_manifest_suffix) || entry->path().extension() == texture_artifact_extension;
+        // `.vtex` is the artifact name before the `.cooked.` rename; pruning it cleans build directories of it.
+        const bool cooked_texture = endsWith(file, cooked_texture_manifest_suffix) ||
+                                    endsWith(file, texture_artifact_extension) || endsWith(file, ".vtex");
         if (entry->is_regular_file() && cooked_texture && produced.count(entry->path().lexically_normal()) == 0) {
             stale.push_back(entry->path());
         }

@@ -75,8 +75,9 @@ protected:
         EXPECT_TRUE(bindings.bindValue("tint", initial_tint.data(), sizeof(initial_tint)));
     }
 
-    // Clears the target to black, draws the recording into it and returns the center pixel (BGRA).
-    cv::Vec4b render(program::ProgramGraphicsRecording recording, program::ProgramGraphicsTelemetry &telemetry) {
+    // Clears the target to black, draws the recording into it and returns the center pixel (RGBA).
+    std::array<u8, 4> render(program::ProgramGraphicsRecording recording,
+                             program::ProgramGraphicsTelemetry &telemetry) {
         program::ProgramBindingSet bindings(pass_);
         bindInitial(bindings);
         auto recorded = program::ProgramRecording::create(bindings);
@@ -105,8 +106,9 @@ protected:
         return *schedule_;
     }
 
-    cv::Vec4b render(const program::ProgramBindingSet &bindings, std::shared_ptr<program::ProgramRecording> recording,
-                     program::ProgramGraphicsTelemetry &telemetry) {
+    std::array<u8, 4> render(const program::ProgramBindingSet &bindings,
+                             std::shared_ptr<program::ProgramRecording> recording,
+                             program::ProgramGraphicsTelemetry &telemetry) {
         program::ProgramInvocation invocation(bindings);
         EXPECT_TRUE(invocation.target(clearedTarget()));
         EXPECT_TRUE(invocation.bindRecording(recording));
@@ -119,7 +121,7 @@ protected:
         telemetry = recording->telemetry();
         auto captured = render::captureTexture(target_);
         EXPECT_TRUE(captured) << captured.unwrap_err();
-        return std::move(captured).unwrap().at<cv::Vec4b>(8, 8);
+        return std::move(captured).unwrap().atU8<4>(8, 8);
     }
 
     std::shared_ptr<program::ProgramExecutable> pass_;
@@ -157,19 +159,19 @@ TEST_F(RecordedPassTest, InterleavedPipelinesFollowRecordingOrder) {
     };
 
     program::ProgramGraphicsTelemetry telemetry;
-    const cv::Vec4b blended_over_red = render(record(true), telemetry);
+    const std::array<u8, 4> blended_over_red = render(record(true), telemetry);
     EXPECT_EQ(telemetry.render_scopes, 1U);
     EXPECT_EQ(telemetry.pipeline_binds, 2U);
     EXPECT_EQ(telemetry.set_binds, 4U);
     EXPECT_EQ(telemetry.draws, 2U);
-    EXPECT_NEAR(blended_over_red[2], 128, 2);
+    EXPECT_NEAR(blended_over_red[0], 128, 2);
     EXPECT_NEAR(blended_over_red[1], 128, 2);
-    EXPECT_EQ(blended_over_red[0], 0);
+    EXPECT_EQ(blended_over_red[2], 0);
 
-    const cv::Vec4b red_over_blended = render(record(false), telemetry);
-    EXPECT_EQ(red_over_blended[2], 255);
+    const std::array<u8, 4> red_over_blended = render(record(false), telemetry);
+    EXPECT_EQ(red_over_blended[0], 255);
     EXPECT_EQ(red_over_blended[1], 0);
-    EXPECT_EQ(red_over_blended[0], 0);
+    EXPECT_EQ(red_over_blended[2], 0);
 }
 
 TEST_F(RecordedPassTest, RecordingPersistsAcrossInvocationsUntilItsCommandsChange) {
@@ -203,15 +205,15 @@ TEST_F(RecordedPassTest, RecordingPersistsAcrossInvocationsUntilItsCommandsChang
     const std::shared_ptr<program::ProgramRecording> recording = created.unwrap();
     ASSERT_TRUE(recording->record(record(true)));
     program::ProgramGraphicsTelemetry telemetry;
-    const cv::Vec4b blended_over_red = render(bindings, recording, telemetry);
+    const std::array<u8, 4> blended_over_red = render(bindings, recording, telemetry);
     EXPECT_NEAR(blended_over_red[1], 128, 2);
     EXPECT_EQ(render(bindings, recording, telemetry), blended_over_red);
     EXPECT_EQ(telemetry.draws, 2U);
     ASSERT_TRUE(recording->record(record(true)));
     EXPECT_EQ(render(bindings, recording, telemetry), blended_over_red);
     ASSERT_TRUE(recording->record(record(false)));
-    const cv::Vec4b red_over_blended = render(bindings, recording, telemetry);
-    EXPECT_EQ(red_over_blended[2], 255);
+    const std::array<u8, 4> red_over_blended = render(bindings, recording, telemetry);
+    EXPECT_EQ(red_over_blended[0], 255);
     EXPECT_EQ(red_over_blended[1], 0);
 
     program::ProgramBindingSet other(pass_);
@@ -254,12 +256,12 @@ TEST_F(RecordedPassTest, SetDrawReplacesTheValuesOfOneDrawWithoutRecording) {
     const std::shared_ptr<program::ProgramRecording> recording = recorded.unwrap();
     ASSERT_TRUE(recording->record(std::move(commands)));
     program::ProgramGraphicsTelemetry telemetry;
-    const cv::Vec4b red = render(bindings, recording, telemetry);
-    EXPECT_EQ(red[2], 255);
+    const std::array<u8, 4> red = render(bindings, recording, telemetry);
+    EXPECT_EQ(red[0], 255);
     EXPECT_EQ(telemetry.draws, 1U);
 
     ASSERT_TRUE(recording->setDraw(draw, indexed(indices.unwrap(), 0)));
-    EXPECT_EQ(render(bindings, recording, telemetry)[2], 0);
+    EXPECT_EQ(render(bindings, recording, telemetry)[0], 0);
     EXPECT_EQ(telemetry.draws, 0U);
     ASSERT_TRUE(recording->setDraw(draw, indexed(indices.unwrap(), 1)));
     EXPECT_EQ(render(bindings, recording, telemetry), red);
@@ -299,10 +301,10 @@ TEST_F(RecordedPassTest, DebugLabelsLeaveDrawsUnchangedAndMustBalance) {
     };
 
     program::ProgramGraphicsTelemetry telemetry;
-    const cv::Vec4b plain = render(record(false, true), telemetry);
-    const cv::Vec4b labelled = render(record(true, true), telemetry);
+    const std::array<u8, 4> plain = render(record(false, true), telemetry);
+    const std::array<u8, 4> labelled = render(record(true, true), telemetry);
     EXPECT_EQ(telemetry.draws, 1U);
-    EXPECT_EQ(labelled[2], 255);
+    EXPECT_EQ(labelled[0], 255);
     EXPECT_EQ(labelled, plain);
 
     program::ProgramBindingSet bindings(pass_);
@@ -393,15 +395,15 @@ TEST_F(ProgramGraphicsTest, LoadsAndInvokesGraphicsProgram) {
 
     auto captured = render::captureTexture(target);
     ASSERT_TRUE(captured) << captured.unwrap_err();
-    const cv::Mat pixels = std::move(captured).unwrap();
-    const cv::Vec4b center = pixels.at<cv::Vec4b>(16, 16);
-    EXPECT_GT(center[2], 200);
+    const render::Image pixels = std::move(captured).unwrap();
+    const auto center = pixels.atU8<4>(16, 16);
+    EXPECT_GT(center[0], 200);
     EXPECT_GT(center[3], 200);
-    const cv::Vec4b corner = pixels.at<cv::Vec4b>(0, 0);
+    const auto corner = pixels.atU8<4>(0, 0);
     EXPECT_GT(corner[1], 100);
     // The triangle's base is along the bottom: row 0 is the top, at normalized device y = +1.
-    EXPECT_GT(pixels.at<cv::Vec4b>(26, 6)[2], 200);
-    EXPECT_LT(pixels.at<cv::Vec4b>(5, 6)[2], 50);
+    EXPECT_GT(pixels.atU8<4>(26, 6)[0], 200);
+    EXPECT_LT(pixels.atU8<4>(5, 6)[0], 50);
 }
 
 } // namespace

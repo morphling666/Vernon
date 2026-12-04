@@ -3,19 +3,13 @@
 #include "asset/asset_document.h"
 #include "geometry/algorithm/convex_decompose.h"
 #include "model/import/importer.h"
-#include "model/model.h"
-#include "model/model_asset_providers.h"
-#include "model/prefab_physics.h"
-#include "render/material/asset/material_provider.h"
+#include "model/model_artifact.h"
 #include "robotics/robot_build.h"
 #include "utils/format.hpp"
-#include "utils/log.h"
-#include "world/owned_by.h"
 
 #include <algorithm>
 #include <cmath>
 #include <map>
-#include <system_error>
 
 namespace vernon {
 namespace robotics {
@@ -443,20 +437,6 @@ Result<Unit, std::string> writeAll(CookWriter &writer, const std::vector<std::pa
     return Ok(unit);
 }
 
-template <typename Provider, typename T>
-Result<Unit, std::string> insertAll(const std::vector<std::pair<asset::AssetId, T>> &assets) {
-    auto provider = asset::AssetService::provider<Provider>();
-    if (!provider) {
-        return Err(std::move(provider).unwrap_err());
-    }
-    for (const auto &[id, asset] : assets) {
-        if (auto inserted = provider.unwrap().get().insert(id, asset); !inserted) {
-            return Err(std::move(inserted).unwrap_err());
-        }
-    }
-    return Ok(unit);
-}
-
 Result<RobotAssets, std::string> splitDescription(const RobotDescription &robot, const asset::AssetId &id,
                                                   const RobotOptions &options,
                                                   const std::vector<ActuatorGroup> &actuators,
@@ -621,84 +601,6 @@ CookKind robotCookKind() {
         return Ok(std::move(job));
     };
     return kind;
-}
-
-Result<asset::AssetHandle<PrefabAsset>, std::string> importRobot(const std::filesystem::path &path,
-                                                                 const RobotOptions &options) {
-    std::error_code error;
-    const std::filesystem::path canonical = std::filesystem::weakly_canonical(path, error);
-    const std::string key = (error ? path.lexically_normal() : canonical).generic_string() + "|" +
-                            (options.base ? std::to_string(static_cast<u32>(*options.base)) : std::string("-")) + "|" +
-                            std::to_string(static_cast<u32>(options.collision_from_visuals));
-    const asset::AssetId id("transient/robot/" + std::to_string(std::hash<std::string>{}(key)));
-    if (auto imported = asset::AssetService::load<PrefabAsset>(id)) {
-        return imported;
-    }
-    auto description = readRobot(path);
-    if (!description) {
-        return Err(std::move(description).unwrap_err());
-    }
-    auto instances = asset::AssetService::provider<render::material::MaterialInstanceProvider>();
-    if (!instances) {
-        return Err(std::move(instances).unwrap_err());
-    }
-    const RobotSources sources{[&](const ImportedMaterial &material) -> Result<asset::AssetId, std::string> {
-                                   auto built = buildMaterial(material);
-                                   if (!built) {
-                                       return Err(std::move(built).unwrap_err());
-                                   }
-                                   auto inserted = instances.unwrap().get().insert(std::move(built).unwrap());
-                                   if (!inserted) {
-                                       return Err(std::move(inserted).unwrap_err());
-                                   }
-                                   return Ok(inserted.unwrap().id());
-                               },
-                               [](const std::filesystem::path &file) { return importFile(file); }};
-    auto split = splitDescription(description.unwrap(), id, options, {}, sources);
-    if (!split) {
-        return Err(std::move(split).unwrap_err());
-    }
-    const RobotAssets &robot = split.unwrap();
-    for (const std::string &warning : robot.warnings) {
-        VLogging.getLogger("Robot").VWarning("{}: {}", path, warning);
-    }
-    const std::function<Result<Unit, std::string>()> inserts[] = {
-        [&] { return insertAll<MeshAssetProvider>(robot.meshes); },
-        [&] { return insertAll<SkeletonAssetProvider>(robot.skeletons); },
-        [&] { return insertAll<AnimationAssetProvider>(robot.animations); },
-        [&] { return insertAll<physics::ColliderProvider>(robot.colliders); },
-        [&] { return insertAll<physics::BodyProvider>(robot.bodies); },
-        [&] { return insertAll<physics::PhysicsMaterialProvider>(robot.physics_materials); },
-        [&] { return insertAll<physics::MotorProvider>(robot.motors); }};
-    for (const auto &insert : inserts) {
-        if (auto inserted = insert(); !inserted) {
-            return Err(path.string() + ": " + inserted.unwrap_err());
-        }
-    }
-    auto prefabs = asset::AssetService::provider<PrefabAssetProvider>();
-    if (!prefabs) {
-        return Err(std::move(prefabs).unwrap_err());
-    }
-    return prefabs.unwrap().get().insert(id, robot.prefab);
-}
-
-Result<world::Entity, std::string> spawnRobot(world::World &world, const std::filesystem::path &path,
-                                              const RobotOptions &options) {
-    auto prefab = importRobot(path, options);
-    if (!prefab) {
-        return Err(std::move(prefab).unwrap_err());
-    }
-    auto spawned = physics::spawnSimulated(world, *prefab.unwrap());
-    if (!spawned) {
-        return Err(path.string() + ": " + spawned.unwrap_err());
-    }
-    const world::Entity root = spawned.unwrap().nodes.front();
-    for (const auto *records : {&spawned.unwrap().resources.meshes, &spawned.unwrap().resources.materials}) {
-        for (const auto &[id, record] : *records) {
-            world.set(record, world::OwnedBy{root}).expect("a robot's records and root are alive");
-        }
-    }
-    return Ok(root);
 }
 
 } // namespace robotics

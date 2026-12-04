@@ -1,7 +1,6 @@
 add_library(
     VernonModel STATIC
     deformable_mesh.cpp
-    import/assimp_import.cpp
     import/gltf.cpp
     import/gltf_import.cpp
     import/imported_mesh.cpp
@@ -25,5 +24,4 @@ target_link_libraries(
            VernonPhysics
            VernonRender
            VernonScene
-           nlohmann_json::nlohmann_json
-    PRIVATE assimp::assimp)
+           nlohmann_json::nlohmann_json)

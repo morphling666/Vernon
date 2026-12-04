@@ -79,8 +79,8 @@ TEST(AssetBootstrapTest, ExactlyOneBuiltinRootHoldsEachCookedTexture) {
 }
 
 TEST(AssetBootstrapTest, ExactlyOneBuiltinRootHoldsEachCookedModel) {
-    for (const char *prefab :
-         {"models/floor.vprefab", "models/sphere.vprefab", "models/marry.vprefab", "models/ball.vprefab"}) {
+    for (const char *prefab : {"models/floor.cooked.vprefab", "models/sphere.cooked.vprefab",
+                               "models/marry.cooked.vprefab", "models/ball.cooked.vprefab"}) {
         int roots_with_model = 0;
         for (const auto &root : engineBuiltinAssetRoots()) {
             if (std::filesystem::exists(root / prefab)) {

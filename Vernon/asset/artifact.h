@@ -13,7 +13,8 @@
 namespace vernon {
 
 /// Specialized for each cooked asset type with its file `extension`, `magic`, and `version`, which changes whenever
-/// the type's encoding does.
+/// the type's encoding does. Extensions are `.cooked.<ext>` (assets/design.md, "Naming"): `path::extension()` sees
+/// only `.<ext>`, which source files share, so files are matched by the whole suffix.
 template <typename T> struct ArtifactType;
 
 /// A count of elements that each serialize to at least one byte, as `ArtifactDecoder::count` reads it back.

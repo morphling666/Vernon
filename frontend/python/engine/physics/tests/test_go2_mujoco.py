@@ -8,19 +8,19 @@ import numpy as np
 import pytest
 import torch
 from engine import libvcore
+from engine.assets.robots import cook_robot
 from engine.physics.template import GRAVITY
 
 mujoco = pytest.importorskip("mujoco")
 
-GO2 = (
-    Path(__file__).resolve().parents[5]
-    / "assets/builtin/robotics/mjcf/unitree_go2/go2.xml"
-)
+BUILTIN_ROOT = Path(__file__).resolve().parents[5] / "assets/builtin"
+GO2 = BUILTIN_ROOT / "robotics/mjcf/unitree_go2/go2.xml"
 DT = 0.002
 LINKS = 13
+_COOKED_COUNTER = 0
 
 
-def _scene(directory: Path, source: Path) -> Path:
+def _scene(directory: Path, asset_id: str) -> Path:
     rigid = {
         "kind": "rigid",
         "rotation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
@@ -29,7 +29,7 @@ def _scene(directory: Path, source: Path) -> Path:
         "linear": [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
         "translation": [0, 0, 0],
     }
-    instance = {"asset": "", "path": str(source), "fixed_base": False}
+    instance = {"asset": asset_id, "path": "", "fixed_base": False}
     entity = {
         "id": 4611686018427387921,
         "components": {
@@ -57,14 +57,25 @@ class _Pair:
     """The engine's and MuJoCo's Go2 from one MJCF, `edit` applied to its text, started in one state."""
 
     def __init__(self, app, directory: Path, edit=lambda text: text):
+        global _COOKED_COUNTER
+        _COOKED_COUNTER += 1
         text = edit(GO2.read_text()).replace(
             'meshdir="assets"',
             f'meshdir="{(GO2.parent / "assets").as_posix()}"',
         )
         source = directory / "go2.xml"
         source.write_text(text)
+        cooked_root = directory / "cooked"
+        asset_id = f"tests/go2_mujoco_{_COOKED_COUNTER}"
+        cook_robot(
+            source,
+            output_root=cooked_root,
+            material_roots=[BUILTIN_ROOT],
+            asset_id=asset_id,
+        )
+        libvcore.mount_asset_root(str(cooked_root))
         self.worlds = libvcore.physics.Worlds(
-            app, str(_scene(directory, source)), 1
+            app, str(_scene(directory, asset_id)), 1
         )
         self.worlds.hold(DT)
         row = self.worlds.articulations()[0]["row"]

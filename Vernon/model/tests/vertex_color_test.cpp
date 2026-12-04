@@ -108,30 +108,14 @@ TEST(VertexColorTest, ObjColorsFollowTheirPositionsAndAWeightIsNoColor) {
     }
 }
 
-TEST(VertexColorTest, AssimpColorsColorTheirCorners) {
-    const TemporaryFile ply(".ply", "ply\n"
-                                    "format ascii 1.0\n"
-                                    "element vertex 3\n"
-                                    "property float x\n"
-                                    "property float y\n"
-                                    "property float z\n"
-                                    "property uchar red\n"
-                                    "property uchar green\n"
-                                    "property uchar blue\n"
-                                    "property uchar alpha\n"
-                                    "element face 1\n"
-                                    "property list uchar int vertex_indices\n"
-                                    "end_header\n"
-                                    "0 0 0 255 0 0 255\n"
-                                    "1 0 0 0 255 0 255\n"
-                                    "0 1 0 0 0 255 0\n"
-                                    "3 0 1 2\n");
-    const ImportedScene scene = imported(ply.path());
-    ASSERT_EQ(scene.meshes.size(), 1U);
-    const SurfaceMesh &mesh = *render::geometryMesh(scene.meshes.front().geometry);
-    expectColorAt(mesh, {0, 0, 0}, {1, 0, 0, 1});
-    expectColorAt(mesh, {1, 0, 0}, {0, 1, 0, 1});
-    expectColorAt(mesh, {0, 1, 0}, {0, 0, 1, 0});
+TEST(VertexColorTest, UnsupportedAuthoringFormatsAreRejectedWithGuidance) {
+    for (const char *ext : {".fbx", ".ply", ".dae", ".stl"}) {
+        const TemporaryFile file(ext, "placeholder\n");
+        const auto result = importFile(file.path());
+        ASSERT_FALSE(result) << ext;
+        EXPECT_NE(result.unwrap_err().find("Unsupported model format"), std::string::npos) << result.unwrap_err();
+        EXPECT_NE(result.unwrap_err().find("python -m engine.assets import"), std::string::npos) << result.unwrap_err();
+    }
 }
 
 } // namespace

@@ -29,7 +29,8 @@ namespace vernon::api {
 namespace {
 
 const std::string skin_model = vernon_base_dir + "assets/tests/models/gltf/simple_skin/scene.gltf";
-const std::string cartpole = vernon_base_dir + "assets/builtin/robotics/urdf/cartpole/cartpole.urdf";
+const std::string cartpole_asset = "robots/cartpole";
+const std::string ground_asset = "robots/littledog_ground";
 
 SpaceTransform translation(f64 x, f64 y, f64 z) {
     VernonEngineTransform transform{};
@@ -54,7 +55,7 @@ protected:
         ASSERT_TRUE(render::material::addMaterialAssetProviders(config));
         ASSERT_TRUE(addSceneAssetProviders(config));
         ASSERT_TRUE(physics::addPhysicsAssetProviders(config));
-        config.mounts = {vernon_base_dir + "assets/builtin/"};
+        config.mounts = engineBuiltinAssetRoots();
         auto initialized = asset::AssetService::init(std::move(config));
         ASSERT_TRUE(initialized) << initialized.unwrap_err();
     }
@@ -244,7 +245,7 @@ TEST_F(PrefabInstanceTest, AnInstancePlacedInAnotherInstancesPartLoadsAfterIt) {
     auto world = newWorld();
     const auto [outer, outer_parts] = instance(*world, 90, {{}, skin_model, false}, translation(0, 0, 2));
     const world::Entity seat = outer_parts.begin()->second;
-    const auto [inner, inner_parts] = instance(*world, 30, {{}, cartpole, false}, translation(1, 0, 0), seat);
+    const auto [inner, inner_parts] = instance(*world, 30, {cartpole_asset, {}, false}, translation(1, 0, 0), seat);
     ASSERT_TRUE(world->get<WorldFromLocal>(inner));
     ASSERT_TRUE(translationOf(world->get<WorldFromLocal>(inner)->get().transform).isApprox(Eigen::Vector3d(1, 0, 2)));
 
@@ -260,7 +261,7 @@ TEST_F(PrefabInstanceTest, AnInstancePlacedInAnotherInstancesPartLoadsAfterIt) {
 
 TEST_F(PrefabInstanceTest, ARobotInstanceSpawnsSimulatedWhereItsInstanceIs) {
     auto world = newWorld();
-    const auto [entity, parts] = instance(*world, 40, {{}, cartpole, true}, translation(0, 3, 0));
+    const auto [entity, parts] = instance(*world, 40, {cartpole_asset, {}, false}, translation(0, 3, 0));
     ASSERT_FALSE(parts.empty());
     const std::string text = saved(*world);
     EXPECT_EQ(text.find("\"parts\""), std::string::npos) << text;
@@ -269,9 +270,19 @@ TEST_F(PrefabInstanceTest, ARobotInstanceSpawnsSimulatedWhereItsInstanceIs) {
     EXPECT_EQ(saved(*again), text);
 }
 
+TEST_F(PrefabInstanceTest, RawRobotPathsAreRejectedAtRuntime) {
+    const auto urdf = prefabOf({{}, "assets/builtin/robotics/urdf/cartpole/cartpole.urdf", false});
+    ASSERT_FALSE(urdf);
+    EXPECT_NE(urdf.unwrap_err().find("cook-robot"), std::string::npos) << urdf.unwrap_err();
+
+    const auto mjcf = prefabOf({{}, "assets/builtin/robotics/mjcf/unitree_go2/go2.xml", false});
+    ASSERT_FALSE(mjcf);
+    EXPECT_NE(mjcf.unwrap_err().find("cook-robot"), std::string::npos) << mjcf.unwrap_err();
+}
+
 TEST_F(PrefabInstanceTest, ABatchLoadsWhatSimulatesOncePerWorldAndTheRestOnce) {
     auto world = newWorld();
-    const auto [robot, parts] = instance(*world, 40, {{}, cartpole, true}, translation(0, 3, 0));
+    const auto [robot, parts] = instance(*world, 40, {cartpole_asset, {}, false}, translation(0, 3, 0));
     ASSERT_FALSE(parts.empty());
     const world::Entity light = world->create(7).unwrap();
     ASSERT_TRUE(world->set(light, world::Name{"light"}));
@@ -339,9 +350,8 @@ TEST_F(PrefabInstanceTest, ABatchLoadsWhatSimulatesOncePerWorldAndTheRestOnce) {
 }
 
 TEST_F(PrefabInstanceTest, ARobotWeldedToTheWorldThroughoutIsStaticAndSharedByABatch) {
-    const std::string ground = vernon_base_dir + "assets/builtin/robotics/urdf/littledog/ground.urdf";
     auto world = newWorld();
-    const auto [entity, parts] = instance(*world, 50, {{}, ground, true}, translation(0, 0, 0));
+    const auto [entity, parts] = instance(*world, 50, {ground_asset, {}, false}, translation(0, 0, 0));
     ASSERT_FALSE(parts.empty());
     usize colliders = 0;
     world->each<physics::Collider>([&](world::Entity part, const physics::Collider &) {
@@ -351,7 +361,7 @@ TEST_F(PrefabInstanceTest, ARobotWeldedToTheWorldThroughoutIsStaticAndSharedByAB
     EXPECT_EQ(colliders, 1U);
     world->each<physics::Articulation>([&](world::Entity, const physics::Articulation &) { ADD_FAILURE(); });
 
-    instance(*world, 40, {{}, cartpole, true}, translation(0, 3, 0));
+    instance(*world, 40, {cartpole_asset, {}, false}, translation(0, 3, 0));
     auto batched = newWorld();
     auto read = loadSceneBatch(*batched, saved(*world), {}, 3);
     ASSERT_TRUE(read) << read.unwrap_err();
@@ -362,15 +372,6 @@ TEST_F(PrefabInstanceTest, ARobotWeldedToTheWorldThroughoutIsStaticAndSharedByAB
 }
 
 TEST_F(PrefabInstanceTest, TheDemoScenesPlaceTheCookedBuiltinDeformablePrefabs) {
-    asset::AssetService::destroy();
-    asset::AssetServiceConfig config;
-    ASSERT_TRUE(render::material::addMaterialAssetProviders(config));
-    ASSERT_TRUE(addSceneAssetProviders(config));
-    ASSERT_TRUE(physics::addPhysicsAssetProviders(config));
-    config.mounts = engineBuiltinAssetRoots();
-    auto initialized = asset::AssetService::init(std::move(config));
-    ASSERT_TRUE(initialized) << initialized.unwrap_err();
-
     using physics::SimulationMesh;
     const std::filesystem::path scenes = std::filesystem::path(vernon_base_dir) / "assets/builtin/physics/scenes";
     // Each demo's deformable kind and attachment count.

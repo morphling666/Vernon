@@ -18,7 +18,7 @@ A module includes only modules on lines above its own:
 ```text
 utils                                types, containers, serialization, log
 math  geometry  world  asset         world: the ECS and transform_hierarchy
-backends  pcg                        backends: devices; no Program types
+backends  network  pcg               backends: devices; network: async HTTP; no Program types
 program                              Programs on the backends' devices
 physics  animation
 render
@@ -100,6 +100,7 @@ VernonPcg ----------------> VernonGeometry
 VernonBackendOpenGL ------> Vernon::Runtime, VernonSystemLibraries
 VernonBackendRuntime -----> Vernon::Runtime
 VernonBackendGraphics ----> VernonBackendRuntime, VernonBackendOpenGL
+VernonNetwork ------------> VernonUtils
 VernonProgramCore --------> VernonAsset, VernonBackendRuntime
 VernonRenderResource -----> Vernon::Runtime            (interface)
 VernonRenderDevice -------> VernonRenderResource, VernonBackendGraphics

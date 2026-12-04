@@ -32,9 +32,9 @@ CUBE_FACE_NAMES = (
     "negative_z",
 )
 # Must match textureImageSource/textureLutSource in texture_asset.cpp.
-IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".bmp", ".hdr"})
+IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".bmp", ".hdr", ".exr"})
 LUT_EXTENSION = ".cube"
-HDR_EXTENSIONS = frozenset({".hdr"})
+HDR_EXTENSIONS = frozenset({".hdr", ".exr"})
 
 
 @dataclass(frozen=True)

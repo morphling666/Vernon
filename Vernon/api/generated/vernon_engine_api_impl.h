@@ -191,7 +191,7 @@ vh::Status mesh_instances_set_transforms(VernonEngineAccess access, vernon::worl
 // A cooked prefab's asset id.
 vh::Result<std::string> prefab_instance_get_asset(VernonEngineAccess access, vernon::world::Entity entity);
 vh::Status prefab_instance_set_asset(VernonEngineAccess access, vernon::world::Entity entity, std::string_view asset);
-// A model or URDF file the prefab is imported from.
+// A native model file (.gltf, .glb, .obj) the prefab is imported from.
 vh::Result<std::string> prefab_instance_get_path(VernonEngineAccess access, vernon::world::Entity entity);
 vh::Status prefab_instance_set_path(VernonEngineAccess access, vernon::world::Entity entity, std::string_view path);
 // The folder the planet keeps its generated tiles in, holding only
@@ -218,12 +218,15 @@ vh::Status entity_destroy(vernon::world::World &world, vernon::world::Entity ent
 // An entity named name placed in parent's space and owned by it; in
 // world space and unowned for none.
 vh::Result<vernon::world::Entity> spawn_part(vernon::world::World &world, std::string_view name, vernon::world::Entity parent, const VernonEngineTransform &parent_from_local);
-// A prefab instance of the model file, named as the file, in parent's
-// space and owned by it: its nodes are entities owned by what they are
-// attached to, with their meshes and materials, and the roots sit in the
-// instance's space. A URDF file is a simulated robot with a free base.
-// Animations are not played.
+// A prefab instance of the native model file (.gltf, .glb, .obj), named
+// as the file, in parent's space and owned by it: its nodes are entities
+// owned by what they are attached to, with their meshes and materials, and
+// the roots sit in the instance's space. Animations are not played.
 vh::Result<vernon::world::Entity> import_model(vernon::world::World &world, std::string_view path, vernon::world::Entity parent);
+// A prefab instance of the .cooked.vprefab asset id, named by the id's
+// last segment, in parent's space and owned by it: its nodes and physics
+// are spawned under the instance. Animations are not played.
+vh::Result<vernon::world::Entity> spawn_prefab(vernon::world::World &world, std::string_view asset, vernon::world::Entity parent);
 // The part of the prefab instance at path, the names down its ownership
 // from the instance joined by '/', such as "tree_round/leaves/leaves" for
 // the renderer of a kit tree's leaves node; a record by its first use,

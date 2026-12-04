@@ -13,13 +13,13 @@ class Skeleton:
 
 
 class SimpleRobot(Robot):
-    path = ParamField(default="", ui="Text")
+    asset_id = ParamField(default="", ui="Text")
     skeleton = ParamField(default=Skeleton(), ui="Widget")
 
-    def __init__(self, path, scene=None):
+    def __init__(self, asset_id, scene=None):
         super().__init__(ArticulationSimBody("Simple Robot", scene))
-        self.path = path
-        self.import_from_urdf(path=path)
+        self.asset_id = asset_id
+        self.load_prefab(asset_id=asset_id)
 
 
 class SimpleSystem(System):

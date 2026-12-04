@@ -31,7 +31,6 @@
 
 #include <SDL3/SDL_video.h>
 #include <gtest/gtest.h>
-#include <opencv2/imgcodecs.hpp>
 
 #include <algorithm>
 #include <array>
@@ -608,12 +607,12 @@ TEST_F(FrameGraphLinkTest, ForwardTestsEqualAgainstTheBoundPrepassDepth) {
 
     auto captured = captureTexture(display_);
     ASSERT_TRUE(captured) << captured.unwrap_err();
-    const cv::Mat pixels = std::move(captured).unwrap();
-    const auto expectColor = [&](int row, int column, const Object &object) {
-        const cv::Vec4b pixel = pixels.at<cv::Vec4b>(row, column);
-        EXPECT_NEAR(pixel[2], object.base_color[0] * 255.0F, 2) << row << "," << column;
+    const Image pixels = std::move(captured).unwrap();
+    const auto expectColor = [&](u32 row, u32 column, const Object &object) {
+        const auto pixel = pixels.atU8<4>(row, column);
+        EXPECT_NEAR(pixel[0], object.base_color[0] * 255.0F, 2) << row << "," << column;
         EXPECT_NEAR(pixel[1], object.base_color[1] * 255.0F, 2) << row << "," << column;
-        EXPECT_NEAR(pixel[0], object.base_color[2] * 255.0F, 2) << row << "," << column;
+        EXPECT_NEAR(pixel[2], object.base_color[2] * 255.0F, 2) << row << "," << column;
     };
     expectColor(extent / 2, extent / 2, near);
     expectColor(2, 2, far);
@@ -800,24 +799,24 @@ protected:
     }
 
     /// Renders and returns the HDR color, RGBA32F with row 0 at the top.
-    cv::Mat renderHdr(const FrameView &view, const FrameLighting &lighting, const FramePost &post = {}) {
+    Image renderHdr(const FrameView &view, const FrameLighting &lighting, const FramePost &post = {}) {
         renderAndFinish(view, lighting, post);
         auto captured = captureFloatTexels(frame_->hdrColor());
         EXPECT_TRUE(captured) << captured.unwrap_err();
-        return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_32FC4, cv::Scalar::all(0.0));
+        return captured ? std::move(captured).unwrap() : Image::createF32(size, size, 4);
     }
 
     /// Renders from `camera` and returns the HDR color.
-    cv::Mat render(const Eigen::Vector3d &camera = Eigen::Vector3d::Zero(), const FrameLighting &lighting = ambient()) {
+    Image render(const Eigen::Vector3d &camera = Eigen::Vector3d::Zero(), const FrameLighting &lighting = ambient()) {
         return renderHdr(cameraView(camera), lighting);
     }
 
-    /// Renders and returns the displayed image, BGRA8.
-    cv::Mat renderDisplay(const FrameView &view, const FrameLighting &lighting, const FramePost &post) {
+    /// Renders and returns the displayed image, RGBA8.
+    Image renderDisplay(const FrameView &view, const FrameLighting &lighting, const FramePost &post) {
         renderAndFinish(view, lighting, post);
         auto captured = captureTexture(display_);
         EXPECT_TRUE(captured) << captured.unwrap_err();
-        return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_8UC4, cv::Scalar::all(0.0));
+        return captured ? std::move(captured).unwrap() : Image::createU8(size, size, 4);
     }
 
     static FrameLighting ambient() {
@@ -827,10 +826,10 @@ protected:
     }
 
     /// The object motion of the last rendered frame, RG32F with row 0 at the top.
-    cv::Mat objectMotion() const {
+    Image objectMotion() const {
         auto captured = captureFloatTexels(frame_->objectMotion());
         EXPECT_TRUE(captured) << captured.unwrap_err();
-        return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_32FC2, cv::Scalar::all(0.0));
+        return captured ? std::move(captured).unwrap() : Image::createF32(size, size, 2);
     }
 
     /// The object IDs of the last rendered frame, indexed like the captured display.
@@ -842,13 +841,15 @@ protected:
 
     static u32 idAt(const std::vector<u32> &ids, u32 row, u32 column) { return ids[(row * size) + column]; }
 
-    static Color texel(const cv::Mat &hdr, int row, int column) {
-        const auto value = hdr.at<cv::Vec4f>(row, column);
+    static Color texel(const Image &hdr, int row, int column) {
+        const auto value = hdr.atF32<4>(static_cast<u32>(row), static_cast<u32>(column));
         return {value[0], value[1], value[2]};
     }
 
-    static void expectColor(const cv::Mat &hdr, int row, int column, const std::array<f32, 4> &color) {
-        ASSERT_TRUE(row >= 0 && row < hdr.rows && column >= 0 && column < hdr.cols) << row << "," << column;
+    static void expectColor(const Image &hdr, int row, int column, const std::array<f32, 4> &color) {
+        ASSERT_TRUE(row >= 0 && static_cast<u32>(row) < hdr.height() && column >= 0 &&
+                    static_cast<u32>(column) < hdr.width())
+            << row << "," << column;
         const Color actual = texel(hdr, row, column);
         for (Eigen::Index channel = 0; channel < 3; ++channel) {
             EXPECT_NEAR(actual[channel], color[channel], 2.0F / 255.0F) << row << "," << column << " " << channel;
@@ -867,9 +868,9 @@ protected:
         const std::filesystem::path materials = scratch() / "materials";
         std::filesystem::create_directories(textures);
         std::filesystem::create_directories(materials);
-        cv::Mat mask(1, 2, CV_8UC4, cv::Scalar(0, 0, 0, 255));
-        mask.at<cv::Vec4b>(0, 1) = cv::Vec4b(0, 0, 255, 255);
-        if (!cv::imwrite((textures / "half.png").string(), mask)) {
+        Image mask = Image::createU8(2, 1, std::array<u8, 4>{0, 0, 0, 255});
+        mask.setU8<4>(0, 1, {255, 0, 0, 255});
+        if (!writePng(textures / "half.png", mask)) {
             return Err("cannot write the mask image");
         }
         const std::string texture_id = "tests/textures/half_mask_" + suffix;
@@ -938,11 +939,11 @@ protected:
         return scratch_;
     }
 
-    /// Imports `bgr` as a transient texture and returns the id materials reference it by.
-    Result<std::string, std::string> importTexture(const std::string &name, const cv::Mat &bgr,
+    /// Imports `image` as a transient texture and returns the id materials reference it by.
+    Result<std::string, std::string> importTexture(const std::string &name, const Image &image,
                                                    TextureContent content) {
         const std::filesystem::path path = scratch() / (name + ".png");
-        if (!cv::imwrite(path.string(), bgr)) {
+        if (!writePng(path, image)) {
             return Err("cannot write " + path.string());
         }
         auto provider = asset::AssetService::provider<Texture2DProvider>();
@@ -966,11 +967,42 @@ protected:
     }
 
     /// The largest difference of any channel of any pixel, in the images' own units.
-    static f64 maxDifference(const cv::Mat &left, const cv::Mat &right) {
-        EXPECT_EQ(left.size(), right.size());
+    static f64 maxDifference(const Image &left, const Image &right) {
+        EXPECT_EQ(left.width(), right.width());
+        EXPECT_EQ(left.height(), right.height());
+        EXPECT_EQ(left.channels(), right.channels());
         EXPECT_EQ(left.type(), right.type());
-        return left.size() == right.size() && left.type() == right.type() ? cv::norm(left, right, cv::NORM_INF)
-                                                                          : 1.0e30;
+        if (left.width() != right.width() || left.height() != right.height() || left.channels() != right.channels() ||
+            left.type() != right.type()) {
+            return 1.0e30;
+        }
+        f64 maximum = 0.0;
+        if (left.type() == ImagePixelType::UInt8) {
+            for (usize i = 0; i < left.valueCount(); ++i) {
+                maximum = std::max(maximum,
+                                   std::abs(static_cast<f64>(left.dataU8()[i]) - static_cast<f64>(right.dataU8()[i])));
+            }
+        } else {
+            for (usize i = 0; i < left.valueCount(); ++i) {
+                maximum = std::max(
+                    maximum, std::abs(static_cast<f64>(left.dataF32()[i]) - static_cast<f64>(right.dataF32()[i])));
+            }
+        }
+        return maximum;
+    }
+
+    static f64 maxAbs(const Image &image) {
+        f64 maximum = 0.0;
+        if (image.type() == ImagePixelType::UInt8) {
+            for (usize i = 0; i < image.valueCount(); ++i) {
+                maximum = std::max(maximum, static_cast<f64>(image.dataU8()[i]));
+            }
+        } else {
+            for (usize i = 0; i < image.valueCount(); ++i) {
+                maximum = std::max(maximum, std::abs(static_cast<f64>(image.dataF32()[i])));
+            }
+        }
+        return maximum;
     }
 
     /// Mutations after the first frame must only rebuild mirrors: every pipeline stays.
@@ -1050,7 +1082,7 @@ TEST_F(FrameGraphTest, DrawsBuiltinModelsWithEachSurface) {
     addFloor({0.0, 0.0, -20.0}, lit_);
     addSphere({0.0, 0.0, -5.0}, unlit_);
     compile();
-    const cv::Mat pixels = render();
+    const Image pixels = render();
     expectColor(pixels, size / 2, size / 2, sphere_color);
     expectColor(pixels, 2, 2, floor_color);
     expectColor(pixels, size - 3, size - 3, floor_color);
@@ -1134,7 +1166,7 @@ protected:
         return lighting;
     }
 
-    static void expectLit(const cv::Mat &hdr, int row, int column) {
+    static void expectLit(const Image &hdr, int row, int column) {
         ASSERT_FALSE(hdr.empty());
         EXPECT_GT(texel(hdr, row, column).z(), shadowed[2] + (20.0F / 255.0F)) << row << "," << column;
     }
@@ -1144,7 +1176,7 @@ TEST_F(FrameGraphShadowTest, CasterDarkensTheDirectLightOnReceivers) {
     addFloor({0.0, 0.0, -20.0}, lit_);
     addSphere({0.0, 0.0, -17.0}, unlit_);
     compile();
-    const cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    const Image pixels = render(Eigen::Vector3d::Zero(), sunlight());
     expectColor(pixels, size / 2, shadow_column, shadowed);
     expectLit(pixels, size / 2, lit_column);
     expectLit(pixels, 4, shadow_column);
@@ -1191,7 +1223,7 @@ TEST_F(FrameGraphShadowTest, MaskedCastersShadowOnlyWithWhatTheyKeep) {
     compile();
     // Both columns see the floor through the hole. The light reaching x = -1.5 on it crosses the kept half at
     // x = +1.5; the light reaching x = -7 crosses the hole at x = -4.
-    const cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    const Image pixels = render(Eigen::Vector3d::Zero(), sunlight());
     expectColor(pixels, size / 2, 28, shadowed);
     expectLit(pixels, size / 2, 12);
 }
@@ -1201,7 +1233,7 @@ TEST_F(FrameGraphShadowTest, CastersOutsideTheViewShadowWhatItSees) {
     // Outside the view, and 15 units toward the light from the floor, so its shadow falls on the view's center.
     addSphere({15.0, 0.0, -5.0}, unlit_);
     compile();
-    const cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    const Image pixels = render(Eigen::Vector3d::Zero(), sunlight());
     EXPECT_GE(frame_->telemetry().scene.view_culled_proxies, 1U);
     EXPECT_EQ(passTelemetry("forward").draws, 1U);
     expectColor(pixels, size / 2, size / 2, shadowed);
@@ -1222,7 +1254,7 @@ TEST_F(FrameGraphShadowTest, InstancesCullOneByOneAndThoseOutsideTheViewStillSha
     ASSERT_TRUE(scene_.setInstances(
         spheres, {shifted(Eigen::Vector3d::Zero()), shifted({18.0, 0.0, 12.0}), shifted({-60.0, 0.0, 0.0})}));
     compile();
-    cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    Image pixels = render(Eigen::Vector3d::Zero(), sunlight());
     const u64 culled = frame_->telemetry().scene.view_culled_instances;
     pixels = render(Eigen::Vector3d::Zero(), sunlight());
     EXPECT_EQ(frame_->telemetry().scene.view_culled_instances - culled, 2U);
@@ -1273,7 +1305,7 @@ TEST_F(FrameGraphShadowTest, ShadowsHoldAtPlanetScaleCameraPositions) {
     addFloor(origin + Eigen::Vector3d(0.0, 0.0, -20.0), lit_);
     addSphere(origin + Eigen::Vector3d(0.0, 0.0, -17.0), unlit_);
     compile();
-    const cv::Mat pixels = render(origin, sunlight());
+    const Image pixels = render(origin, sunlight());
     expectColor(pixels, size / 2, shadow_column, shadowed);
     expectLit(pixels, size / 2, lit_column);
 }
@@ -1288,7 +1320,7 @@ TEST_F(FrameGraphShadowTest, ReceiversFacingTheLightDoNotShadowThemselves) {
         const f32 angle = utils::radians(tilt);
         lighting.direction = Eigen::Vector3f(0.0F, std::sin(angle), std::cos(angle));
         SCOPED_TRACE("tilt " + std::to_string(tilt));
-        const cv::Mat pixels = render(Eigen::Vector3d::Zero(), lighting);
+        const Image pixels = render(Eigen::Vector3d::Zero(), lighting);
         for (const u32 row : {4U, size / 2, size - 5}) {
             expectLit(pixels, static_cast<int>(row), size / 2);
         }
@@ -1376,8 +1408,8 @@ protected:
         for (usize layer = 0; layer < colors.size(); ++layer) {
             const std::array<u8, 3> &color = colors[layer];
             const std::string name = "layer" + std::to_string(layer) + ".png";
-            if (!cv::imwrite((textures / name).string(),
-                             cv::Mat(4, 4, CV_8UC4, cv::Scalar(color[2], color[1], color[0], 255)))) {
+            if (!writePng(textures / name,
+                          Image::createU8(4, 4, std::array<u8, 4>{color[0], color[1], color[2], 255}))) {
                 return Err("cannot write " + name);
             }
             layers.push_back(name);
@@ -1406,10 +1438,10 @@ protected:
 TEST_F(FrameGraphTerrainTest, FlatTerrainShadesLikeTheFloorItReplaces) {
     const RenderProxyHandle floor = addFloor({0.0, 0.0, -20.0}, lit_);
     compile();
-    const cv::Mat expected = render(Eigen::Vector3d::Zero(), sunlight());
+    const Image expected = render(Eigen::Vector3d::Zero(), sunlight());
     ASSERT_TRUE(scene_.remove(floor));
     addTerrain(flatPatch(40.0, 0.0F), {0.0, 0.0, -20.0}, lit_);
-    const cv::Mat terrain = render(Eigen::Vector3d::Zero(), sunlight());
+    const Image terrain = render(Eigen::Vector3d::Zero(), sunlight());
     EXPECT_LT(maxDifference(expected, terrain), 2.0 / 255.0);
     EXPECT_EQ(passTelemetry("forward").draws, 1U);
     EXPECT_GE(passTelemetry("shadow").draws, 1U);
@@ -1418,7 +1450,7 @@ TEST_F(FrameGraphTerrainTest, FlatTerrainShadesLikeTheFloorItReplaces) {
 TEST_F(FrameGraphTerrainTest, APlanePatchShadesLikeTheFloorItReplaces) {
     const RenderProxyHandle floor = addFloor({0.0, 0.0, -20.0}, lit_);
     compile();
-    const cv::Mat expected = render(Eigen::Vector3d::Zero(), sunlight());
+    const Image expected = render(Eigen::Vector3d::Zero(), sunlight());
     ASSERT_TRUE(scene_.remove(floor));
     // On a sphere of this radius the patch would bow by meters.
     TerrainPatch patch = flatPatch(40.0, 0.0F);
@@ -1427,7 +1459,7 @@ TEST_F(FrameGraphTerrainTest, APlanePatchShadesLikeTheFloorItReplaces) {
     patch.extent = 1.0;
     patch.center = {0.25, -0.25};
     addTerrain(std::move(patch), {0.0, 0.0, -20.0}, lit_);
-    const cv::Mat terrain = render(Eigen::Vector3d::Zero(), sunlight());
+    const Image terrain = render(Eigen::Vector3d::Zero(), sunlight());
     EXPECT_LT(maxDifference(expected, terrain), 2.0 / 255.0);
 }
 
@@ -1435,7 +1467,7 @@ TEST_F(FrameGraphTerrainTest, MeshesShadowTheTerrain) {
     addTerrain(flatPatch(40.0, 0.0F), {0.0, 0.0, -20.0}, lit_);
     addSphere({0.0, 0.0, -17.0}, unlit_);
     compile();
-    const cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    const Image pixels = render(Eigen::Vector3d::Zero(), sunlight());
     expectColor(pixels, size / 2, shadow_column, shadowed);
     expectLit(pixels, size / 2, lit_column);
     expectLit(pixels, 4, shadow_column);
@@ -1450,7 +1482,7 @@ TEST_F(FrameGraphTerrainTest, TerrainLiftedByItsHeightsShadowsMeshes) {
     lifted.heights.front() = -5.0F;
     addTerrain(std::move(lifted), {0.0, 0.0, -20.0}, unlit_);
     compile();
-    const cv::Mat pixels = render(Eigen::Vector3d::Zero(), sunlight());
+    const Image pixels = render(Eigen::Vector3d::Zero(), sunlight());
     expectColor(pixels, size / 2, size / 2, sphere_color);
     expectColor(pixels, size / 2, shadow_column, shadowed);
     expectLit(pixels, size / 2, lit_column);
@@ -1471,7 +1503,7 @@ TEST_F(FrameGraphTerrainTest, LayerWeightsSelectTheLayerEachCellShows) {
     }
     addTerrain(std::move(patch), {0.0, 0.0, -20.0}, terrain.unwrap());
     compile();
-    const cv::Mat pixels = render();
+    const Image pixels = render();
     const auto color = [&](usize layer) {
         return std::array<f32, 4>{colors[layer][0] / 255.0F, colors[layer][1] / 255.0F, colors[layer][2] / 255.0F,
                                   1.0F};
@@ -1494,14 +1526,14 @@ protected:
         return addInstance("materials/default_lit", overrides);
     }
 
-    std::string imported(const std::string &name, const cv::Mat &bgr, TextureContent content) {
-        auto id = importTexture(name, bgr, content);
+    std::string imported(const std::string &name, const Image &image, TextureContent content) {
+        auto id = importTexture(name, image, content);
         EXPECT_TRUE(id) << id.unwrap_err();
         return id ? id.unwrap() : std::string();
     }
 
     /// The HDR color the wall shows with `material`.
-    cv::Mat renderWall(MaterialInstanceHandle material, const FrameLighting &lighting) {
+    Image renderWall(MaterialInstanceHandle material, const FrameLighting &lighting) {
         EXPECT_TRUE(scene_.setSectionMaterial(wall_, 0, material));
         return render(Eigen::Vector3d::Zero(), lighting);
     }
@@ -1517,11 +1549,11 @@ TEST_F(FrameGraphSurfaceMapTest, NormalMapsTiltTheShadingNormalWithinTheUvFrame)
     FrameLighting lighting;
     lighting.direction = (world_u + Eigen::Vector3f::UnitZ()).normalized();
     lighting.radiance = Eigen::Vector3f::Ones();
-    // Tangent-space normals tilted 45 degrees toward +u and -u, encoded as BGR.
+    // Tangent-space normals tilted 45 degrees toward +u and -u, encoded as RGB.
     const auto tilted = [](f32 toward_u) {
-        const auto encode = [](f32 value) { return std::round(((value * 0.5F) + 0.5F) * 255.0F); };
+        const auto encode = [](f32 value) { return static_cast<u8>(std::round(((value * 0.5F) + 0.5F) * 255.0F)); };
         const f32 component = std::sqrt(0.5F);
-        return cv::Mat(1, 1, CV_8UC3, cv::Scalar(encode(component), encode(0.0F), encode(toward_u * component)));
+        return Image::createU8(1, 1, std::array<u8, 3>{encode(toward_u * component), encode(0.0F), encode(component)});
     };
     const MaterialInstanceHandle toward =
         litWith({{"normal_map", imported("toward", tilted(1.0F), TextureContent::Normal)}});
@@ -1540,9 +1572,9 @@ TEST_F(FrameGraphSurfaceMapTest, OcclusionDimsTheAmbientLightAndEmissionAddsToIt
     constexpr f32 occlusion = 64.0F / 255.0F;
     constexpr f32 strength = 0.5F;
     constexpr std::array<f32, 3> emissive{0.5F, 0.25F, 0.0F};
-    const MaterialInstanceHandle material = litWith(
-        {{"params", {{"emissive", emissive}, {"occlusion_strength", strength}}},
-         {"occlusion_map", imported("occlusion", cv::Mat(1, 1, CV_8UC1, cv::Scalar(64)), TextureContent::Linear)}});
+    const MaterialInstanceHandle material =
+        litWith({{"params", {{"emissive", emissive}, {"occlusion_strength", strength}}},
+                 {"occlusion_map", imported("occlusion", Image::createU8(1, 1, 1, 64), TextureContent::Linear)}});
     compile();
     const f32 ambient_fraction = 1.0F + (strength * (occlusion - 1.0F));
     std::array<f32, 4> expected{0.0F, 0.0F, 0.0F, 1.0F};
@@ -1554,10 +1586,10 @@ TEST_F(FrameGraphSurfaceMapTest, OcclusionDimsTheAmbientLightAndEmissionAddsToIt
 
 TEST_F(FrameGraphSurfaceMapTest, MetallicRoughnessMapScalesTheFactorsByItsBlueAndGreenChannels) {
     // Blue 0 cancels the metallic factor and green 0.2 scales the roughness factor; red is not read.
-    const cv::Mat texel_bgr(1, 1, CV_8UC3, cv::Scalar(0, 51, 255));
+    const Image texel_rgb = Image::createU8(1, 1, std::array<u8, 3>{255, 51, 0});
     const MaterialInstanceHandle mapped =
         litWith({{"params", {{"metallic", 1.0}, {"roughness", 1.0}}},
-                 {"metallic_roughness_map", imported("metallic_roughness", texel_bgr, TextureContent::Linear)}});
+                 {"metallic_roughness_map", imported("metallic_roughness", texel_rgb, TextureContent::Linear)}});
     const MaterialInstanceHandle factors = litWith({{"params", {{"metallic", 0.0}, {"roughness", 0.2}}}});
     FrameLighting lighting;
     lighting.direction = Eigen::Vector3f(0.3F, 0.2F, 1.0F).normalized();
@@ -1716,7 +1748,7 @@ TEST_F(FrameGraphTest, SectionsOfOneGeometryDrawLikeSeparateProxies) {
     addProxy(floor_, {lit_}, transform);
     addProxy(sphere_, {unlit_}, transform);
     compile();
-    const cv::Mat separate = render(camera);
+    const Image separate = render(camera);
     expectColor(separate, size / 2, size / 2, sphere_color);
     expectColor(separate, 2, 2, floor_color);
 
@@ -1726,7 +1758,7 @@ TEST_F(FrameGraphTest, SectionsOfOneGeometryDrawLikeSeparateProxies) {
         ASSERT_TRUE(scene_.remove(scene_.proxies().front().handle));
     }
     addProxy(both.unwrap(), {lit_, unlit_}, transform);
-    const cv::Mat sections = render(camera);
+    const Image sections = render(camera);
     EXPECT_EQ(passTelemetry("forward").draws, 2U);
     EXPECT_EQ(maxDifference(separate, sections), 0.0);
 }
@@ -1737,7 +1769,7 @@ TEST_F(FrameGraphTest, MaskedSectionsShowWhatIsBehindTheirHoles) {
     addFloor({0.0, 0.0, -20.0}, lit_);
     addFloor({0.0, 0.0, -10.0}, masked.unwrap());
     compile();
-    const cv::Mat pixels = render();
+    const Image pixels = render();
     for (const int row : {4, static_cast<int>(size / 2), static_cast<int>(size) - 5}) {
         expectColor(pixels, row, 4, floor_color);
         expectColor(pixels, row, size - 5, sphere_color);
@@ -1787,7 +1819,7 @@ TEST_F(FrameGraphTest, TranslucentDrawsWriteNoDepthAndTieBreakBySlot) {
     const RenderProxyHandle farther = addFloor({0.0, 0.0, -10.0}, addTranslucent(translucent_red));
     ASSERT_LT(nearer.index, farther.index);
     compile();
-    const cv::Mat pixels = render();
+    const Image pixels = render();
     for (const int column : {4, static_cast<int>(size / 2), static_cast<int>(size) - 5}) {
         expectColor(pixels, size / 2, column, over(translucent_red, over(translucent_blue, floor_color)));
     }
@@ -1824,7 +1856,7 @@ TEST_F(FrameGraphTest, AdditiveSectionsBrightenAndBlendedSectionsKeepObjectIds) 
         ASSERT_TRUE(scene_.setFlags(proxy, ProxyFlags::Visible | ProxyFlags::Selectable));
     }
     compile();
-    const cv::Mat pixels = render();
+    const Image pixels = render();
     std::array<f32, 4> brightened{0.0F, 0.0F, 0.0F, 1.0F};
     for (usize channel = 0; channel < 3; ++channel) {
         brightened[channel] = floor_color[channel] + (glow[channel] * glow[3]);
@@ -1934,7 +1966,15 @@ TEST_F(FrameGraphTest, ObjectMotionIsWhatMovingProxiesAddToTheCamerasMotion) {
     const RenderProxyHandle sphere = addSphere(at, unlit_);
     compile();
     (void)render();
-    const auto still = [&] { return cv::countNonZero(objectMotion().reshape(1)) == 0; };
+    const auto still = [&] {
+        const Image m = objectMotion();
+        for (usize i = 0; i < m.valueCount(); ++i) {
+            if (m.dataF32()[i] != 0.0F) {
+                return false;
+            }
+        }
+        return true;
+    };
     EXPECT_TRUE(still());
 
     // The camera's own motion is the temporal resolve's to reproject, so it moves no object.
@@ -1947,11 +1987,11 @@ TEST_F(FrameGraphTest, ObjectMotionIsWhatMovingProxiesAddToTheCamerasMotion) {
     moved.translation.x() += 0.5;
     ASSERT_TRUE(scene_.setTransform(sphere, moved));
     (void)render({0.25, 0.0, 0.0});
-    const cv::Mat motion = objectMotion();
-    const cv::Vec2f front = motion.at<cv::Vec2f>(size / 2, size / 2 + 4);
+    const Image motion = objectMotion();
+    const auto front = motion.atF32<2>(size / 2, size / 2 + 4);
     EXPECT_NEAR(front[0], -0.108F, 0.01F);
     EXPECT_NEAR(front[1], 0.0F, 1e-3F);
-    EXPECT_EQ(motion.at<cv::Vec2f>(2, 2), cv::Vec2f(0.0F, 0.0F));
+    EXPECT_EQ(motion.atF32<2>(2, 2), (std::array<f32, 2>{0.0F, 0.0F}));
 
     // The frame after it stops, nothing moves.
     (void)render({0.25, 0.0, 0.0});
@@ -1976,7 +2016,7 @@ TEST_F(FrameGraphTest, ProxiesOfOneGeometryAndMaterialDrawAsOneBatch) {
         return counts;
     };
     constexpr std::array<f32, 4> background{0.0F, 0.0F, 0.0F, 0.0F};
-    const cv::Mat pixels = render();
+    const Image pixels = render();
     std::vector<u32> ids = objectIds();
     for (usize index = 0; index < spheres.size(); ++index) {
         const auto column = static_cast<int>(11 + (21 * index));
@@ -1993,7 +2033,7 @@ TEST_F(FrameGraphTest, ProxiesOfOneGeometryAndMaterialDrawAsOneBatch) {
     ProxyTransform raised = scene_.find(spheres[2]).unwrap().get().transform;
     raised.translation.y() += 2.5;
     ASSERT_TRUE(scene_.setTransform(spheres[2], raised));
-    cv::Mat moved = render();
+    Image moved = render();
     expectColor(moved, size / 2, 53, background);
     expectColor(moved, 15, 53, sphere_color);
     expectColor(moved, size / 2, 11, sphere_color);
@@ -2037,10 +2077,10 @@ TEST_F(FrameGraphTest, PlanetScalePositionsRenderLikeTheOrigin) {
         compile();
         return render(camera, lighting);
     };
-    const cv::Mat origin = image(Eigen::Vector3d::Zero());
+    const Image origin = image(Eigen::Vector3d::Zero());
     // 6371 km up, where an f32 coordinate is quantized to 0.5 m: without the low halves the sphere would land 0.3 m
     // off its true height.
-    const cv::Mat planet = image({1000.37, 6371000.21, 1234.567});
+    const Image planet = image({1000.37, 6371000.21, 1234.567});
     EXPECT_LE(maxDifference(origin, planet), 1.0 / 255.0);
 }
 
@@ -2084,7 +2124,7 @@ TEST_F(FrameGraphTest, EveryFrameInFlightShowsItsOwnLightingAndTransforms) {
         SCOPED_TRACE("frame " + std::to_string(frame));
         auto pipelined = captureTexture(displays[frame]);
         ASSERT_TRUE(pipelined) << pipelined.unwrap_err();
-        const cv::Mat alone = renderDisplay(cameraView(), prepare(frame), post);
+        const Image alone = renderDisplay(cameraView(), prepare(frame), post);
         EXPECT_EQ(maxDifference(pipelined.unwrap(), alone), 0.0);
         auto hdr = captureFloatTexels(frame_->hdrColor());
         ASSERT_TRUE(hdr) << hdr.unwrap_err();
@@ -2172,7 +2212,7 @@ TEST_F(FrameGraphSkyTest, CubeMapSkyShowsTheFaceEachViewRayLeavesThrough) {
     FrameLighting lighting = ambient();
     lighting.sky.cube_map = uniformCubeMap(faces);
     const Eigen::Vector3d origin = Eigen::Vector3d::Zero();
-    cv::Mat hdr = renderHdr(lookingAlong(origin, -Eigen::Vector3f::UnitZ()), lighting);
+    Image hdr = renderHdr(lookingAlong(origin, -Eigen::Vector3f::UnitZ()), lighting);
     expectNear(texel(hdr, center, center), Color(sphere_color[0], sphere_color[1], sphere_color[2]), 1e-3F, "sphere");
     constexpr int edge = static_cast<int>(size) - 3;
     for (const auto [row, column] : {std::pair{2, 2}, std::pair{2, edge}, std::pair{edge, 2}}) {
@@ -2261,7 +2301,7 @@ TEST_F(FrameGraphSkyTest, HeightFogBlendsSurfacesTowardTheSkyByTheirOpticalDepth
         ProxyTransform transform = scene_.find(wall).unwrap().get().transform;
         transform.translation = camera - Eigen::Vector3d(0.0, 0.0, distance);
         EXPECT_TRUE(scene_.setTransform(wall, transform));
-        const cv::Mat hdr = renderHdr(lookingAlong(camera, -Eigen::Vector3f::UnitZ()), lighting);
+        const Image hdr = renderHdr(lookingAlong(camera, -Eigen::Vector3f::UnitZ()), lighting);
         return Color((texel(hdr, center - 1, center - 1) + texel(hdr, center - 1, center) +
                       texel(hdr, center, center - 1) + texel(hdr, center, center)) *
                      0.25F);
@@ -2289,7 +2329,7 @@ TEST_F(FrameGraphSkyTest, HeightFogBlendsSurfacesTowardTheSkyByTheirOpticalDepth
 TEST_F(FrameGraphSkyTest, AtmosphereIsBlueOverheadAtNoonAndRedTowardTheSettingSun) {
     compileSky(SkyKind::Atmosphere);
     const Eigen::Vector3d ground(0.0, 2.0, 0.0);
-    const cv::Mat noon = renderHdr(lookingAlong(ground, Eigen::Vector3f::UnitY(), Eigen::Vector3f::UnitZ()), sunAt(60));
+    const Image noon = renderHdr(lookingAlong(ground, Eigen::Vector3f::UnitY(), Eigen::Vector3f::UnitZ()), sunAt(60));
     const Color zenith = texel(noon, center, center);
     EXPECT_GT(zenith.z(), 1.5F * zenith.y()) << zenith.transpose();
     EXPECT_GT(zenith.y(), 1.2F * zenith.x()) << zenith.transpose();
@@ -2297,7 +2337,7 @@ TEST_F(FrameGraphSkyTest, AtmosphereIsBlueOverheadAtNoonAndRedTowardTheSettingSu
 
     // Toward the sun, 10 degrees above the horizon while it sits on it.
     const Eigen::Vector3f toward(0.0F, std::sin(utils::radians(10.0F)), -std::cos(utils::radians(10.0F)));
-    const cv::Mat sunset = renderHdr(lookingAlong(ground, toward), sunAt(1));
+    const Image sunset = renderHdr(lookingAlong(ground, toward), sunAt(1));
     const Color glow = texel(sunset, center, center);
     EXPECT_GT(glow.x(), glow.z()) << glow.transpose();
     // The same direction at noon is bluer: the setting sun's light crossed far more air.
@@ -2309,7 +2349,7 @@ TEST_F(FrameGraphSkyTest, AtmosphereShowsTheSunDiskThroughItsTransmittance) {
     compileSky(SkyKind::Atmosphere);
     const Eigen::Vector3d ground(0.0, 2.0, 0.0);
     const FrameLighting lighting = sunAt(30);
-    const cv::Mat hdr = renderHdr(lookingAlong(ground, lighting.direction, Eigen::Vector3f::UnitY(), 1.0F), lighting);
+    const Image hdr = renderHdr(lookingAlong(ground, lighting.direction, Eigen::Vector3f::UnitY(), 1.0F), lighting);
     // The disk's luminance is the transmitted illuminance over its solid angle; the sky around it adds the rest.
     const FrameSky sky;
     const Eigen::Vector3d transmitted = sky.atmosphere.transmittanceToTop(2.0e-3, std::sin(utils::radians(30.0F))) /
@@ -2332,7 +2372,7 @@ TEST_F(FrameGraphSkyTest, AtmosphereSeenFromOrbitIsALimbAgainstBlackSpace) {
     const Eigen::Vector3f forward(0.0F, -std::sin(pitch), -std::cos(pitch));
     const Eigen::Vector3f up(0.0F, std::cos(pitch), -std::sin(pitch));
     FrameLighting lighting = sunAt(90);
-    const cv::Mat hdr = renderHdr(lookingAlong(orbit, forward, up, 5.0F), lighting);
+    const Image hdr = renderHdr(lookingAlong(orbit, forward, up, 5.0F), lighting);
     const f64 radius = sky.atmosphere.bottom_radius + altitude;
     const auto row_of = [&](f64 depression) {
         const f64 offset = std::tan(depression - pitch) / std::tan(utils::radians(2.5));
@@ -2391,10 +2431,10 @@ TEST_F(FrameGraphSkyTest, CompatibilityTierAerialPerspectiveMatchesTheHighTiersV
     };
     // From the first slice, through slices between their centers, to beyond the last slice's end at 124 km.
     for (const f64 distance : {200.0, 2000.0, 10000.0, 40000.0, 150000.0}) {
-        const cv::Mat high = hazed(distance, FrameTier::High);
-        const cv::Mat compatibility = hazed(distance, FrameTier::Compatibility);
+        const Image high = hazed(distance, FrameTier::High);
+        const Image compatibility = hazed(distance, FrameTier::Compatibility);
         // A few RGBA16Float steps: both hold the same sums, but filter across slices at different precisions.
-        EXPECT_LE(cv::norm(high, compatibility, cv::NORM_INF), 0.004 * cv::norm(high, cv::NORM_INF)) << distance;
+        EXPECT_LE(maxDifference(high, compatibility), 0.004 * maxAbs(high)) << distance;
     }
 }
 
@@ -2448,9 +2488,9 @@ TEST_F(FrameGraphSkyTest, PlanetCenteredCoordinatesRenderLikeTheLocalFrame) {
         return renderHdr(lookingAlong(camera, Eigen::Vector3f(0.0F, 0.2F, -1.0F)), lighting);
     };
     const FrameSky sky;
-    const cv::Mat local = image(sky.planet_center, {0.0, 2.0, 0.0});
+    const Image local = image(sky.planet_center, {0.0, 2.0, 0.0});
     // The same place in a frame centered on the planet, where world coordinates in f32 would be off by up to 0.25 m.
-    const cv::Mat centered = image(Eigen::Vector3d::Zero(), {0.0, (sky.atmosphere.bottom_radius * 1.0e3) + 2.0, 0.0});
+    const Image centered = image(Eigen::Vector3d::Zero(), {0.0, (sky.atmosphere.bottom_radius * 1.0e3) + 2.0, 0.0});
     EXPECT_LE(maxDifference(local, centered), 1.0 / 255.0);
 }
 
@@ -2513,26 +2553,40 @@ protected:
 
     MaterialInstanceHandle grey(f32 luminance) { return unlitColor({luminance, luminance, luminance, 1.0F}); }
 
-    cv::Mat display(const FramePost &post) { return renderDisplay(cameraView(), ambient(), post); }
+    Image display(const FramePost &post) { return renderDisplay(cameraView(), ambient(), post); }
+
+    static std::array<f64, 4> meanChannels(const Image &pixels) {
+        std::array<f64, 4> sums{0.0, 0.0, 0.0, 0.0};
+        const usize count = pixels.pixelCount();
+        for (usize i = 0; i < count; ++i) {
+            for (u32 c = 0; c < pixels.channels(); ++c) {
+                sums[c] += pixels.dataU8()[(i * pixels.channels()) + c];
+            }
+        }
+        for (f64 &sum : sums) {
+            sum /= static_cast<f64>(std::max<usize>(count, 1));
+        }
+        return sums;
+    }
 
     /// The displayed red channel averaged over the image, which averages the dither out.
-    static f64 meanRed(const cv::Mat &pixels) { return cv::mean(pixels)[2]; }
+    static f64 meanRed(const Image &pixels) { return meanChannels(pixels)[0]; }
 
-    static int red(const cv::Mat &pixels, int row, int column) { return pixels.at<cv::Vec4b>(row, column)[2]; }
+    static int red(const Image &pixels, u32 row, u32 column) { return pixels.atU8<4>(row, column)[0]; }
 };
 
 TEST_F(FrameGraphPostTest, AgXShowsMiddleGreyAtHalfDitheredByLessThanAStep) {
     addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
     compile();
-    const cv::Mat pixels = display(fixedAt(unit_exposure_ev100));
+    const Image pixels = display(fixedAt(unit_exposure_ev100));
     // Wrensch's fit maps 0.18 to 0.498, 126.9 of 255; half a step of dither either way rounds it to 126 or 127.
     std::map<int, int> counts;
-    for (int row = 0; row < pixels.rows; ++row) {
-        for (int column = 0; column < pixels.cols; ++column) {
-            const cv::Vec4b pixel = pixels.at<cv::Vec4b>(row, column);
-            ++counts[pixel[2]];
-            EXPECT_LE(std::abs(pixel[2] - pixel[1]), 1) << row << "," << column;
-            EXPECT_LE(std::abs(pixel[2] - pixel[0]), 1) << row << "," << column;
+    for (u32 row = 0; row < pixels.height(); ++row) {
+        for (u32 column = 0; column < pixels.width(); ++column) {
+            const auto pixel = pixels.atU8<4>(row, column);
+            ++counts[pixel[0]];
+            EXPECT_LE(std::abs(static_cast<int>(pixel[0]) - static_cast<int>(pixel[1])), 1) << row << "," << column;
+            EXPECT_LE(std::abs(static_cast<int>(pixel[0]) - static_cast<int>(pixel[2])), 1) << row << "," << column;
             EXPECT_EQ(pixel[3], 255) << row << "," << column;
         }
     }
@@ -2568,25 +2622,25 @@ TEST_F(FrameGraphPostTest, TheLookRaisesTheToneCurveToItsContrastAndScalesItsChr
 
     post.contrast = 1.0F;
     ASSERT_TRUE(scene_.setSectionMaterial(wall, 0, unlitColor({0.5F, 0.1F, 0.05F, 1.0F})));
-    const cv::Scalar vivid = cv::mean(display(post));
+    const auto vivid = meanChannels(display(post));
     post.saturation = 0.0F;
-    const cv::Scalar grey_out = cv::mean(display(post));
-    EXPECT_NEAR(grey_out[0], grey_out[2], 1.0) << grey_out;
-    EXPECT_NEAR(grey_out[1], grey_out[2], 1.0) << grey_out;
+    const auto grey_out = meanChannels(display(post));
+    EXPECT_NEAR(grey_out[2], grey_out[0], 1.0);
+    EXPECT_NEAR(grey_out[1], grey_out[0], 1.0);
     post.saturation = 1.5F;
-    const cv::Scalar richer = cv::mean(display(post));
-    // BGR: more red than before and less blue.
-    EXPECT_GT(richer[2] - richer[0], 1.2 * (vivid[2] - vivid[0])) << vivid << " vs " << richer;
+    const auto richer = meanChannels(display(post));
+    // RGBA: more red than before and less blue.
+    EXPECT_GT(richer[0] - richer[2], 1.2 * (vivid[0] - vivid[2]));
 }
 
 TEST_F(FrameGraphPostTest, FixedExposureScalesTheSceneByWholeStops) {
     const RenderProxyHandle wall = addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
     compile();
-    const cv::Mat at_two = display(fixedAt(2.0F));
+    const Image at_two = display(fixedAt(2.0F));
     FramePost compensated = fixedAt(3.0F);
     compensated.exposure.compensation = 1.0F;
     EXPECT_EQ(maxDifference(display(compensated), at_two), 0.0);
-    const cv::Mat at_three = display(fixedAt(3.0F));
+    const Image at_three = display(fixedAt(3.0F));
     EXPECT_LT(meanRed(at_three), meanRed(at_two) - 10.0);
     // Twice the light one stop higher shows the same image.
     ASSERT_TRUE(scene_.setSectionMaterial(wall, 0, grey(0.36F)));
@@ -2597,7 +2651,7 @@ TEST_F(FrameGraphPostTest, CompatibilityTierExposesAtTheFixedEv100InEitherMode) 
     VERNON_REQUIRE_DEVICE(supports_compute);
     addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
     compile();
-    const cv::Mat fixed = display(fixedAt(2.0F));
+    const Image fixed = display(fixedAt(2.0F));
     FramePost automatic = fixedAt(2.0F);
     automatic.exposure.mode = ExposureMode::Auto;
     automatic.delta_seconds = 100.0F;
@@ -2622,7 +2676,7 @@ TEST_F(FrameGraphPostTest, AutoExposureMetersTheSceneAtOnceThenAdaptsOverTime) {
     const auto expectExposedAt = [&](f32 delta_seconds, f32 ev100) {
         SCOPED_TRACE("EV100 " + std::to_string(ev100));
         automatic.delta_seconds = delta_seconds;
-        const cv::Mat metered = display(automatic);
+        const Image metered = display(automatic);
         // The Fixed frame leaves the adapted EV100 where the Auto frame took it.
         EXPECT_LE(maxDifference(metered, display(fixedAt(ev100))), 1.0);
     };
@@ -2643,7 +2697,7 @@ TEST_F(FrameGraphPostTest, BloomKeepsUniformScenesAndSpreadsBrightLight) {
     compile();
     FramePost post = fixedAt(unit_exposure_ev100);
     post.bloom_intensity = 0.0F;
-    const cv::Mat sharp = display(post);
+    const Image sharp = display(post);
     post.bloom_intensity = 1.0F;
     // Every level of a uniform scene holds its color, so their mean is the scene itself.
     EXPECT_LE(maxDifference(display(post), sharp), 1.0);
@@ -2654,7 +2708,7 @@ TEST_F(FrameGraphPostTest, BloomKeepsUniformScenesAndSpreadsBrightLight) {
     post.bloom_intensity = 0.0F;
     EXPECT_EQ(red(display(post), size / 2, (size / 2) + 8), 0);
     post.bloom_intensity = 0.04F;
-    const cv::Mat glowing = display(post);
+    const Image glowing = display(post);
     constexpr int center = size / 2;
     const auto around = [&](int distance) {
         const std::array<int, 4> taps{
@@ -2678,7 +2732,7 @@ TEST_F(FrameGraphPostTest, ResizedFramesPostProcessLikeFreshlyCompiledOnes) {
     const FramePost post = fixedAt(unit_exposure_ev100);
     (void)display(post);
     ASSERT_TRUE(frame_->resize({size / 2, size / 2}));
-    const cv::Mat resized = display(post);
+    const Image resized = display(post);
     auto compiled = FrameGraph::compile({{size / 2, size / 2}}, scene_, geometry_, materials_);
     ASSERT_TRUE(compiled) << compiled.unwrap_err();
     frame_ = std::move(compiled).unwrap();
@@ -2689,9 +2743,9 @@ TEST_F(FrameGraphPostTest, TemporalAntialiasingLeavesAUniformImageAsItIs) {
     addWall(Eigen::Vector3d::Zero(), 10.0, grey(0.18F));
     compile();
     const FramePost post = fixedAt(unit_exposure_ev100);
-    const cv::Mat aliased = display(post);
+    const Image aliased = display(post);
     compile(none, Antialiasing::Temporal);
-    cv::Mat resolved;
+    Image resolved;
     for (u64 frame = 0; frame < PostPasses::jitter_period * 2; ++frame) {
         resolved = display(post);
     }
@@ -2703,10 +2757,10 @@ TEST_F(FrameGraphPostTest, TemporalAntialiasingBlendsAnEdgeWithWhatLiesBehindIt)
     addSphere({0.0, 0.0, -5.0}, grey(0.18F));
     const FramePost post = fixedAt(unit_exposure_ev100);
     // Neither the background nor the sphere, which shows at about 127, nor dither away from either.
-    const auto blended = [](const cv::Mat &pixels) {
+    const auto blended = [](const Image &pixels) {
         int count = 0;
-        for (int row = 0; row < pixels.rows; ++row) {
-            for (int column = 0; column < pixels.cols; ++column) {
+        for (u32 row = 0; row < pixels.height(); ++row) {
+            for (u32 column = 0; column < pixels.width(); ++column) {
                 const int shown = red(pixels, row, column);
                 count += shown > 8 && shown < 119 ? 1 : 0;
             }
@@ -2716,7 +2770,7 @@ TEST_F(FrameGraphPostTest, TemporalAntialiasingBlendsAnEdgeWithWhatLiesBehindIt)
     compile();
     const int aliased = blended(display(post));
     compile(none, Antialiasing::Temporal);
-    cv::Mat resolved;
+    Image resolved;
     for (u64 frame = 0; frame < PostPasses::jitter_period * 2; ++frame) {
         resolved = display(post);
     }
@@ -2731,10 +2785,10 @@ TEST_F(FrameGraphPostTest, SharpeningRaisesTheContrastAcrossAResolvedEdge) {
     addSphere({0.0, 0.0, -5.0}, grey(0.18F));
     compile(none, Antialiasing::Temporal);
     // The sum of the red steps between horizontal neighbors, which sharpening raises across an edge.
-    const auto contrast = [](const cv::Mat &pixels) {
+    const auto contrast = [](const Image &pixels) {
         f64 sum = 0.0;
-        for (int row = 0; row < pixels.rows; ++row) {
-            for (int column = 1; column < pixels.cols; ++column) {
+        for (u32 row = 0; row < pixels.height(); ++row) {
+            for (u32 column = 1; column < pixels.width(); ++column) {
                 sum += std::abs(red(pixels, row, column) - red(pixels, row, column - 1));
             }
         }
@@ -2743,7 +2797,7 @@ TEST_F(FrameGraphPostTest, SharpeningRaisesTheContrastAcrossAResolvedEdge) {
     const auto resolved = [&](f32 sharpness) {
         FramePost post = fixedAt(unit_exposure_ev100);
         post.sharpness = sharpness;
-        cv::Mat pixels;
+        Image pixels;
         for (u64 frame = 0; frame < PostPasses::jitter_period * 2; ++frame) {
             pixels = display(post);
         }
@@ -2855,17 +2909,19 @@ TEST_F(FrameGraphExtensionTest, OverlayPassDrawsOverTheDisplayTarget) {
     addFloor({0.0, 0.0, -20.0}, lit_);
     addSphere({0.0, 0.0, -5.0}, unlit_);
     compileWith({std::make_shared<ResolveOverlay>()});
-    const cv::Mat shown = renderDisplay(cameraView(), ambient(), {});
+    const Image shown = renderDisplay(cameraView(), ambient(), {});
     auto hdr = captureFloatTexels(frame_->hdrColor());
     ASSERT_TRUE(hdr) << hdr.unwrap_err();
-    cv::Mat resolved;
-    hdr.unwrap().convertTo(resolved, CV_8UC4, 255.0);
-    cv::cvtColor(resolved, resolved, cv::COLOR_RGBA2BGRA);
-    // The resolve writes opaque alpha whatever the scene's.
-    std::vector<cv::Mat> channels;
-    cv::split(resolved, channels);
-    channels[3].setTo(255);
-    cv::merge(channels, resolved);
+    const Image &hdr_image = hdr.unwrap();
+    Image resolved = Image::createU8(hdr_image.width(), hdr_image.height(), 4);
+    for (usize i = 0; i < hdr_image.pixelCount(); ++i) {
+        for (u32 c = 0; c < 3; ++c) {
+            const f32 scaled = std::clamp(hdr_image.dataF32()[(i * 4) + c] * 255.0F, 0.0F, 255.0F);
+            resolved.dataU8()[(i * 4) + c] = static_cast<u8>(std::lround(scaled));
+        }
+        // The resolve writes opaque alpha whatever the scene's.
+        resolved.dataU8()[(i * 4) + 3] = 255;
+    }
     // Without the overlay the display shows the exposed AgX image, far from the scene's own color.
     EXPECT_LE(maxDifference(shown, resolved), 1.0);
     const Option<FrameTimings> timings = frame_->telemetry().graph.timings;
@@ -2954,13 +3010,13 @@ TEST_F(FrameGraphExtensionTest, SelectionOutlineSurroundsTheVisiblePartOfSelecte
     FramePost post;
     post.exposure.mode = ExposureMode::Fixed;
     compile();
-    const cv::Mat plain = renderDisplay(cameraView(), ambient(), post);
+    const Image plain = renderDisplay(cameraView(), ambient(), post);
 
     constexpr OutlineStyle style{{1.0F, 0.0F, 1.0F, 1.0F}, 2};
     const auto outline = std::make_shared<SelectionOutline>(style);
     frame_.reset();
     compileWith({outline});
-    const cv::Mat outlined = renderDisplay(cameraView(), ambient(), post);
+    const Image outlined = renderDisplay(cameraView(), ambient(), post);
     const std::vector<u32> ids = objectIds();
     EXPECT_EQ(idAt(ids, size / 2, size / 2),
               (scene_.find(sphere).unwrap().get().pick_ids[0] + 1) | selected_object_bit);
@@ -2968,7 +3024,7 @@ TEST_F(FrameGraphExtensionTest, SelectionOutlineSurroundsTheVisiblePartOfSelecte
         return row >= 0 && row < static_cast<int>(size) && column >= 0 && column < static_cast<int>(size) &&
                (idAt(ids, row, column) & selected_object_bit) != 0;
     };
-    cv::Mat expected = plain.clone();
+    Image expected = plain;
     usize outline_pixels = 0;
     const auto radius = static_cast<int>(style.width);
     for (int row = 0; row < static_cast<int>(size); ++row) {
@@ -2980,8 +3036,8 @@ TEST_F(FrameGraphExtensionTest, SelectionOutlineSurroundsTheVisiblePartOfSelecte
                 }
             }
             if (!selected(row, column) && near) {
-                auto &pixel = expected.at<cv::Vec4b>(row, column);
-                pixel = {255, 0, 255, pixel[3]};
+                const u8 alpha = expected.atU8<4>(static_cast<u32>(row), static_cast<u32>(column))[3];
+                expected.setU8<4>(static_cast<u32>(row), static_cast<u32>(column), {255, 0, 255, alpha});
                 ++outline_pixels;
             }
         }
@@ -3019,18 +3075,18 @@ protected:
         plain_ = display();
     }
 
-    cv::Mat display() { return renderDisplay(cameraView(), ambient(), post_); }
+    Image display() { return renderDisplay(cameraView(), ambient(), post_); }
 
     /// The pixels where `shown` differs from the frame without lines; each must be exactly `red`.
-    std::vector<std::array<int, 2>> linePixels(const cv::Mat &shown) const {
+    std::vector<std::array<int, 2>> linePixels(const Image &shown) const {
         std::vector<std::array<int, 2>> pixels;
-        for (int row = 0; row < shown.rows; ++row) {
-            for (int column = 0; column < shown.cols; ++column) {
-                const auto pixel = shown.at<cv::Vec4b>(row, column);
-                if (pixel != plain_.at<cv::Vec4b>(row, column)) {
-                    EXPECT_EQ(pixel, cv::Vec4b(0, 0, 255, plain_.at<cv::Vec4b>(row, column)[3]))
-                        << row << "," << column;
-                    pixels.push_back({row, column});
+        for (u32 row = 0; row < shown.height(); ++row) {
+            for (u32 column = 0; column < shown.width(); ++column) {
+                const auto pixel = shown.atU8<4>(row, column);
+                const auto base = plain_.atU8<4>(row, column);
+                if (pixel != base) {
+                    EXPECT_EQ(pixel, (std::array<u8, 4>{255, 0, 0, base[3]})) << row << "," << column;
+                    pixels.push_back({static_cast<int>(row), static_cast<int>(column)});
                 }
             }
         }
@@ -3039,7 +3095,7 @@ protected:
 
     std::shared_ptr<DebugDraw> debug_ = std::make_shared<DebugDraw>();
     FramePost post_;
-    cv::Mat plain_;
+    Image plain_;
 };
 
 TEST_F(FrameGraphDebugDrawTest, TestedLinesHideBehindTheSceneAndOthersDrawOverIt) {
@@ -3234,14 +3290,21 @@ TEST_F(RenderGraphCompileTest, APersistentFrameRelativeTextureStartsOverAtZeroWh
     // Through an empty medium the transmittance is 1 everywhere.
     auto written = captureFloatTexels(graph->texture2D(state));
     ASSERT_TRUE(written) << written.unwrap_err();
-    EXPECT_GT(cv::norm(written.unwrap(), cv::NORM_INF), 0.0);
+    const auto maxAbsVal = [](const Image &image) {
+        f64 maximum = 0.0;
+        for (usize i = 0; i < image.valueCount(); ++i) {
+            maximum = std::max(maximum, std::abs(static_cast<f64>(image.dataF32()[i])));
+        }
+        return maximum;
+    };
+    EXPECT_GT(maxAbsVal(written.unwrap()), 0.0);
 
     auto resized = graph->resize({frame_extent[0] / 2, frame_extent[1] / 2});
     ASSERT_TRUE(resized) << resized.unwrap_err();
     auto restarted = captureFloatTexels(graph->texture2D(state));
     ASSERT_TRUE(restarted) << restarted.unwrap_err();
-    EXPECT_EQ(restarted.unwrap().cols, static_cast<int>(frame_extent[0] / 2));
-    EXPECT_EQ(cv::norm(restarted.unwrap(), cv::NORM_INF), 0.0);
+    EXPECT_EQ(restarted.unwrap().width(), frame_extent[0] / 2);
+    EXPECT_EQ(maxAbsVal(restarted.unwrap()), 0.0);
 }
 
 TEST_F(RenderGraphCompileTest, RejectsUndeclaredParametersAndDeclarationsNamingNone) {

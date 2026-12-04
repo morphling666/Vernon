@@ -45,6 +45,13 @@ cd <build_dir>
 cmake --build . --config Release --target tests --parallel 4
 ```
 
+## Working from WSL on the Windows checkout
+
+The checkout under `/mnt/c` uses CRLF line endings; keep CRLF when editing. `windows_build` is a Visual Studio
+build, driven from WSL through `powershell.exe` (`cmake --build . --config Release --target <target>`). Builtin
+asset cooks are the `VernonBuiltinModels-cook` and `VernonBuiltinTextures-cook` targets (`VernonBuiltinAssets` is an
+INTERFACE target with no project). Prefer `git grep` to searching `/mnt/c` directly, which is slow.
+
 ## GUI and GPU Programs over SSH (Windows)
 
 SSH commands on Windows run in session 0, whose desktop is never shown, so windows opened from SSH are

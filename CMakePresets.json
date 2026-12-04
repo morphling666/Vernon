@@ -1,0 +1,182 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-release",
+      "displayName": "Windows Release (MSVC)",
+      "description": "Configure Vernon on Windows (multi-config Visual Studio, Release build).",
+      "binaryDir": "${sourceDir}/windows_build",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux-release",
+      "displayName": "Linux Release",
+      "description": "Configure Vernon on Linux in Release mode.",
+      "binaryDir": "${sourceDir}/linux_build",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux-asan",
+      "displayName": "Linux Debug (ASan + UBSan)",
+      "description": "Configure Vernon on Linux with AddressSanitizer and UndefinedBehaviorSanitizer.",
+      "binaryDir": "${sourceDir}/asan_build",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VERNON_ENABLE_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "macos-release",
+      "displayName": "macOS Release",
+      "description": "Configure Vernon on macOS in Release mode.",
+      "binaryDir": "${sourceDir}/osx_build",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "macos-asan",
+      "displayName": "macOS Debug (ASan + UBSan)",
+      "description": "Configure Vernon on macOS with AddressSanitizer and UndefinedBehaviorSanitizer.",
+      "binaryDir": "${sourceDir}/asan_build",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VERNON_ENABLE_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "ios-arm64",
+      "displayName": "iOS Device (arm64)",
+      "description": "Cross-compile VCore.framework for iOS devices using Xcode.",
+      "generator": "Xcode",
+      "binaryDir": "${sourceDir}/ios_build",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "CMAKE_SYSTEM_NAME": "iOS",
+        "CMAKE_OSX_SYSROOT": "iphoneos",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "16.0",
+        "VERNON_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "ios-sim",
+      "displayName": "iOS Simulator (arm64)",
+      "description": "Cross-compile VCore.framework for iOS Simulator using Xcode.",
+      "generator": "Xcode",
+      "binaryDir": "${sourceDir}/ios_sim_build",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "CMAKE_SYSTEM_NAME": "iOS",
+        "CMAKE_OSX_SYSROOT": "iphonesimulator",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "16.0",
+        "VERNON_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "wasm-emscripten",
+      "displayName": "WebAssembly (Emscripten)",
+      "description": "Cross-compile Vernon for WebAssembly using the active EMSDK toolchain.",
+      "binaryDir": "${sourceDir}/wasm_build",
+      "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VERNON_BUILD_TESTS": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-release",
+      "configurePreset": "windows-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-debug",
+      "configurePreset": "windows-release",
+      "configuration": "Debug"
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release"
+    },
+    {
+      "name": "linux-asan",
+      "configurePreset": "linux-asan"
+    },
+    {
+      "name": "macos-release",
+      "configurePreset": "macos-release"
+    },
+    {
+      "name": "macos-asan",
+      "configurePreset": "macos-asan"
+    },
+    {
+      "name": "ios-arm64",
+      "configurePreset": "ios-arm64",
+      "configuration": "Release",
+      "targets": [
+        "lib"
+      ]
+    },
+    {
+      "name": "ios-sim",
+      "configurePreset": "ios-sim",
+      "configuration": "Release",
+      "targets": [
+        "lib"
+      ]
+    },
+    {
+      "name": "wasm-emscripten",
+      "configurePreset": "wasm-emscripten",
+      "targets": [
+        "lib"
+      ]
+    }
+  ]
+}

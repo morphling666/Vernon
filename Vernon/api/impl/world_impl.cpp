@@ -66,6 +66,13 @@ vh::Result<world::Entity> import_model(world::World &world, std::string_view pat
     return toVh(spawnFileInstance(world, path, parent));
 }
 
+vh::Result<world::Entity> spawn_prefab(world::World &world, std::string_view asset, world::Entity parent) {
+    if (vh::Status required = requireParent(world, parent); !required.ok()) {
+        return std::move(required.error());
+    }
+    return toVh(spawnAssetInstance(world, asset::AssetId(std::string(asset)), parent));
+}
+
 vh::Result<world::Entity> prefab_part(const world::World &world, world::Entity instance, std::string_view path) {
     if (!world.alive(instance) || !world.get<PrefabInstance>(instance)) {
         return vh::fail(utils::format("instance: {} is no prefab instance", world::describe(instance)));

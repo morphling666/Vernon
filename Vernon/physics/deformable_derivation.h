@@ -131,11 +131,11 @@ Result<geometry::MeshEmbedding, std::string> embedInSolid(const geometry::TetMes
 Result<geometry::MeshEmbedding, std::string> embedOnRod(const geometry::Polyline &line,
                                                         const geometry::UvSurface &render);
 
-/// \brief A prefab deformable's derived data (world.md 3), cooked as `.vderived` beside its meshes: the derivation of
-/// its simulation mesh, the mesh's points at rest in its node's space, one per particle, which the physics System
-/// spawns it from without reading the mesh asset, and the embedding of each renderer at its node, in renderer order.
-/// The artifact's version is the derivation's, so a change to any rule above re-derives every deformable without
-/// re-cooking a mesh.
+/// \brief A prefab deformable's derived data (world.md 3), cooked as `.cooked.vderived` beside its meshes: the
+/// derivation of its simulation mesh, the mesh's points at rest in its node's space, one per particle, which the
+/// physics System spawns it from without reading the mesh asset, and the embedding of each renderer at its node, in
+/// renderer order. The artifact's version is the derivation's, so a change to any rule above re-derives every
+/// deformable without re-cooking a mesh.
 struct DerivedDeformableAsset {
     DeformableDerivation derivation;
     std::vector<Eigen::Vector3d> rest;
@@ -156,7 +156,7 @@ void decode(ArtifactDecoder &in, DerivedDeformableAsset &derived);
 namespace vernon {
 
 template <> struct ArtifactType<physics::DerivedDeformableAsset> {
-    static constexpr std::string_view extension = ".vderived";
+    static constexpr std::string_view extension = ".cooked.vderived";
     static constexpr u32 magic = 0x56524456; // "VDRV"
     static constexpr u16 version = physics::deformable_derivation_version;
 };

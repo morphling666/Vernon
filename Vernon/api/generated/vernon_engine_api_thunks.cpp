@@ -250,11 +250,11 @@ const VhMeta type_25_meta[] = {{"component", "\"vernon:TimeControl\""}};
 const VhType type_25 = {sizeof(VhType), 10, 8, 16, "TimeControl", UINT64_C(0xea718e2e09358ba8),
                        nullptr, nullptr, 0, 2, type_25_fields, nullptr, 0, nullptr, "How the game clock of the schedule pointed at the entity follows the\n    real clock: by scale times the real step, or not at all while paused.\n    The schedule reads it at the start of each run.", type_25_meta, 1, nullptr, nullptr, nullptr, 0};
 const VhField type_26_fields[] = {
-    {sizeof(VhField), "fixed_base", &type_9, 0, "Whether an imported URDF's base is fixed rather than free.", nullptr, 0},
+    {sizeof(VhField), "fixed_base", &type_9, 0, "Deprecated: robots now cook offline into .cooked.vprefab assets.", nullptr, 0},
 };
 const VhMeta type_26_meta[] = {{"component", "\"vernon:PrefabInstance\""}};
 const VhType type_26 = {sizeof(VhType), 10, 1, 1, "PrefabInstance", UINT64_C(0x2685e319da089b24),
-                       nullptr, nullptr, 0, 1, type_26_fields, nullptr, 0, nullptr, "Places a prefab: what spawning it made under the entity are its\n    parts, which a scene file does not save but spawns again on loading,\n    keeping its edits to them. import_model makes one; setting it spawns\n    nothing. Exactly one of asset and path is set.", type_26_meta, 1, nullptr, nullptr, nullptr, 0};
+                       nullptr, nullptr, 0, 1, type_26_fields, nullptr, 0, nullptr, "Places a prefab: what spawning it made under the entity are its\n    parts, which a scene file does not save but spawns again on loading,\n    keeping its edits to them. import_model or spawn_prefab makes one;\n    setting it spawns nothing. Exactly one of asset and path is set.", type_26_meta, 1, nullptr, nullptr, nullptr, 0};
 const VhField type_27_fields[] = {
     {sizeof(VhField), "radius", &type_2, 0, "The sphere's radius in meters.", nullptr, 0},
     {sizeof(VhField), "lod_count", &type_6, 8, "How many levels of detail the tiles have.", nullptr, 0},
@@ -407,6 +407,7 @@ const VhCall call_entity_create = {sizeof(VhCall), 2, "vernon_engine_v0_entity_c
 const VhCall call_entity_destroy = {sizeof(VhCall), 2, "vernon_engine_v0_entity_destroy", nullptr, nullptr, 0};
 const VhCall call_spawn_part = {sizeof(VhCall), 2, "vernon_engine_v0_spawn_part", nullptr, nullptr, 0};
 const VhCall call_import_model = {sizeof(VhCall), 2, "vernon_engine_v0_import_model", nullptr, nullptr, 0};
+const VhCall call_spawn_prefab = {sizeof(VhCall), 2, "vernon_engine_v0_spawn_prefab", nullptr, nullptr, 0};
 const VhCall call_prefab_part = {sizeof(VhCall), 1, "vernon_engine_v0_prefab_part", nullptr, nullptr, 0};
 const VhCall call_material_override = {sizeof(VhCall), 2, "vernon_engine_v0_material_override", nullptr, nullptr, 0};
 const VhCall call_scene_save = {sizeof(VhCall), 3, "vernon_engine_v0_scene_save", nullptr, nullptr, 0};
@@ -1518,6 +1519,25 @@ extern "C" int32_t vernon_engine_v0_import_model(VernonEngineWorld world, VhStrA
             return fail(std::move(allowed.error()));
         }
         auto returned = vernon::api::impl::import_model(*world_object, path_view, vernon::api::impl::convert(parent));
+        if (!returned.ok()) {
+            return fail(std::move(returned.error()));
+        }
+        *out = vernon::api::impl::convert(returned.value());
+        return 0;
+    });
+}
+
+extern "C" int32_t vernon_engine_v0_spawn_prefab(VernonEngineWorld world, VhStrArg asset, VernonEngineEntity parent, VernonEngineEntity *out) {
+    return guard("vernon_engine_v0_spawn_prefab", [&]() -> int32_t {
+        vernon::world::World *world_object = world_table().find(world.bits);
+        if (world_object == nullptr) {
+            return fail(vh::kInvalidHandle, "vernon_engine_v0_spawn_prefab: world is not a live World");
+        }
+        std::string_view asset_view(asset.data, static_cast<size_t>(asset.size));
+        if (vh::Status allowed = vernon::api::impl::allow(call_spawn_prefab, *world_object); !allowed.ok()) {
+            return fail(std::move(allowed.error()));
+        }
+        auto returned = vernon::api::impl::spawn_prefab(*world_object, asset_view, vernon::api::impl::convert(parent));
         if (!returned.ok()) {
             return fail(std::move(returned.error()));
         }

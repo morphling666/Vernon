@@ -8,6 +8,7 @@
 #include "ImGuizmo.h"
 
 #include <SDL3/SDL.h>
+#include <filesystem>
 
 namespace vernon {
 
@@ -36,7 +37,11 @@ GUI::GUI(const GUIConfig &config)
     } else {
         ImGui_ImplSDL3_InitForOther(main_window_.window());
     }
-    io.Fonts->AddFontFromFileTTF((vernon_base_dir + "Vernon/external/imgui/misc/fonts/DroidSans.ttf").data(), 16.0f);
+#ifdef VERNON_IMGUI_FONT_PATH
+    if (std::filesystem::exists(VERNON_IMGUI_FONT_PATH)) {
+        io.Fonts->AddFontFromFileTTF(VERNON_IMGUI_FONT_PATH, 16.0f);
+    }
+#endif
     // The renderer loads its Program through the application's AssetService.
     auto renderer = UiRenderer::install(main_window_.window(), main_window_.glContext(), config_.vsync);
     if (!renderer) {

@@ -1,7 +1,6 @@
 import numpy as np
 from engine.lib_loader import libvcore
 from engine.robotics.actuator import ActuatorManager
-from engine.robotics.joint import BaseJointType
 from engine.serializer import ParamField
 
 
@@ -13,8 +12,9 @@ class ArticulationSimBody:
         self.name = name
         self._impl = libvcore.PyRobot(None if scene is None else scene.world)
 
-    def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
-        self._impl.importFromURDF(path, flag.value)
+    def load_prefab(self, asset_id: str):
+        """Spawns a cooked robot prefab asset (e.g. ``'robots/littledog'``)."""
+        self._impl.loadPrefab(asset_id)
 
     @property
     def nq(self):
@@ -54,9 +54,9 @@ class ArticulationPhyxBody:
         self._sensor_manager = sensor_manager
         self._joints = {}
 
-    def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
+    def load_prefab(self, asset_id: str):
         impl = libvcore.PyRobot()
-        impl.importFromURDF(path, flag.value)
+        impl.loadPrefab(asset_id)
         # TODO: extract sensor, actuator, pose information
 
     def add_actuator_manager(self, manager: ActuatorManager):
@@ -108,8 +108,8 @@ class Robot:
             else None
         )
 
-    def import_from_urdf(self, path, flag=BaseJointType.FixedBase):
-        self.articulation.import_from_urdf(path, flag)
+    def load_prefab(self, asset_id: str):
+        self.articulation.load_prefab(asset_id)
 
     def get_joint_states(self):
         return self.articulation.get_joint_states()

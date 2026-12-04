@@ -2,6 +2,16 @@ add_library(VernonRenderResource INTERFACE)
 target_include_directories(VernonRenderResource INTERFACE ${CMAKE_SOURCE_DIR}/Vernon)
 target_link_libraries(VernonRenderResource INTERFACE Vernon::Runtime VernonUtils)
 
+add_library(VernonRenderImage STATIC ${tinyexr_SOURCE_DIR}/deps/miniz/miniz.c image.cpp)
+target_include_directories(
+    VernonRenderImage
+    PUBLIC ${CMAKE_SOURCE_DIR}/Vernon
+    PRIVATE ${stb_SOURCE_DIR}
+            ${stb_SOURCE_DIR}/deprecated
+            ${tinyexr_SOURCE_DIR}
+            ${tinyexr_SOURCE_DIR}/deps/miniz)
+target_link_libraries(VernonRenderImage PUBLIC VernonUtils)
+
 add_library(
     VernonRenderDevice STATIC
     readback.cpp
@@ -10,7 +20,7 @@ add_library(
     texture/texture_resource.cpp
     texture/texture_storage.cpp)
 target_include_directories(VernonRenderDevice PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
-target_link_libraries(VernonRenderDevice PUBLIC VernonRenderResource VernonBackendGraphics ${OpenCV_LIBS})
+target_link_libraries(VernonRenderDevice PUBLIC VernonRenderResource VernonRenderImage VernonBackendGraphics)
 
 # The cooker links only this library: the engine links the cooked built-ins, so the engine cannot build the cooker.
 add_library(
@@ -20,10 +30,8 @@ add_library(
     texture/asset/texture_compiler.cpp
     texture/asset/texture_cook.cpp)
 target_include_directories(VernonTextureAssetFormat PUBLIC ${CMAKE_SOURCE_DIR}/Vernon)
-target_link_libraries(
-    VernonTextureAssetFormat
-    PUBLIC VernonRenderResource nlohmann_json::nlohmann_json
-    PRIVATE ${OpenCV_LIBS})
+target_link_libraries(VernonTextureAssetFormat PUBLIC VernonRenderResource VernonRenderImage
+                                                      nlohmann_json::nlohmann_json)
 
 if(NOT CMAKE_CROSSCOMPILING)
     add_executable(VernonTextureCooker ${CMAKE_SOURCE_DIR}/Vernon/tools/texture_cooker.cpp)

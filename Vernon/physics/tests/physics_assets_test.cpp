@@ -594,16 +594,16 @@ protected:
         write("motors/servo.motor.json", servoJson());
         write("rubber.physics_material.json", rubberJson());
         write("wood.physics_material.json", woodJson());
-        artifact(thighCollider(), "robots/leg/thigh.vcollider");
-        artifact(footCollider(), "robots/leg/foot.vcollider");
-        artifact(crateCollider(), "props/crate.vcollider");
+        artifact(thighCollider(), "robots/leg/thigh.cooked.vcollider");
+        artifact(footCollider(), "robots/leg/foot.cooked.vcollider");
+        artifact(crateCollider(), "props/crate.cooked.vcollider");
         ColliderAsset plain = crateCollider();
         plain.shapes[0].material = none;
-        artifact(plain, "props/plain_crate.vcollider");
-        artifact(BodyAsset{inertia(4.0)}, "robots/leg/base.vbody");
-        artifact(BodyAsset{inertia(2.0)}, "robots/leg/thigh.vbody");
-        artifact(BodyAsset{inertia(0.5)}, "robots/leg/foot.vbody");
-        artifact(BodyAsset{inertia(0.0)}, "props/massless.vbody");
+        artifact(plain, "props/plain_crate.cooked.vcollider");
+        artifact(BodyAsset{inertia(4.0)}, "robots/leg/base.cooked.vbody");
+        artifact(BodyAsset{inertia(2.0)}, "robots/leg/thigh.cooked.vbody");
+        artifact(BodyAsset{inertia(0.5)}, "robots/leg/foot.cooked.vbody");
+        artifact(BodyAsset{inertia(0.0)}, "props/massless.cooked.vbody");
     }
     void TearDown() override { asset::AssetService::destroy(); }
 
@@ -701,7 +701,7 @@ TEST_F(PhysicsAssetsTest, ProvidersServeMountedDocumentsAndArtifacts) {
 }
 
 TEST_F(PhysicsAssetsTest, ArtifactsKeepEveryShapeAndMass) {
-    auto loaded = readArtifact<ColliderAsset>(root_ / "robots/leg/thigh.vcollider", 7);
+    auto loaded = readArtifact<ColliderAsset>(root_ / "robots/leg/thigh.cooked.vcollider", 7);
     ASSERT_TRUE(loaded) << loaded.unwrap_err();
     const ColliderAsset original = thighCollider();
     const ColliderAsset &collider = loaded.unwrap();
@@ -721,7 +721,7 @@ TEST_F(PhysicsAssetsTest, ArtifactsKeepEveryShapeAndMass) {
     EXPECT_EQ(capsule.length(), 0.3F);
     EXPECT_EQ(std::get<geometry::Sphere3f>(collider.shapes[1].shape).radius(), 0.08F);
 
-    auto crate = readArtifact<ColliderAsset>(root_ / "props/crate.vcollider");
+    auto crate = readArtifact<ColliderAsset>(root_ / "props/crate.cooked.vcollider");
     ASSERT_TRUE(crate) << crate.unwrap_err();
     const auto &box = std::get<geometry::Box3f>(crate.unwrap().shapes[0].shape);
     const ColliderAsset expected_crate = crateCollider();
@@ -730,7 +730,7 @@ TEST_F(PhysicsAssetsTest, ArtifactsKeepEveryShapeAndMass) {
     EXPECT_TRUE(crate.unwrap().shapes[0].pose.linear().isApprox(expected_crate.shapes[0].pose.linear()));
     EXPECT_TRUE(crate.unwrap().shapes[0].pose.translation().isApprox(expected_crate.shapes[0].pose.translation()));
 
-    auto thigh = readArtifact<BodyAsset>(root_ / "robots/leg/thigh.vbody");
+    auto thigh = readArtifact<BodyAsset>(root_ / "robots/leg/thigh.cooked.vbody");
     ASSERT_TRUE(thigh) << thigh.unwrap_err();
     const BodyInertia &mass = thigh.unwrap().inertia;
     EXPECT_EQ(mass.mass, inertia(2.0).mass);
@@ -754,8 +754,8 @@ TEST_F(PhysicsAssetsTest, EveryCutArtifactIsRejected) {
             EXPECT_FALSE(read(path)) << file << " cut to " << length;
         }
     };
-    cuts("robots/leg/thigh.vcollider", [](const auto &path) { return readArtifact<ColliderAsset>(path); });
-    cuts("robots/leg/thigh.vbody", [](const auto &path) { return readArtifact<BodyAsset>(path); });
+    cuts("robots/leg/thigh.cooked.vcollider", [](const auto &path) { return readArtifact<ColliderAsset>(path); });
+    cuts("robots/leg/thigh.cooked.vbody", [](const auto &path) { return readArtifact<BodyAsset>(path); });
 }
 
 TEST_F(PhysicsAssetsTest, BoneBodiesBecomeAnArticulationOfTheirSkeleton) {
@@ -897,7 +897,7 @@ TEST_F(PhysicsAssetsTest, FailingToSimulateChangesNothing) {
          "joint base_mount is not a revolute or prismatic joint moving a body"},
         {changed([](PrefabAsset &prefab) { prefab.bodies[2].at = PrefabAsset::Bone{0, "tail"}; }), "has no bone tail"},
         {changed([](PrefabAsset &prefab) { prefab.collisions[1].collider = asset::AssetId("props/absent"); }),
-         "collision foot_collision: Unknown .vcollider asset id: props/absent"},
+         "collision foot_collision: Unknown .cooked.vcollider asset id: props/absent"},
         {changed([](PrefabAsset &prefab) { prefab.bodies[0].body = asset::AssetId("props/absent"); }),
          "the body at bone base of skeleton"},
         {changed([](PrefabAsset &prefab) { prefab.collisions.pop_back(); }),

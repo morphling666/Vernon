@@ -50,9 +50,13 @@ struct CreateShape {
 struct CreateTerrain {
     std::string storage;
 };
-/// A model or URDF file to place as a prefab instance, or a scene file to open in place of the saved entities.
+/// A scene file to open in place of the saved entities.
 struct OpenFile {
     std::string path;
+};
+/// A mounted cooked prefab asset to place as a prefab instance (`PrefabInstance.asset`).
+struct SpawnPrefab {
+    std::string asset_id;
 };
 /// Writes the scene to its file, or asks for one as `SaveSceneAs` does.
 struct SaveScene {};
@@ -176,6 +180,7 @@ public:
 
 private:
     void open(world::World &world, const std::string &path);
+    void spawnPrefab(world::World &world, const std::string &asset_id);
     /// Writes the scene to `path`, a relative one under the project's directory, and makes it the scene's file.
     Result<Unit, std::string> save(world::World &world, const std::string &path);
     void setState(world::World &world, EditorState state);
@@ -206,6 +211,7 @@ private:
     world::EventCursor<CreateShape> shapes_;
     world::EventCursor<CreateTerrain> terrains_;
     world::EventCursor<OpenFile> files_;
+    world::EventCursor<SpawnPrefab> prefabs_;
     world::EventCursor<SaveScene> saves_;
     world::EventCursor<SaveSceneAs> saves_as_;
     world::EventCursor<SaveAsEdited> save_as_edits_;
@@ -257,8 +263,10 @@ public:
     explicit RobotSim(ApplicationConfig config = defaultConfig());
     ~RobotSim() override;
 
-    /// Opens the model, URDF or scene file in the next update, as the Assets browser does.
+    /// Opens the scene file in the next update, as the Assets browser's Scenes section does.
     void open(std::string path) { world_.publish(OpenFile{std::move(path)}); }
+    /// Spawns the mounted cooked prefab `asset_id` in the next update, as the Assets browser's Prefabs section does.
+    void spawnPrefab(std::string asset_id) { world_.publish(SpawnPrefab{std::move(asset_id)}); }
     /// Starts or stops the simulation from the next update, as Y and U do.
     void simulate(bool on);
     /// Circles the camera about its focus at `speed` radians per second of the real clock from the next update.

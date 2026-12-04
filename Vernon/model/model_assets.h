@@ -40,16 +40,16 @@ struct MeshAsset {
     Result<Unit, std::string> validate() const;
 };
 
-/// A tetrahedral mesh, a soft solid's simulation mesh, cooked as `.vtetmesh`. It is none only before decoding, which
-/// builds it through `geometry::TetMesh::create` and so holds it valid.
+/// A tetrahedral mesh, a soft solid's simulation mesh, cooked as `.cooked.vtetmesh`. It is none only before decoding,
+/// which builds it through `geometry::TetMesh::create` and so holds it valid.
 struct TetMeshAsset {
     Option<geometry::TetMesh> mesh;
 
     Result<Unit, std::string> validate() const;
 };
 
-/// Strands of points, a rod's or a cable's simulation mesh, cooked as `.vpolyline`. It is none only before decoding,
-/// which builds it through `geometry::Polyline::create`.
+/// Strands of points, a rod's or a cable's simulation mesh, cooked as `.cooked.vpolyline`. It is none only before
+/// decoding, which builds it through `geometry::Polyline::create`.
 struct PolylineAsset {
     Option<geometry::Polyline> line;
 

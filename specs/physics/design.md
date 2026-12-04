@@ -175,10 +175,10 @@ bodies together, and Isaac's batched training is built on it.
   live on its simulation mesh, which is at once its matter, its contact surface and its mass, so one entry holds it.
 - A deformable's model is its simulation mesh's kind (tet mesh: solid, triangle mesh: shell, polyline: rod), as
   USD's volume and surface simulation APIs and MuJoCo's flex `dim`. A separate model field could contradict the mesh.
-- Density belongs to the material, not to `.vbody`, as USD's `MassAPI` overrides a material's density; one material
+- Density belongs to the material, not to `.cooked.vbody`, as USD's `MassAPI` overrides a material's density; one material
   with optional sections (contact, elastic, shell, granular, plastic, fluid) serves every kind, as a USD physics
-  material carries several material APIs. A prefab body without a `.vbody` fills its colliders, each with its
-  material's density; `.vbody` holds only explicit inertia.
+  material carries several material APIs. A prefab body without a `.cooked.vbody` fills its colliders, each with its
+  material's density; `.cooked.vbody` holds only explicit inertia.
 - A deformable's material is physical: density in kg/m^3 and an elastic Young's modulus and Poisson ratio, with a
   `shell` section (thickness) or a `rod` section (radius) giving the section. A cloth's stretch is `E t` and its
   areal density `rho t`; a rod's axial stiffness is `E pi r^2` and its linear density `rho pi r^2`. Bending is given in
@@ -198,7 +198,7 @@ bodies together, and Isaac's batched training is built on it.
 - Generators (grid, box of cells, line) expand at cook time, as MuJoCo's `flexcomp` expands into a `flex`, so the
   engine and training load the same resolved meshes.
 - The derivation and the embeddings of a prefab's renderers are cooked beside its meshes as `<id>/derived/<name>`
-  (`.vderived`, versioned by `deformable_derivation_version`), so spawning reads them rather than deriving at load.
+  (`.cooked.vderived`, versioned by `deformable_derivation_version`), so spawning reads them rather than deriving at load.
   Spawning rejects derived data over another particle count than the mesh's, or embedding another number of
   renderers than the node has, and asks for a recook.
 - A `*.prefab.json` gives each geometry by asset id or by generator. A deformable's simulation mesh is a grid, box,
@@ -1284,7 +1284,7 @@ speed, not only those near a collider; a tier holds self-contact tables only whe
 - A row holds half of each self pair's energy, so the rows' energies sum to the contacts' energy, and the gradient
   a vertex's solve takes is the whole pair's by that vertex.
 - The candidates come from a deformable's SAH tree over its surface faces, built by the C++ derivation and stored
-  in `.vderived`, so its order is cook-time data. At the substep's start every tree of every world refits one
+  in `.cooked.vderived`, so its order is cook-time data. At the substep's start every tree of every world refits one
   height at a time, leaves first, a launch per height over the nodes the spawn sorted by height, so each launch
   finds its nodes' children done. A face lists the edges and vertices whose lowest face it is, so a tree walk meets
   each primitive once.
@@ -1389,7 +1389,7 @@ Program per capacity tier (`vbd.DeformableTier`), whatever meshes are spawned.
   f64 for the host and f32 for a GPU), not a Program per asset. `DeformablePools` binds a tier's substep, spawn,
   clear and reactions Programs to one set of storages (`BatchPhysics`) and reads every row field it writes from the
   world file's layout by name, failing on a missing one, so the layout is data rather than constants duplicated in
-  C++. A deformable is a prefab's entry (world.md 2), cooked into a `.vderived` whose `rest` points the spawn places.
+  C++. A deformable is a prefab's entry (world.md 2), cooked into a `.cooked.vderived` whose `rest` points the spawn places.
 - The pools start on the smallest tier. A spawn that does not fit moves every deformable to the smallest tier that
   holds them all (`DeformablePools::rebind`) with their positions and velocities; each keeps its id, and its ignore
   bits move with its block. Moving on overflow rather than failing, or keeping a pool per tier: only a spawn pays
@@ -1533,7 +1533,7 @@ Program per capacity tier (`vbd.DeformableTier`), whatever meshes are spawned.
   it in the ten sweeps: each colour's launch is one thread there, as a colour of a few dozen vertices is far below
   the CPU device's invocations per runner, and waking workers costs more than it saves at that size.
 - A deformable draws through the renderers at its prefab node, each as the `DeformedMesh` geometry kind
-  (geometry/design.md). `spawnResources` builds a renderer's record from its mesh and the `.vderived` embedding of
+  (geometry/design.md). `spawnResources` builds a renderer's record from its mesh and the `.cooked.vderived` embedding of
   that renderer, keyed by node and renderer, so the prefab's instances share it as they share static meshes. `spawn`
   gives each renderer's entity the rest particles as its `Deformation`, so it draws before the first step, and
   `DeformedBy` the node, a relation whose reverse index lets `DeformablePoses` find a changed `DeformableState`'s

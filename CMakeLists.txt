@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.11)
+cmake_minimum_required(VERSION 3.18)
 
 project(
     Vernon
@@ -139,61 +139,12 @@ set(BUILD_TESTING
     OFF
     CACHE BOOL "Disable testing for external library" FORCE)
 
-include(cmake/IncludeEigen.cmake)
-include(cmake/IncludeGTest.cmake)
-include(cmake/IncludeTinyxml2.cmake)
-include(cmake/IncludeOsqp.cmake)
-include(cmake/IncludeCDT.cmake)
-include(cmake/IncludeClipper2.cmake)
-include(cmake/ConanEnv.cmake)
+include(cmake/Dependencies.cmake)
 
-include_eigen()
-include_tinyxml2()
-include_osqp()
-include_cdt()
-include_clipper2()
+vernon_load_dependencies()
 
 message(STATUS "toolchain file: ${CMAKE_TOOLCHAIN_FILE}")
 message(STATUS "prefix path: ${CMAKE_PREFIX_PATH}")
-
-# Find the prebuilt packages
-find_package(OpenCV REQUIRED)
-find_package(nlohmann_json CONFIG REQUIRED)
-find_package(assimp CONFIG REQUIRED)
-find_package(
-    Python 3
-    COMPONENTS Interpreter Development.Module
-    REQUIRED)
-find_package(nanobind CONFIG REQUIRED)
-find_package(lua REQUIRED)
-find_package(sol2 REQUIRED)
-
-if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    # Add SDL.xcodeproj as subproject
-    include(ExternalProject)
-
-    ExternalProject_Add(
-        SDLFramework
-        SOURCE_DIR ${CMAKE_SOURCE_DIR}/third_party/SDL/Xcode/SDL
-        CONFIGURE_COMMAND ""
-        BUILD_COMMAND
-            ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> xcodebuild -project SDL.xcodeproj -scheme SDL3 -sdk iphonesimulator
-            -configuration ${CMAKE_BUILD_TYPE}
-            CONFIGURATION_BUILD_DIR=${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator
-        INSTALL_COMMAND ""
-        BUILD_BYPRODUCTS ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator/SDL3.framework)
-
-    set(SDL3_FRAMEWORK_PATH ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator)
-    message(STATUS "SDL3 Framework Path: ${SDL3_FRAMEWORK_PATH}")
-    add_library(VernonSDL3Framework INTERFACE)
-    target_include_directories(VernonSDL3Framework INTERFACE ${CMAKE_SOURCE_DIR}/third_party/SDL/include)
-    target_link_libraries(VernonSDL3Framework INTERFACE "-F${SDL3_FRAMEWORK_PATH}" "-framework SDL3")
-    add_dependencies(VernonSDL3Framework SDLFramework)
-    add_library(SDL3::SDL3 ALIAS VernonSDL3Framework)
-else()
-    # use conan's version
-    find_package(SDL3 REQUIRED)
-endif()
 
 # Detect if the current build is desktop (macOS, Windows, Linux)
 if(CMAKE_SYSTEM_NAME STREQUAL "Darwin"
@@ -206,6 +157,19 @@ endif()
 
 # Optionally, print for debug
 message(STATUS "IS_DESKTOP = ${IS_DESKTOP}")
+
+if(IS_DESKTOP)
+    find_package(
+        Python 3
+        COMPONENTS Interpreter Development.Module
+        REQUIRED)
+    find_package(nanobind CONFIG REQUIRED)
+else()
+    find_package(
+        Python 3
+        COMPONENTS Interpreter
+        REQUIRED)
+endif()
 
 if(WIN32)
     # MSVC build need bigobj
@@ -230,6 +194,8 @@ elseif(APPLE)
         find_library(IOKitLIB IOKit)
         find_library(CoreVideoLIB CoreVideo)
     endif()
+elseif(EMSCRIPTEN)
+    # WebGL / OpenGL ES3 is provided by Emscripten link flags.
 elseif(UNIX)
     # string(APPEND CMAKE_CXX_FLAGS " -fsanitize=address")
     find_package(OpenGL REQUIRED)
@@ -252,7 +218,7 @@ elseif(APPLE)
                   ${CocoaLIB}
                   ${IOKitLIB}
                   ${CoreVideoLIB})
-else()
+elseif(NOT EMSCRIPTEN)
     target_link_libraries(VernonSystemLibraries INTERFACE ${OPENGL_LIBRARIES})
 endif()
 
@@ -267,6 +233,7 @@ add_subdirectory(Vernon/pcg)
 add_subdirectory(Vernon/world)
 add_subdirectory(Vernon/asset)
 add_subdirectory(Vernon/backends)
+add_subdirectory(Vernon/network)
 add_subdirectory(Vernon/program)
 add_subdirectory(Vernon/render)
 add_subdirectory(Vernon/physics)
@@ -486,7 +453,9 @@ set(VERNON_ENGINE_LIBRARIES
     VernonBackendOpenGL
     VernonBackendRuntime
     VernonBackendGraphics
+    VernonNetwork
     VernonProgramCore
+    VernonRenderImage
     VernonRenderDevice
     VernonTextureAssetFormat
     VernonRenderScene
@@ -569,66 +538,72 @@ else()
 endif()
 
 add_custom_target(veditor DEPENDS lib Editor)
-include_gtest()
 
-enable_testing()
+option(VERNON_BUILD_TESTS "Build Vernon C++ unit and integration tests" ${IS_DESKTOP})
+if(VERNON_BUILD_TESTS)
+    vernon_load_test_dependencies()
 
-# Apple clang 21+ libc++ ASAN annotations trigger false positive container-overflow in GoogleTest during test discovery
-# and execution. PRE_TEST defers discovery to ctest time; TEST_LAUNCHER wraps both discovery and execution with the
-# suppression.
-if(VERNON_ENABLE_SANITIZERS
-   AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang"
-   AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "21")
-    set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE "PRE_TEST")
-    cmake_policy(SET CMP0178 NEW)
-    set(CMAKE_TEST_LAUNCHER
-        "${CMAKE_COMMAND}"
-        "-E"
-        "env"
-        "ASAN_OPTIONS=detect_container_overflow=0")
+    enable_testing()
+
+    # Apple clang 21+ libc++ ASAN annotations trigger false positive container-overflow in GoogleTest during test
+    # discovery and execution. PRE_TEST defers discovery to ctest time; TEST_LAUNCHER wraps both discovery and execution
+    # with the suppression.
+    if(VERNON_ENABLE_SANITIZERS
+       AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang"
+       AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "21")
+        set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE "PRE_TEST")
+        cmake_policy(SET CMP0178 NEW)
+        set(CMAKE_TEST_LAUNCHER
+            "${CMAKE_COMMAND}"
+            "-E"
+            "env"
+            "ASAN_OPTIONS=detect_container_overflow=0")
+    endif()
+
+    include(cmake/VernonTestDevices.cmake)
+    add_subdirectory(Vernon/testing)
+    add_subdirectory(Vernon/utils/tests)
+    add_subdirectory(Vernon/asset/tests)
+    add_subdirectory(Vernon/network/tests)
+    add_subdirectory(Vernon/geometry/tests)
+    add_subdirectory(Vernon/physics/tests)
+    add_subdirectory(Vernon/render/tests)
+    add_subdirectory(Vernon/program/tests)
+    add_subdirectory(Vernon/robotics/tests)
+    add_subdirectory(Vernon/app/tests)
+    add_subdirectory(Vernon/scene/tests)
+    add_subdirectory(Vernon/model/tests)
+    add_subdirectory(Vernon/terrain/tests)
+    add_subdirectory(Vernon/animation/tests)
+    add_subdirectory(Vernon/math/tests)
+    add_subdirectory(Vernon/editor/tests)
+    add_subdirectory(Vernon/pcg/tests)
+    add_subdirectory(Vernon/world/tests)
+    add_subdirectory(Vernon/api/tests)
+    add_subdirectory(applications/robot_simulator/tests)
+
+    # create tests target for Makefile
+    add_custom_target(
+        tests
+        DEPENDS UtilsUnitTests
+                AnimationUnitTests
+                AssetUnitTests
+                NetworkUnitTests
+                RenderUnitTests
+                RenderSceneTests
+                ProgramUnitTests
+                EditorModuleUnitTests
+                AppUnitTests
+                GeometryUnitTests
+                PhysicsUnitTests
+                RoboticsUnitTests
+                SceneUnitTests
+                ModelUnitTests
+                TerrainUnitTests
+                MathUnitTests
+                PcgUnitTests
+                WorldUnitTests
+                ApiUnitTests
+                HostPatrolApp
+                RobotSimulatorTests)
 endif()
-
-include(cmake/VernonTestDevices.cmake)
-add_subdirectory(Vernon/testing)
-add_subdirectory(Vernon/utils/tests)
-add_subdirectory(Vernon/asset/tests)
-add_subdirectory(Vernon/geometry/tests)
-add_subdirectory(Vernon/physics/tests)
-add_subdirectory(Vernon/render/tests)
-add_subdirectory(Vernon/program/tests)
-add_subdirectory(Vernon/robotics/tests)
-add_subdirectory(Vernon/app/tests)
-add_subdirectory(Vernon/scene/tests)
-add_subdirectory(Vernon/model/tests)
-add_subdirectory(Vernon/terrain/tests)
-add_subdirectory(Vernon/animation/tests)
-add_subdirectory(Vernon/math/tests)
-add_subdirectory(Vernon/editor/tests)
-add_subdirectory(Vernon/pcg/tests)
-add_subdirectory(Vernon/world/tests)
-add_subdirectory(Vernon/api/tests)
-add_subdirectory(applications/robot_simulator/tests)
-
-# create tests target for Makefile
-add_custom_target(
-    tests
-    DEPENDS UtilsUnitTests
-            AnimationUnitTests
-            AssetUnitTests
-            RenderUnitTests
-            RenderSceneTests
-            ProgramUnitTests
-            EditorModuleUnitTests
-            AppUnitTests
-            GeometryUnitTests
-            PhysicsUnitTests
-            RoboticsUnitTests
-            SceneUnitTests
-            ModelUnitTests
-            TerrainUnitTests
-            MathUnitTests
-            PcgUnitTests
-            WorldUnitTests
-            ApiUnitTests
-            HostPatrolApp
-            RobotSimulatorTests)

@@ -4,6 +4,7 @@
 #include "model/import/imported_scene.h"
 #include "model/mesh_build.h"
 #include "render/frame/frame_graph.h"
+#include "render/image.h"
 #include "render/material/asset/surface_material.h"
 #include "render/readback.h"
 #include "render/scene/mesh_geometry.h"
@@ -17,10 +18,10 @@
 #include "world/owned_by.h"
 
 #include <gtest/gtest.h>
-#include <opencv2/imgcodecs.hpp>
 
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <memory>
 #include <utility>
@@ -71,7 +72,7 @@ protected:
     }
 
     /// Synchronizes, renders and returns the HDR color, RGBA32F with row 0 at the top.
-    cv::Mat render() {
+    render::Image render() {
         synchronize();
         if (frame_ == nullptr) {
             auto compiled = render::FrameGraph::compile({{size, size}}, tables_.renderScene(), tables_.geometry(),
@@ -92,14 +93,14 @@ protected:
         EXPECT_TRUE(valid) << valid.unwrap_err();
         auto captured = render::captureFloatTexels(frame_->hdrColor());
         EXPECT_TRUE(captured) << captured.unwrap_err();
-        return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_32FC4, cv::Scalar::all(0.0));
+        return captured ? std::move(captured).unwrap() : render::Image::createF32(size, size, 4);
     }
 
     /// The object motion of the last rendered frame, RG32F with row 0 at the top.
-    cv::Mat objectMotion() const {
+    render::Image objectMotion() const {
         auto captured = render::captureFloatTexels(frame_->objectMotion());
         EXPECT_TRUE(captured) << captured.unwrap_err();
-        return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_32FC2, cv::Scalar::all(0.0));
+        return captured ? std::move(captured).unwrap() : render::Image::createF32(size, size, 2);
     }
 
     /// The object ids the frame wrote at `pixels`, rows and columns.
@@ -119,9 +120,9 @@ protected:
         return picked ? picked->entity : Entity{};
     }
 
-    static void expectColor(const cv::Mat &hdr, int row, int column, const Eigen::Vector3f &color) {
+    static void expectColor(const render::Image &hdr, int row, int column, const Eigen::Vector3f &color) {
         ASSERT_FALSE(hdr.empty());
-        const auto texel = hdr.at<cv::Vec4f>(row, column);
+        const auto texel = hdr.atF32<4>(static_cast<u32>(row), static_cast<u32>(column));
         for (int channel = 0; channel < 3; ++channel) {
             EXPECT_NEAR(texel[channel], color[channel], 2.0F / 255.0F) << row << "," << column << " " << channel;
         }
@@ -238,10 +239,10 @@ protected:
 
     /// A 2x1 image imported with nearest sampling: alpha 0 on the left texel and 255 on the right one.
     render::material::MaterialTexture importHalfMask() {
-        cv::Mat image(1, 2, CV_8UC4, cv::Scalar(255, 255, 255, 0));
-        image.at<cv::Vec4b>(0, 1) = cv::Vec4b(255, 255, 255, 255);
+        render::Image image = render::Image::createU8(2, 1, std::array<u8, 4>{255, 255, 255, 0});
+        image.setU8<4>(0, 1, {255, 255, 255, 255});
         const std::filesystem::path path = scratch() / "half.png";
-        EXPECT_TRUE(cv::imwrite(path.string(), image));
+        EXPECT_TRUE(render::writePng(path, image));
         render::SamplerDescriptor2D nearest;
         nearest.min_filter = render::SamplerFilter::Nearest;
         nearest.mag_filter = render::SamplerFilter::Nearest;
@@ -279,7 +280,7 @@ const Eigen::Vector4f blue{0.25F, 0.5F, 0.75F, 1.0F};
 TEST_F(RenderTablesTest, RenderersDrawTheirMaterialsWhereTheirEntitiesAre) {
     addRenderer({-2.0, 0.0, 0.0}, plane(), materialOf(unlit(red)));
     const Entity right = addRenderer({2.0, 0.0, 0.0}, plane(), materialOf(lit(blue)));
-    cv::Mat hdr = render();
+    render::Image hdr = render();
     expectColor(hdr, center, center - offset, red.head<3>());
     expectColor(hdr, center, center + offset, blue.head<3>());
     expectColor(hdr, center, center, Eigen::Vector3f::Zero());
@@ -412,7 +413,7 @@ TEST_F(RenderTablesTest, DynamicWritesUpdateTheGeometryInPlace) {
 
     auto written = Mesh::cast(world_, mesh).unwrap().write(translated(mesh, {0.0F, 0.0F, 2.0F}));
     ASSERT_TRUE(written) << written.unwrap_err();
-    const cv::Mat hdr = render();
+    const render::Image hdr = render();
     expectColor(hdr, center, center, Eigen::Vector3f::Zero());
     expectColor(hdr, center + offset, center, blue.head<3>());
     EXPECT_EQ(proxyOf(entity).geometry, geometry);
@@ -434,7 +435,7 @@ TEST_F(RenderTablesTest, ReplacementsSetTheirRowEvenWhenWritesFollowThem) {
     ASSERT_EQ(record.geometry().sections, (tables_.geometry().rows().begin()->value.sections));
     ASSERT_TRUE(record.write(translated(mesh, {0.0F, 0.0F, 2.0F})));
     ASSERT_TRUE(record.write(translated(mesh, {2.0F, 0.0F, 0.0F})));
-    const cv::Mat hdr = render();
+    const render::Image hdr = render();
     expectColor(hdr, center, center, Eigen::Vector3f::Zero());
     expectColor(hdr, center + offset, center + offset, blue.head<3>());
     EXPECT_GT(frame_->telemetry().scene.geometry_uploads, uploads);
@@ -450,7 +451,7 @@ TEST_F(RenderTablesTest, NewGeometryDrawsInItsRow) {
     ASSERT_TRUE(built) << built.unwrap_err();
     auto set = Mesh::cast(world_, mesh).unwrap().set(std::move(built).unwrap());
     ASSERT_TRUE(set) << set.unwrap_err();
-    const cv::Mat hdr = render();
+    const render::Image hdr = render();
     expectColor(hdr, center, center, Eigen::Vector3f::Zero());
     expectColor(hdr, center + offset, center, blue.head<3>());
     EXPECT_GT(frame_->telemetry().scene.geometry_uploads, uploads);
@@ -493,7 +494,7 @@ TEST_F(RenderTablesTest, MeshInstancesDrawAndPickEachInstance) {
 TEST_F(RenderTablesTest, TerrainRenderersDrawTheirPatch) {
     const Mesh terrain = Mesh::spawn(world_, "terrain", {}, facingPatch(2.0)).unwrap();
     addRenderer({-2.0, 0.0, 0.0}, terrain.entity(), materialOf(unlit(red)));
-    cv::Mat hdr = render();
+    render::Image hdr = render();
     expectColor(hdr, center, center - offset, red.head<3>());
     expectColor(hdr, center, center, Eigen::Vector3f::Zero());
 
@@ -550,7 +551,7 @@ TEST_F(RenderTablesTest, SkinnedRenderersDrawWhereTheirJointsPlaceThem) {
     ASSERT_TRUE(world_.emplace(joints[0], at({0.0, 0.0, 50.0})));
     ASSERT_TRUE(world_.emplace(joints[1], at({2.0, 0.0, 0.0})));
     ASSERT_TRUE(world_.emplace(entity, Skin{{joints[0], joints[1]}, {}}));
-    cv::Mat hdr = render();
+    render::Image hdr = render();
     expectColor(hdr, center, center + offset, red.head<3>());
     expectColor(hdr, center, center - offset, Eigen::Vector3f::Zero());
     // Joint 0 weights nothing, so it must not widen the bounds.
@@ -573,9 +574,17 @@ TEST_F(RenderTablesTest, SkinnedRenderersDrawWhereTheirJointsPlaceThem) {
     EXPECT_GT(frame_->telemetry().scene.kind_data_uploads, uploads);
     EXPECT_EQ(frame_->telemetry().scene.batch_builds, batch_builds);
     // The skinned surface moved with its joint, and the frame after the pose stands still.
-    EXPECT_GT(cv::norm(objectMotion().at<cv::Vec2f>(center + offset, center)), 0.01);
+    const auto moved_motion = objectMotion().atF32<2>(static_cast<u32>(center + offset), static_cast<u32>(center));
+    EXPECT_GT(std::hypot(moved_motion[0], moved_motion[1]), 0.01F);
     hdr = render();
-    EXPECT_EQ(cv::countNonZero(objectMotion().reshape(1)), 0);
+    const render::Image settled_motion = objectMotion();
+    usize nonzero_motion = 0;
+    for (usize i = 0; i < settled_motion.valueCount(); ++i) {
+        if (settled_motion.dataF32()[i] != 0.0F) {
+            ++nonzero_motion;
+        }
+    }
+    EXPECT_EQ(nonzero_motion, 0U);
     EXPECT_EQ(frame_->telemetry().scene.batch_builds, batch_builds);
 
     // The inverse bind takes the joint's placement out, so the quad draws at the world origin.
@@ -597,7 +606,7 @@ TEST_F(RenderTablesTest, SkinnedRenderersDrawWhereTheirJointsPlaceThem) {
 TEST_F(RenderTablesTest, SkinnedMeshesWithoutASkinDrawInTheirBindPose) {
     const Entity mesh = meshOf(skinnedQuad());
     const Entity entity = addRenderer({-2.0, 0.0, 0.0}, mesh, materialOf(lit(blue)));
-    cv::Mat hdr = render();
+    render::Image hdr = render();
     expectColor(hdr, center, center - offset, blue.head<3>());
     expectColor(hdr, center, center + offset, Eigen::Vector3f::Zero());
     EXPECT_EQ(tables_.geometry().find(proxyOf(entity).geometry).unwrap().get().value.kind, render::skinnedMeshKind());
@@ -624,7 +633,7 @@ TEST_F(RenderTablesTest, ImportedMapsAndBlendModesDraw) {
     const Eigen::Vector4f glass(blue.x(), blue.y(), blue.z(), 0.5F);
     addRenderer({2.0, 0.0, 0.0}, plane(),
                 materialOf(share(render::material::makeLitMaterial(render::material::phongLitMaterial(glass)))));
-    const cv::Mat hdr = render();
+    const render::Image hdr = render();
 
     // The mask's left texel is transparent, so only the right half of the masked plane draws.
     expectColor(hdr, center, center - offset - 4, Eigen::Vector3f::Zero());

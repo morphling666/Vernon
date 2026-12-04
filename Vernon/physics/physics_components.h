@@ -140,8 +140,8 @@ struct PhysicsSettings {
     u32 continuum_per_axis{2};
 };
 
-/// The asset type of a deformable's simulation mesh, which is its model (world.md 2): a `.vmesh` is a cloth, a
-/// `.vtetmesh` a soft solid and a `.vpolyline` a rod.
+/// The asset type of a deformable's simulation mesh, which is its model (world.md 2): a `.cooked.vmesh` is a cloth, a
+/// `.cooked.vtetmesh` a soft solid and a `.cooked.vpolyline` a rod.
 enum class SimulationMesh : u8 { Triangles, Tets, Polyline };
 
 /// A deformable simulated by block descent, as `spawnPhysics` makes it from a prefab's entry at its node's entity,

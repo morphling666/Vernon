@@ -27,8 +27,9 @@
 namespace vernon {
 namespace {
 
-const std::string skin_model = vernon_base_dir + "assets/tests/models/gltf/simple_skin/scene.gltf";
-const std::string cartpole = vernon_base_dir + "assets/builtin/robotics/urdf/cartpole/cartpole.urdf";
+const std::string model_prefab = "models/marry";
+const std::string robot_prefab = "robots/cartpole";
+const std::string raw_cartpole_urdf = vernon_base_dir + "assets/builtin/robotics/urdf/cartpole/cartpole.urdf";
 
 /// The editor application, stepped a frame at a time with the view's messages published into its world.
 class EditorTest : public ::testing::Test {
@@ -105,28 +106,33 @@ protected:
     std::unique_ptr<RobotSim> editor_;
 };
 
-TEST_F(EditorTest, AnOpenedModelOrURDFIsAPrefabInstanceOfItsParts) {
-    editor_->open(skin_model);
-    editor_->open(cartpole);
+TEST_F(EditorTest, ASpawnedCookedModelOrRobotIsAPrefabInstanceOfItsParts) {
+    editor_->spawnPrefab(model_prefab);
+    editor_->spawnPrefab(robot_prefab);
+    // Raw authoring files are not spawned directly by the editor.
+    editor_->open(raw_cartpole_urdf);
     step();
 
     std::map<std::string, world::Entity> instances;
     for (const world::Entity entity : with<PrefabInstance>()) {
-        instances.emplace(world().get<PrefabInstance>(entity)->get().path, entity);
+        const PrefabInstance &prefab = world().get<PrefabInstance>(entity)->get();
+        EXPECT_TRUE(prefab.path.empty()) << prefab.path;
+        instances.emplace(prefab.asset, entity);
     }
     ASSERT_EQ(instances.size(), 2U);
-    ASSERT_EQ(instances.count(skin_model), 1U);
-    ASSERT_EQ(instances.count(cartpole), 1U);
+    ASSERT_EQ(instances.count(model_prefab), 1U);
+    ASSERT_EQ(instances.count(robot_prefab), 1U);
     std::unordered_map<world::Entity, usize> parts;
     bool articulated = false;
     for (const world::Entity part : with<PrefabPart>()) {
         const world::Entity instance = world().get<PrefabPart>(part)->get().instance;
         ++parts[instance];
-        articulated = articulated || (instance == instances.at(cartpole) && world().has<physics::Articulation>(part));
+        articulated =
+            articulated || (instance == instances.at(robot_prefab) && world().has<physics::Articulation>(part));
     }
-    EXPECT_GT(parts[instances.at(skin_model)], 0U);
-    EXPECT_GT(parts[instances.at(cartpole)], 0U);
-    EXPECT_TRUE(articulated) << "a URDF instance is simulated";
+    EXPECT_GT(parts[instances.at(model_prefab)], 0U);
+    EXPECT_GT(parts[instances.at(robot_prefab)], 0U);
+    EXPECT_TRUE(articulated) << "a cooked robot prefab instance is simulated";
 }
 
 TEST_F(EditorTest, SaveAsWritesTheSceneToTheTypedPathWhichSaveThenRewrites) {

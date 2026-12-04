@@ -51,7 +51,7 @@ struct GranularSection {
 struct PhysicsMaterialAsset {
     /// The defaults where the document gives no contact section.
     ContactMaterial contact;
-    /// Mass per cubic meter, which fills a rigid body without a `.vbody` and gives a deformable its mass.
+    /// Mass per cubic meter, which fills a rigid body without a `.cooked.vbody` and gives a deformable its mass.
     Option<f64> density;
     Option<ElasticSection> elastic;
     Option<ShellSection> shell;
@@ -61,8 +61,8 @@ struct PhysicsMaterialAsset {
     Result<Unit, std::string> validate() const;
 };
 
-/// Shapes in the space of the node or bone a prefab puts them at, cooked as `.vcollider`; a shape without a material
-/// uses the default `ContactMaterial`.
+/// Shapes in the space of the node or bone a prefab puts them at, cooked as `.cooked.vcollider`; a shape without a
+/// material uses the default `ContactMaterial`.
 struct ColliderAsset {
     struct Shape {
         ColliderShape shape;
@@ -75,8 +75,8 @@ struct ColliderAsset {
     Result<Unit, std::string> validate() const;
 };
 
-/// A rigid body's explicit mass, cooked as `.vbody`: its inertia in the space of the node or bone a prefab puts it at.
-/// It overrides the densities of the colliders' materials, as USD's `MassAPI` does.
+/// A rigid body's explicit mass, cooked as `.cooked.vbody`: its inertia in the space of the node or bone a prefab puts
+/// it at. It overrides the densities of the colliders' materials, as USD's `MassAPI` does.
 struct BodyAsset {
     BodyInertia inertia;
 
@@ -124,12 +124,12 @@ Result<Unit, std::string> addPhysicsAssetProviders(asset::AssetServiceConfig &co
 } // namespace physics
 
 template <> struct ArtifactType<physics::ColliderAsset> {
-    static constexpr std::string_view extension = ".vcollider";
+    static constexpr std::string_view extension = ".cooked.vcollider";
     static constexpr u32 magic = 0x4C4F4356; // "VCOL"
     static constexpr u16 version = physics::physics_artifact_version;
 };
 template <> struct ArtifactType<physics::BodyAsset> {
-    static constexpr std::string_view extension = ".vbody";
+    static constexpr std::string_view extension = ".cooked.vbody";
     static constexpr u32 magic = 0x59444256; // "VBDY"
     static constexpr u16 version = physics::physics_artifact_version;
 };

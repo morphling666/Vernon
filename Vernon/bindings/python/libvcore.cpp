@@ -28,8 +28,7 @@ namespace vn = vernon;
 void vernon_engine_v0_nanobind(nb::module_ &m);
 
 NB_MODULE(libvcore, m) {
-    m.def("validate_texture_asset", &vn::validateTextureAsset, nb::arg("manifest_path"), nb::arg("asset_root"),
-          nb::call_guard<nb::gil_scoped_release>());
+    vn::bindAssets(m);
 
     nb::enum_<vn::KeyboardModifier>(m, "KeyboardModifier", nb::is_flag())
         .value("NoModifier", vn::NoModifier)
@@ -275,7 +274,7 @@ NB_MODULE(libvcore, m) {
     nb::class_<vn::PyRobot>(m, "PyRobot")
         // The world must outlive the robot, which destroys its entities in it.
         .def(nb::init<const VernonEngineWorld *>(), nb::arg("world").none() = nb::none(), nb::keep_alive<1, 2>())
-        .def("importFromURDF", &vn::PyRobot::importFromURDF, nb::arg("path"), nb::arg("flags") = 0)
+        .def("loadPrefab", &vn::PyRobot::loadPrefab, nb::arg("asset_id"))
         .def("degreeOfFreedom", &vn::PyRobot::degreeOfFreedom)
         .def("configLength", &vn::PyRobot::configLength)
         .def("computeJointTorqueRegressor", &vn::PyRobot::computeJointTorqueRegressor);

@@ -1,15 +1,16 @@
 #include "env.h"
+#include "render/image.h"
 #include "render/texture/asset/texture_artifact.h"
 #include "render/texture/asset/texture_compiler.h"
 #include "render/texture/asset/texture_cook.h"
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
-#include <opencv2/imgcodecs.hpp>
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 
@@ -34,18 +35,19 @@ public:
     TemporaryAssetRoot &operator=(TemporaryAssetRoot &&) = delete;
     ~TemporaryAssetRoot() { std::filesystem::remove_all(path); }
 
-    void writeImage(const std::string &name, const cv::Mat &image) const {
+    void writeImage(const std::string &name, const Image &image) const {
         std::filesystem::create_directories((path / name).parent_path());
-        EXPECT_TRUE(cv::imwrite((path / name).string(), image)) << name;
+        const auto written = writePng(path / name, image);
+        EXPECT_TRUE(written) << name << ": " << written.unwrap_err();
     }
 
     /// A 4x2 gradient whose blue channel is `blue`.
     void writeGradient(const std::string &name = "source.png", int blue = 200) const {
-        cv::Mat image(2, 4, CV_8UC3);
-        for (int row = 0; row < image.rows; ++row) {
-            for (int column = 0; column < image.cols; ++column) {
-                image.at<cv::Vec3b>(row, column) =
-                    cv::Vec3b(static_cast<u8>(blue), static_cast<u8>(column * 30), static_cast<u8>(row * 40));
+        Image image = Image::createU8(4, 2, 3);
+        for (u32 row = 0; row < image.height(); ++row) {
+            for (u32 column = 0; column < image.width(); ++column) {
+                image.setU8<3>(row, column,
+                               {static_cast<u8>(row * 40), static_cast<u8>(column * 30), static_cast<u8>(blue)});
             }
         }
         writeImage(name, image);
@@ -89,7 +91,7 @@ nlohmann::json manifest(const std::string &id, const std::string &dimension, con
             {"usage", usage}};
 }
 
-cv::Mat solid(int size, cv::Vec3b bgr) { return {size, size, CV_8UC3, cv::Scalar(bgr[0], bgr[1], bgr[2])}; }
+Image solid(u32 size, std::array<u8, 3> rgb) { return Image::createU8(size, size, rgb); }
 
 Result<TextureAssetData, std::string> compileManifest(const TemporaryAssetRoot &root,
                                                       const std::filesystem::path &file) {
@@ -122,7 +124,12 @@ usize countArtifacts(const std::filesystem::path &directory) {
     }
     usize count = 0;
     for (const auto &entry : std::filesystem::directory_iterator(directory / "artifacts")) {
-        count += entry.path().extension() == texture_artifact_extension ? 1 : 0;
+        const std::string name = entry.path().filename().string();
+        count += name.size() > texture_artifact_extension.size() &&
+                         name.compare(name.size() - texture_artifact_extension.size(),
+                                      texture_artifact_extension.size(), texture_artifact_extension) == 0
+                     ? 1
+                     : 0;
     }
     return count;
 }
@@ -149,7 +156,7 @@ TEST(TextureAssetTest, Compiles2DMipsAndRoundTripsTheArtifact) {
     EXPECT_EQ(rgba8(data, 0, 0, 3, 1), (std::array<u8, 4>{40, 90, 200, 255}));
     EXPECT_EQ(data.uploads().size(), 3U);
 
-    const auto artifact = root.path / "artifacts" / "source.vtex";
+    const auto artifact = root.path / "artifacts" / "source.cooked.vtex";
     ASSERT_TRUE(writeTextureArtifact(data, artifact));
     auto header_hash = readTextureArtifactHash(artifact);
     ASSERT_TRUE(header_hash) << header_hash.unwrap_err();
@@ -163,9 +170,9 @@ TEST(TextureAssetTest, Compiles2DMipsAndRoundTripsTheArtifact) {
 
 TEST(TextureAssetTest, ColorMipsAverageLinearLightAndNormalMipsStayUnitLength) {
     TemporaryAssetRoot root;
-    cv::Mat black_white(1, 2, CV_8UC3);
-    black_white.at<cv::Vec3b>(0, 0) = {0, 0, 0};
-    black_white.at<cv::Vec3b>(0, 1) = {255, 255, 255};
+    Image black_white = Image::createU8(2, 1, 3);
+    black_white.setU8<3>(0, 0, {0, 0, 0});
+    black_white.setU8<3>(0, 1, {255, 255, 255});
     root.writeImage("color.png", black_white);
     nlohmann::json color = manifest("textures/color", "2d", "color");
     color["source"] = "color.png";
@@ -174,9 +181,9 @@ TEST(TextureAssetTest, ColorMipsAverageLinearLightAndNormalMipsStayUnitLength) {
     const u8 averaged = rgba8(color_data.unwrap(), 1, 0, 0, 0)[0];
     EXPECT_NEAR(averaged, 188, 1) << "sRGB-encoded linear 0.5, not the encoded average 128";
 
-    cv::Mat normals(1, 2, CV_8UC3);
-    normals.at<cv::Vec3b>(0, 0) = {128, 128, 255};
-    normals.at<cv::Vec3b>(0, 1) = {255, 128, 128};
+    Image normals = Image::createU8(2, 1, 3);
+    normals.setU8<3>(0, 0, {255, 128, 128});
+    normals.setU8<3>(0, 1, {128, 128, 255});
     root.writeImage("normal.png", normals);
     nlohmann::json normal = manifest("textures/normal", "2d", "normal");
     normal["source"] = "normal.png";
@@ -190,7 +197,7 @@ TEST(TextureAssetTest, ColorMipsAverageLinearLightAndNormalMipsStayUnitLength) {
 
 TEST(TextureAssetTest, UniformColorKeepsItsValueAcrossEveryMipLevel) {
     TemporaryAssetRoot root;
-    root.writeImage("gray.png", solid(8, {128, 64, 200}));
+    root.writeImage("gray.png", solid(8, {200, 64, 128}));
     nlohmann::json gray = manifest("textures/gray", "2d", "color");
     gray["source"] = "gray.png";
     auto data = compileManifest(root, root.writeJson("gray.texture.json", gray));
@@ -207,7 +214,7 @@ TEST(TextureAssetTest, Compiles2DArrayLayersInManifestOrder) {
     json["layers"] = nlohmann::json::array();
     for (int layer = 0; layer < 3; ++layer) {
         const std::string name = "layer" + std::to_string(layer) + ".png";
-        root.writeImage(name, solid(4, {0, 0, static_cast<u8>(layer * 100)}));
+        root.writeImage(name, solid(4, {static_cast<u8>(layer * 100), 0, 0}));
         json["layers"].push_back(name);
     }
     auto data = compileManifest(root, root.writeJson("layers.texture.json", json));
@@ -232,7 +239,7 @@ TEST(TextureAssetTest, Compiles3DFromSlicesAtlasesAndLuts) {
     slices["slices"] = nlohmann::json::array();
     for (int slice = 0; slice < 4; ++slice) {
         const std::string name = "slice" + std::to_string(slice) + ".png";
-        root.writeImage(name, solid(4, {0, 0, static_cast<u8>(slice * 80)}));
+        root.writeImage(name, solid(4, {static_cast<u8>(slice * 80), 0, 0}));
         slices["slices"].push_back(name);
     }
     auto volume = compileManifest(root, root.writeJson("volume.texture.json", slices));
@@ -243,8 +250,12 @@ TEST(TextureAssetTest, Compiles3DFromSlicesAtlasesAndLuts) {
     EXPECT_EQ(subresource(volume.unwrap(), 1, 0).extent, (std::array<u32, 3>{2, 2, 2}));
     EXPECT_EQ(rgba8(volume.unwrap(), 1, 0, 0, 0)[0], 40) << "depth mips average slice pairs";
 
-    cv::Mat atlas(2, 4, CV_8UC3, cv::Scalar(0, 0, 0));
-    atlas(cv::Rect(2, 0, 2, 2)).setTo(cv::Scalar(0, 0, 255));
+    Image atlas = Image::createU8(4, 2, std::array<u8, 3>{0, 0, 0});
+    for (u32 row = 0; row < 2; ++row) {
+        for (u32 column = 2; column < 4; ++column) {
+            atlas.setU8<3>(row, column, {255, 0, 0});
+        }
+    }
     root.writeImage("atlas.png", atlas);
     nlohmann::json tiled = manifest("textures/atlas", "3d", "linear");
     tiled["source"] = "atlas.png";
@@ -281,7 +292,7 @@ TEST(TextureAssetTest, CompilesCubesFromFacesInRhiLayerOrder) {
         nlohmann::json faces;
         for (usize face = 0; face < texture_cube_face_count; ++face) {
             const std::string name = "cube" + std::to_string(cube) + "/" + face_keys[face] + ".png";
-            root.writeImage(name, solid(4, {0, static_cast<u8>(cube * 100), static_cast<u8>(face * 40)}));
+            root.writeImage(name, solid(4, {static_cast<u8>(face * 40), static_cast<u8>(cube * 100), 0}));
             faces[face_keys[face]] = name;
         }
         cubes["cubes"].push_back({{"faces", faces}});
@@ -311,24 +322,24 @@ TEST(TextureAssetTest, CompilesCubesFromFacesInRhiLayerOrder) {
 TEST(TextureAssetTest, ProjectsEquirectangularSourcesWithTheCubeFaceConvention) {
     // Longitude quadrants centered on -X (u = 0.25), -Z (0.5), +X (0.75), and +Z (0 / 1); the top and bottom rows
     // are the poles.
-    const cv::Vec3b positive_x{0, 0, 200};
-    const cv::Vec3b negative_x{0, 0, 100};
-    const cv::Vec3b positive_z{0, 0, 50};
-    const cv::Vec3b negative_z{0, 0, 150};
-    const cv::Vec3b top{0, 0, 250};
-    const cv::Vec3b bottom{0, 0, 10};
-    cv::Mat equirect(4, 8, CV_8UC3);
-    for (int column = 0; column < 8; ++column) {
+    const std::array<u8, 3> positive_x{200, 0, 0};
+    const std::array<u8, 3> negative_x{100, 0, 0};
+    const std::array<u8, 3> positive_z{50, 0, 0};
+    const std::array<u8, 3> negative_z{150, 0, 0};
+    const std::array<u8, 3> top{250, 0, 0};
+    const std::array<u8, 3> bottom{10, 0, 0};
+    Image equirect = Image::createU8(8, 4, 3);
+    for (u32 column = 0; column < 8; ++column) {
         const f32 u = (static_cast<f32>(column) + 0.5F) / 8.0F;
-        const cv::Vec3b color = u < 0.125F   ? positive_z
-                                : u < 0.375F ? negative_x
-                                : u < 0.625F ? negative_z
-                                : u < 0.875F ? positive_x
-                                             : positive_z;
-        equirect.at<cv::Vec3b>(0, column) = top;
-        equirect.at<cv::Vec3b>(1, column) = color;
-        equirect.at<cv::Vec3b>(2, column) = color;
-        equirect.at<cv::Vec3b>(3, column) = bottom;
+        const std::array<u8, 3> color = u < 0.125F   ? positive_z
+                                        : u < 0.375F ? negative_x
+                                        : u < 0.625F ? negative_z
+                                        : u < 0.875F ? positive_x
+                                                     : positive_z;
+        equirect.setU8<3>(0, column, top);
+        equirect.setU8<3>(1, column, color);
+        equirect.setU8<3>(2, column, color);
+        equirect.setU8<3>(3, column, bottom);
     }
     TemporaryAssetRoot root;
     root.writeImage("sky.png", equirect);
@@ -339,12 +350,12 @@ TEST(TextureAssetTest, ProjectsEquirectangularSourcesWithTheCubeFaceConvention) 
     ASSERT_TRUE(data) << data.unwrap_err();
     EXPECT_EQ(data.unwrap().info.extent, (std::array<u32, 3>{4, 4, 1}));
 
-    const std::array<cv::Vec3b, texture_cube_face_count> expected = {positive_x, negative_x, top,
-                                                                     bottom,     positive_z, negative_z};
+    const std::array<std::array<u8, 3>, texture_cube_face_count> expected = {positive_x, negative_x, top,
+                                                                             bottom,     positive_z, negative_z};
     for (u32 face = 0; face < texture_cube_face_count; ++face) {
         for (u32 y = 1; y <= 2; ++y) {
             for (u32 x = 1; x <= 2; ++x) {
-                EXPECT_EQ(rgba8(data.unwrap(), 0, face, x, y)[0], expected[face][2]) << face_keys[face];
+                EXPECT_EQ(rgba8(data.unwrap(), 0, face, x, y)[0], expected[face][0]) << face_keys[face];
             }
         }
     }
@@ -405,7 +416,8 @@ TEST(TextureAssetTest, ManifestValidationRejectsInconsistentSettings) {
 TEST(TextureAssetTest, SourceExtensionsMatchCaseInsensitively) {
     EXPECT_TRUE(textureImageSource("a/B.PNG"));
     EXPECT_TRUE(textureImageSource("sky.Hdr"));
-    EXPECT_FALSE(textureImageSource("sky.exr"));
+    EXPECT_TRUE(textureImageSource("sky.exr"));
+    EXPECT_TRUE(textureImageSource("sky.EXR"));
     EXPECT_TRUE(textureLutSource("grade.CUBE"));
     EXPECT_FALSE(textureLutSource("grade.png"));
 
@@ -533,7 +545,8 @@ TEST(TextureAssetTest, CookedManifestsCarryDimensionSamplerAndAContainedArtifact
         return parsed;
     };
     EXPECT_TRUE(rewritten([](nlohmann::json &) {}));
-    EXPECT_FALSE(rewritten([](nlohmann::json &copy) { copy["artifacts"]["uncompressed"]["uri"] = "../escape.vtex"; }));
+    EXPECT_FALSE(
+        rewritten([](nlohmann::json &copy) { copy["artifacts"]["uncompressed"]["uri"] = "../escape.cooked.vtex"; }));
     EXPECT_FALSE(rewritten([](nlohmann::json &copy) { copy["artifacts"]["uncompressed"]["content_hash"] = "xyz"; }));
     EXPECT_FALSE(rewritten([](nlohmann::json &copy) { copy["artifacts"].erase("uncompressed"); }));
     EXPECT_FALSE(rewritten([](nlohmann::json &copy) { copy["dimension"] = "4d"; }));
@@ -579,7 +592,7 @@ TEST(TextureAssetTest, RejectsCorruptArtifacts) {
     root.writeGradient();
     auto compiled = compileManifest(root, root.write2D());
     ASSERT_TRUE(compiled);
-    const auto artifact = root.path / "corrupt.vtex";
+    const auto artifact = root.path / "corrupt.cooked.vtex";
     ASSERT_TRUE(writeTextureArtifact(compiled.unwrap(), artifact));
     auto bytes = [&]() {
         std::ifstream input(artifact, std::ios::binary);
@@ -643,6 +656,34 @@ TEST(TextureAssetTest, BuiltinManifestsCompile) {
         auto data = TextureCompiler{}.compile(descriptor.unwrap());
         ASSERT_TRUE(data) << data.unwrap_err();
         EXPECT_TRUE(data.unwrap().validate()) << relative;
+    }
+}
+
+TEST(TextureAssetTest, HalfFloatRoundTripAndHdrExrCompilation) {
+    for (const f32 sample : {0.0F, -0.0F, 1.0F, -1.0F, 0.5F, 2.5F, 65504.0F, 0.00006103515625F}) {
+        const f32 round_tripped = halfToFloat(floatToHalf(sample));
+        EXPECT_NEAR(round_tripped, sample, std::abs(sample) * 1.0e-3F + 1.0e-6F) << sample;
+    }
+
+    TemporaryAssetRoot root;
+    const Image hdr_image = Image::createF32(2, 2, std::array<f32, 3>{4.0F, 2.0F, 0.5F});
+    ASSERT_TRUE(writeHdr(root.path / "sky.hdr", hdr_image));
+    ASSERT_TRUE(writeExr(root.path / "sky.exr", hdr_image));
+
+    for (const char *file : {"sky.hdr", "sky.exr"}) {
+        nlohmann::json json = manifest(std::string("textures/") + file, "2d", "hdr");
+        json["source"] = file;
+        json["mips"] = {{"generate", false}};
+        auto compiled = compileManifest(root, root.writeJson(std::string(file) + ".texture.json", json));
+        ASSERT_TRUE(compiled) << file << ": " << compiled.unwrap_err();
+        EXPECT_EQ(compiled.unwrap().info.format, TextureFormat::RGBA16Float) << file;
+        const TextureSubresource &base = subresource(compiled.unwrap(), 0, 0);
+        std::array<u16, 4> texel{};
+        std::memcpy(texel.data(), compiled.unwrap().payload.data() + base.offset, sizeof(texel));
+        EXPECT_NEAR(halfToFloat(texel[0]), 4.0F, 0.05F) << file;
+        EXPECT_NEAR(halfToFloat(texel[1]), 2.0F, 0.05F) << file;
+        EXPECT_NEAR(halfToFloat(texel[2]), 0.5F, 0.05F) << file;
+        EXPECT_NEAR(halfToFloat(texel[3]), 1.0F, 0.01F) << file;
     }
 }
 

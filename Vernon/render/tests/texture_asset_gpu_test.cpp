@@ -1,9 +1,9 @@
 #include "asset/asset_service.h"
+#include "render/image.h"
 #include "render/texture/asset/texture_asset_provider.h"
 #include "testing/common.h"
 
 #include <nlohmann/json.hpp>
-#include <opencv2/imgcodecs.hpp>
 
 #include <chrono>
 #include <fstream>
@@ -14,16 +14,16 @@ namespace {
 class TextureAssetGpuTest : public vernon::AppTestEnvironment {
 public:
     TextureAssetGpuTest() {
-        constexpr int blue = 20;
-        constexpr int green = 40;
-        constexpr int red = 200;
-        constexpr int alpha = 255;
+        constexpr u8 blue = 20;
+        constexpr u8 green = 40;
+        constexpr u8 red = 200;
+        constexpr u8 alpha = 255;
         const auto suffix = std::chrono::steady_clock::now().time_since_epoch().count();
         root_ = std::filesystem::temp_directory_path() / ("vernon_texture_gpu_" + std::to_string(suffix));
         std::filesystem::create_directories(sourceRoot());
 
-        cv::Mat image(4, 4, CV_8UC4, cv::Scalar(blue, green, red, alpha));
-        cv::imwrite((sourceRoot() / "color.png").string(), image);
+        const render::Image image = render::Image::createU8(4, 4, std::array<u8, 4>{red, green, blue, alpha});
+        EXPECT_TRUE(render::writePng(sourceRoot() / "color.png", image));
         writeManifest("color.texture.json", {{"id", "textures/gpu_test"}, {"source", "color.png"}});
         writeManifest("layers.texture.json", {{"id", "textures/gpu_layers"},
                                               {"dimension", "2d_array"},

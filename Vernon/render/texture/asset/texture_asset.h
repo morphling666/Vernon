@@ -74,8 +74,8 @@ u64 textureImportHash(const u8 *encoded, usize byte_count, const TextureImportOp
 std::string textureHashString(u64 hash);
 Result<u64, std::string> parseTextureHash(std::string_view text);
 
-/// Images decode through OpenCV; `.cube` LUTs are the only non-image source and only for 3d textures. Extensions
-/// match case-insensitively.
+/// Images decode through stb_image / tinyexr; `.cube` LUTs are the only non-image source and only for 3d textures.
+/// Extensions match case-insensitively.
 bool textureImageSource(const std::filesystem::path &path);
 bool textureLutSource(const std::filesystem::path &path);
 

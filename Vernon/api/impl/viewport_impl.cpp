@@ -3,8 +3,6 @@
 #include "backends/runtime.h"
 #include "render/readback.h"
 
-#include <opencv2/imgcodecs.hpp>
-
 namespace vernon::api::impl {
 namespace {
 
@@ -68,8 +66,9 @@ vh::Status viewport_capture(SceneViewport &viewport, std::string_view path) {
     if (!image) {
         return vh::fail(std::move(image).unwrap_err());
     }
-    if (!cv::imwrite(std::string(path), image.unwrap())) {
-        return vh::fail("cannot write the display to " + std::string(path));
+    auto written = render::writePng(std::filesystem::path(path), image.unwrap());
+    if (!written) {
+        return vh::fail("cannot write the display to " + std::string(path) + ": " + written.unwrap_err());
     }
     return {};
 }

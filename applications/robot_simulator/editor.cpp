@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "api/prefab_instance.h"
 #include "api/scene_file.h"
+#include "asset/asset_service.h"
 #include "backends/device_runtime.h"
 #include "backends/runtime.h"
 #include "demo_scenes.h"
@@ -12,6 +13,7 @@
 #include "model/import/imported_scene.h"
 #include "model/mesh_build.h"
 #include "model/model.h"
+#include "model/model_asset_providers.h"
 #include "physics/physics_components.h"
 #include "robotics/locomotion/quadruped.h"
 #include "robotics/robot.h"
@@ -26,6 +28,7 @@
 #include <array>
 #include <cmath>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -172,12 +175,12 @@ EditorSystem::EditorSystem(world::World &world, EditorViewport &viewport, RobotC
     : viewport_(viewport), control_(control), drawn_terrains_(terrains), camera_(camera), editor_(editor),
       inputs_(world.eventCursor<ui::ViewportInput>()), shapes_(world.eventCursor<CreateShape>()),
       terrains_(world.eventCursor<CreateTerrain>()), files_(world.eventCursor<OpenFile>()),
-      saves_(world.eventCursor<SaveScene>()), saves_as_(world.eventCursor<SaveSceneAs>()),
-      save_as_edits_(world.eventCursor<SaveAsEdited>()), save_as_closes_(world.eventCursor<CloseSaveAs>()),
-      demos_(world.eventCursor<OpenDemo>()), body_drops_(world.eventCursor<OpenBodyDrop>()),
-      deformable_demos_(world.eventCursor<OpenDeformableDemo>()), selections_(world.eventCursor<SelectEntity>()),
-      gizmos_(world.eventCursor<SetGizmo>()), drags_(world.eventCursor<GizmoDragged>()),
-      edits_(world.eventCursor<TransformEdited>()) {}
+      prefabs_(world.eventCursor<SpawnPrefab>()), saves_(world.eventCursor<SaveScene>()),
+      saves_as_(world.eventCursor<SaveSceneAs>()), save_as_edits_(world.eventCursor<SaveAsEdited>()),
+      save_as_closes_(world.eventCursor<CloseSaveAs>()), demos_(world.eventCursor<OpenDemo>()),
+      body_drops_(world.eventCursor<OpenBodyDrop>()), deformable_demos_(world.eventCursor<OpenDeformableDemo>()),
+      selections_(world.eventCursor<SelectEntity>()), gizmos_(world.eventCursor<SetGizmo>()),
+      drags_(world.eventCursor<GizmoDragged>()), edits_(world.eventCursor<TransformEdited>()) {}
 
 Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Clock &clock) {
     if (const f64 speed = world.get<EditorState>(editor_).expect("the editor keeps its state").get().orbit_speed;
@@ -195,6 +198,7 @@ Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Cl
     world.events(shapes_, [&](const CreateShape &shape) { createShape(world, shape.mesh); });
     world.events(terrains_, [&](const CreateTerrain &terrain) { createTerrain(world, terrain.storage); });
     world.events(files_, [&](const OpenFile &file) { open(world, file.path); });
+    world.events(prefabs_, [&](const SpawnPrefab &prefab) { spawnPrefab(world, prefab.asset_id); });
     world.events(saves_, [&](const SaveScene &) {
         EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
         if (!state.scene_file) {
@@ -373,9 +377,9 @@ void EditorSystem::drawContinua(world::World &world) {
 
 void EditorSystem::open(world::World &world, const std::string &path) {
     if (!isSceneFile(path)) {
-        if (auto spawned = api::spawnFileInstance(world, path, world::Entity{}); !spawned) {
-            VLogging.getLogger("Editor").VError("cannot open {}: {}", path, spawned.unwrap_err());
-        }
+        VLogging.getLogger("Editor").VError(
+            "cannot open '{}': editor opens .scene.json scenes or spawns mounted .cooked.vprefab assets by AssetId",
+            path);
         return;
     }
     clearScene(world);
@@ -387,6 +391,12 @@ void EditorSystem::open(world::World &world, const std::string &path) {
         state.scene_file = path;
     }
     setState(world, std::move(state));
+}
+
+void EditorSystem::spawnPrefab(world::World &world, const std::string &asset_id) {
+    if (auto spawned = api::spawnAssetInstance(world, asset::AssetId(asset_id), world::Entity{}); !spawned) {
+        VLogging.getLogger("Editor").VError("cannot spawn prefab '{}': {}", asset_id, spawned.unwrap_err());
+    }
 }
 
 Result<Unit, std::string> EditorSystem::save(world::World &world, const std::string &path) {
@@ -628,8 +638,33 @@ Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
     }
 
     if (const ui::Ui::Scope assets = ui.window("Assets")) {
-        ui.fileBrowser("Browser", vernon_base_dir, {".obj", ".stl", ".gltf", ".glb", ".urdf", scene_file_suffix},
-                       [](const std::filesystem::path &path) { return ui::Message(OpenFile{path.string()}); });
+        if (const ui::Ui::Scope prefabs = ui.tree("Prefabs", "Prefabs")) {
+            if (auto provider = asset::AssetService::provider<PrefabAssetProvider>()) {
+                const std::vector<asset::AssetId> ids = provider.unwrap().get().mountedIds();
+                if (ids.empty()) {
+                    ui.text("(no mounted prefabs)");
+                } else {
+                    std::map<std::string, std::vector<std::string>> groups;
+                    for (const asset::AssetId &id : ids) {
+                        const std::string &str = id.string();
+                        const usize slash = str.find('/');
+                        const std::string group = slash == std::string::npos ? "other" : str.substr(0, slash);
+                        groups[group].push_back(str);
+                    }
+                    for (const auto &[group, entries] : groups) {
+                        if (const ui::Ui::Scope folder = ui.tree("prefab_group/" + group, group)) {
+                            for (const std::string &id : entries) {
+                                ui.button("prefab/" + id, id, SpawnPrefab{id});
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (const ui::Ui::Scope scenes = ui.tree("Scenes", "Scenes")) {
+            ui.fileBrowser("Browser", vernon_base_dir, {scene_file_suffix},
+                           [](const std::filesystem::path &path) { return ui::Message(OpenFile{path.string()}); });
+        }
     }
 
     const std::vector<world::Entity> selected = selection(world);

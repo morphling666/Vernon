@@ -242,10 +242,10 @@ TEST(TextureValueTest, UploadWritesOnlyItsRegionOfAnExistingTexture) {
 
     auto captured = captureTexture(texture);
     ASSERT_TRUE(captured) << captured.unwrap_err();
-    const cv::Mat &bgra = captured.unwrap();
-    EXPECT_EQ(bgra.at<cv::Vec4b>(0, 1), cv::Vec4b(0, 0, 255, 255));
-    EXPECT_EQ(bgra.at<cv::Vec4b>(0, 0), cv::Vec4b(0, 0, 0, 0));
-    EXPECT_EQ(bgra.at<cv::Vec4b>(1, 1), cv::Vec4b(0, 0, 0, 0));
+    const Image &rgba = captured.unwrap();
+    EXPECT_EQ(rgba.atU8<4>(0, 1), (std::array<u8, 4>{255, 0, 0, 255}));
+    EXPECT_EQ(rgba.atU8<4>(0, 0), (std::array<u8, 4>{0, 0, 0, 0}));
+    EXPECT_EQ(rgba.atU8<4>(1, 1), (std::array<u8, 4>{0, 0, 0, 0}));
 
     region.offset = {2, 0};
     EXPECT_FALSE(texture.uploadTexture({&region, 1}));
@@ -274,8 +274,8 @@ TEST(TextureValueTest, CaptureShowsTwoChannelTexturesAsRedAndGreen) {
 
     auto captured = captureTexture(texture);
     ASSERT_TRUE(captured) << captured.unwrap_err();
-    EXPECT_EQ(captured.unwrap().at<cv::Vec4b>(0, 0), cv::Vec4b(0, 0, 255, 255));
-    EXPECT_EQ(captured.unwrap().at<cv::Vec4b>(0, 1), cv::Vec4b(0, 255, 0, 255));
+    EXPECT_EQ(captured.unwrap().atU8<4>(0, 0), (std::array<u8, 4>{255, 0, 0, 255}));
+    EXPECT_EQ(captured.unwrap().atU8<4>(0, 1), (std::array<u8, 4>{0, 255, 0, 255}));
     texture.releaseTexture();
     backend::Runtime::shutdown();
 }

@@ -72,8 +72,8 @@ protected:
 
     void select(world::Entity entity) { world_.set(entity, Selected{}).expect("a loaded model is alive"); }
 
-    /// Advances five frames, as the legacy tests did, and draws what they leave; BGRA8 with row 0 at the top.
-    cv::Mat render(render::FrameSettings settings, const Eigen::Vector3f &ambient = Eigen::Vector3f::Zero()) {
+    /// Advances five frames, as the legacy tests did, and draws what they leave; RGBA8 with row 0 at the top.
+    render::Image render(render::FrameSettings settings, const Eigen::Vector3f &ambient = Eigen::Vector3f::Zero()) {
         for (int frame = 0; frame < 5; ++frame) {
             auto updated = test_app.update();
             EXPECT_TRUE(updated) << updated.unwrap_err();
@@ -111,10 +111,10 @@ protected:
         }
         auto captured = render::captureTexture(display_);
         EXPECT_TRUE(captured) << captured.unwrap_err();
-        return captured ? std::move(captured).unwrap() : cv::Mat();
+        return captured ? std::move(captured).unwrap() : render::Image();
     }
 
-    void expectGolden(const cv::Mat &captured, const std::string &name) {
+    void expectGolden(const render::Image &captured, const std::string &name) {
         ASSERT_FALSE(captured.empty());
         goldenImageTest(captured, vernon_base_dir + "Vernon/render/tests/golden/" + name);
     }
@@ -211,19 +211,24 @@ TEST_F(SceneFrameTest, AnimatedDragonWithTranslucentWings) {
     addSun(1.0F);
     loadGLTF(world_, *animation_, vernon_base_dir + "assets/third_party/models/gltf/black_dragon/scene.gltf");
     // The floor is mostly metallic, so without ambient light it reflects the sun away from the camera and shows black.
-    const cv::Mat captured = render(shadowSettings(render::max_shadow_cascades, 2048), Eigen::Vector3f::Constant(0.5F));
+    const render::Image captured =
+        render(shadowSettings(render::max_shadow_cascades, 2048), Eigen::Vector3f::Constant(0.5F));
     expectGolden(captured, "frame_animation.png");
     EXPECT_GT(frame_->telemetry().scene.kind_data_uploads, 0U);
-    std::vector<cv::Mat> channels;
-    cv::split(captured, channels);
-    EXPECT_EQ(cv::countNonZero(channels[3] != 255), 0) << "the display must stay opaque behind translucent wings";
+    usize non_opaque = 0;
+    for (usize i = 0; i < captured.pixelCount(); ++i) {
+        if (captured.dataU8()[(i * 4) + 3] != 255) {
+            ++non_opaque;
+        }
+    }
+    EXPECT_EQ(non_opaque, 0U) << "the display must stay opaque behind translucent wings";
 }
 
 TEST_F(SceneFrameTest, WalkClipPosesTheMannequin) {
     addSun(1.0F);
     loadMannequin();
     animation_->setActiveClip(3);
-    const cv::Mat captured = render({});
+    const render::Image captured = render({});
     expectGolden(captured, "frame_multi_animation.png");
     EXPECT_GT(frame_->telemetry().scene.kind_data_uploads, 0U);
 }
@@ -261,17 +266,17 @@ TEST_F(SceneFrameTest, VertexColorsTintAMeshWithoutTextureCoordinates) {
     ASSERT_TRUE(prefab) << prefab.unwrap_err();
     ASSERT_TRUE(spawn(world_, *prefab.unwrap()));
 
-    const cv::Mat captured = render({}, Eigen::Vector3f::Ones());
+    const render::Image captured = render({}, Eigen::Vector3f::Ones());
     ASSERT_FALSE(captured.empty());
-    const int row = static_cast<int>(extent[1] / 2);
-    const int center = static_cast<int>(extent[0] / 2);
-    const cv::Vec4b left = captured.at<cv::Vec4b>(row, center - 30);
-    const cv::Vec4b right = captured.at<cv::Vec4b>(row, center + 30);
-    // BGRA, after a tonemap that desaturates: the side nearer the red corners leans red, the other mirrors it in blue.
-    EXPECT_GT(left[2] - left[0], 30) << left;
-    EXPECT_GT(right[0] - right[2], 30) << right;
-    EXPECT_NEAR(left[2], right[0], 4) << left << right;
-    EXPECT_NEAR(left[1], right[1], 12) << left << right;
+    const u32 row = extent[1] / 2;
+    const u32 center = extent[0] / 2;
+    const auto left = captured.atU8<4>(row, center - 30);
+    const auto right = captured.atU8<4>(row, center + 30);
+    // RGBA, after a tonemap that desaturates: the side nearer the red corners leans red, the other mirrors it in blue.
+    EXPECT_GT(static_cast<int>(left[0]) - static_cast<int>(left[2]), 30);
+    EXPECT_GT(static_cast<int>(right[2]) - static_cast<int>(right[0]), 30);
+    EXPECT_NEAR(left[0], right[2], 4);
+    EXPECT_NEAR(left[1], right[1], 12);
 }
 
 TEST_F(SceneFrameTest, ADeformedMeshDrawsWhereItsParticlesCarryIt) {
@@ -303,15 +308,15 @@ TEST_F(SceneFrameTest, ADeformedMeshDrawsWhereItsParticlesCarryIt) {
                                       Eigen::Vector3f(-1, 0, 0) + shift, Eigen::Vector3f(1, 0, 0) + shift,
                                       Eigen::Vector3f(1, 2, 0) + shift, Eigen::Vector3f(-1, 2, 0) + shift})}));
 
-    const cv::Mat captured = render({}, Eigen::Vector3f::Ones());
+    const render::Image captured = render({}, Eigen::Vector3f::Ones());
     ASSERT_FALSE(captured.empty());
     EXPECT_GT(frame_->telemetry().scene.kind_data_uploads, 0U);
-    const int row = static_cast<int>(extent[1] / 2);
-    const int center = static_cast<int>(extent[0] / 2);
-    const cv::Vec4b rest = captured.at<cv::Vec4b>(row, center);
-    const cv::Vec4b carried = captured.at<cv::Vec4b>(row, center + 170);
-    EXPECT_LT(rest[1], 10) << "nothing draws where the quad rests: " << rest;
-    EXPECT_GT(carried[1], 100) << "the quad draws where its particles are: " << carried;
+    const u32 row = extent[1] / 2;
+    const u32 center = extent[0] / 2;
+    const auto rest = captured.atU8<4>(row, center);
+    const auto carried = captured.atU8<4>(row, center + 170);
+    EXPECT_LT(rest[1], 10) << "nothing draws where the quad rests";
+    EXPECT_GT(carried[1], 100) << "the quad draws where its particles are";
 }
 
 TEST_F(SceneFrameTest, AParticleMeshDrawsEachPointOffsetFromItsParticle) {
@@ -331,14 +336,14 @@ TEST_F(SceneFrameTest, AParticleMeshDrawsEachPointOffsetFromItsParticle) {
     ASSERT_TRUE(world_.set(cloud, Deformation{std::make_shared<const render::DeformedPose>(std::vector<Eigen::Vector3f>{
                                       Eigen::Vector3f(2.5F, 0.0F, 0.0F), Eigen::Vector3f(-40.0F, 0.0F, 0.0F)})}));
 
-    const cv::Mat captured = render({}, Eigen::Vector3f::Ones());
+    const render::Image captured = render({}, Eigen::Vector3f::Ones());
     ASSERT_FALSE(captured.empty());
-    const int row = static_cast<int>(extent[1] / 2);
-    const int center = static_cast<int>(extent[0] / 2);
-    const cv::Vec4b rest = captured.at<cv::Vec4b>(row, center);
-    const cv::Vec4b carried = captured.at<cv::Vec4b>(row, center + 170);
-    EXPECT_LT(rest[1], 10) << "nothing draws where the quad rests: " << rest;
-    EXPECT_GT(carried[1], 100) << "the quad draws about its particle: " << carried;
+    const u32 row = extent[1] / 2;
+    const u32 center = extent[0] / 2;
+    const auto rest = captured.atU8<4>(row, center);
+    const auto carried = captured.atU8<4>(row, center + 170);
+    EXPECT_LT(rest[1], 10) << "nothing draws where the quad rests";
+    EXPECT_GT(carried[1], 100) << "the quad draws about its particle";
 }
 
 } // namespace

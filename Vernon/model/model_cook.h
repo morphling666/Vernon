@@ -106,7 +106,7 @@ struct CookKind {
     std::function<Result<CookJob, std::string>(const std::filesystem::path &manifest_path)> parse;
 };
 
-/// `*.model.json`: the split assets as `<id>.vprefab` and the parts under `<id>/`, their material instances, the
+/// `*.model.json`: the split assets as `<id>.cooked.vprefab` and the parts under `<id>/`, their material instances, the
 /// masked materials they derive from, and their images as cooked textures.
 CookKind modelCookKind();
 

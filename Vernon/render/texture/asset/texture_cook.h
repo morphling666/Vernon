@@ -46,16 +46,18 @@ struct WrittenTexture {
     bool compiled{false};
 };
 
-/// Writes the cooked manifest `manifest` of texture `id` and its artifact `artifacts/<content hash>.vtex` beside it.
-/// `compile` runs only when that artifact's header lacks `content_hash`; the manifest is rewritten only when its bytes
-/// change.
+/// Writes the cooked manifest `manifest` of texture `id` and its artifact `artifacts/<content hash>.cooked.vtex` beside
+/// it. `compile` runs only when that artifact's header lacks `content_hash`; the manifest is rewritten only when its
+/// bytes change.
 Result<WrittenTexture, std::string>
 writeCookedTexture(const std::filesystem::path &manifest, const std::string &id, TextureDimension dimension,
                    TextureStreaming streaming, const SamplerDescriptor3D &sampler, u64 content_hash,
                    const std::function<Result<TextureAssetData, std::string>()> &compile);
 
 /// Cooks every `*.texture.json` under `source_root` into the mirrored directory of `output_root`. Artifacts whose
-/// header hash matches are kept, and stale `.texture.cooked.json` and `.vtex` files under `output_root` are removed.
+/// header hash matches are kept, and stale `.texture.cooked.json` and `.cooked.vtex` files under `output_root` are
+/// removed, and so are
+/// `.vtex` files, the artifact name before the `.cooked.` rename.
 Result<TextureCookSummary, std::string> cookTextureAssets(const std::filesystem::path &source_root,
                                                           const std::filesystem::path &output_root);
 

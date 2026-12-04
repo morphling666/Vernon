@@ -18,9 +18,10 @@ struct PrefabInstance {
 
     /// A cooked prefab's asset id.
     std::string asset;
-    /// A model, URDF or MJCF (`.xml`) file the prefab is imported from.
+    /// A native model file (`.gltf`, `.glb`, `.obj`) the prefab is imported from.
     std::string path;
-    /// Whether an imported URDF's base is fixed rather than free.
+    /// Deprecated: URDF/MJCF robots now cook offline into `.cooked.vprefab` assets; kept for scene schema
+    /// compatibility.
     bool fixed_base{false};
 };
 

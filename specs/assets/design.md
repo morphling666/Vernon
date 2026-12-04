@@ -13,10 +13,10 @@ runtime mounts only cooked artifacts.
   and so never decodes images for mounted assets.
 - The build-time cook writes `<stem>.texture.cooked.json` (schema 2) into the
   same relative directory of a cooked mount, and the payload into
-  `artifacts/<content hash>.vtex` (version 5) beside it. The cooked manifest
+  `artifacts/<content hash>.cooked.vtex` (version 5) beside it. The cooked manifest
   carries id, dimension, streaming, the full sampler, and one entry per
   encoding, `artifacts.<encoding> = {uri, content_hash}`; the uri must be a
-  relative `.vtex` path without `.`/`..` parts. Carrying dimension and sampler
+  relative `.cooked.vtex` path without `.`/`..` parts. Carrying dimension and sampler
   lets the registry answer typed loads without opening any artifact.
 - The runtime requires the `uncompressed` encoding. Target encodings such as
   BC7/ASTC are later entries beside it, chosen per target like a Program's
@@ -82,7 +82,7 @@ when the existing artifact's header matches, and loading rejects an artifact
 whose header differs from its cooked manifest. FNV-1a is used only for
 rebuildable identity, not for trust or security decisions.
 
-`.vtex` is explicitly little-endian and versioned. It uses fixed-width fields,
+`.cooked.vtex` is explicitly little-endian and versioned. It uses fixed-width fields,
 an offset/size table, and validates all ranges before allocating payloads.
 
 ## Runtime boundary
@@ -159,7 +159,7 @@ graphics device.
 
 An authored `*.model.json` (schema 1: id, source relative to the manifest)
 cooks, through the host tool `VernonModelCooker`, into the split assets
-(`specs/scene/design.md`): `<id>.vprefab`, the meshes, skeletons and
+(`specs/scene/design.md`): `<id>.cooked.vprefab`, the meshes, skeletons and
 animations under `<id>/`, one material instance per imported material, a
 masked material beside it when the material cuts by alpha, and each image as
 a cooked texture `<id>/textures/<leaf>`. The manifest has no `options` yet;
@@ -202,6 +202,244 @@ and the model cook. `VernonEngine` (the module libraries plus
 `VernonBuiltinAssets`) is what executables and modules that create an engine
 asset config link, which orders them after the cooks.
 
+## Three-layer asset model
+
+Vernon follows Unreal's split of source files, editor assets and derived
+data. Layer 2 is Vernon's `.uasset`: an asset holds everything its cook
+needs, so the Layer 1 file it was imported from may be deleted.
+
+1. **Layer 1 — raw sources (checked in, read only by import):** `.fbx`,
+   `.dae`, `.stl`, `.ply`, `.obj`, `.gltf`/`.glb`, URDF/MJCF with the meshes
+   they name, raw images and LUTs.
+2. **Layer 2 — assets (checked in under `assets/`):** one asset per logical
+   asset, a JSON document plus, for bulk data, a binary source file of the
+   same stem. The JSON holds identity, references and settings, so humans,
+   diffs and agents edit it directly. The binary holds what import found in
+   the source (UE's MeshDescription, FTextureSource).
+3. **Layer 3 — cooked data (`VERNON_COOKED_ASSET_DIR`, gitignored):** a
+   function of Layer 2, its settings and the cooker version, what UE keeps
+   in the DDC and cooked packages. Runtime, editor play, mobile and WASM
+   mount only Layer 3, by `AssetId`.
+
+Every asset the runtime loads has a Layer 3 form, JSON documents included:
+types that need no transform cook by validation into
+`<name>.<type>.cooked.json`. Packaged builds then ship one root that holds
+no authored data, validation happens in the build rather than on first
+load, and Layer 2 schemas may change with the cook upgrading them while the
+runtime reads only the cooked version.
+
+| Asset | Layer 2 | Layer 3 |
+|---|---|---|
+| mesh | `.mesh.json` + `.vmesh` | `.cooked.vmesh` |
+| skeleton | `.skeleton.json` | `.cooked.vskeleton` |
+| animation | `.animation.json` + `.vanimation` | `.cooked.vanimation` |
+| texture | `.texture.json` + `.png`/`.jpg`/`.hdr`/`.exr`/`.cube` | `.texture.cooked.json` + `artifacts/<hash>.cooked.vtex` |
+| material | `.material.json` | `.program.json` per backend |
+| material instance, physics material, motor, scene | `.material_instance.json`, `.physics_material.json`, `.motor.json`, `.scene.json` | `.<type>.cooked.json` |
+| prefab (colliders, bodies, deformables inline) | `.prefab.json` | `.cooked.vprefab`, `.cooked.vcollider`, `.cooked.vbody`, `.cooked.vtetmesh`, `.cooked.vpolyline`, `.cooked.vderived` |
+
+Tet meshes, polylines and deformable derivations are Layer 3 only: they
+derive from prefab settings (`tetrahedralize: {mesh, cell}`, `line`), so
+they get a source format only when an importer of external volume meshes
+exists.
+
+### Layer rule
+
+Layer 2 binaries hold source data, never data a setting changes: if editing
+a setting in the JSON would require running import again, that data belongs
+in Layer 3. A `.vmesh` is a serialized `geometry::SurfaceMesh` (polygons,
+per-corner attributes, `material_slot`, joint weights); creased normals, UV
+unwrap, tangents, vertex splitting and sections are `buildMesh` output in
+`.cooked.vmesh`, controlled by `build` in `.mesh.json`. The `.vmesh` of
+model artifact version 13 holds `render::Geometry`, which is derived data,
+so that format becomes `.cooked.vmesh`.
+
+Import options (unit scale, up axis) are not settings: they normalize the
+source to engine conventions before it becomes Layer 2, so they are baked
+into the binary and recorded only as provenance.
+
+Engine-owned source binaries rather than glTF: import already yields C++
+data (`ImportedScene`, `geometry::SurfaceMesh`), and glTF stores only triangles,
+has no creases or n-gons, and cannot hold tet meshes or polylines, so a glTF
+step would be a lossy round trip. Images stay in standard formats because
+those already store source pixels losslessly. The price, as for UE, is that
+source formats are versioned forever (below).
+
+### Asset documents
+
+A document holds the asset's id, references, settings, and the relative
+uri of its source binary. Settings never live in the binary, so editing
+them never needs the source again. The document carries no hash of the
+binary; the cook hashes its input files, so replacing a binary needs no
+document edit, as replacing a texture's image does not.
+
+Ids are the explicit `id` field, independent of the file's location, as in
+today's documents (`models/gltf/ball/ball.model.json` is `models/ball`):
+moving files breaks no reference, and duplicate ids across mounted roots
+are rejected. Renaming an id is a tool's job, since references to it must
+change.
+
+```json
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "characters/hero/meshes/body",
+  "source": "body.vmesh",
+  "skeleton": "characters/hero/skeletons/root",
+  "slots": [{"name": "Skin", "material": "characters/hero/materials/skin"}],
+  "build": {"normals": "import", "tangents": "mikktspace"}
+}
+```
+
+Layer 2 binaries have stable names beside their document; content-hash names
+are for Layer 3, where they deduplicate. In git a hash name would turn each
+edit into a delete and an add.
+
+### Import
+
+Import is a one-shot copy. It writes a new folder `<dest>/<name>/` holding
+a `.prefab.json`, which composes the parts, and the meshes, skeletons,
+animations, material instances and textures it uses; it refuses an existing
+folder unless `--replace` is given, which deletes the folder first and so
+loses its edits. Importing one source twice gives two unrelated folders.
+After import every file is the user's to edit; nothing ties it to the
+source. URDF/MJCF imports write a prefab too, with actuator groups as
+ordinary prefab data, so `*.model.json` and `*.robot.json` disappear.
+
+- Parts are named from source keys (node, material and image names,
+  sanitized and made unique), never indices, so names are readable and do
+  not change when the source is reordered.
+- `.prefab.json` expresses everything a cooked prefab holds, so import
+  writes its composition as a prefab document. Today's schema (nodes,
+  collisions, bodies, deformables, attachments, continua) still lacks the
+  skeletons, animations, joints and actuators that skinned models and
+  robots need.
+- The prefab records `import: {source, content_hash, importer, options}`
+  for provenance only. The build ignores it and the cook leaves it out of
+  the cooked prefab and its content hash.
+
+Reimporting a composition in place, which keeps user edits through
+overrides addressed by source keys (Unity's prefab overrides, UE's FBX
+scene reimport), was rejected because it cannot be made correct: glTF and
+URDF identify nodes only by name, so a rename or reparent in the DCC tool
+silently detaches the overrides, and an override and a source change of the
+same property have no right merge. Every tool editing a prefab would also
+have to write overrides instead of edits.
+
+The one reimport that is exact, and may be added later, replaces a single
+asset's source binary in place (UE's "Reimport With New File"): it rewrites
+`body.vmesh` from a new file and keeps the document, its settings and id, so
+every reference survives. Its failures are local and checked: slot
+materials match by slot name, and a mesh or animation naming a bone its
+skeleton lost fails validation. Textures already work this way: overwriting
+the image beside a `.texture.json` recooks it.
+
+### Naming
+
+Source binaries are `<name>.v<kind>`; cooked files are
+`<name>.cooked.<ext>`, the pattern of `.texture.cooked.json`. The final
+extension always names the format, so `path::extension()` dispatch and
+editors keep working; `<name>.v<kind>.cooked` was rejected because every
+cooked kind would share the extension `.cooked`. Since `*.vmesh` matches
+both layers, code choosing a layer matches the full suffix (`.cooked.vmesh`),
+and source and cooked formats have different magics, so a misplaced file is
+rejected by its header.
+
+### Versioning
+
+Source formats have their own magic and version. Their decoders read every
+older version and upgrade in memory (UE's custom versions), and
+`python -m engine.assets resave` rewrites files at the current version;
+a committed asset never breaks on an engine update. Cooked formats keep
+`model_artifact_version` and the per-type artifact versions, which change
+freely: a bump recooks.
+
+### Import and build order
+
+Import runs offline, never in the build. `python -m engine.assets import`
+parses with `assimp-py` the formats C++ does not (C++ dropped Assimp,
+`specs/dependencies.md`) and passes the scene to `libvcore`, where the C++
+split (`splitScene`, `splitRobot`) writes Layer 2 and validates it by
+cooking in memory, as texture import does, so import cannot accept data the
+cook rejects. Import may link `libvcore` because its outputs are checked
+in. The build-order constraint is only on cooking: built-ins are cooked
+before `libvcore` exists (`VernonModelCooker` / `VernonTextureCooker` →
+`VernonBuiltinAssets` → `VernonEngine` → `VernonApi` → `libvcore`), so the
+host cookers read only Layer 2, including cross builds through
+`VERNON_HOST_MODEL_COOKER`.
+
+The editor edits Layer 2 and recooks what changed in process with the same
+cook code, then reloads it from Layer 3, so what it plays is what ships.
+
+Cooks are one asset to one output, by per-type cook kinds whose inputs are
+exact: the document, its binary, and the assets it reads. This replaces the
+`model` kind, whose inputs are every file under the source's directory.
+
+### Migration
+
+1. (Done.) Rename cooked binaries to `.cooked.<ext>` (`.vmesh`, `.vtetmesh`,
+   `.vpolyline`, `.vskeleton`, `.vanimation`, `.vprefab`, `.vcollider`,
+   `.vbody`, `.vtex`, `.vderived`). Scans that compare `path::extension()`
+   (`asset/artifact_provider.h`, `texture_cook.cpp`) match the full suffix,
+   and pruning removes the old extensions once so stale build directories
+   do not keep them. This lands before step 2, so `.vmesh` never means both
+   formats in one commit.
+2. Add the source formats and documents: `.vmesh` (`geometry::SurfaceMesh`),
+   `.vanimation`, `.mesh.json`, `.skeleton.json`, `.animation.json`, and
+   the prefab keys for skeletons, animations, joints and actuators.
+3. Import writes a new Layer 2 folder (prefab and parts); `cook-model` and
+   `cook-robot` stop writing Layer 3.
+4. Per-type cook kinds; import the sources of `*.model.json` and
+   `*.robot.json` once into prefabs and remove the `model` and `robot`
+   kinds.
+5. Cook the remaining JSON types to `.<type>.cooked.json` and stop
+   mounting the authored root `assets/builtin/`
+   (`engineBuiltinAssetRoots`), which runtime reads directly today.
+
+
+## Runtime vs. offline import/cooking boundary (models & robots)
+
+Runtime and Editor (`veditor`, mobile, WASM) load **`.cooked.vprefab` assets by
+`AssetId`** (`PrefabInstance.asset`), not raw authoring files (`.fbx`, `.dae`,
+`.stl`, `.ply`, `.urdf`, `.xml`).
+
+- **Why:** C++ dropped Assimp (`specs/dependencies.md`), so C++ `importFile()`
+  only parses `.gltf`, `.glb`, and `.obj`. Real-world URDF and MJCF robots
+  routinely reference `.stl` and `.dae` link meshes for visuals and collision
+  hulls.
+- **Import path:** see "Import and build order" above; import writes
+  Layer 2 assets and no Layer 3 data, and `VernonModelCooker` cooks every
+  Layer 2 root into Layer 3 at build time.
+- **Current migration state:** `frontend/python/engine/assets/{models,robots}.py`
+  implements a transitional `cook-model` / `cook-robot` path that cooks
+  Layer 1 directly to Layer 3 via `libvcore.cook_scene` /
+  `libvcore.cook_robot`. Step 3 of the migration above turns them into the
+  Layer 2 importer.
+- **General-purpose C++ utilities:** `tinyxml2` remains in the C++ dependency
+  set alongside `nlohmann_json` as a lightweight XML utility for engine and
+  gameplay code, independent of whether raw URDF/MJCF runtime loading exists.
+- **Editor & runtime boundary (implemented):**
+  1. **Editor (`applications/robot_simulator/editor.cpp`):** Browses and spawns
+     mounted `.cooked.vprefab` assets (via `PrefabAssetProvider::mountedIds()`
+     and `PrefabInstance.asset`) alongside `.scene.json` scene files, matching
+     `assets/builtin/robotics/scenes/go2.scene.json`.
+  2. **Runtime prefab loading (`Vernon/api/prefab_instance.cpp`,
+     `Vernon/robotics/robot_assets.{h,cpp}`, `Vernon/bindings/python/src/py_robot.{h,cpp}`):**
+     Runtime raw `.urdf`/`.xml` loading (`importRobot`, `spawnRobot`,
+     `PrefabInstance.path` for `.urdf`/`.xml`, and `PyRobot::importFromURDF`) is
+     removed. Every runtime robot spawns from a `.cooked.vprefab` `AssetId`
+     (`spawnAssetInstance` / `api.spawn_prefab` / `PyRobot::loadPrefab`).
+  3. **Offline compiler stays in C++:** `UrdfModel`, `MjcfModel`, `RobotBuild`,
+     `splitRobot`, and `robotCookKind()` remain intact as the build-time
+     cooker backend inside `VernonModelCooker`, and can be gated out of
+     shipping mobile/WASM runtime binaries if desired.
+  4. **Tests & samples:** `editor_test.cpp`, `prefab_instance_test.cpp`,
+     `mp_controller_test.cpp`, `test_robot.py`, `test_go2_mujoco.py`,
+     `play.py`, and `simple_app.py` spawn cooked robot prefabs (while
+     `urdf_test.cpp` and `mjcf_test.cpp` retain full offline compiler coverage
+     via `UrdfModel::read` / `MjcfModel::read` / `splitRobot` /
+     `robotCookKind()`).
+
 ## Shared artifact and document providers
 
 Cooked binary assets of every module share `asset/artifact.h`: the 24-byte
@@ -210,7 +448,7 @@ read and write templates, with each type's `encode` and `decode` found beside
 the type. `ArtifactAssetProvider<T>` serves them by `<id><extension>`.
 Authored JSON assets share `asset/asset_document.h` (the `schema_version`,
 `type` and known-keys check, asset ids) and `DocumentAssetProvider<T>`. The
-physics module's `.vcollider` and `.vbody`, motors and physics materials use
+physics module's `.cooked.vcollider` and `.cooked.vbody`, motors and physics materials use
 them without
 depending on scene, and the version lives per type, so changing the model
 encoding does not invalidate physics artifacts.

@@ -781,11 +781,11 @@ class TimeControl:
 class PrefabInstance:
     """Places a prefab: what spawning it made under the entity are its
     parts, which a scene file does not save but spawns again on loading,
-    keeping its edits to them. import_model makes one; setting it spawns
-    nothing. Exactly one of asset and path is set."""
+    keeping its edits to them. import_model or spawn_prefab makes one;
+    setting it spawns nothing. Exactly one of asset and path is set."""
 
     fixed_base: bool
-    """Whether an imported URDF's base is fixed rather than free."""
+    """Deprecated: robots now cook offline into .cooked.vprefab assets."""
 
 
 @vd.extern(
@@ -813,7 +813,7 @@ def prefab_instance_set_asset(
     meta=vd.meta(accesses="PrefabInstance"),
 )
 def prefab_instance_get_path(access: Access, entity: Entity) -> str:
-    """A model or URDF file the prefab is imported from."""
+    """A native model file (.gltf, .glb, .obj) the prefab is imported from."""
 
 
 @vd.extern(
@@ -999,11 +999,17 @@ def spawn_part(
 
 @vd.extern(effects="write", abi="status")
 def import_model(world: World, path: str, parent: Entity) -> Entity:
-    """A prefab instance of the model file, named as the file, in parent's
-    space and owned by it: its nodes are entities owned by what they are
-    attached to, with their meshes and materials, and the roots sit in the
-    instance's space. A URDF file is a simulated robot with a free base.
-    Animations are not played."""
+    """A prefab instance of the native model file (.gltf, .glb, .obj), named
+    as the file, in parent's space and owned by it: its nodes are entities
+    owned by what they are attached to, with their meshes and materials, and
+    the roots sit in the instance's space. Animations are not played."""
+
+
+@vd.extern(effects="write", abi="status")
+def spawn_prefab(world: World, asset: str, parent: Entity) -> Entity:
+    """A prefab instance of the .cooked.vprefab asset id, named by the id's
+    last segment, in parent's space and owned by it: its nodes and physics
+    are spawned under the instance. Animations are not played."""
 
 
 @vd.extern(effects="read", abi="status")

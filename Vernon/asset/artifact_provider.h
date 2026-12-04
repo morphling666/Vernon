@@ -4,11 +4,13 @@
 #include "asset/artifact.h"
 #include "asset/asset_provider.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 #include <string>
 #include <system_error>
 #include <unordered_map>
+#include <vector>
 
 namespace vernon {
 
@@ -30,12 +32,15 @@ public:
                 return Err("Failed to scan asset root " + asset_root.string() + ": " + error.message());
             }
             const std::filesystem::path &path = iterator->path();
-            if (!iterator->is_regular_file() || path.extension() != extension) {
+            if (!iterator->is_regular_file()) {
                 continue;
             }
-            std::filesystem::path relative = path.lexically_relative(asset_root);
-            relative.replace_extension();
-            const std::string id = relative.generic_string();
+            const std::string relative = path.lexically_relative(asset_root).generic_string();
+            if (relative.size() <= extension.size() ||
+                relative.compare(relative.size() - extension.size(), extension.size(), extension) != 0) {
+                continue;
+            }
+            const std::string id = relative.substr(0, relative.size() - extension.size());
             if (files_.count(id) != 0 || !found.emplace(id, path).second) {
                 return Err("Duplicate " + extension + " asset id: " + id);
             }
@@ -78,6 +83,19 @@ public:
     void shutdown() override {
         clear();
         files_.clear();
+    }
+
+    /// The ids of the mounted artifacts, sorted lexicographically.
+    std::vector<asset::AssetId> mountedIds() const {
+        std::vector<asset::AssetId> ids;
+        ids.reserve(files_.size());
+        for (const auto &[id, path] : files_) {
+            ids.emplace_back(id);
+        }
+        std::sort(ids.begin(), ids.end(), [](const asset::AssetId &left, const asset::AssetId &right) {
+            return left.string() < right.string();
+        });
+        return ids;
     }
 
     /// Makes `asset` loadable as `asset_id`, which no mounted artifact may be.

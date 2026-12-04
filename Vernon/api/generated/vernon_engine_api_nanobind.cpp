@@ -225,6 +225,7 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
         symbols["vernon_engine_v0_entity_destroy"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_entity_destroy);
         symbols["vernon_engine_v0_spawn_part"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_spawn_part);
         symbols["vernon_engine_v0_import_model"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_import_model);
+        symbols["vernon_engine_v0_spawn_prefab"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_spawn_prefab);
         symbols["vernon_engine_v0_prefab_part"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_prefab_part);
         symbols["vernon_engine_v0_material_override"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_material_override);
         symbols["vernon_engine_v0_scene_save"] = reinterpret_cast<uintptr_t>(&vernon_engine_v0_scene_save);
@@ -895,6 +896,11 @@ void vernon_engine_v0_nanobind(nb::module_ &m) {
         check(vernon_engine_v0_import_model(world, VhStrArg{path.data(), path.size()}, parent, &out));
         return out;
     }, "world"_a, "path"_a, "parent"_a);
+    m.def("spawn_prefab", [](const VernonEngineWorld &world, std::string_view asset, const VernonEngineEntity &parent) {
+        VernonEngineEntity out{};
+        check(vernon_engine_v0_spawn_prefab(world, VhStrArg{asset.data(), asset.size()}, parent, &out));
+        return out;
+    }, "world"_a, "asset"_a, "parent"_a);
     m.def("prefab_part", [](const VernonEngineWorld &world, const VernonEngineEntity &instance, std::string_view path) {
         VernonEngineEntity out{};
         check(vernon_engine_v0_prefab_part(world, instance, VhStrArg{path.data(), path.size()}, &out));

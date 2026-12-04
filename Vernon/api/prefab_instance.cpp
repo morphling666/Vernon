@@ -5,12 +5,13 @@
 #include "model/model.h"
 #include "model/model_asset_providers.h"
 #include "model/prefab_physics.h"
-#include "robotics/robot_assets.h"
 #include "scene/render_components.h"
 #include "utils/format.hpp"
 #include "world/name.h"
 #include "world/owned_by.h"
 
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <unordered_map>
 #include <unordered_set>
@@ -42,15 +43,14 @@ Result<asset::AssetHandle<PrefabAsset>, std::string> prefabOf(const PrefabInstan
     if (!instance.asset.empty()) {
         return asset::AssetService::load<PrefabAsset>(instance.asset);
     }
-    const std::filesystem::path extension = std::filesystem::path(instance.path).extension();
-    if (extension == ".urdf") {
-        return robotics::importRobot(instance.path, {instance.fixed_base ? JointType::Fixed : JointType::Free});
-    }
-    if (extension == ".xml") {
-        if (instance.fixed_base) {
-            return Err(instance.path + " is an MJCF, whose base its own joints state, so it takes no fixed_base");
-        }
-        return robotics::importRobot(instance.path);
+    std::string extension = std::filesystem::path(instance.path).extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (extension == ".urdf" || extension == ".xml") {
+        return Err(utils::format("cannot load raw robot file '{}' at runtime; cook it offline with "
+                                 "'python -m engine.assets cook-robot' and reference its .cooked.vprefab AssetId via "
+                                 "PrefabInstance.asset",
+                                 instance.path));
     }
     return importModel(instance.path);
 }
@@ -197,6 +197,23 @@ Result<world::Entity, std::string> spawnFileInstance(world::World &world, std::s
     const world::Entity instance = spawnPart(world, std::filesystem::path(path).stem().string(), parent,
                                              SpaceTransform(utils::RigidTransform<f64, 3>{}));
     world.set(instance, PrefabInstance{{}, std::string(path), false}).expect("a new instance is alive");
+    if (auto spawned = spawnInstance(world, instance); !spawned) {
+        world.destroy(instance).expect("a new instance is alive");
+        return Err(std::move(spawned).unwrap_err());
+    }
+    return Ok(instance);
+}
+
+Result<world::Entity, std::string> spawnAssetInstance(world::World &world, const asset::AssetId &asset_id,
+                                                      world::Entity parent) {
+    if (auto valid = asset_id.validate(); !valid) {
+        return Err(std::move(valid).unwrap_err());
+    }
+    const std::string &id = asset_id.string();
+    const usize slash = id.rfind('/');
+    const std::string name = slash == std::string::npos ? id : id.substr(slash + 1);
+    const world::Entity instance = spawnPart(world, name, parent, SpaceTransform(utils::RigidTransform<f64, 3>{}));
+    world.set(instance, PrefabInstance{id, {}, false}).expect("a new instance is alive");
     if (auto spawned = spawnInstance(world, instance); !spawned) {
         world.destroy(instance).expect("a new instance is alive");
         return Err(std::move(spawned).unwrap_err());

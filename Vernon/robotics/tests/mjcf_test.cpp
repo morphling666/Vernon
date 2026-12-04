@@ -1,7 +1,12 @@
+#include "asset/asset_service.h"
 #include "env.h"
 #include "model/import/importer.h"
+#include "model/model.h"
+#include "model/model_asset_providers.h"
+#include "model/prefab_physics.h"
 #include "physics/articulation.h"
 #include "physics/physics_components.h"
+#include "render/material/asset/material_provider.h"
 #include "robotics/robot.h"
 #include "robotics/robot_assets.h"
 #include "testing/common.h"
@@ -83,6 +88,76 @@ const MjcfModel::Actuator *actuatorNamed(const MjcfModel &model, const std::stri
     return nullptr;
 }
 
+template <typename Provider, typename T>
+Result<Unit, std::string> insertSplitAssets(const std::vector<std::pair<asset::AssetId, T>> &assets) {
+    auto provider = asset::AssetService::provider<Provider>();
+    if (!provider) {
+        return Err(std::move(provider).unwrap_err());
+    }
+    for (const auto &[id, item] : assets) {
+        if (auto inserted = provider.unwrap().get().insert(id, item); !inserted) {
+            return Err(std::move(inserted).unwrap_err());
+        }
+    }
+    return Ok(unit);
+}
+
+/// Compiles `path` through the offline MJCF compiler (`MjcfModel::read` + `splitRobot`), inserts the resulting assets
+/// into the providers under a unique test id, and spawns the prefab simulated into `world`.
+Result<world::Entity, std::string> spawnCompiledMjcf(world::World &world, const std::filesystem::path &path) {
+    static std::atomic<u64> counter{0};
+    const asset::AssetId id("tests/mjcf_split_" + std::to_string(counter++));
+    auto model = MjcfModel::read(path);
+    if (!model) {
+        return Err(std::move(model).unwrap_err());
+    }
+    auto instances = asset::AssetService::provider<render::material::MaterialInstanceProvider>();
+    if (!instances) {
+        return Err(std::move(instances).unwrap_err());
+    }
+    const RobotSources sources{[&](const ImportedMaterial &material) -> Result<asset::AssetId, std::string> {
+                                   auto built = buildMaterial(material);
+                                   if (!built) {
+                                       return Err(std::move(built).unwrap_err());
+                                   }
+                                   auto inserted = instances.unwrap().get().insert(std::move(built).unwrap());
+                                   if (!inserted) {
+                                       return Err(std::move(inserted).unwrap_err());
+                                   }
+                                   return Ok(inserted.unwrap().id());
+                               },
+                               [](const std::filesystem::path &file) { return importFile(file); }};
+    auto split = splitRobot(model.unwrap(), id, {}, {}, sources);
+    if (!split) {
+        return Err(std::move(split).unwrap_err());
+    }
+    const RobotAssets &robot = split.unwrap();
+    for (auto inserted :
+         {insertSplitAssets<MeshAssetProvider>(robot.meshes), insertSplitAssets<SkeletonAssetProvider>(robot.skeletons),
+          insertSplitAssets<AnimationAssetProvider>(robot.animations),
+          insertSplitAssets<physics::ColliderProvider>(robot.colliders),
+          insertSplitAssets<physics::BodyProvider>(robot.bodies),
+          insertSplitAssets<physics::PhysicsMaterialProvider>(robot.physics_materials),
+          insertSplitAssets<physics::MotorProvider>(robot.motors)}) {
+        if (!inserted) {
+            return Err(std::move(inserted).unwrap_err());
+        }
+    }
+    auto prefabs = asset::AssetService::provider<PrefabAssetProvider>();
+    if (!prefabs) {
+        return Err(std::move(prefabs).unwrap_err());
+    }
+    auto prefab = prefabs.unwrap().get().insert(id, robot.prefab);
+    if (!prefab) {
+        return Err(std::move(prefab).unwrap_err());
+    }
+    auto spawned = physics::spawnSimulated(world, *prefab.unwrap());
+    if (!spawned) {
+        return Err(std::move(spawned).unwrap_err());
+    }
+    return Ok(spawned.unwrap().nodes.front());
+}
+
 class MJCFTest : public AppTestEnvironment {
 protected:
     MJCFTest() { world_.addDerivation<TransformHierarchy>(); }
@@ -98,7 +173,7 @@ protected:
     }
 
     std::unique_ptr<Robot> spawn(const std::filesystem::path &path) {
-        auto root = spawnRobot(world_, path);
+        auto root = spawnCompiledMjcf(world_, path);
         EXPECT_TRUE(root) << root.unwrap_err();
         return root ? std::make_unique<Robot>(world_, root.unwrap()) : nullptr;
     }
@@ -368,7 +443,7 @@ TEST_F(MJCFTest, JointsOfOneBodyEachTurnAboutTheirOwnAnchor) {
   <site name="tip" pos="2 0 0"/>
 </body>)");
     ASSERT_TRUE(model) << model.unwrap_err();
-    auto root = spawnRobot(world_, root_.path / "robot.xml");
+    auto root = spawnCompiledMjcf(world_, root_.path / "robot.xml");
     ASSERT_TRUE(root) << root.unwrap_err();
     Robot robot(world_, root.unwrap());
     ASSERT_EQ(robot.degreeOfFreedom(), 2);
@@ -562,7 +637,7 @@ TEST_F(MJCFTest, EqualitiesAndFixedTendonsBecomeTheSkeletonsConstraints) {
     EXPECT_EQ(constraints.couplings[1].kind, physics::Coupling::Kind::Tendon);
     EXPECT_FALSE(constraints.couplings[1].second);
 
-    auto root = spawnRobot(world_, root_.path / "robot.xml");
+    auto root = spawnCompiledMjcf(world_, root_.path / "robot.xml");
     ASSERT_TRUE(root) << root.unwrap_err();
     const auto spawned = world_.get<physics::ArticulationConstraints>(root.unwrap());
     ASSERT_TRUE(spawned) << "the articulation's root takes the skeleton's constraints";

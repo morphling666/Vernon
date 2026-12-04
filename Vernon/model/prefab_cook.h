@@ -87,7 +87,7 @@ struct PrefabDocument {
     static Result<PrefabDocument, std::string> read(const std::filesystem::path &path);
 };
 
-/// Writes `document`'s prefab as `<id>.vprefab`, a primitive renderer's mesh as `<id>/meshes/<renderer>` and a
+/// Writes `document`'s prefab as `<id>.cooked.vprefab`, a primitive renderer's mesh as `<id>/meshes/<renderer>` and a
 /// collider given by its shapes as `<id>/colliders/<collision>`. Per deformable it writes a generated simulation
 /// mesh as `<id>/meshes/<name>`, the surface renderer of a node without renderers as `<id>/meshes/<name>_surface`,
 /// and the derivation with an embedding of each of the node's renderers (`physics::DerivedDeformableAsset`) as

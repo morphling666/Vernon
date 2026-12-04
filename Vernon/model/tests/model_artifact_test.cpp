@@ -410,7 +410,8 @@ TEST_F(ModelArtifactTest, RejectsArtifactsOfOtherSourcesOrTypesAndEveryCutOne) {
     EXPECT_FALSE(readArtifact<MeshAsset>(artifact<MeshAsset>("hashed"), 43));
     auto other_type = readArtifact<SkeletonAsset>(artifact<MeshAsset>("hashed"));
     ASSERT_FALSE(other_type);
-    EXPECT_NE(other_type.unwrap_err().find("not a .vskeleton artifact"), std::string::npos) << other_type.unwrap_err();
+    EXPECT_NE(other_type.unwrap_err().find("not a .cooked.vskeleton artifact"), std::string::npos)
+        << other_type.unwrap_err();
 
     expectEveryCutRejected(mesh);
     expectEveryCutRejected(assets.skeletons.front().second);

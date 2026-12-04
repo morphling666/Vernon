@@ -80,11 +80,11 @@ protected:
         return picked ? picked.unwrap().value_or(world::Entity{}) : world::Entity{};
     }
 
-    cv::Mat display() {
+    render::Image display() {
         render();
         auto captured = render::captureTexture(viewport_->display());
         EXPECT_TRUE(captured) << captured.unwrap_err();
-        return captured ? std::move(captured).unwrap() : cv::Mat(size, size, CV_8UC4, cv::Scalar::all(0));
+        return captured ? std::move(captured).unwrap() : render::Image::createU8(size, size, 4);
     }
 
     world::World world_;

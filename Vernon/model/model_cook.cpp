@@ -13,6 +13,7 @@
 #include "utils/fnv_hash.h"
 
 #include <algorithm>
+#include <iterator>
 #include <set>
 #include <system_error>
 
@@ -31,6 +32,18 @@ bool endsWith(std::string_view text, std::string_view suffix) {
 }
 
 std::string recordSuffix(const CookKind &kind) { return "." + kind.type + ".cooked.json"; }
+
+/// Artifact names before the `.cooked.` rename (assets/design.md, "Migration"). Pruning removes them so build
+/// directories do not keep them; they are not cooked file types, so a record listing one is stale.
+constexpr std::string_view legacy_artifact_suffixes[] = {".vmesh",      ".vtetmesh", ".vpolyline", ".vskeleton",
+                                                         ".vanimation", ".vprefab",  ".vcollider", ".vbody",
+                                                         ".vderived",   ".vtex"};
+
+bool legacyArtifact(const std::filesystem::path &path) {
+    const std::string name = path.filename().string();
+    return std::any_of(std::begin(legacy_artifact_suffixes), std::end(legacy_artifact_suffixes),
+                       [&](std::string_view suffix) { return endsWith(name, suffix); });
+}
 
 /// What every cook may write, and what the kinds' cooks write beyond it.
 std::vector<CookedFileType> cookedFileTypes(const std::vector<CookKind> &kinds) {
@@ -485,7 +498,8 @@ Result<CookSummary, std::string> cookAssets(const std::vector<std::filesystem::p
     for (std::filesystem::recursive_directory_iterator entry(output_root, error), end; !error && entry != end;
          entry.increment(error)) {
         const std::filesystem::path path = entry->path().lexically_normal();
-        if (entry->is_regular_file() && cookedType(types, path) != nullptr && produced.count(path) == 0) {
+        if (entry->is_regular_file() && (cookedType(types, path) != nullptr || legacyArtifact(path)) &&
+            produced.count(path) == 0) {
             stale.push_back(path);
         }
     }

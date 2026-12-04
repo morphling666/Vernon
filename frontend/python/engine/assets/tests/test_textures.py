@@ -212,8 +212,9 @@ def test_lut_must_be_the_only_3d_source(tmp_path: Path):
         )
 
 
-def test_hdr_sources_default_to_hdr_usage(tmp_path: Path):
-    source = write_bytes(tmp_path / "sky.HDR")
+@pytest.mark.parametrize("name", ["sky.HDR", "sky.EXR"])
+def test_hdr_sources_default_to_hdr_usage(tmp_path: Path, name: str):
+    source = write_bytes(tmp_path / name)
     plan = textures.plan_texture(TextureImport((source,)))
     assert plan.usage == "hdr"
 
@@ -227,7 +228,7 @@ def test_several_sources_need_a_dimension(tmp_path: Path):
         textures.import_texture(TextureImport(sources), tmp_path / "assets")
 
 
-@pytest.mark.parametrize("name", ["model.glb", "model.OBJ", "image.tga"])
+@pytest.mark.parametrize("name", ["image.tga"])
 def test_recognized_but_unimplemented_extensions_fail(
     tmp_path: Path, name: str
 ):

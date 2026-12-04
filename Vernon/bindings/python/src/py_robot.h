@@ -8,9 +8,8 @@
 
 namespace vernon {
 
-/// A robot in a world, where viewports of it draw it, or without one in an undrawn world of its own. Either way its
-/// URDF materials need the asset service a GUI starts. The world must outlive the robot, which destroys its entities
-/// in it.
+/// A robot in a world, where viewports of it draw it, or without one in an undrawn world of its own. The world must
+/// outlive the robot, which destroys its entities in it.
 class PyRobot {
 public:
     explicit PyRobot(const VernonEngineWorld *world = nullptr);
@@ -18,7 +17,7 @@ public:
     PyRobot(const PyRobot &) = delete;
     PyRobot &operator=(const PyRobot &) = delete;
 
-    void importFromURDF(const std::string &path, int flags = 0);
+    void loadPrefab(const std::string &asset_id);
     int degreeOfFreedom() { return robot().degreeOfFreedom(); }
     int configLength() { return robot().configLength(); }
     /// \brief compute joint torque regressor (Y regressor)

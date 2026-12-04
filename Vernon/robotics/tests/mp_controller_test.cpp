@@ -1,9 +1,10 @@
 #include <gtest/gtest.h>
 
-#include "env.h"
+#include "asset/asset_service.h"
+#include "model/model_assets.h"
+#include "model/prefab_physics.h"
 #include "robotics/controller/mp_controller.h"
 #include "robotics/robot.h"
-#include "robotics/robot_assets.h"
 #include "testing/common.h"
 #include "world/transform_hierarchy.h"
 
@@ -15,9 +16,11 @@ protected:
     MPControllerTest() { world_.addDerivation<TransformHierarchy>(); }
 
     std::unique_ptr<Robot> spawnAcrobot() {
-        return std::make_unique<Robot>(
-            world_, spawnRobot(world_, vernon_base_dir + "assets/builtin/robotics/urdf/acrobot/Acrobot.urdf")
-                        .expect("the Acrobot spawns"));
+        auto prefab = asset::AssetService::load<PrefabAsset>(asset::AssetId("robots/acrobot"));
+        EXPECT_TRUE(prefab) << prefab.unwrap_err();
+        auto spawned = physics::spawnSimulated(world_, *prefab.unwrap());
+        EXPECT_TRUE(spawned) << spawned.unwrap_err();
+        return std::make_unique<Robot>(world_, spawned.unwrap().nodes.front());
     }
 
     world::World world_;

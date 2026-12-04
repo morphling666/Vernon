@@ -20,7 +20,6 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v4
         with:
-          submodules: true
           lfs: true
 
       - name: Setup SSH Agent
@@ -44,11 +43,19 @@ jobs:
             libxcb-xinerama0-dev libxcb-dri3-dev libxcb-cursor-dev libxcb-dri2-0-dev \
             libxcb-present-dev libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev libxcb-util0-dev
 
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cpm
+          key: ${{ runner.os }}-cpm-${{ hashFiles('cmake/package-lock.cmake') }}
+          restore-keys: |
+            ${{ runner.os }}-cpm-
+
       - name: Create build directory
         run: |
           mkdir build
           cd build
-          cmake ..  # Configure the project
+          cmake -DCMAKE_BUILD_TYPE=Release ..  # Configure the project
       
       - name: Build project
         run: |
@@ -67,7 +74,6 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v4
         with:
-          submodules: true
           lfs: true
 
       - name: Setup SSH Agent
@@ -81,11 +87,19 @@ jobs:
         run: |
           brew install cmake pkg-config openblas
 
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cpm
+          key: ${{ runner.os }}-cpm-${{ hashFiles('cmake/package-lock.cmake') }}
+          restore-keys: |
+            ${{ runner.os }}-cpm-
+
       - name: Create build directory
         run: |
           mkdir build
           cd build
-          cmake ..  # Configure the project
+          cmake -DCMAKE_BUILD_TYPE=Release ..  # Configure the project
       
       - name: Build project
         run: |
@@ -99,17 +113,13 @@ jobs:
           make tests  # Build tests target
           ctest --output-on-failure -E "SurfaceMeshTest|MeshManagerTest|ObjectLoaderTest|AddNoise|GeneralConstraintTest|EditorModuleTest|TerrainPassTest" # exclude graphics test on server
 
-  # windows build will cost a lot of time, disable in current stage
   build-windows:
-    # Pin the image while CMake/Conan on GitHub's latest image disagree about
-    # whether the Visual Studio 18 2026 generator is available.
     runs-on: windows-2022
 
     steps:
       - name: Check out code
         uses: actions/checkout@v4
         with:
-          submodules: true
           lfs: true
 
       - name: Setup SSH Agent
@@ -133,11 +143,19 @@ jobs:
         shell: pwsh
         run: $env:Path = "C:\Users\runneradmin\.local\bin;$env:Path"
 
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cpm
+          key: ${{ runner.os }}-cpm-${{ hashFiles('cmake/package-lock.cmake') }}
+          restore-keys: |
+            ${{ runner.os }}-cpm-
+
       - name: Create build directory
         run: |
           mkdir build
           cd build
-          cmake ..  # Configure the project
+          cmake -DCMAKE_BUILD_TYPE=Release ..  # Configure the project
 
       - name: Build project
         run: |

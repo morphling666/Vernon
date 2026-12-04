@@ -111,12 +111,13 @@ TEST_F(PrefabCookTest, AGeneratedClothCooksItsSheetItsTwoSidedSurfaceAndItsDeriv
     auto cooked = cook(source_, cooked_);
     ASSERT_TRUE(cooked) << cooked.unwrap_err();
     const std::set<std::string> files = cooked_.files();
-    for (const char *file : {"tests/hammock.vprefab", "tests/hammock/meshes/sheet.vmesh",
-                             "tests/hammock/meshes/sheet_surface.vmesh", "tests/hammock/derived/sheet.vderived"}) {
+    for (const char *file :
+         {"tests/hammock.cooked.vprefab", "tests/hammock/meshes/sheet.cooked.vmesh",
+          "tests/hammock/meshes/sheet_surface.cooked.vmesh", "tests/hammock/derived/sheet.cooked.vderived"}) {
         EXPECT_EQ(files.count(file), 1U) << file;
     }
 
-    const auto prefab = read<PrefabAsset>(cooked_, "tests/hammock.vprefab");
+    const auto prefab = read<PrefabAsset>(cooked_, "tests/hammock.cooked.vprefab");
     ASSERT_EQ(prefab.deformables.size(), 1U);
     const PrefabAsset::Deformable &sheet = prefab.deformables[0];
     EXPECT_EQ(sheet.kind, PrefabAsset::SimulationMesh::Triangles);
@@ -136,7 +137,7 @@ TEST_F(PrefabCookTest, AGeneratedClothCooksItsSheetItsTwoSidedSurfaceAndItsDeriv
     grid.cells = {4, 3};
     grid.origin = Eigen::Vector3d(-0.3, -0.2, 0.0);
     const geometry::UvSurface expected = geometry::gridSheet(grid).unwrap();
-    const auto derived = read<physics::DerivedDeformableAsset>(cooked_, "tests/hammock/derived/sheet.vderived");
+    const auto derived = read<physics::DerivedDeformableAsset>(cooked_, "tests/hammock/derived/sheet.cooked.vderived");
     EXPECT_EQ(derived.derivation.particles, expected.positions.size());
     EXPECT_EQ(derived.derivation.triangles, expected.triangles);
     ASSERT_EQ(derived.embeddings.size(), 1U);
@@ -171,20 +172,22 @@ TEST_F(PrefabCookTest, GeneratedSolidsAndRodsCookTheirMeshesAndSurfaces) {
     auto cooked = cook(source_, cooked_);
     ASSERT_TRUE(cooked) << cooked.unwrap_err();
 
-    const auto jelly = read<TetMeshAsset>(cooked_, "tests/props/meshes/jelly.vtetmesh");
+    const auto jelly = read<TetMeshAsset>(cooked_, "tests/props/meshes/jelly.cooked.vtetmesh");
     EXPECT_EQ(jelly.mesh->pointCount(), 27U);
-    const auto jelly_derived = read<physics::DerivedDeformableAsset>(cooked_, "tests/props/derived/jelly.vderived");
+    const auto jelly_derived =
+        read<physics::DerivedDeformableAsset>(cooked_, "tests/props/derived/jelly.cooked.vderived");
     EXPECT_EQ(jelly_derived.derivation.tets.size(), jelly.mesh->tetCount());
     ASSERT_EQ(jelly_derived.embeddings.size(), 1U);
     EXPECT_EQ(jelly_derived.embeddings[0].pointCount(), 6U * 9U);
 
-    const auto cable = read<PolylineAsset>(cooked_, "tests/props/meshes/cable.vpolyline");
+    const auto cable = read<PolylineAsset>(cooked_, "tests/props/meshes/cable.cooked.vpolyline");
     EXPECT_EQ(cable.line->positions().size(), 5U);
-    const auto cable_derived = read<physics::DerivedDeformableAsset>(cooked_, "tests/props/derived/cable.vderived");
+    const auto cable_derived =
+        read<physics::DerivedDeformableAsset>(cooked_, "tests/props/derived/cable.cooked.vderived");
     EXPECT_EQ(cable_derived.derivation.rods.size(), 3U);
     ASSERT_EQ(cable_derived.embeddings.size(), 1U);
     EXPECT_EQ(cable_derived.embeddings[0].pointCount(), 5U * geometry::tube_sides);
-    const auto prefab = read<PrefabAsset>(cooked_, "tests/props.vprefab");
+    const auto prefab = read<PrefabAsset>(cooked_, "tests/props.cooked.vprefab");
     EXPECT_EQ(prefab.deformables[1].mass.value_or(0.0), 0.05);
 }
 
@@ -207,11 +210,11 @@ TEST_F(PrefabCookTest, MeshesNamedByIdLoadThroughTheAssetServiceAndEmbedEveryRen
     writeJson(source.path / "reused.prefab.json", json);
     auto cooked = cook(source, output);
     ASSERT_TRUE(cooked) << cooked.unwrap_err();
-    EXPECT_EQ(output.files(), (std::set<std::string>{"tests/reused.prefab.cooked.json", "tests/reused.vprefab",
-                                                     "tests/reused/derived/sheet.vderived"}));
-    const auto prefab = read<PrefabAsset>(output, "tests/reused.vprefab");
+    EXPECT_EQ(output.files(), (std::set<std::string>{"tests/reused.prefab.cooked.json", "tests/reused.cooked.vprefab",
+                                                     "tests/reused/derived/sheet.cooked.vderived"}));
+    const auto prefab = read<PrefabAsset>(output, "tests/reused.cooked.vprefab");
     EXPECT_EQ(prefab.deformables[0].mesh.string(), "tests/hammock/meshes/sheet");
-    const auto derived = read<physics::DerivedDeformableAsset>(output, "tests/reused/derived/sheet.vderived");
+    const auto derived = read<physics::DerivedDeformableAsset>(output, "tests/reused/derived/sheet.cooked.vderived");
     ASSERT_EQ(derived.embeddings.size(), 2U);
     EXPECT_EQ(derived.embeddings[0].pointCount(), 40U);
     EXPECT_EQ(derived.embeddings[1].pointCount(), 20U);
@@ -242,16 +245,17 @@ TEST_F(PrefabCookTest, PrimitivesCookToRendererMeshesAndShapeCollidersThatDeform
     auto cooked = cook(source_, cooked_);
     ASSERT_TRUE(cooked) << cooked.unwrap_err();
     const std::set<std::string> files = cooked_.files();
-    for (const char *file : {"tests/frame/meshes/post.vmesh", "tests/frame/meshes/skin.vmesh",
-                             "tests/frame/colliders/post.vcollider", "tests/frame/derived/jelly.vderived"}) {
+    for (const char *file :
+         {"tests/frame/meshes/post.cooked.vmesh", "tests/frame/meshes/skin.cooked.vmesh",
+          "tests/frame/colliders/post.cooked.vcollider", "tests/frame/derived/jelly.cooked.vderived"}) {
         EXPECT_EQ(files.count(file), 1U) << file;
     }
 
-    const auto prefab = read<PrefabAsset>(cooked_, "tests/frame.vprefab");
+    const auto prefab = read<PrefabAsset>(cooked_, "tests/frame.cooked.vprefab");
     EXPECT_EQ(prefab.nodes[0].renderers[0].mesh.string(), "tests/frame/meshes/post");
     EXPECT_EQ(prefab.nodes[1].renderers.size(), 1U);
     EXPECT_EQ(prefab.collisions[0].collider.string(), "tests/frame/colliders/post");
-    const auto collider = read<physics::ColliderAsset>(cooked_, "tests/frame/colliders/post.vcollider");
+    const auto collider = read<physics::ColliderAsset>(cooked_, "tests/frame/colliders/post.cooked.vcollider");
     ASSERT_EQ(collider.shapes.size(), 3U);
     const auto *plane = std::get_if<geometry::PlaneSurface3f>(&collider.shapes[2].shape);
     ASSERT_NE(plane, nullptr);
@@ -265,7 +269,7 @@ TEST_F(PrefabCookTest, PrimitivesCookToRendererMeshesAndShapeCollidersThatDeform
     EXPECT_EQ(collider.shapes[0].material.value_or(asset::AssetId()).string(), "materials/steel");
     EXPECT_TRUE(std::holds_alternative<geometry::Sphere3f>(collider.shapes[1].shape));
 
-    const auto post = read<MeshAsset>(cooked_, "tests/frame/meshes/post.vmesh");
+    const auto post = read<MeshAsset>(cooked_, "tests/frame/meshes/post.cooked.vmesh");
     const auto drawn = render::geometryMesh(post.geometry);
     ASSERT_NE(drawn, nullptr);
     Eigen::Vector3f reach = Eigen::Vector3f::Zero();
@@ -275,7 +279,7 @@ TEST_F(PrefabCookTest, PrimitivesCookToRendererMeshesAndShapeCollidersThatDeform
     EXPECT_NEAR(reach.z(), 0.215F, 1e-6F);
     EXPECT_NEAR(reach.y(), 0.015F, 1e-6F);
 
-    const auto derived = read<physics::DerivedDeformableAsset>(cooked_, "tests/frame/derived/jelly.vderived");
+    const auto derived = read<physics::DerivedDeformableAsset>(cooked_, "tests/frame/derived/jelly.cooked.vderived");
     ASSERT_EQ(derived.embeddings.size(), 1U);
     EXPECT_EQ(derived.embeddings[0].pointCount(), geometry::boxMesh(Eigen::Vector3f::Constant(0.2F)).pointCount());
 }
@@ -445,7 +449,7 @@ TEST_F(PrefabCookTest, AContinuumMarkedAsABedSpawnsAsOne) {
     writeJson(source_.path / "sandbox.prefab.json", sandbox());
     auto cooked = cook(source_, cooked_);
     ASSERT_TRUE(cooked) << cooked.unwrap_err();
-    const auto prefab = read<PrefabAsset>(cooked_, "tests/sandbox.vprefab");
+    const auto prefab = read<PrefabAsset>(cooked_, "tests/sandbox.cooked.vprefab");
     ASSERT_EQ(prefab.continua.size(), 2U);
     EXPECT_TRUE(prefab.continua[0].bed);
     EXPECT_FALSE(prefab.continua[1].bed);

@@ -15,7 +15,7 @@
 namespace vernon::render {
 
 inline constexpr u16 texture_artifact_version = 5;
-inline constexpr std::string_view texture_artifact_extension = ".vtex";
+inline constexpr std::string_view texture_artifact_extension = ".cooked.vtex";
 inline constexpr u64 texture_payload_alignment = 16;
 inline constexpr u32 texture_asset_maximum_extent = 16384;
 inline constexpr u32 texture_asset_maximum_layers = 2048;
@@ -54,8 +54,8 @@ struct TextureAssetData {
     std::vector<TextureUpload> uploads() const;
 };
 
-/// `.vtex` v5, little-endian: a 64-byte header (dimension, format, extent, layers, mips, content hash), a table of
-/// one 40-byte record per subresource, then the aligned payload.
+/// `.cooked.vtex` v5, little-endian: a 64-byte header (dimension, format, extent, layers, mips, content hash), a table
+/// of one 40-byte record per subresource, then the aligned payload.
 Result<Unit, std::string> writeTextureArtifact(const TextureAssetData &data, const std::filesystem::path &path);
 // A nonzero expected_hash rejects an artifact cooked from other source content.
 Result<TextureAssetData, std::string> readTextureArtifact(const std::filesystem::path &path, u64 expected_hash = 0);

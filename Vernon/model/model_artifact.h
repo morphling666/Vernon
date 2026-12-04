@@ -12,32 +12,32 @@ namespace vernon {
 inline constexpr u16 model_artifact_version = 13;
 
 template <> struct ArtifactType<MeshAsset> {
-    static constexpr std::string_view extension = ".vmesh";
+    static constexpr std::string_view extension = ".cooked.vmesh";
     static constexpr u32 magic = 0x48534D56; // "VMSH"
     static constexpr u16 version = model_artifact_version;
 };
 template <> struct ArtifactType<TetMeshAsset> {
-    static constexpr std::string_view extension = ".vtetmesh";
+    static constexpr std::string_view extension = ".cooked.vtetmesh";
     static constexpr u32 magic = 0x54455456; // "VTET"
     static constexpr u16 version = model_artifact_version;
 };
 template <> struct ArtifactType<PolylineAsset> {
-    static constexpr std::string_view extension = ".vpolyline";
+    static constexpr std::string_view extension = ".cooked.vpolyline";
     static constexpr u32 magic = 0x594C5056; // "VPLY"
     static constexpr u16 version = model_artifact_version;
 };
 template <> struct ArtifactType<SkeletonAsset> {
-    static constexpr std::string_view extension = ".vskeleton";
+    static constexpr std::string_view extension = ".cooked.vskeleton";
     static constexpr u32 magic = 0x4C4B5356; // "VSKL"
     static constexpr u16 version = model_artifact_version;
 };
 template <> struct ArtifactType<AnimationAsset> {
-    static constexpr std::string_view extension = ".vanimation";
+    static constexpr std::string_view extension = ".cooked.vanimation";
     static constexpr u32 magic = 0x4D4E4156; // "VANM"
     static constexpr u16 version = model_artifact_version;
 };
 template <> struct ArtifactType<PrefabAsset> {
-    static constexpr std::string_view extension = ".vprefab";
+    static constexpr std::string_view extension = ".cooked.vprefab";
     static constexpr u32 magic = 0x42465056; // "VPFB"
     static constexpr u16 version = model_artifact_version;
 };

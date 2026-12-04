@@ -24,9 +24,14 @@ Result<asset::AssetHandle<PrefabAsset>, std::string> prefabOf(const PrefabInstan
 /// `PrefabSkeletons` spawning made. Returns the parts by path; nothing is left when this fails.
 Result<std::map<std::string, world::Entity>, std::string> spawnInstance(world::World &world, world::Entity instance);
 
-/// A new instance of the model or URDF file at `path`, named by the file's stem, at the origin of `parent`'s space
+/// A new instance of the native model file at `path`, named by the file's stem, at the origin of `parent`'s space
 /// (the world's for none), with its parts spawned; nothing is left when this fails.
 Result<world::Entity, std::string> spawnFileInstance(world::World &world, std::string_view path, world::Entity parent);
+
+/// A new instance of the cooked prefab `asset_id`, named by the id's last segment, at the origin of `parent`'s space
+/// (the world's for none), with its parts spawned; nothing is left when this fails.
+Result<world::Entity, std::string> spawnAssetInstance(world::World &world, const asset::AssetId &asset_id,
+                                                      world::Entity parent = world::Entity{});
 
 } // namespace vernon::api
 

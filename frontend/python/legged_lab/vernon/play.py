@@ -36,7 +36,7 @@ from PIL import Image
 from tensordict import TensorDict
 
 from legged_lab.vernon.go2 import go2_cfg
-from legged_lab.vernon.mujoco_go2 import GO2, MujocoGo2
+from legged_lab.vernon.mujoco_go2 import MujocoGo2
 from legged_lab.vernon.sim2sim import TERRAINS, load_policy
 from legged_lab.vernon.terrain import Terrain, TerrainCfg
 from legged_lab.vernon.vec_env import RandomizationCfg, VernonVecEnv
@@ -513,9 +513,9 @@ class VernonView(System):
         self._frame_file = Path(tempfile.mkdtemp()) / "frame.png"
         world = scene.world
         api.import_model(world, str(terrain_mesh), api.Entity())
-        robot = api.import_model(world, str(GO2), api.Entity())
+        robot = api.spawn_prefab(world, "robots/go2", api.Entity())
         if robot is None:
-            raise RuntimeError(f"cannot import {GO2}")
+            raise RuntimeError("cannot spawn robots/go2")
         access = world.access()
         names = session.env.link_names
         by_name = {}

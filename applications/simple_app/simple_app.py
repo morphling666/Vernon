@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import numpy as np
 from engine import api, application
 from engine.scene.scene import SceneSystem
@@ -8,13 +6,7 @@ from engine.view import View
 
 from simple_system import EventPrinter, SimpleRobot, SimpleSystem
 
-repository_root = Path(__file__).resolve().parents[2]
-riolu_urdf_path = str(
-    repository_root / "applications/robot/riolu/assets/urdf/riolu_merge.urdf"
-)
-little_dog_urdf_path = str(
-    repository_root / "assets/builtin/robotics/urdf/littledog/LittleDog.urdf"
-)
+little_dog_asset_id = "robots/littledog"
 
 
 def start(app: application.Application) -> None:
@@ -28,7 +20,7 @@ def start(app: application.Application) -> None:
         up=np.array([0.0, 0.0, 1.0]),
     )
     world = scene.world
-    system = SimpleSystem(robot=SimpleRobot(little_dog_urdf_path, scene))
+    system = SimpleSystem(robot=SimpleRobot(little_dog_asset_id, scene))
     application.add_system(app, world, system)
     application.add_system(app, world, EventPrinter())
     application.add_system(app, world, scene)

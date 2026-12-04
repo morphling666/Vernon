@@ -29,7 +29,7 @@ continua are two more entries beside them.
 | What collides | the place's `collisions[]` | the simulation mesh | the material points |
 | What is drawn | the place's renderers | the place's renderers, carried by the simulation mesh | the points, or a surface over them |
 | Material | per collider shape | one, on the entry | one, on the entry |
-| Explicit mass | `.vbody` inertia (optional) | a total mass (optional) | none |
+| Explicit mass | `.cooked.vbody` inertia (optional) | a total mass (optional) | none |
 | Connections | the skeleton's joints, `actuators[]` | `attachments[]` | contacts only |
 
 - **The simulation mesh's kind is the deformable's model**, as USD's volume and surface simulation APIs: a tet mesh
@@ -49,8 +49,8 @@ continua are two more entries beside them.
 
   Each section is read by a solver that exists; one is added with the solver that reads it.
 
-  An entry checks that its material has the sections its kind needs. Density moves from `.vbody` into the material:
-  a rigid body without a `.vbody` fills its colliders with their materials' densities, and `.vbody` keeps only
+  An entry checks that its material has the sections its kind needs. Density moves from `.cooked.vbody` into the material:
+  a rigid body without a `.cooked.vbody` fills its colliders with their materials' densities, and `.cooked.vbody` keeps only
   explicit inertia, as `MassAPI` overrides density in USD. A deformable's or region's mass is its material's density
   times its volume, unless the entry gives a total mass. On the device, materials are rows of one material table per
   world template, and every pool row holds a material index.
@@ -78,9 +78,9 @@ asset forms of types `vernon_geometry` already has:
 
 | Asset | Geometry type | Simulated as | Sources |
 |---|---|---|---|
-| `.vmesh` | `MeshAsset` (`render::Geometry`), triangles | cloth, shells | an imported mesh (OBJ, glTF), or a grid generator |
-| `.vtetmesh` | `geometry::TetMesh` | soft solids | a closed triangle mesh, tetrahedralized by a BCC lattice carved by winding numbers; or a box generator |
-| `.vpolyline` | `geometry::Polyline` | rods, cables | glTF line primitives, OBJ `l` lines, or a line generator |
+| `.cooked.vmesh` | `MeshAsset` (`render::Geometry`), triangles | cloth, shells | an imported mesh (OBJ, glTF), or a grid generator |
+| `.cooked.vtetmesh` | `geometry::TetMesh` | soft solids | a closed triangle mesh, tetrahedralized by a BCC lattice carved by winding numbers; or a box generator |
+| `.cooked.vpolyline` | `geometry::Polyline` | rods, cables | glTF line primitives, OBJ `l` lines, or a line generator |
 
 - Each asset holds only its geometry and has its type's `validate()`. Render, collision and editor tools read them.
 - A collider's mesh shapes (triangle mesh, the closed mesh of a signed distance shape, a convex hull's source) name
@@ -89,7 +89,7 @@ asset forms of types `vernon_geometry` already has:
 - **Generators run at cook time.** A prefab source may give a deformable's simulation mesh as a generator (a grid,
   a box of cells, a line, or a mesh to tetrahedralize, with a resolution) instead of a mesh; the cook writes the mesh
   asset, so a cooked `deformables[]` entry always names a mesh, as MuJoCo's `flexcomp` expands into a `flex`.
-- A cloth simulates a `.vmesh` directly: its `geometry::SurfaceMesh` has one point per position, with normals and
+- A cloth simulates a `.cooked.vmesh` directly: its `geometry::SurfaceMesh` has one point per position, with normals and
   uvs per corner, and its faces are taken as `faceTriangles`. It is the place's render mesh when they share a
   resolution, or a coarser mesh carrying the render meshes. The cook checks that every edge borders at most two
   triangles, as the hinges need.
@@ -118,7 +118,7 @@ asset forms of types `vernon_geometry` already has:
 
 ## 4. Prefabs and scenes
 
-- **A prefab is cooked from a source** into `<id>.vprefab` with its parts under `<id>/` (`meshes/`, `materials/`,
+- **A prefab is cooked from a source** into `<id>.cooked.vprefab` with its parts under `<id>/` (`meshes/`, `materials/`,
   `skeletons/`, `colliders/`, `bodies/`, `motors/`), as `importRobot` does now. The sources are:
   - a URDF named by a `*.robot.json` manifest, as now;
   - a glTF model, as now; physics extras (`KHR_physics_rigid_bodies`, and Vernon extras for deformables and
@@ -295,9 +295,9 @@ Each phase ships a working engine and ends with a measured check.
    solve 3.7 on average, up to 17 (0.7 and 1 standing), and each launch waits for its slowest world. A LittleDog
    training iteration (4096 envs, 24 steps) takes 0.52 s on the scene (0.45 s collecting) against 0.23 s on the
    removed `Step` (0.17 s collecting).
-2. **W2, materials and deformables.** The material asset sections with density moved out of `.vbody`; the
-   `deformables[]` and `attachments[]` prefab entries and the `*.prefab.json` source; the `.vtetmesh` and
-   `.vpolyline` assets; the C++ generators, tetrahedralizer and derivation (tested against the Python cook, which is
+2. **W2, materials and deformables.** The material asset sections with density moved out of `.cooked.vbody`; the
+   `deformables[]` and `attachments[]` prefab entries and the `*.prefab.json` source; the `.cooked.vtetmesh` and
+   `.cooked.vpolyline` assets; the C++ generators, tetrahedralizer and derivation (tested against the Python cook, which is
    then removed); the particle and element pools with the spawn kernels; and d1 (free bodies in the VBD sweeps). The
    five deformable demos become prefabs placed by scenes. Done when the demos run in real time and the 0.2 kg box on
    the hammock settles at 1 ms with its weight carried within 2%.

@@ -21,7 +21,7 @@ using utils::fnvBytes;
 using utils::fnvValue;
 
 // Bump whenever compiled texels change for unchanged manifests and sources.
-constexpr u32 texture_compiler_version = 6;
+constexpr u32 texture_compiler_version = 7;
 constexpr std::array<const char *, texture_cube_face_count> cube_face_names = {
     "positive_x", "negative_x", "positive_y", "negative_y", "positive_z", "negative_z",
 };
@@ -145,7 +145,7 @@ public:
         }
         if (!textureImageSource(relative) && !(lut_allowed && textureLutSource(relative))) {
             return Err("Unsupported texture source '" + relative.generic_string() +
-                       "': images are .png, .jpg, .jpeg, .bmp, or .hdr, and a .cube LUT is only a 3d 'source'");
+                       "': images are .png, .jpg, .jpeg, .bmp, .hdr, or .exr, and a .cube LUT is only a 3d 'source'");
         }
         const auto resolved = canonicalPath(directory_ / relative);
         if (!isWithin(resolved, root_)) {
@@ -512,7 +512,7 @@ Result<u64, std::string> parseTextureHash(std::string_view text) {
 bool textureImageSource(const std::filesystem::path &path) {
     const std::string extension = lowerExtension(path);
     return extension == ".png" || extension == ".jpg" || extension == ".jpeg" || extension == ".bmp" ||
-           extension == ".hdr";
+           extension == ".hdr" || extension == ".exr";
 }
 
 bool textureLutSource(const std::filesystem::path &path) { return lowerExtension(path) == ".cube"; }

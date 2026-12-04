@@ -97,20 +97,9 @@ struct RobotManifest {
     static Result<RobotManifest, std::string> parse(const std::filesystem::path &manifest_path);
 };
 
-/// `*.robot.json`: the split assets as `<id>.vprefab` and the parts under `<id>/`, with the material instances, masked
-/// materials and cooked textures the visuals draw.
+/// `*.robot.json`: the split assets as `<id>.cooked.vprefab` and the parts under `<id>/`, with the material instances,
+/// masked materials and cooked textures the visuals draw.
 CookKind robotCookKind();
-
-/// The prefab of the URDF or MJCF at `path`, split (`splitRobot`) with no actuator groups on its first import since the
-/// providers were cleared and inserted into them as `transient/robot/<hash of the path and options>`. Warnings are
-/// logged.
-Result<asset::AssetHandle<PrefabAsset>, std::string> importRobot(const std::filesystem::path &path,
-                                                                 const RobotOptions &options = {});
-
-/// Places the robot at `path` (`importRobot`) simulated in world space (`physics::spawnSimulated`) and returns its
-/// root, the root of its articulation, which owns everything placed for it. Nothing is left in `world` on an error.
-Result<world::Entity, std::string> spawnRobot(world::World &world, const std::filesystem::path &path,
-                                              const RobotOptions &options = {});
 
 } // namespace robotics
 } // namespace vernon

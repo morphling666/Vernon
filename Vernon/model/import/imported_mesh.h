@@ -35,7 +35,7 @@ struct ImportedMesh {
 /// otherwise a corner without one takes its face's flat normal. Corners without a uv take (0, 0): a file without
 /// texture coordinates leaves textures nothing to address. Without any corner color it has no color0; otherwise a
 /// corner without one is white, the color a file's uncolored corners draw with. Coincident points with equal joint
-/// influences become one point, since glTF and Assimp split vertices along uv and normal seams and the description
+/// influences become one point, since glTF splits vertices along uv and normal seams and the description
 /// keeps those on corners. Faces the description cannot hold, such as ones repeating a point, are dropped with a
 /// warning.
 Result<geometry::SurfaceMesh, std::string> describeImportedMesh(const ImportedMesh &mesh, const std::string &source);

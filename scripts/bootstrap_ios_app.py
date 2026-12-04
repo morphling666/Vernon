@@ -114,20 +114,12 @@ set(CMAKE_OSX_ARCHITECTURES {arch})
 set(CMAKE_FIND_ROOT_PATH ${{CMAKE_OSX_SYSROOT}})
 set(CMAKE_FRAMEWORK_PATH ${{CMAKE_OSX_SYSROOT}}/System/Library/Frameworks)
 
-set(CMAKE_TOOLCHAIN_FILE "{build_dir}/build/${{CMAKE_BUILD_TYPE}}/generators/conan_toolchain.cmake")
-
-# Ensure CMake can find Conan-generated packages
-list(APPEND CMAKE_PREFIX_PATH "{build_dir}/build/${{CMAKE_BUILD_TYPE}}/generators")
-
 # internal include
 include_directories({lib_base_dir}/Vernon)
-include_directories({lib_base_dir}/Vernon/external/imgui)
-include_directories({lib_base_dir}/Vernon/external/imgui/backends)
 include_directories({lib_base_dir}/Vernon/backends/OpenGL/gles3/include)
 
-# external include
+# external include (populated by CPM in the engine build)
 include_directories({build_dir}/_deps/eigen-src)
-include_directories(/Users/yuanxinyu/.conan2/p/b/openc90b8013a2ba16/p/include/opencv4)
 
 
 # Add framework search path
@@ -161,7 +153,7 @@ set_target_properties({app_name} PROPERTIES
     XCODE_ATTRIBUTE_EMBED_FRAMEWORKS "${{APP_FRAMEWORKS_DIR}}/VCore.framework"
 )
 
-target_include_directories({app_name} PUBLIC {lib_base_dir}/third_party/SDL/include)
+target_include_directories({app_name} PUBLIC {build_dir}/_deps/sdl3-src/include)
 
 target_link_libraries({app_name} PRIVATE
     "-F${{APP_FRAMEWORKS_DIR}}"

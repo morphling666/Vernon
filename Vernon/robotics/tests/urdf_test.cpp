@@ -1,8 +1,12 @@
+#include "asset/asset_service.h"
 #include "env.h"
 #include "model/import/importer.h"
+#include "model/model.h"
+#include "model/model_asset_providers.h"
 #include "model/prefab_physics.h"
 #include "physics/articulation.h"
 #include "physics/physics_components.h"
+#include "render/material/asset/material_provider.h"
 #include "robotics/robot.h"
 #include "robotics/robot_assets.h"
 #include "testing/common.h"
@@ -84,14 +88,96 @@ RobotSources modelSources() {
             [](const std::filesystem::path &path) { return importFile(path); }};
 }
 
+template <typename Provider, typename T>
+Result<Unit, std::string> insertSplitAssets(const std::vector<std::pair<asset::AssetId, T>> &assets) {
+    auto provider = asset::AssetService::provider<Provider>();
+    if (!provider) {
+        return Err(std::move(provider).unwrap_err());
+    }
+    for (const auto &[id, item] : assets) {
+        if (auto inserted = provider.unwrap().get().insert(id, item); !inserted) {
+            return Err(std::move(inserted).unwrap_err());
+        }
+    }
+    return Ok(unit);
+}
+
+/// Compiles `path` through the offline URDF compiler (`UrdfModel::read` + `splitRobot`), inserts the resulting assets
+/// into the providers under a unique test id, and spawns the prefab simulated into `world`.
+Result<world::Entity, std::string> spawnCompiledUrdf(world::World &world, const std::filesystem::path &path,
+                                                     const RobotOptions &options = {}) {
+    static std::atomic<u64> counter{0};
+    const asset::AssetId id("tests/urdf_split_" + std::to_string(counter++));
+    auto model = UrdfModel::read(path);
+    if (!model) {
+        return Err(std::move(model).unwrap_err());
+    }
+    auto instances = asset::AssetService::provider<render::material::MaterialInstanceProvider>();
+    if (!instances) {
+        return Err(std::move(instances).unwrap_err());
+    }
+    const RobotSources sources{[&](const ImportedMaterial &material) -> Result<asset::AssetId, std::string> {
+                                   auto built = buildMaterial(material);
+                                   if (!built) {
+                                       return Err(std::move(built).unwrap_err());
+                                   }
+                                   auto inserted = instances.unwrap().get().insert(std::move(built).unwrap());
+                                   if (!inserted) {
+                                       return Err(std::move(inserted).unwrap_err());
+                                   }
+                                   return Ok(inserted.unwrap().id());
+                               },
+                               [](const std::filesystem::path &file) { return importFile(file); }};
+    auto split = splitRobot(model.unwrap(), id, options, {}, sources);
+    if (!split) {
+        return Err(std::move(split).unwrap_err());
+    }
+    const RobotAssets &robot = split.unwrap();
+    for (auto inserted :
+         {insertSplitAssets<MeshAssetProvider>(robot.meshes), insertSplitAssets<SkeletonAssetProvider>(robot.skeletons),
+          insertSplitAssets<AnimationAssetProvider>(robot.animations),
+          insertSplitAssets<physics::ColliderProvider>(robot.colliders),
+          insertSplitAssets<physics::BodyProvider>(robot.bodies),
+          insertSplitAssets<physics::PhysicsMaterialProvider>(robot.physics_materials),
+          insertSplitAssets<physics::MotorProvider>(robot.motors)}) {
+        if (!inserted) {
+            return Err(std::move(inserted).unwrap_err());
+        }
+    }
+    auto prefabs = asset::AssetService::provider<PrefabAssetProvider>();
+    if (!prefabs) {
+        return Err(std::move(prefabs).unwrap_err());
+    }
+    auto prefab = prefabs.unwrap().get().insert(id, robot.prefab);
+    if (!prefab) {
+        return Err(std::move(prefab).unwrap_err());
+    }
+    auto spawned = physics::spawnSimulated(world, *prefab.unwrap());
+    if (!spawned) {
+        return Err(std::move(spawned).unwrap_err());
+    }
+    return Ok(spawned.unwrap().nodes.front());
+}
+
 class URDFTest : public AppTestEnvironment {
 protected:
     URDFTest() { world_.addDerivation<TransformHierarchy>(); }
 
     std::unique_ptr<Robot> spawn(const std::filesystem::path &path) {
-        auto root = spawnRobot(world_, path);
+        auto root = spawnCompiledUrdf(world_, path);
         EXPECT_TRUE(root) << root.unwrap_err();
         return root ? std::make_unique<Robot>(world_, root.unwrap()) : nullptr;
+    }
+
+    std::unique_ptr<Robot> spawnCooked(const std::string &asset_id) {
+        auto prefab = asset::AssetService::load<PrefabAsset>(asset::AssetId(asset_id));
+        EXPECT_TRUE(prefab) << asset_id << ": " << prefab.unwrap_err();
+        if (!prefab) {
+            return nullptr;
+        }
+        auto spawned = physics::spawnSimulated(world_, *prefab.unwrap());
+        EXPECT_TRUE(spawned) << asset_id << ": " << spawned.unwrap_err();
+        return spawned ? std::make_unique<Robot>(world_, spawned.unwrap().nodes.front()) : nullptr;
     }
 
     Result<RobotAssets, std::string> split(const std::string &urdf, const std::vector<ActuatorGroup> &groups = {},
@@ -123,18 +209,19 @@ const PrefabAsset::Actuator *actuatorOf(const RobotAssets &robot, const std::str
 }
 
 TEST_F(URDFTest, BuiltinRobotsSpawn) {
-    for (const char *file :
-         {"acrobot/Acrobot.urdf", "cartpole/cartpole.urdf", "compass_gait_limit_cycle/compass_gait_limit_cycle.urdf",
-          "double_pendulum/double_pendulum.urdf", "glider/glider.urdf", "kneed_compass_gait/kneed_compass_gait.urdf",
-          "littledog/LittleDog.urdf", "one_d_hopper/one_d_hopper.urdf", "undamped_cartpole/undamped_cartpole.urdf",
-          "vibrating_pendulum/vibrating_pendulum.urdf"}) {
-        SCOPED_TRACE(file);
-        EXPECT_NE(spawn(urdf_dir + file), nullptr);
+    for (const char *asset_id :
+         {"robots/acrobot", "robots/cartpole", "robots/compass_gait_limit_cycle", "robots/double_pendulum",
+          "robots/glider", "robots/kneed_compass_gait", "robots/littledog", "robots/one_d_hopper",
+          "robots/undamped_cartpole", "robots/vibrating_pendulum"}) {
+        SCOPED_TRACE(asset_id);
+        EXPECT_NE(spawnCooked(asset_id), nullptr);
     }
     // Welded to the world throughout, the ground spawns as static shapes with no articulation.
-    auto ground = spawnRobot(world_, urdf_dir + "littledog/ground.urdf");
+    auto ground_prefab = asset::AssetService::load<PrefabAsset>(asset::AssetId("robots/littledog_ground"));
+    ASSERT_TRUE(ground_prefab) << ground_prefab.unwrap_err();
+    auto ground = physics::spawnSimulated(world_, *ground_prefab.unwrap());
     ASSERT_TRUE(ground) << ground.unwrap_err();
-    EXPECT_FALSE(world_.has<physics::Articulation>(ground.unwrap()));
+    EXPECT_FALSE(world_.has<physics::Articulation>(ground.unwrap().nodes.front()));
 }
 
 TEST_F(URDFTest, TheGlidersThinCurvedMeshesAllBecomeValidHulls) {
@@ -247,7 +334,7 @@ TEST_F(URDFTest, LittleDogFloatsWithFeetOnItsLowerLegs) {
 }
 
 TEST_F(URDFTest, AFixedBaseWeldsARootNoJointAttaches) {
-    auto root = spawnRobot(world_, urdf_dir + "littledog/LittleDog.urdf", RobotOptions{JointType::Fixed});
+    auto root = spawnCompiledUrdf(world_, urdf_dir + "littledog/LittleDog.urdf", RobotOptions{JointType::Fixed});
     ASSERT_TRUE(root) << root.unwrap_err();
     EXPECT_EQ(Robot(world_, root.unwrap()).degreeOfFreedom(), 12);
 }
@@ -273,7 +360,7 @@ TEST_F(URDFTest, AMimicIsANearRigidJointCoupling) {
 }
 
 TEST_F(URDFTest, AFailedSpawnLeavesNothingInTheWorld) {
-    auto root = spawnRobot(world_, root_.write("broken.urdf", R"(<?xml version="1.0"?>
+    auto root = spawnCompiledUrdf(world_, root_.write("broken.urdf", R"(<?xml version="1.0"?>
 <robot name="broken">
   <link name="body">
     <inertial>

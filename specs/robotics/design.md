@@ -23,9 +23,9 @@ robot-specific; the same structure serves a ragdoll and a plain crate.
   state the bone's rest pose; the other types sit at their origin, the bone's
   rest pose (a URDF joint origin), with zero motion at rest.
 - **Colliders and bodies are assets the prefab places, not parts of the
-  skeleton**, as renderers place meshes. A collider (`.vcollider`) is shapes,
+  skeleton**, as renderers place meshes. A collider (`.cooked.vcollider`) is shapes,
   each with a pose and an optional physics material id; a body is an
-  explicit inertia (`.vbody`) or, without one, its colliders filled with
+  explicit inertia (`.cooked.vbody`) or, without one, its colliders filled with
   their materials' densities, so a crate needs no hand-computed inertia. The prefab lists collisions, bodies
   and actuators, each at a place: a node or a bone (skeleton index and bone
   name, bound strictly at spawn as skinned meshes are). A body means dynamic;
@@ -119,11 +119,18 @@ robot-specific; the same structure serves a ragdoll and a plain crate.
   content hash and flattened into the prefab under a node carrying the URDF
   scale, so the robot is one prefab. A URDF material overrides every section
   of the visual. Unnamed collisions are `<link>_collision_<i>`.
-- **Transient imports** (`importRobot`, Python and tests loading a URDF or
-  MJCF by path) split into `transient/robot/<hash of path and base>` and
-  insert the assets into the providers, returning the prefab already there
-  when loaded twice. `spawnRobot` makes the root own the meshes and materials
-  it spawned, so despawning it frees them.
+- **Offline import & cooking boundary:** Runtime raw `.urdf`/`.xml` loading
+  (`importRobot` / `spawnRobot`) has been removed (`specs/assets/design.md`,
+  "Three-layer asset model"). Checked-in authored robots (Layer 2) live as
+  `*.robot.json` + URDF/MJCF referencing only C++-native `.glb`/`.gltf`/`.obj`
+  meshes (offline Python import converts `.stl`/`.dae`/`.fbx` link meshes into
+  sibling `.glb` files without needing `libvcore`). `UrdfModel`, `MjcfModel`,
+  `RobotBuild`, `splitRobot`, and `robotCookKind()` stay in C++ as the
+  build-time cooker (`VernonModelCooker`) producing gitignored Layer 3
+  `.cooked.vprefab` + part artifacts, while the Editor and runtime load cooked
+  `.cooked.vprefab` assets by `AssetId`. `tinyxml2` stays in the C++ dependency set
+  as a general-purpose XML utility for game development alongside
+  `nlohmann_json`.
 - **One builder, two readers.** `RobotBuild` makes what both descriptions
   emit (bodies, deduplicated materials, physics materials and primitive
   meshes, model files imported once per content, collisions, motors, the

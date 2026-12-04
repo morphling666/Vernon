@@ -68,7 +68,7 @@ protected:
         ASSERT_TRUE(tiers) << tiers.unwrap_err();
         tiers_ = std::move(tiers).unwrap();
         auto sheet = readArtifact<DerivedDeformableAsset>(cooked / "builtin_models" / "physics" / "prefabs" /
-                                                          "hammock" / "derived" / "sheet.vderived");
+                                                          "hammock" / "derived" / "sheet.cooked.vderived");
         ASSERT_TRUE(sheet) << sheet.unwrap_err();
         sheet_ = asset::AssetHandle<DerivedDeformableAsset>(asset::AssetId("physics/prefabs/hammock/derived/sheet"),
                                                             std::make_shared<DerivedDeformableAsset>(sheet.unwrap()));

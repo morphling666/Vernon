@@ -35,12 +35,12 @@ protected:
     void expectRow(u32 row, u32 version = 0) const {
         auto floats = captureFloatTexels(table_.floats());
         ASSERT_TRUE(floats) << floats.unwrap_err();
-        const auto line = static_cast<int>(row / InstanceTable::rows_per_line);
+        const u32 line = row / InstanceTable::rows_per_line;
         const u32 first = row % InstanceTable::rows_per_line;
         for (u32 texel = 0; texel < float_texels; ++texel) {
-            const auto value = floats.unwrap().at<cv::Vec4f>(line, static_cast<int>((first * float_texels) + texel));
-            EXPECT_EQ(value,
-                      cv::Vec4f(static_cast<f32>(row), static_cast<f32>(texel), static_cast<f32>(version), -1.0F))
+            const auto value = floats.unwrap().atF32<4>(line, (first * float_texels) + texel);
+            EXPECT_EQ(value, (std::array<f32, 4>{static_cast<f32>(row), static_cast<f32>(texel),
+                                                 static_cast<f32>(version), -1.0F}))
                 << row << " " << texel;
         }
         for (u32 texel = 0; texel < uint_texels; ++texel) {

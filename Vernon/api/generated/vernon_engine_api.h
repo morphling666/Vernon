@@ -22,7 +22,7 @@ extern "C" {
 #endif
 
 /* The schema identity of the Host module these declarations were generated from. */
-#define VERNON_ENGINE_V0_SCHEMA "vernon_engine-v0:d509ff68767f4261"
+#define VERNON_ENGINE_V0_SCHEMA "vernon_engine-v0:6554bebc46da08ba"
 
 typedef int32_t VernonEngineKey;
 enum { VernonEngineKey_tab = 512, VernonEngineKey_left_arrow = 513, VernonEngineKey_right_arrow = 514, VernonEngineKey_up_arrow = 515, VernonEngineKey_down_arrow = 516, VernonEngineKey_page_up = 517, VernonEngineKey_page_down = 518, VernonEngineKey_home = 519, VernonEngineKey_end = 520, VernonEngineKey_insert = 521, VernonEngineKey_delete = 522, VernonEngineKey_backspace = 523, VernonEngineKey_space = 524, VernonEngineKey_enter = 525, VernonEngineKey_escape = 526, VernonEngineKey_left_ctrl = 527, VernonEngineKey_left_shift = 528, VernonEngineKey_left_alt = 529, VernonEngineKey_left_super = 530, VernonEngineKey_right_ctrl = 531, VernonEngineKey_right_shift = 532, VernonEngineKey_right_alt = 533, VernonEngineKey_right_super = 534, VernonEngineKey_menu = 535, VernonEngineKey_digit_0 = 536, VernonEngineKey_digit_1 = 537, VernonEngineKey_digit_2 = 538, VernonEngineKey_digit_3 = 539, VernonEngineKey_digit_4 = 540, VernonEngineKey_digit_5 = 541, VernonEngineKey_digit_6 = 542, VernonEngineKey_digit_7 = 543, VernonEngineKey_digit_8 = 544, VernonEngineKey_digit_9 = 545, VernonEngineKey_a = 546, VernonEngineKey_b = 547, VernonEngineKey_c = 548, VernonEngineKey_d = 549, VernonEngineKey_e = 550, VernonEngineKey_f = 551, VernonEngineKey_g = 552, VernonEngineKey_h = 553, VernonEngineKey_i = 554, VernonEngineKey_j = 555, VernonEngineKey_k = 556, VernonEngineKey_l = 557, VernonEngineKey_m = 558, VernonEngineKey_n = 559, VernonEngineKey_o = 560, VernonEngineKey_p = 561, VernonEngineKey_q = 562, VernonEngineKey_r = 563, VernonEngineKey_s = 564, VernonEngineKey_t = 565, VernonEngineKey_u = 566, VernonEngineKey_v = 567, VernonEngineKey_w = 568, VernonEngineKey_x = 569, VernonEngineKey_y = 570, VernonEngineKey_z = 571, VernonEngineKey_f1 = 572, VernonEngineKey_f2 = 573, VernonEngineKey_f3 = 574, VernonEngineKey_f4 = 575, VernonEngineKey_f5 = 576, VernonEngineKey_f6 = 577, VernonEngineKey_f7 = 578, VernonEngineKey_f8 = 579, VernonEngineKey_f9 = 580, VernonEngineKey_f10 = 581, VernonEngineKey_f11 = 582, VernonEngineKey_f12 = 583, VernonEngineKey_f13 = 584, VernonEngineKey_f14 = 585, VernonEngineKey_f15 = 586, VernonEngineKey_f16 = 587, VernonEngineKey_f17 = 588, VernonEngineKey_f18 = 589, VernonEngineKey_f19 = 590, VernonEngineKey_f20 = 591, VernonEngineKey_f21 = 592, VernonEngineKey_f22 = 593, VernonEngineKey_f23 = 594, VernonEngineKey_f24 = 595, VernonEngineKey_apostrophe = 596, VernonEngineKey_comma = 597, VernonEngineKey_minus = 598, VernonEngineKey_period = 599, VernonEngineKey_slash = 600, VernonEngineKey_semicolon = 601, VernonEngineKey_equal = 602, VernonEngineKey_left_bracket = 603, VernonEngineKey_backslash = 604, VernonEngineKey_right_bracket = 605, VernonEngineKey_grave_accent = 606, VernonEngineKey_caps_lock = 607, VernonEngineKey_scroll_lock = 608, VernonEngineKey_num_lock = 609, VernonEngineKey_print_screen = 610, VernonEngineKey_pause = 611, VernonEngineKey_keypad_0 = 612, VernonEngineKey_keypad_1 = 613, VernonEngineKey_keypad_2 = 614, VernonEngineKey_keypad_3 = 615, VernonEngineKey_keypad_4 = 616, VernonEngineKey_keypad_5 = 617, VernonEngineKey_keypad_6 = 618, VernonEngineKey_keypad_7 = 619, VernonEngineKey_keypad_8 = 620, VernonEngineKey_keypad_9 = 621, VernonEngineKey_keypad_decimal = 622, VernonEngineKey_keypad_divide = 623, VernonEngineKey_keypad_multiply = 624, VernonEngineKey_keypad_subtract = 625, VernonEngineKey_keypad_add = 626, VernonEngineKey_keypad_enter = 627, VernonEngineKey_keypad_equal = 628, VernonEngineKey_app_back = 629, VernonEngineKey_app_forward = 630 };
@@ -364,7 +364,7 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_mesh_instances_set_transforms(VernonE
 VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_get_asset(VernonEngineAccess access, VernonEngineEntity entity, VhList *out, const VhAllocator *allocator);
 /* effects: write */
 VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_set_asset(VernonEngineAccess access, VernonEngineEntity entity, VhStrArg asset);
-/* A model or URDF file the prefab is imported from. */
+/* A native model file (.gltf, .glb, .obj) the prefab is imported from. */
 /* effects: read */
 VERNON_ENGINE_API int32_t vernon_engine_v0_prefab_instance_get_path(VernonEngineAccess access, VernonEngineEntity entity, VhList *out, const VhAllocator *allocator);
 /* effects: write */
@@ -410,14 +410,19 @@ VERNON_ENGINE_API int32_t vernon_engine_v0_entity_destroy(VernonEngineWorld worl
  */
 /* effects: write */
 VERNON_ENGINE_API int32_t vernon_engine_v0_spawn_part(VernonEngineWorld world, VhStrArg name, VernonEngineEntity parent, const VernonEngineTransform *parent_from_local, VernonEngineEntity *out);
-/* A prefab instance of the model file, named as the file, in parent's
- * space and owned by it: its nodes are entities owned by what they are
- * attached to, with their meshes and materials, and the roots sit in the
- * instance's space. A URDF file is a simulated robot with a free base.
- * Animations are not played.
+/* A prefab instance of the native model file (.gltf, .glb, .obj), named
+ * as the file, in parent's space and owned by it: its nodes are entities
+ * owned by what they are attached to, with their meshes and materials, and
+ * the roots sit in the instance's space. Animations are not played.
  */
 /* effects: write */
 VERNON_ENGINE_API int32_t vernon_engine_v0_import_model(VernonEngineWorld world, VhStrArg path, VernonEngineEntity parent, VernonEngineEntity *out);
+/* A prefab instance of the .cooked.vprefab asset id, named by the id's
+ * last segment, in parent's space and owned by it: its nodes and physics
+ * are spawned under the instance. Animations are not played.
+ */
+/* effects: write */
+VERNON_ENGINE_API int32_t vernon_engine_v0_spawn_prefab(VernonEngineWorld world, VhStrArg asset, VernonEngineEntity parent, VernonEngineEntity *out);
 /* The part of the prefab instance at path, the names down its ownership
  * from the instance joined by '/', such as "tree_round/leaves/leaves" for
  * the renderer of a kit tree's leaves node; a record by its first use,
