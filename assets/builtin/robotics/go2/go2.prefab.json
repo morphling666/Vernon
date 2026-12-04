@@ -1,0 +1,1853 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/go2",
+  "skeletons": [
+    {
+      "skeleton": "robots/go2/skeletons/skeleton",
+      "node": "go2",
+      "self_collision": true
+    }
+  ],
+  "nodes": [
+    {
+      "name": "go2"
+    },
+    {
+      "name": "base_geom0",
+      "bone": "base",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "base_0",
+      "parent": "base_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/base_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base_geom1",
+      "bone": "base",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "base_1",
+      "parent": "base_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/base_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base_geom2",
+      "bone": "base",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "base_2",
+      "parent": "base_geom2",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/base_2/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base_geom3",
+      "bone": "base",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "base_3",
+      "parent": "base_geom3",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/base_3/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/white"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base_geom4",
+      "bone": "base",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "base_4",
+      "parent": "base_geom4",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/base_4/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "imu",
+      "bone": "base",
+      "translation": [
+        -0.02557,
+        0.0,
+        0.04232
+      ]
+    },
+    {
+      "name": "FL_hip_geom0",
+      "bone": "FL_hip",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "hip_0",
+      "parent": "FL_hip_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/hip_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/metal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FL_hip_geom1",
+      "bone": "FL_hip",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "hip_1",
+      "parent": "FL_hip_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/hip_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FL_thigh_geom0",
+      "bone": "FL_thigh",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "thigh_0",
+      "parent": "FL_thigh_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/thigh_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/metal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FL_thigh_geom1",
+      "bone": "FL_thigh",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "thigh_1",
+      "parent": "FL_thigh_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/thigh_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FL_calf_geom0",
+      "bone": "FL_calf",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "calf_0",
+      "parent": "FL_calf_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/calf_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FL_calf_geom1",
+      "bone": "FL_calf",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "calf_1",
+      "parent": "FL_calf_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/calf_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FL_calf_geom4",
+      "bone": "FL_calf",
+      "translation": [
+        0.0,
+        0.0,
+        -0.213
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "foot",
+      "parent": "FL_calf_geom4",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/foot/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FR_hip_geom0",
+      "bone": "FR_hip",
+      "rotation": [
+        4.63267999502874e-05,
+        0.999999998926914,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "hip_0",
+      "parent": "FR_hip_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/hip_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/metal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FR_hip_geom1",
+      "bone": "FR_hip",
+      "rotation": [
+        4.63267999502874e-05,
+        0.999999998926914,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "hip_1",
+      "parent": "FR_hip_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/hip_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FR_thigh_geom0",
+      "bone": "FR_thigh",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "thigh_mirror_0",
+      "parent": "FR_thigh_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/thigh_mirror_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/metal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FR_thigh_geom1",
+      "bone": "FR_thigh",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "thigh_mirror_1",
+      "parent": "FR_thigh_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/thigh_mirror_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FR_calf_geom0",
+      "bone": "FR_calf",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "calf_mirror_0",
+      "parent": "FR_calf_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/calf_mirror_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FR_calf_geom1",
+      "bone": "FR_calf",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "calf_mirror_1",
+      "parent": "FR_calf_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/calf_mirror_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FR_calf_geom4",
+      "bone": "FR_calf",
+      "translation": [
+        0.0,
+        0.0,
+        -0.213
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "foot",
+      "parent": "FR_calf_geom4",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/foot/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RL_hip_geom0",
+      "bone": "RL_hip",
+      "rotation": [
+        4.63267999502874e-05,
+        0.0,
+        0.999999998926914,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "hip_0",
+      "parent": "RL_hip_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/hip_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/metal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RL_hip_geom1",
+      "bone": "RL_hip",
+      "rotation": [
+        4.63267999502874e-05,
+        0.0,
+        0.999999998926914,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "hip_1",
+      "parent": "RL_hip_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/hip_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RL_thigh_geom0",
+      "bone": "RL_thigh",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "thigh_0",
+      "parent": "RL_thigh_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/thigh_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/metal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RL_thigh_geom1",
+      "bone": "RL_thigh",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "thigh_1",
+      "parent": "RL_thigh_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/thigh_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RL_calf_geom0",
+      "bone": "RL_calf",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "calf_0",
+      "parent": "RL_calf_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/calf_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RL_calf_geom1",
+      "bone": "RL_calf",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "calf_1",
+      "parent": "RL_calf_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/calf_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RL_calf_geom4",
+      "bone": "RL_calf",
+      "translation": [
+        0.0,
+        0.0,
+        -0.213
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "foot",
+      "parent": "RL_calf_geom4",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/foot/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RR_hip_geom0",
+      "bone": "RR_hip",
+      "rotation": [
+        2.14616999539395e-09,
+        4.63267999005747e-05,
+        4.63267999005747e-05,
+        -0.999999997853828
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "hip_0",
+      "parent": "RR_hip_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/hip_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/metal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RR_hip_geom1",
+      "bone": "RR_hip",
+      "rotation": [
+        2.14616999539395e-09,
+        4.63267999005747e-05,
+        4.63267999005747e-05,
+        -0.999999997853828
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "hip_1",
+      "parent": "RR_hip_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/hip_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RR_thigh_geom0",
+      "bone": "RR_thigh",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "thigh_mirror_0",
+      "parent": "RR_thigh_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/thigh_mirror_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/metal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RR_thigh_geom1",
+      "bone": "RR_thigh",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "thigh_mirror_1",
+      "parent": "RR_thigh_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/thigh_mirror_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RR_calf_geom0",
+      "bone": "RR_calf",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "calf_mirror_0",
+      "parent": "RR_calf_geom0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/calf_mirror_0/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/gray"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RR_calf_geom1",
+      "bone": "RR_calf",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "calf_mirror_1",
+      "parent": "RR_calf_geom1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/calf_mirror_1/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RR_calf_geom4",
+      "bone": "RR_calf",
+      "translation": [
+        0.0,
+        0.0,
+        -0.213
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "foot",
+      "parent": "RR_calf_geom4",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/go2/models/foot/meshes/mesh",
+          "materials": {
+            "0": "robots/go2/materials/black"
+          }
+        }
+      ]
+    }
+  ],
+  "collisions": [
+    {
+      "name": "base_geom5",
+      "bone": "base",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                0.37619999051094055,
+                0.09350000321865082,
+                0.11400000005960464
+              ]
+            },
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "base_geom6",
+      "bone": "base",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.09000000357627869,
+              "radius": 0.05000000074505806
+            },
+            "translation": [
+              0.285,
+              0.0,
+              0.01
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "base_geom7",
+      "bone": "base",
+      "collider": {
+        "shapes": [
+          {
+            "sphere": {
+              "radius": 0.04699999839067459
+            },
+            "translation": [
+              0.293,
+              0.0,
+              -0.06
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "FL_hip_geom2",
+      "bone": "FL_hip",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.03999999910593033,
+              "radius": 0.04600000008940697
+            },
+            "translation": [
+              0.0,
+              0.08,
+              0.0
+            ],
+            "rotation": [
+              0.707106781186547,
+              0.707106781186548,
+              0.0,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "FL_thigh_geom2",
+      "bone": "FL_thigh",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                0.21299999952316284,
+                0.02449999935925007,
+                0.03400000184774399
+              ]
+            },
+            "translation": [
+              0.0,
+              0.0,
+              -0.1065
+            ],
+            "rotation": [
+              0.707106781186547,
+              0.0,
+              0.707106781186548,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "FL_calf_geom2",
+      "bone": "FL_calf",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.11999999731779099,
+              "radius": 0.012000000104308128
+            },
+            "translation": [
+              0.008,
+              0.0,
+              -0.06
+            ],
+            "rotation": [
+              0.994492585148499,
+              0.0,
+              -0.104806956279892,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "FL_calf_geom3",
+      "bone": "FL_calf",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.06499999761581421,
+              "radius": 0.010999999940395355
+            },
+            "translation": [
+              0.02,
+              0.0,
+              -0.148
+            ],
+            "rotation": [
+              0.999687516475878,
+              0.0,
+              0.0249973879093818,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "FL",
+      "bone": "FL_calf",
+      "collider": {
+        "shapes": [
+          {
+            "sphere": {
+              "radius": 0.02199999988079071
+            },
+            "translation": [
+              -0.002,
+              0.0,
+              -0.213
+            ],
+            "material": "robots/go2/physics_materials/contact_1"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "FR_hip_geom2",
+      "bone": "FR_hip",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.03999999910593033,
+              "radius": 0.04600000008940697
+            },
+            "translation": [
+              0.0,
+              -0.08,
+              0.0
+            ],
+            "rotation": [
+              0.707106781186547,
+              0.707106781186548,
+              0.0,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "FR_thigh_geom2",
+      "bone": "FR_thigh",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                0.21299999952316284,
+                0.02449999935925007,
+                0.03400000184774399
+              ]
+            },
+            "translation": [
+              0.0,
+              0.0,
+              -0.1065
+            ],
+            "rotation": [
+              0.707106781186547,
+              0.0,
+              0.707106781186548,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "FR_calf_geom2",
+      "bone": "FR_calf",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.11999999731779099,
+              "radius": 0.013000000268220901
+            },
+            "translation": [
+              0.01,
+              0.0,
+              -0.06
+            ],
+            "rotation": [
+              0.995004165284355,
+              0.0,
+              -0.0998334165837515,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "FR_calf_geom3",
+      "bone": "FR_calf",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.06499999761581421,
+              "radius": 0.010999999940395355
+            },
+            "translation": [
+              0.02,
+              0.0,
+              -0.148
+            ],
+            "rotation": [
+              0.999687516475878,
+              0.0,
+              0.0249973879093818,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "FR",
+      "bone": "FR_calf",
+      "collider": {
+        "shapes": [
+          {
+            "sphere": {
+              "radius": 0.02199999988079071
+            },
+            "translation": [
+              -0.002,
+              0.0,
+              -0.213
+            ],
+            "material": "robots/go2/physics_materials/contact_1"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "RL_hip_geom2",
+      "bone": "RL_hip",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.03999999910593033,
+              "radius": 0.04600000008940697
+            },
+            "translation": [
+              0.0,
+              0.08,
+              0.0
+            ],
+            "rotation": [
+              0.707106781186547,
+              0.707106781186548,
+              0.0,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "RL_thigh_geom2",
+      "bone": "RL_thigh",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                0.21299999952316284,
+                0.02449999935925007,
+                0.03400000184774399
+              ]
+            },
+            "translation": [
+              0.0,
+              0.0,
+              -0.1065
+            ],
+            "rotation": [
+              0.707106781186547,
+              0.0,
+              0.707106781186548,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "RL_calf_geom2",
+      "bone": "RL_calf",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.11999999731779099,
+              "radius": 0.013000000268220901
+            },
+            "translation": [
+              0.01,
+              0.0,
+              -0.06
+            ],
+            "rotation": [
+              0.995004165284355,
+              0.0,
+              -0.0998334165837515,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "RL_calf_geom3",
+      "bone": "RL_calf",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.06499999761581421,
+              "radius": 0.010999999940395355
+            },
+            "translation": [
+              0.02,
+              0.0,
+              -0.148
+            ],
+            "rotation": [
+              0.999687516475878,
+              0.0,
+              0.0249973879093818,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "RL",
+      "bone": "RL_calf",
+      "collider": {
+        "shapes": [
+          {
+            "sphere": {
+              "radius": 0.02199999988079071
+            },
+            "translation": [
+              -0.002,
+              0.0,
+              -0.213
+            ],
+            "material": "robots/go2/physics_materials/contact_1"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "RR_hip_geom2",
+      "bone": "RR_hip",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.03999999910593033,
+              "radius": 0.04600000008940697
+            },
+            "translation": [
+              0.0,
+              -0.08,
+              0.0
+            ],
+            "rotation": [
+              0.707106781186547,
+              0.707106781186548,
+              0.0,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "RR_thigh_geom2",
+      "bone": "RR_thigh",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                0.21299999952316284,
+                0.02449999935925007,
+                0.03400000184774399
+              ]
+            },
+            "translation": [
+              0.0,
+              0.0,
+              -0.1065
+            ],
+            "rotation": [
+              0.707106781186547,
+              0.0,
+              0.707106781186548,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "RR_calf_geom2",
+      "bone": "RR_calf",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.11999999731779099,
+              "radius": 0.013000000268220901
+            },
+            "translation": [
+              0.01,
+              0.0,
+              -0.06
+            ],
+            "rotation": [
+              0.995004165284355,
+              0.0,
+              -0.0998334165837515,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "RR_calf_geom3",
+      "bone": "RR_calf",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 0.06499999761581421,
+              "radius": 0.010999999940395355
+            },
+            "translation": [
+              0.02,
+              0.0,
+              -0.148
+            ],
+            "rotation": [
+              0.999687516475878,
+              0.0,
+              0.0249973879093818,
+              0.0
+            ],
+            "material": "robots/go2/physics_materials/contact"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    },
+    {
+      "name": "RR",
+      "bone": "RR_calf",
+      "collider": {
+        "shapes": [
+          {
+            "sphere": {
+              "radius": 0.02199999988079071
+            },
+            "translation": [
+              -0.002,
+              0.0,
+              -0.213
+            ],
+            "material": "robots/go2/physics_materials/contact_1"
+          }
+        ]
+      },
+      "groups": 65537,
+      "mask": 65537
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "base",
+      "inertia": {
+        "mass": 6.921,
+        "center": [
+          0.021112,
+          0.0,
+          -0.005366
+        ],
+        "rotational": [
+          [
+            0.024480010768457124,
+            0.00012165981636169436,
+            0.0014848088689877156
+          ],
+          [
+            0.00012165981636169437,
+            0.09807699118620114,
+            -3.120047282547989e-05
+          ],
+          [
+            0.0014848088689877158,
+            -3.1200472825479886e-05,
+            0.1070001980453418
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "FL_hip",
+      "inertia": {
+        "mass": 0.678,
+        "center": [
+          -0.0054,
+          0.00194,
+          -0.000105
+        ],
+        "rotational": [
+          [
+            0.000479999841864893,
+            -3.0100766962631434e-06,
+            1.109948638848975e-06
+          ],
+          [
+            -3.0100766962631426e-06,
+            0.0008840004917065922,
+            -1.4200337819250675e-06
+          ],
+          [
+            1.109948638848974e-06,
+            -1.420033781925068e-06,
+            0.0005959996664285155
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "FL_thigh",
+      "inertia": {
+        "mass": 1.152,
+        "center": [
+          -0.00374,
+          -0.0223,
+          -0.0327
+        ],
+        "rotational": [
+          [
+            0.005840003381089966,
+            8.719995117917641e-05,
+            -0.00028900071658414763
+          ],
+          [
+            8.719995117917685e-05,
+            0.005800003393104015,
+            0.0008080003950198985
+          ],
+          [
+            -0.00028900071658414763,
+            0.0008080003950198986,
+            0.001030000225806019
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "FL_calf",
+      "inertia": {
+        "mass": 0.241352,
+        "center": [
+          0.00629595,
+          -0.000622121,
+          -0.141417
+        ],
+        "rotational": [
+          [
+            0.0014635374889026545,
+            2.175449906518145e-07,
+            5.966814216748573e-06
+          ],
+          [
+            2.175449906518145e-07,
+            0.0014899928816811496,
+            1.2247868798511445e-05
+          ],
+          [
+            5.966814216748573e-06,
+            1.2247868798511443e-05,
+            5.3269329416194634e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "FR_hip",
+      "inertia": {
+        "mass": 0.678,
+        "center": [
+          -0.0054,
+          -0.00194,
+          -0.000105
+        ],
+        "rotational": [
+          [
+            0.000479999841864893,
+            3.010076696262848e-06,
+            1.1099486388489733e-06
+          ],
+          [
+            3.010076696262848e-06,
+            0.0008840004917065922,
+            1.420033781924935e-06
+          ],
+          [
+            1.1099486388489724e-06,
+            1.4200337819249354e-06,
+            0.0005959996664285155
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "FR_thigh",
+      "inertia": {
+        "mass": 1.152,
+        "center": [
+          -0.00374,
+          0.0223,
+          -0.0327
+        ],
+        "rotational": [
+          [
+            0.005840003381089966,
+            -8.719995117917728e-05,
+            -0.00028900071658414763
+          ],
+          [
+            -8.719995117917772e-05,
+            0.005800003393104015,
+            -0.0008080003950198985
+          ],
+          [
+            -0.00028900071658414763,
+            -0.0008080003950198985,
+            0.001030000225806019
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "FR_calf",
+      "inertia": {
+        "mass": 0.241352,
+        "center": [
+          0.00629595,
+          0.000622121,
+          -0.141417
+        ],
+        "rotational": [
+          [
+            0.0014635374889026545,
+            -2.1754499065180943e-07,
+            5.9668142167485705e-06
+          ],
+          [
+            -2.1754499065180943e-07,
+            0.0014899928816811496,
+            -1.2247868798511445e-05
+          ],
+          [
+            5.9668142167485705e-06,
+            -1.2247868798511445e-05,
+            5.3269329416194634e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "RL_hip",
+      "inertia": {
+        "mass": 0.678,
+        "center": [
+          0.0054,
+          0.00194,
+          -0.000105
+        ],
+        "rotational": [
+          [
+            0.000479999841864893,
+            3.0100766962628487e-06,
+            -1.1099486388491859e-06
+          ],
+          [
+            3.0100766962628487e-06,
+            0.0008840004917065922,
+            -1.420033781925066e-06
+          ],
+          [
+            -1.1099486388491859e-06,
+            -1.4200337819250663e-06,
+            0.0005959996664285155
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "RL_thigh",
+      "inertia": {
+        "mass": 1.152,
+        "center": [
+          -0.00374,
+          -0.0223,
+          -0.0327
+        ],
+        "rotational": [
+          [
+            0.005840003381089966,
+            8.719995117917641e-05,
+            -0.00028900071658414763
+          ],
+          [
+            8.719995117917685e-05,
+            0.005800003393104015,
+            0.0008080003950198985
+          ],
+          [
+            -0.00028900071658414763,
+            0.0008080003950198986,
+            0.001030000225806019
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "RL_calf",
+      "inertia": {
+        "mass": 0.241352,
+        "center": [
+          0.00629595,
+          -0.000622121,
+          -0.141417
+        ],
+        "rotational": [
+          [
+            0.0014635374889026545,
+            2.175449906518145e-07,
+            5.966814216748573e-06
+          ],
+          [
+            2.175449906518145e-07,
+            0.0014899928816811496,
+            1.2247868798511445e-05
+          ],
+          [
+            5.966814216748573e-06,
+            1.2247868798511443e-05,
+            5.3269329416194634e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "RR_hip",
+      "inertia": {
+        "mass": 0.678,
+        "center": [
+          0.0054,
+          -0.00194,
+          -0.000105
+        ],
+        "rotational": [
+          [
+            0.000479999841864893,
+            -3.0100766962631426e-06,
+            -1.1099486388491876e-06
+          ],
+          [
+            -3.0100766962631417e-06,
+            0.0008840004917065922,
+            1.4200337819249335e-06
+          ],
+          [
+            -1.1099486388491874e-06,
+            1.4200337819249337e-06,
+            0.0005959996664285155
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "RR_thigh",
+      "inertia": {
+        "mass": 1.152,
+        "center": [
+          -0.00374,
+          0.0223,
+          -0.0327
+        ],
+        "rotational": [
+          [
+            0.005840003381089966,
+            -8.719995117917728e-05,
+            -0.00028900071658414763
+          ],
+          [
+            -8.719995117917772e-05,
+            0.005800003393104015,
+            -0.0008080003950198985
+          ],
+          [
+            -0.00028900071658414763,
+            -0.0008080003950198985,
+            0.001030000225806019
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "RR_calf",
+      "inertia": {
+        "mass": 0.241352,
+        "center": [
+          0.00629595,
+          0.000622121,
+          -0.141417
+        ],
+        "rotational": [
+          [
+            0.0014635374889026545,
+            -2.1754499065180943e-07,
+            5.9668142167485705e-06
+          ],
+          [
+            -2.1754499065180943e-07,
+            0.0014899928816811496,
+            -1.2247868798511445e-05
+          ],
+          [
+            5.9668142167485705e-06,
+            -1.2247868798511445e-05,
+            5.3269329416194634e-05
+          ]
+        ]
+      }
+    }
+  ],
+  "actuators": [
+    {
+      "name": "FL_hip",
+      "joint": "FL_hip_joint",
+      "motor": "robots/go2/hip_motor"
+    },
+    {
+      "name": "FL_thigh",
+      "joint": "FL_thigh_joint",
+      "motor": "robots/go2/hip_motor"
+    },
+    {
+      "name": "FL_calf",
+      "joint": "FL_calf_joint",
+      "motor": "robots/go2/knee_motor"
+    },
+    {
+      "name": "FR_hip",
+      "joint": "FR_hip_joint",
+      "motor": "robots/go2/hip_motor"
+    },
+    {
+      "name": "FR_thigh",
+      "joint": "FR_thigh_joint",
+      "motor": "robots/go2/hip_motor"
+    },
+    {
+      "name": "FR_calf",
+      "joint": "FR_calf_joint",
+      "motor": "robots/go2/knee_motor"
+    },
+    {
+      "name": "RL_hip",
+      "joint": "RL_hip_joint",
+      "motor": "robots/go2/hip_motor"
+    },
+    {
+      "name": "RL_thigh",
+      "joint": "RL_thigh_joint",
+      "motor": "robots/go2/hip_motor"
+    },
+    {
+      "name": "RL_calf",
+      "joint": "RL_calf_joint",
+      "motor": "robots/go2/knee_motor"
+    },
+    {
+      "name": "RR_hip",
+      "joint": "RR_hip_joint",
+      "motor": "robots/go2/hip_motor"
+    },
+    {
+      "name": "RR_thigh",
+      "joint": "RR_thigh_joint",
+      "motor": "robots/go2/hip_motor"
+    },
+    {
+      "name": "RR_calf",
+      "joint": "RR_calf_joint",
+      "motor": "robots/go2/knee_motor"
+    }
+  ],
+  "import": {
+    "source": "go2.xml",
+    "content_hash": "e516ec6264329769",
+    "importer": "mjcf",
+    "options": {
+      "manifest": "go2.robot.json"
+    }
+  }
+}

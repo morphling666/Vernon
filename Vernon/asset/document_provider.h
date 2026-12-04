@@ -35,9 +35,7 @@ public:
             if (error) {
                 return Err("Failed to scan asset root " + asset_root.string() + ": " + error.message());
             }
-            const std::string name = iterator->path().filename().string();
-            if (iterator->is_regular_file() && name.size() > suffix.size() &&
-                name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) {
+            if (iterator->is_regular_file() && asset::isDocument(iterator->path(), suffix)) {
                 files.push_back(iterator->path());
             }
         }

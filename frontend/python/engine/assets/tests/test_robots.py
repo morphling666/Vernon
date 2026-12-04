@@ -1,16 +1,24 @@
 from __future__ import annotations
 
+import json
 import struct
 from pathlib import Path
 
 import pytest
-from engine import libvcore
 from engine.assets.authoring import AssetImportError
 from engine.assets.cli import main
-from engine.assets.robots import cook_robot
+from engine.assets.robots import import_robot
 
 REPO_ROOT = Path(__file__).resolve().parents[5]
 BUILTIN_ROOT = REPO_ROOT / "assets" / "builtin"
+
+
+def _document(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _suffixes(result) -> set[str]:
+    return {file.name.split(".", 1)[1] for file in result.files}
 
 
 def _write_unit_cube_stl(path: Path) -> Path:
@@ -54,7 +62,7 @@ def _write_unit_cube_stl(path: Path) -> Path:
     return path
 
 
-def test_urdf_with_stl_visual_and_collision_cooks_and_verifies(tmp_path: Path):
+def test_urdf_with_stl_visual_and_collision_imports(tmp_path: Path):
     meshes_dir = tmp_path / "meshes"
     meshes_dir.mkdir()
     _write_unit_cube_stl(meshes_dir / "link.stl")
@@ -109,28 +117,33 @@ def test_urdf_with_stl_visual_and_collision_cooks_and_verifies(tmp_path: Path):
         encoding="utf-8",
     )
 
-    cooked_root = tmp_path / "cooked"
-    result = cook_robot(
+    result = import_robot(
         urdf,
-        output_root=cooked_root,
-        material_roots=[BUILTIN_ROOT],
+        folder=tmp_path / "stl_arm",
         asset_id="robots/stl_arm",
         base="fixed",
     )
-    assert result.prefab_path.is_file()
-    assert any(p.suffix == ".vskeleton" for p in result.outputs)
-    assert any(p.suffix == ".vbody" for p in result.outputs)
-    assert any(p.suffix == ".vcollider" for p in result.outputs)
-    assert any(p.suffix == ".vmesh" for p in result.outputs)
-    assert any(p.name.endswith(".robot.cooked.json") for p in result.outputs)
+    prefab = _document(result.prefab_path)
+    assert prefab["import"]["importer"] == "urdf"
+    assert prefab["import"]["options"] == {"base": "fixed"}
+    shapes = [
+        shape
+        for collision in prefab["collisions"]
+        for shape in collision["collider"]["shapes"]
+    ]
+    # Mesh collisions keep the mesh they are cut from rather than its pieces.
+    decompositions = [s["convex_decomposition"] for s in shapes]
+    assert len(decompositions) == 2
+    for made in decompositions:
+        mesh = result.folder / (
+            made["mesh"].removeprefix("robots/stl_arm/") + ".mesh.json"
+        )
+        assert _document(mesh)["draw"] is False
+    assert all("inertia" in body for body in prefab["bodies"])
+    assert _suffixes(result) >= {"skeleton.json", "mesh.json", "vmesh"}
 
-    node_count = libvcore.verify_cooked_prefab(
-        "robots/stl_arm", [str(BUILTIN_ROOT), str(cooked_root)]
-    )
-    assert node_count >= 1
 
-
-def test_mjcf_with_stl_mesh_cooks_and_verifies(tmp_path: Path):
+def test_mjcf_with_stl_mesh_imports_its_hull(tmp_path: Path):
     assets_dir = tmp_path / "assets"
     assets_dir.mkdir()
     _write_unit_cube_stl(assets_dir / "torso.stl")
@@ -163,79 +176,75 @@ def test_mjcf_with_stl_mesh_cooks_and_verifies(tmp_path: Path):
         encoding="utf-8",
     )
 
-    cooked_root = tmp_path / "cooked"
-    result = cook_robot(
-        mjcf,
-        output_root=cooked_root,
-        material_roots=[BUILTIN_ROOT],
-        asset_id="robots/stl_bot",
+    result = import_robot(
+        mjcf, folder=tmp_path / "stl_bot", asset_id="robots/stl_bot"
     )
-    assert result.prefab_path.is_file()
-    assert any(p.suffix == ".vskeleton" for p in result.outputs)
-    assert any(p.suffix == ".vcollider" for p in result.outputs)
-    assert any(p.name.endswith(".motor.json") for p in result.outputs)
+    prefab = _document(result.prefab_path)
+    assert prefab["import"]["importer"] == "mjcf"
+    hulls = [
+        shape["convex_hull"]
+        for collision in prefab["collisions"]
+        for shape in collision["collider"]["shapes"]
+        if "convex_hull" in shape
+    ]
+    assert len(hulls) == 1
+    assert "motor.json" in _suffixes(result)
+    assert [actuator["joint"] for actuator in prefab["actuators"]] == ["hip"]
 
-    node_count = libvcore.verify_cooked_prefab(
-        "robots/stl_bot", [str(BUILTIN_ROOT), str(cooked_root)]
-    )
-    assert node_count >= 1
 
-
-def test_builtin_go2_mjcf_manifest_cooks_and_verifies(tmp_path: Path):
+def test_builtin_go2_mjcf_manifest_imports_with_its_actuators(tmp_path: Path):
     manifest = (
         BUILTIN_ROOT / "robotics" / "mjcf" / "unitree_go2" / "go2.robot.json"
     )
-    cooked_root = tmp_path / "cooked"
-    result = cook_robot(
-        manifest,
-        output_root=cooked_root,
-        material_roots=[BUILTIN_ROOT],
-    )
+    result = import_robot(manifest, folder=tmp_path / "go2")
     assert result.asset_id == "robots/go2"
-    assert result.prefab_path.is_file()
-    assert any(p.suffix == ".vskeleton" for p in result.outputs)
-    assert any(p.suffix == ".vmesh" for p in result.outputs)
+    prefab = _document(result.prefab_path)
+    assert prefab["id"] == "robots/go2"
+    assert prefab["import"]["options"]["manifest"] == "go2.robot.json"
+    # The manifest's actuator groups drive the hip, thigh and calf joints.
+    motors = {actuator["motor"] for actuator in prefab["actuators"]}
+    assert {"robots/go2/hip_motor", "robots/go2/knee_motor"} <= motors
+    assert len(prefab["actuators"]) == 12
 
-    node_count = libvcore.verify_cooked_prefab(
-        result.asset_id, [str(BUILTIN_ROOT), str(cooked_root)]
-    )
-    assert node_count >= 1
 
-
-def test_cli_cook_robot_for_urdf(tmp_path: Path):
+def test_cli_imports_a_urdf(tmp_path: Path):
     urdf = BUILTIN_ROOT / "robotics" / "urdf" / "littledog" / "LittleDog.urdf"
-    cooked_root = tmp_path / "cooked"
+    root = tmp_path / "assets"
+    root.mkdir()
     assert (
         main(
             [
-                "cook-robot",
+                "import",
                 str(urdf),
-                "--id",
+                "--asset-root",
+                str(root),
+                "--destination",
                 "robots/littledog",
-                "--output-root",
-                str(cooked_root),
-                "--material-root",
-                str(BUILTIN_ROOT),
                 "--base",
                 "fixed",
             ]
         )
         == 0
     )
-    assert (cooked_root / "robots/littledog.vprefab").is_file()
+    prefab = _document(root / "robots/littledog/littledog.prefab.json")
+    assert prefab["id"] == "robots/littledog"
+    # Robot options apply to robots only.
     assert (
-        libvcore.verify_cooked_prefab(
-            "robots/littledog", [str(BUILTIN_ROOT), str(cooked_root)]
+        main(
+            [
+                "import",
+                str(urdf.with_suffix(".png")),
+                "--asset-root",
+                str(root),
+                "--base",
+                "fixed",
+            ]
         )
-        >= 1
+        == 1
     )
 
 
-def test_cook_robot_rejects_raw_urdf_without_id(tmp_path: Path):
+def test_import_robot_rejects_raw_urdf_without_id(tmp_path: Path):
     urdf = BUILTIN_ROOT / "robotics" / "urdf" / "acrobot" / "Acrobot.urdf"
     with pytest.raises(AssetImportError, match="asset_id"):
-        cook_robot(
-            urdf,
-            output_root=tmp_path / "cooked",
-            material_roots=[BUILTIN_ROOT],
-        )
+        import_robot(urdf, folder=tmp_path / "acrobot")

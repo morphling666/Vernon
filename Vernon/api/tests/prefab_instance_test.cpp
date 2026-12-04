@@ -273,11 +273,11 @@ TEST_F(PrefabInstanceTest, ARobotInstanceSpawnsSimulatedWhereItsInstanceIs) {
 TEST_F(PrefabInstanceTest, RawRobotPathsAreRejectedAtRuntime) {
     const auto urdf = prefabOf({{}, "assets/builtin/robotics/urdf/cartpole/cartpole.urdf", false});
     ASSERT_FALSE(urdf);
-    EXPECT_NE(urdf.unwrap_err().find("cook-robot"), std::string::npos) << urdf.unwrap_err();
+    EXPECT_NE(urdf.unwrap_err().find("engine.assets import"), std::string::npos) << urdf.unwrap_err();
 
     const auto mjcf = prefabOf({{}, "assets/builtin/robotics/mjcf/unitree_go2/go2.xml", false});
     ASSERT_FALSE(mjcf);
-    EXPECT_NE(mjcf.unwrap_err().find("cook-robot"), std::string::npos) << mjcf.unwrap_err();
+    EXPECT_NE(mjcf.unwrap_err().find("engine.assets import"), std::string::npos) << mjcf.unwrap_err();
 }
 
 TEST_F(PrefabInstanceTest, ABatchLoadsWhatSimulatesOncePerWorldAndTheRestOnce) {

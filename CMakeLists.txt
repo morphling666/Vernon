@@ -121,14 +121,6 @@ if(NOT CMAKE_BUILD_TYPE)
         CACHE STRING "Default to Release build type" FORCE)
 endif()
 
-# Release also emits PDBs so profilers and crash dumps resolve symbols. /DEBUG turns off unreferenced-code removal and
-# identical-code folding, which /OPT:REF and /OPT:ICF restore.
-if(MSVC)
-    add_compile_options("$<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:C,CXX>>:/Zi>")
-    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/MP>")
-    add_link_options("$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
-endif()
-
 # install python venv
 include(cmake/PythonVenv.cmake)
 
@@ -431,14 +423,23 @@ vernon_add_model_assets(
     VernonBuiltinModels
     SOURCE_ROOTS
     "${CMAKE_SOURCE_DIR}/assets/builtin/models"
-    "${CMAKE_SOURCE_DIR}/assets/builtin/robotics/urdf"
-    "${CMAKE_SOURCE_DIR}/assets/builtin/robotics/mjcf"
+    "${CMAKE_SOURCE_DIR}/assets/builtin/robotics"
     "${CMAKE_SOURCE_DIR}/assets/builtin/physics/prefabs"
     OUTPUT_DIRECTORY
     "${VERNON_COOKED_ASSET_DIR}/builtin_models"
     MATERIAL_ROOTS
     "${CMAKE_SOURCE_DIR}/assets/builtin")
-target_link_libraries(VernonBuiltinAssets INTERFACE VernonBuiltinModels)
+# The documents a packaged build loads as cooked JSON, in place of the authored root it does not mount.
+vernon_add_model_assets(
+    VernonBuiltinDocuments
+    DOCUMENTS
+    SOURCE_ROOTS
+    "${CMAKE_SOURCE_DIR}/assets/builtin"
+    OUTPUT_DIRECTORY
+    "${VERNON_COOKED_ASSET_DIR}/builtin_documents"
+    MATERIAL_ROOTS
+    "${CMAKE_SOURCE_DIR}/assets/builtin")
+target_link_libraries(VernonBuiltinAssets INTERFACE VernonBuiltinModels VernonBuiltinDocuments)
 
 # The whole engine with its built-ins, which what mounts the engine's roots (createEngineAssetConfig) links.
 set(VERNON_ENGINE_LIBRARIES

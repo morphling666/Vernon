@@ -1,8 +1,8 @@
 """Command line for authoring and cooking Vernon assets.
 
-``import`` copies sources into an authored asset root and writes their
-manifest; ``cook-model`` parses authoring 3D formats directly into
-``libvcore.ImportedScene`` and cooks ``.cooked.vprefab`` + part artifacts.
+``import`` turns sources into Layer 2 assets under an asset root: a texture
+into its manifest beside a copy of its images, a model into a new folder of
+a prefab and its parts (``specs/assets/design.md``, "Import").
 """
 
 from __future__ import annotations
@@ -12,14 +12,13 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from engine.assets.authoring import AssetImportError
-from engine.assets.models import (
-    MODEL_EXTENSIONS,
-    ModelImport,
-    cook_model,
-    import_model,
+from engine.assets.authoring import (
+    AssetImportError,
+    destination_directory,
+    validate_asset_id,
 )
-from engine.assets.robots import cook_robot
+from engine.assets.models import MODEL_EXTENSIONS, import_model
+from engine.assets.robots import import_robot, is_robot_source, manifest_id
 from engine.assets.textures import (
     DIMENSIONS,
     IMAGE_EXTENSIONS,
@@ -35,18 +34,54 @@ UNIMPLEMENTED_EXTENSIONS = {
 
 
 def import_asset(
-    request: TextureImport | ModelImport,
+    request: TextureImport,
     asset_root: Path,
     destination: Path = Path(),
     force: bool = False,
     validate: bool = True,
+    base: str | None = None,
+    collision_from_visuals: bool = False,
 ) -> Path:
-    """Dispatches on the source extensions to texture or model importers."""
-    if isinstance(request, ModelImport):
-        return import_model(request, asset_root, destination, force, validate)
+    """Dispatches on the source extensions to texture, model or robot
+    importers.
 
+    A model is imported into the folder ``destination`` names under
+    ``asset_root``, or ``<asset_root>/<source stem>`` without one; its id
+    defaults to that folder's path below the root. ``force`` replaces an
+    existing folder, and a model import always validates. A robot
+    (``.urdf``, ``.xml`` or ``*.robot.json``) is imported likewise, its id
+    defaulting to a manifest's; ``base`` and ``collision_from_visuals`` apply
+    to robots only.
+    """
     if not request.sources:
         raise AssetImportError("An import needs at least one source.")
+
+    if len(request.sources) == 1 and is_robot_source(request.sources[0]):
+        source = request.sources[0]
+        asset_root = asset_root.resolve()
+        stem = source.name.split(".", 1)[0]
+        folder = (
+            destination_directory(asset_root, destination)
+            if destination != Path()
+            else asset_root / stem
+        )
+        asset_id = (
+            request.asset_id
+            or manifest_id(source)
+            or folder.relative_to(asset_root).as_posix()
+        )
+        return import_robot(
+            source,
+            folder=folder,
+            asset_id=asset_id,
+            base=base,
+            collision_from_visuals=collision_from_visuals,
+            replace=force,
+        ).prefab_path
+    if base is not None or collision_from_visuals:
+        raise AssetImportError(
+            "--base and --collision-from-visuals apply to robot imports only."
+        )
 
     extensions = {source.suffix.lower() for source in request.sources}
     for extension in extensions:
@@ -72,16 +107,18 @@ def import_asset(
                 "Texture options (--dimension, --usage, --size, --tiles) "
                 "do not apply to model imports."
             )
-        return import_model(
-            ModelImport(
-                source=request.sources[0],
-                asset_id=request.asset_id,
-            ),
-            asset_root,
-            destination,
-            force,
-            validate,
+        source = request.sources[0]
+        asset_root = asset_root.resolve()
+        folder = (
+            destination_directory(asset_root, destination)
+            if destination != Path()
+            else asset_root / source.stem
         )
+        asset_id = request.asset_id or folder.relative_to(asset_root).as_posix()
+        validate_asset_id(asset_id)
+        return import_model(
+            source, folder=folder, asset_id=asset_id, replace=force
+        ).prefab_path
 
     for extension in extensions:
         if extension not in IMAGE_EXTENSIONS and extension != LUT_EXTENSION:
@@ -101,10 +138,10 @@ def _parser() -> argparse.ArgumentParser:
         "import",
         help="Import sources as one authored asset.",
         description=(
-            "Import one texture or native 3D model (.gltf, .glb, .obj). "
+            "Import one texture, or one 3D model (.gltf, .glb, .obj, .fbx, "
+            ".dae, .stl, .ply, ...) into a new folder of Layer 2 assets. "
             "Cube faces are listed per cube in +X -X +Y -Y +Z -Z order; "
-            "with --size each cube is one equirectangular source instead. "
-            "For authoring 3D formats (.stl, .ply, etc.), use cook-model."
+            "with --size each cube is one equirectangular source instead."
         ),
     )
     importing.add_argument("sources", type=Path, nargs="+")
@@ -127,105 +164,26 @@ def _parser() -> argparse.ArgumentParser:
     )
     importing.add_argument("--force", action="store_true")
     importing.add_argument(
+        "--base",
+        choices=("free", "fixed"),
+        help="URDF only: how root links attach to what the robot spawns under.",
+    )
+    importing.add_argument(
+        "--collision-from-visuals",
+        action="store_true",
+        help="URDF only: links without collisions collide with their visuals.",
+    )
+    importing.add_argument(
         "--no-validate",
         action="store_true",
         help="Skip validating the imported asset through libvcore.",
     )
 
-    cooking = commands.add_parser(
-        "cook-model",
-        help=(
-            "Cook an authoring 3D model (.fbx, .dae, .stl, .ply, .3ds, etc.) "
-            "directly through libvcore.ImportedScene into .cooked.vprefab + part "
-            "artifacts."
-        ),
-    )
-    cooking.add_argument("source", type=Path)
-    cooking.add_argument(
-        "--id",
-        dest="asset_id",
-        required=True,
-        help="Logical asset id (e.g. models/part).",
-    )
-    cooking.add_argument("--output-root", type=Path, required=True)
-    cooking.add_argument(
-        "--material-root",
-        dest="material_roots",
-        type=Path,
-        action="append",
-        required=True,
-        help="Asset root containing built-in materials (repeatable).",
-    )
-    cooking_robot = commands.add_parser(
-        "cook-robot",
-        help=(
-            "Cook a URDF (.urdf), MJCF (.xml), or *.robot.json manifest "
-            "directly into .cooked.vprefab + skeleton, bodies, colliders, meshes, "
-            "and motors (supports .stl/.dae/.fbx/.obj/.gltf link meshes)."
-        ),
-    )
-    cooking_robot.add_argument("source", type=Path)
-    cooking_robot.add_argument(
-        "--id",
-        dest="asset_id",
-        help="Logical asset id (required for raw .urdf/.xml; overrides "
-        "manifest id for *.robot.json).",
-    )
-    cooking_robot.add_argument("--output-root", type=Path, required=True)
-    cooking_robot.add_argument(
-        "--material-root",
-        dest="material_roots",
-        type=Path,
-        action="append",
-        required=True,
-        help="Asset root containing built-in materials (repeatable).",
-    )
-    cooking_robot.add_argument(
-        "--base",
-        choices=("free", "fixed"),
-        help="URDF base attachment override ('free' or 'fixed').",
-    )
-    cooking_robot.add_argument(
-        "--collision-from-visuals",
-        action="store_true",
-        help="URDF only: generate collisions from visuals for links without "
-        "collisions.",
-    )
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
-    if arguments.command == "cook-model":
-        try:
-            result = cook_model(
-                arguments.source,
-                output_root=arguments.output_root,
-                asset_id=arguments.asset_id,
-                material_roots=arguments.material_roots,
-            )
-        except AssetImportError as error:
-            print(f"Cook failed: {error}", file=sys.stderr)
-            return 1
-        print(result.prefab_path)
-        return 0
-
-    if arguments.command == "cook-robot":
-        try:
-            result = cook_robot(
-                arguments.source,
-                output_root=arguments.output_root,
-                material_roots=arguments.material_roots,
-                asset_id=arguments.asset_id,
-                base=arguments.base,
-                collision_from_visuals=arguments.collision_from_visuals,
-            )
-        except AssetImportError as error:
-            print(f"Cook failed: {error}", file=sys.stderr)
-            return 1
-        print(result.prefab_path)
-        return 0
-
     request = TextureImport(
         sources=tuple(arguments.sources),
         dimension=arguments.dimension,
@@ -241,6 +199,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             arguments.destination,
             arguments.force,
             not arguments.no_validate,
+            arguments.base,
+            arguments.collision_from_visuals,
         )
     except AssetImportError as error:
         print(f"Import failed: {error}", file=sys.stderr)

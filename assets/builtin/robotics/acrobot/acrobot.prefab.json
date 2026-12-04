@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/acrobot",
+  "skeletons": [
+    {
+      "skeleton": "robots/acrobot/skeletons/skeleton",
+      "node": "Acrobot"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Acrobot"
+    },
+    {
+      "name": "base_link_visual_0",
+      "bone": "base_link",
+      "renderers": [
+        {
+          "name": "base_link_visual_0",
+          "mesh": "robots/acrobot/meshes/box",
+          "materials": {
+            "0": "robots/acrobot/materials/green"
+          }
+        }
+      ]
+    },
+    {
+      "name": "upper_link_visual_0",
+      "bone": "upper_link",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "upper_link_visual_0",
+          "mesh": "robots/acrobot/meshes/cylinder",
+          "materials": {
+            "0": "robots/acrobot/materials/red"
+          }
+        }
+      ]
+    },
+    {
+      "name": "lower_link_visual_0",
+      "bone": "lower_link",
+      "translation": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "lower_link_visual_0",
+          "mesh": "robots/acrobot/meshes/cylinder_1",
+          "materials": {
+            "0": "robots/acrobot/materials/blue"
+          }
+        }
+      ]
+    },
+    {
+      "name": "hand",
+      "bone": "lower_link",
+      "translation": [
+        0.0,
+        0.0,
+        -2.1
+      ]
+    }
+  ],
+  "collisions": [
+    {
+      "name": "base_link_collision",
+      "bone": "base_link",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                0.20000000298023224,
+                0.20000000298023224,
+                0.20000000298023224
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "upper_link_collision",
+      "bone": "upper_link",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 1.100000023841858,
+              "radius": 0.05000000074505806
+            },
+            "translation": [
+              0.0,
+              0.0,
+              -0.5
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "lower_link_collision",
+      "bone": "lower_link",
+      "collider": {
+        "shapes": [
+          {
+            "cylinder": {
+              "length": 2.0999999046325684,
+              "radius": 0.05000000074505806
+            },
+            "translation": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "base_link",
+      "inertia": {
+        "mass": 0.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "upper_link",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          -0.5
+        ],
+        "rotational": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.083,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "lower_link",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "rotational": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.33,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      }
+    }
+  ],
+  "actuators": [
+    {
+      "name": "elbow",
+      "joint": "elbow",
+      "motor": "robots/acrobot/motors/elbow"
+    }
+  ],
+  "import": {
+    "source": "Acrobot.urdf",
+    "content_hash": "034bde36da838d67",
+    "importer": "urdf",
+    "options": {
+      "manifest": "acrobot.robot.json"
+    }
+  }
+}

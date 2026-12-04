@@ -359,7 +359,11 @@ TEST_F(PrefabCookTest, DocumentsRejectWhatCannotCook) {
     const std::vector<std::pair<std::function<void(nlohmann::json &)>, std::string>> cases{
         {[](nlohmann::json &json) { json["bones"] = nlohmann::json::array(); }, "bones"},
         {[](nlohmann::json &json) { json["nodes"][1]["parent"] = "sheet"; }, "not an earlier node"},
-        {[](nlohmann::json &json) { json["nodes"][1]["name"] = "frame"; }, "named as another"},
+        {[](nlohmann::json &json) {
+             json["nodes"][1]["name"] = "frame";
+             json["deformables"][0]["node"] = "frame";
+         },
+         "several nodes are named"},
         {[](nlohmann::json &json) { json["nodes"][1]["rotation"] = {0, 0, 0, 0}; }, "nonzero rotation"},
         {[](nlohmann::json &json) { json["deformables"][0]["mesh"]["box"] = nlohmann::json::object(); },
          "mesh must be an object of one key"},

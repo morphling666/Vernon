@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "type": "skeleton",
+  "id": "robots/glider/skeletons/skeleton",
+  "bones": [
+    {
+      "name": "fuselage",
+      "joint": {
+        "name": "world_to_fuselage",
+        "type": "free"
+      }
+    },
+    {
+      "name": "elevator",
+      "parent": "fuselage",
+      "translation": [
+        -0.317,
+        0.0,
+        0.0
+      ],
+      "joint": {
+        "name": "elevator_hinge",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -0.9473,
+          0.4463
+        ]
+      }
+    }
+  ]
+}

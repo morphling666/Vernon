@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "robots/glider/models/fuselagev_main/meshes/mesh",
+  "source": "mesh.vmesh"
+}

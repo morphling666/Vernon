@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "type": "skeleton",
+  "id": "robots/kneed_compass_gait/skeletons/skeleton",
+  "bones": [
+    {
+      "name": "ground",
+      "rotation": [
+        0.999800006666578,
+        0.0,
+        0.0199986666933331,
+        0.0
+      ],
+      "joint": {
+        "name": "ground_is_world",
+        "type": "fixed",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "floating_base_x",
+      "parent": "ground",
+      "joint": {
+        "name": "j_floating_base_x",
+        "type": "prismatic",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "floating_base_z",
+      "parent": "floating_base_x",
+      "joint": {
+        "name": "j_floating_base_z",
+        "type": "prismatic",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "stance_leg",
+      "parent": "floating_base_z",
+      "joint": {
+        "name": "j_floating_base_y",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "stance_hip",
+      "parent": "stance_leg",
+      "translation": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "joint": {
+        "name": "stance_knee_joint",
+        "type": "fixed",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "body",
+      "parent": "stance_hip",
+      "translation": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "joint": {
+        "name": "stance_hip_to_body",
+        "type": "fixed",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "swing_hip",
+      "parent": "body",
+      "joint": {
+        "name": "body_to_swing_hip",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "swing_leg",
+      "parent": "swing_hip",
+      "translation": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "joint": {
+        "name": "swing_knee_joint",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    }
+  ]
+}

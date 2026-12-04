@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/vibrating_pendulum",
+  "skeletons": [
+    {
+      "skeleton": "robots/vibrating_pendulum/skeletons/skeleton",
+      "node": "VibratingPendulum"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "VibratingPendulum"
+    },
+    {
+      "name": "base_visual_0",
+      "bone": "base",
+      "renderers": [
+        {
+          "name": "base_visual_0",
+          "mesh": "robots/vibrating_pendulum/meshes/box",
+          "materials": {
+            "0": "robots/vibrating_pendulum/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pendulum_visual_0",
+      "bone": "pendulum",
+      "translation": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "renderers": [
+        {
+          "name": "pendulum_visual_0",
+          "mesh": "robots/vibrating_pendulum/meshes/sphere",
+          "materials": {
+            "0": "robots/vibrating_pendulum/materials/material_1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pendulum_visual_1",
+      "bone": "pendulum",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "pendulum_visual_1",
+          "mesh": "robots/vibrating_pendulum/meshes/cylinder",
+          "materials": {
+            "0": "robots/vibrating_pendulum/materials/material_2"
+          }
+        }
+      ]
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "base",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "pendulum",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    }
+  ],
+  "actuators": [
+    {
+      "name": "force",
+      "joint": "x",
+      "motor": "robots/vibrating_pendulum/motors/x"
+    },
+    {
+      "name": "torque",
+      "joint": "theta",
+      "motor": "robots/vibrating_pendulum/motors/theta"
+    }
+  ],
+  "import": {
+    "source": "vibrating_pendulum.urdf",
+    "content_hash": "d9addd701e85c207",
+    "importer": "urdf",
+    "options": {
+      "manifest": "vibrating_pendulum.robot.json"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "models/sphere/meshes/Sphere_Sphere_Material",
+  "source": "Sphere_Sphere_Material.vmesh",
+  "materials": {
+    "Material.001": "models/sphere/materials/Material_001"
+  }
+}

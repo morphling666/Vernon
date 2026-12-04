@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "type": "material_instance",
+  "id": "models/marry/materials/______",
+  "parent": "materials/default_lit",
+  "parameters": {
+    "params": {
+      "base_color": [
+        0.2705880105495453,
+        0.5529410243034363,
+        0.8745099902153015,
+        1.0
+      ],
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "metallic": 0.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 1.0,
+      "roughness": 0.21699807047843933
+    }
+  }
+}

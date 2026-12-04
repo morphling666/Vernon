@@ -5,6 +5,7 @@
 #include "backends/runtime.h"
 #include "env.h"
 #include "model/import/object_loader.h"
+#include "model/mesh_build.h"
 #include "probe_geometry_kind.h"
 #include "program/core/program_graph.h"
 #include "program/core/program_invocation.h"
@@ -635,7 +636,8 @@ std::shared_ptr<const geometry::SurfaceMesh> loadObj(const std::string &path) {
         return std::make_shared<const geometry::SurfaceMesh>();
     }
     const ImportedScene &scene = loaded.unwrap();
-    return geometryMesh(scene.meshes[scene.nodes.front().renderers.front().mesh].geometry);
+    return geometryMesh(
+        buildGeometry(scene.meshes[scene.nodes.front().renderers.front().mesh].mesh).expect("the object builds"));
 }
 
 GeometryDesc wholeMesh(std::shared_ptr<const geometry::SurfaceMesh> mesh) { return meshGeometry(std::move(mesh)); }

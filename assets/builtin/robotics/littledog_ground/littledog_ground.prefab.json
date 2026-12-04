@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/littledog_ground",
+  "skeletons": [
+    {
+      "skeleton": "robots/littledog_ground/skeletons/skeleton",
+      "node": "ground"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "ground"
+    },
+    {
+      "name": "ground_visual_0",
+      "bone": "ground",
+      "translation": [
+        0.0,
+        0.0,
+        -5.0
+      ],
+      "renderers": [
+        {
+          "name": "ground_visual_0",
+          "mesh": "robots/littledog_ground/meshes/box",
+          "materials": {
+            "0": "robots/littledog_ground/materials/desert_sand"
+          }
+        }
+      ]
+    }
+  ],
+  "collisions": [
+    {
+      "name": "ground_collision_0",
+      "bone": "ground",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                100.0,
+                100.0,
+                10.0
+              ]
+            },
+            "translation": [
+              0.0,
+              0.0,
+              -5.0
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "ground",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      }
+    }
+  ],
+  "import": {
+    "source": "ground.urdf",
+    "content_hash": "11753ad87dc19dd5",
+    "importer": "urdf",
+    "options": {
+      "manifest": "ground.robot.json"
+    }
+  }
+}

@@ -264,6 +264,30 @@ private:
     std::set<std::string> taken_;
 };
 
+/// A mesh as an imported scene splits into it, before it is built: the mesh as the file gives it, the material
+/// instance each slot draws unless a renderer overrides it, and the skin naming the bones it is weighted to.
+struct MeshPart {
+    geometry::SurfaceMesh mesh;
+    std::map<u32, asset::AssetId> materials;
+    Option<MeshSkin> skin;
+};
+
+/// The mesh assets `parts` build into with the default mesh operators, as a cook makes them.
+Result<std::vector<std::pair<asset::AssetId, MeshAsset>>, std::string>
+buildMeshes(std::vector<std::pair<asset::AssetId, MeshPart>> parts);
+
+/// The material slots `mesh`'s faces draw in: the sections its geometry has once built.
+std::set<u32> meshSlots(const geometry::SurfaceMesh &mesh);
+
+/// The parts an imported scene splits into, as import keeps them (assets/design.md, "Layer rule"): meshes are not
+/// built.
+struct ModelSources {
+    PrefabAsset prefab;
+    std::vector<std::pair<asset::AssetId, MeshPart>> meshes;
+    std::vector<std::pair<asset::AssetId, SkeletonAsset>> skeletons;
+    std::vector<std::pair<asset::AssetId, AnimationAsset>> animations;
+};
+
 /// The assets an imported scene splits into. The prefab's id is the model's, and the parts are named under it.
 struct ModelAssets {
     PrefabAsset prefab;
@@ -279,6 +303,9 @@ struct ModelAssets {
 /// channel animating a node that is no joint is dropped, as animations pose only skeletons.
 Result<ModelAssets, std::string> splitScene(const ImportedScene &scene, const asset::AssetId &id,
                                             const std::vector<asset::AssetId> &material_ids);
+/// `splitScene` without building the meshes, which import writes as they are.
+Result<ModelSources, std::string> splitSceneSources(const ImportedScene &scene, const asset::AssetId &id,
+                                                    const std::vector<asset::AssetId> &material_ids);
 
 } // namespace vernon
 

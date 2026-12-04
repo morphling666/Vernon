@@ -96,17 +96,14 @@ Result<const PrefabAsset *, std::string> RobotBuild::model(const std::filesystem
         }
         material_ids.push_back(id.unwrap());
     }
-    auto split =
-        splitScene(scene.unwrap(), part("models", model_leaves_.take(file.stem().string(), "model")), material_ids);
+    auto split = splitSceneSources(scene.unwrap(), part("models", model_leaves_.take(file.stem().string(), "model")),
+                                   material_ids);
     if (!split) {
         return Err(file.string() + ": " + split.unwrap_err());
     }
-    ModelAssets &assets = split.unwrap();
+    ModelSources &assets = split.unwrap();
     for (const auto &[mesh_id, mesh] : assets.meshes) {
-        std::set<u32> &slots = slots_[mesh_id.string()];
-        for (const render::GeometrySection &section : mesh.geometry.sections) {
-            slots.insert(section.slot);
-        }
+        slots_[mesh_id.string()] = meshSlots(mesh.mesh);
     }
     robot_.meshes.insert(robot_.meshes.end(), assets.meshes.begin(), assets.meshes.end());
     robot_.skeletons.insert(robot_.skeletons.end(), assets.skeletons.begin(), assets.skeletons.end());
@@ -119,16 +116,9 @@ Result<asset::AssetId, std::string> RobotBuild::primitive(const std::string &key
     if (const auto found = primitives_.find(key); found != primitives_.end()) {
         return Ok(found->second);
     }
-    auto geometry = buildGeometry(std::move(mesh));
-    if (!geometry) {
-        return Err(std::move(geometry).unwrap_err());
-    }
     const asset::AssetId mesh_id = part("meshes", mesh_leaves_.take(leaf, "mesh"));
-    std::set<u32> &slots = slots_[mesh_id.string()];
-    for (const render::GeometrySection &section : geometry.unwrap().sections) {
-        slots.insert(section.slot);
-    }
-    robot_.meshes.emplace_back(mesh_id, MeshAsset{std::move(geometry).unwrap(), {}, none});
+    slots_[mesh_id.string()] = meshSlots(mesh);
+    robot_.meshes.emplace_back(mesh_id, MeshPart{std::move(mesh), {}, none});
     primitives_.emplace(key, mesh_id);
     return Ok(mesh_id);
 }
@@ -218,11 +208,7 @@ Result<geometry::SurfaceMesh, std::string> RobotBuild::surface(const std::filesy
     std::vector<geometry::PointIndex> corners;
     for (usize node = 0; node < imported.nodes.size(); ++node) {
         for (const ImportedRenderer &renderer : imported.nodes[node].renderers) {
-            const auto input = imported.meshes[renderer.mesh].geometry.inputAs<render::MeshInput>();
-            if (!input) {
-                return Err(file.string() + " draws a mesh that is not a surface mesh");
-            }
-            const geometry::SurfaceMesh &surface = *input->get().mesh;
+            const geometry::SurfaceMesh &surface = imported.meshes[renderer.mesh].mesh;
             const u32 first = static_cast<u32>(positions.size());
             for (const Eigen::Vector3f &position : surface.positions()) {
                 Eigen::Vector3d point = position.cast<f64>();
@@ -244,6 +230,21 @@ Result<geometry::SurfaceMesh, std::string> RobotBuild::surface(const std::filesy
     return geometry::SurfaceMesh::fromPolygons(std::move(positions), face_sizes, std::move(corners));
 }
 
+Result<std::pair<asset::AssetId, geometry::SurfaceMesh>, std::string>
+RobotBuild::collisionMesh(const std::filesystem::path &file, const Eigen::Vector3d &scale) {
+    const std::string key = utils::format("{} {} {} {}", file.generic_string(), scale.x(), scale.y(), scale.z());
+    if (const auto found = collision_meshes_.find(key); found != collision_meshes_.end()) {
+        return Ok(found->second);
+    }
+    auto made = surface(file, scale);
+    if (!made) {
+        return Err(std::move(made).unwrap_err());
+    }
+    const asset::AssetId id = part("collision_meshes", collision_mesh_leaves_.take(file.stem().string(), "mesh"));
+    robot_.collision_meshes.emplace_back(id, MeshPart{made.unwrap(), {}, none});
+    return Ok(collision_meshes_.emplace(key, std::make_pair(id, std::move(made).unwrap())).first->second);
+}
+
 asset::AssetId RobotBuild::physicsMaterial(const physics::ContactMaterial &contact) {
     const physics::PhysicsMaterialAsset asset{contact, none, none, none, none, none};
     const std::string key = physics::physicsMaterialJson(asset::AssetId("key"), asset)["contact"].dump();
@@ -258,7 +259,13 @@ asset::AssetId RobotBuild::physicsMaterial(const physics::ContactMaterial &conta
 
 Result<Unit, std::string> RobotBuild::collide(const PrefabAsset::Place &at, const std::string &name,
                                               std::vector<physics::ColliderAsset::Shape> shapes,
-                                              const physics::CollisionFilter &filter) {
+                                              const physics::CollisionFilter &filter, Option<ColliderRecipe> recipe) {
+    if (!recipe) {
+        recipe.emplace();
+        for (const physics::ColliderAsset::Shape &shape : shapes) {
+            recipe->shapes.push_back({shape.shape, shape.pose, shape.material});
+        }
+    }
     physics::ColliderAsset collider{std::move(shapes)};
     if (auto valid = collider.validate(); !valid) {
         return Err(std::move(valid).unwrap_err());
@@ -266,6 +273,7 @@ Result<Unit, std::string> RobotBuild::collide(const PrefabAsset::Place &at, cons
     const asset::AssetId collider_id = part("colliders", collider_leaves_.take(name, "collider"));
     robot_.prefab.collisions.push_back({name, at, collider_id, filter});
     robot_.colliders.emplace_back(collider_id, std::move(collider));
+    robot_.collider_recipes.emplace_back(collider_id, std::move(*recipe));
     return Ok(unit);
 }
 

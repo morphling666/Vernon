@@ -1,5 +1,6 @@
 #include "env.h"
 #include "model/import/object_loader.h"
+#include "model/mesh_build.h"
 #include "render/scene/mesh_geometry.h"
 #include "testing/common.h"
 
@@ -26,7 +27,7 @@ TEST_F(ObjectLoaderTest, ImportsARendererPerObjectWithItsMtlMaterial) {
     for (usize index = 0; index < renderers.size(); ++index) {
         const ImportedRenderer &renderer = renderers[index];
         ASSERT_LT(renderer.mesh, scene.meshes.size());
-        const render::Geometry &geometry = scene.meshes[renderer.mesh].geometry;
+        const render::Geometry geometry = buildGeometry(scene.meshes[renderer.mesh].mesh).expect("the mesh builds");
         EXPECT_EQ(geometry::materialSlotNames(render::geometryMesh(geometry)->attributes()),
                   std::vector<std::string>{materials[index]});
         ASSERT_EQ(geometry.sections.size(), 1U);

@@ -254,10 +254,8 @@ TEST_F(SceneFrameTest, VertexColorsTintAMeshWithoutTextureCoordinates) {
     const Eigen::Vector4f blue(0, 0, 1, 1);
     mesh.unwrap().attributes().writable(geometry::attributes::color0).expect("colors are a corner column").get() = {
         red, blue, blue, red};
-    auto geometry = buildGeometry(std::move(mesh).unwrap());
-    ASSERT_TRUE(geometry) << geometry.unwrap_err();
     ImportedScene scene;
-    scene.meshes.push_back({"quad", std::move(geometry).unwrap()});
+    scene.meshes.push_back({"quad", std::move(mesh).unwrap()});
     scene.materials.push_back({"white", {}, {}});
     ImportedNode &node = scene.nodes.emplace_back();
     node.name = "quad";

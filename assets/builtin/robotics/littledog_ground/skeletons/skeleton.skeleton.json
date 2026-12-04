@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "type": "skeleton",
+  "id": "robots/littledog_ground/skeletons/skeleton",
+  "bones": [
+    {
+      "name": "ground",
+      "joint": {
+        "name": "weld",
+        "type": "fixed",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ]
+}

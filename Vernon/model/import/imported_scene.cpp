@@ -1,6 +1,5 @@
 #include "model/import/imported_scene.h"
 
-#include "render/scene/mesh_geometry.h"
 #include "world/name.h"
 #include "world/owned_by.h"
 
@@ -24,8 +23,8 @@ std::string ImportedTexture::describe() const {
 
 Result<Unit, std::string> ImportedScene::validate() const {
     for (const ImportedGeometry &mesh : meshes) {
-        if (render::geometryMesh(mesh.geometry) == nullptr) {
-            return Err("mesh '" + mesh.name + "' is not made of a surface mesh");
+        if (auto valid = mesh.mesh.validate(); !valid) {
+            return Err("mesh '" + mesh.name + "': " + valid.unwrap_err());
         }
     }
     for (usize index = 0; index < nodes.size(); ++index) {

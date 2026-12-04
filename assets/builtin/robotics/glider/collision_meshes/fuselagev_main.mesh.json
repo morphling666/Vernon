@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "robots/glider/collision_meshes/fuselagev_main",
+  "source": "fuselagev_main.vmesh",
+  "draw": false
+}

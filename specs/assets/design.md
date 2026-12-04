@@ -157,40 +157,42 @@ graphics device.
 
 ## Model cook
 
-An authored `*.model.json` (schema 1: id, source relative to the manifest)
-cooks, through the host tool `VernonModelCooker`, into the split assets
-(`specs/scene/design.md`): `<id>.cooked.vprefab`, the meshes, skeletons and
-animations under `<id>/`, one material instance per imported material, a
-masked material beside it when the material cuts by alpha, and each image as
-a cooked texture `<id>/textures/<leaf>`. The manifest has no `options` yet;
-they come with the first importer option.
+The host tool `VernonModelCooker` cooks Layer 2 roots with one kind per
+document type (`assetCookKinds`): `*.mesh.json` to `.cooked.vmesh`,
+`*.skeleton.json` to `.cooked.vskeleton`, `*.animation.json` to
+`.cooked.vanimation`, and `*.prefab.json` to `.cooked.vprefab` with its
+colliders, bodies, primitive meshes and deformables. The builtin roots are
+`assets/builtin/{models,robotics,physics/prefabs}`; the Layer 1 files beside
+the imported folders (raw models, URDF/MJCF and their `*.robot.json`
+import descriptors) hold no cook document.
 
-- Up to date means unchanged inputs, and the inputs are the cook and
-  artifact versions, the manifest, every file under the source's directory,
-  and the built-in lit materials. A model file references buffers, material
-  libraries and images by relative path, and parsing it to find them would
-  cost the import the check avoids; masked materials copy the lit parents'
-  parameters, so the parents are inputs too.
+- Up to date means unchanged inputs: the kind and artifact versions, the
+  document, the files its job names (a mesh's or animation's source, the
+  meshes a prefab's colliders and deformables read), and the built-in lit
+  materials. A document edit recooks that asset alone.
 - `<id>.<type>.cooked.json` lists the outputs and is written after them, so an
-  interrupted cook reads as stale. A model whose listed outputs are missing or
+  interrupted cook reads as stale. A job whose listed outputs are missing or
   carry another content hash recooks.
-- Pruning runs after every model cooked and removes only cooked-model file
-  kinds, including cooked textures. A model cook output root is therefore
-  exclusive like a texture cook's, and both register in one overlap list.
-- Duplicate ids, and ids under another model's id, fail before anything is
-  written, as a model names its parts under its id.
+- Pruning runs after every job and removes only cooked file kinds, and once
+  the names of the replaced model and robot kinds (`.model.cooked.json`,
+  `.robot.cooked.json`, and the physics materials and motors they copied,
+  which are now documents read from their authored root). A cook output root
+  is exclusive like a texture cook's.
+- Ids are unique per kind, and no two jobs write one file: a part a prefab
+  names under its id (`<id>/meshes/<renderer>`) colliding with a document's
+  asset fails rather than one overwriting the other. Parts of an import do
+  live under its prefab's id, so ids may nest.
+- The prefab cook reads the meshes it is made from through `CookSources`: a
+  Layer 2 mesh in a source root is read from its document and source (and
+  cooked in memory where a cooked mesh is needed), so a non-drawn collision
+  mesh needs no cooked form; others load through the `AssetService`.
 
-The driver is not model-specific. A `CookKind` gives a manifest suffix, a
-type and version (both hashed, so bumping either recooks only that kind), the
-file kinds it may write beyond the shared ones, and a parser turning a
-manifest into a `CookJob`: the id, the input directories, and the cook
-itself, which writes through a `CookWriter` (artifacts, JSON documents,
-materials with their textures, imported scenes). `*.robot.json` (id, URDF
-source, base, actuator groups; `specs/robotics/design.md`) is the second
-kind; its inputs are the URDF's directory and those of the meshes it names.
-The robotics module defines its kind, so scene does not depend on robotics,
-and the cooker binary takes every kind and any number of `--source-root`s,
-whose ids share one namespace and one output root.
+A `CookKind` gives a document suffix, a type and version (both hashed, so
+bumping either recooks only that kind), the file kinds it may write beyond
+the shared ones, and a parser turning a document into a `CookJob`: the id,
+the input files and directories, and the cook, which writes through a
+`CookWriter`. Python runs the same cook over roots with
+`libvcore.cook_asset_roots`.
 
 ## Build dependency
 
@@ -218,15 +220,27 @@ needs, so the Layer 1 file it was imported from may be deleted.
    the source (UE's MeshDescription, FTextureSource).
 3. **Layer 3 — cooked data (`VERNON_COOKED_ASSET_DIR`, gitignored):** a
    function of Layer 2, its settings and the cooker version, what UE keeps
-   in the DDC and cooked packages. Runtime, editor play, mobile and WASM
-   mount only Layer 3, by `AssetId`.
+   in the DDC and cooked packages.
 
-Every asset the runtime loads has a Layer 3 form, JSON documents included:
-types that need no transform cook by validation into
-`<name>.<type>.cooked.json`. Packaged builds then ship one root that holds
-no authored data, validation happens in the build rather than on first
-load, and Layer 2 schemas may change with the cook upgrading them while the
-runtime reads only the cooked version.
+**The editor loads Layer 2, as UE's editor loads `.uasset`s.** It mounts
+the authored roots, so every id resolves to its document; what a document
+derives (meshes, skeletons, animations, prefabs) loads from a derived-data
+cache beside them, which UE calls the DDC. The cache is Layer 3 made by the
+build's own cook (`mountAuthoredRoots`, `assetCookKinds`), keyed by the
+cook's content hash, so the editor draws what ships, an up-to-date cache
+costs only the check, and an edit re-derives only its asset. The cache is
+not a second declaration of ids: it holds only cooked files and the
+authored roots only documents. Development builds of the engine mount the
+builtin authored root and the build's cooked roots the same way
+(`engineBuiltinAssetRoots`).
+
+**Packaged builds (mobile, WASM, shipping) mount only Layer 3**, by
+`AssetId`. Every asset they load needs a Layer 3 form, JSON documents
+included: types that need no transform cook by validation into
+`<name>.<type>.cooked.json`. A package then holds no authored data,
+validation happens in the build rather than on first load, and Layer 2
+schemas may change with the cook upgrading them while a package reads only
+the cooked version.
 
 | Asset | Layer 2 | Layer 3 |
 |---|---|---|
@@ -285,11 +299,47 @@ change.
   "type": "mesh",
   "id": "characters/hero/meshes/body",
   "source": "body.vmesh",
-  "skeleton": "characters/hero/skeletons/root",
-  "slots": [{"name": "Skin", "material": "characters/hero/materials/skin"}],
-  "build": {"normals": "import", "tangents": "mikktspace"}
+  "materials": {"Skin": "characters/hero/materials/skin"},
+  "build": {"crease_angle": 45}
 }
 ```
+
+A mesh names no skeleton: its source names the bones it is weighted to, so it
+binds to any skeleton with them, and the prefab says which skeleton poses
+each renderer. Materials key slots by their names in the source, as names
+survive edits that renumber slots. Skeletons are JSON only (bones, joints,
+loops, tendons, couplings); they are small, and a robot's joint limits and
+dynamics are what people edit. Each document type's keys are listed beside
+its parser (`MeshDocument`, `SkeletonDocument`, `AnimationDocument`,
+`PrefabDocument`), and writers leave out values equal to their defaults.
+
+- **A prefab names what import gives it.** Imported nodes and renderers may
+  be unnamed or share names (glTF allows both, and robots repeat visual
+  names under different links), so a reference names a node by its name
+  only where no other node has it, and by index otherwise; a bone is its
+  name with its skeleton's index. Writing a prefab never renames nodes,
+  since spawned part paths are their names.
+- **Rotations are written to 15 significant digits.** A rotation is kept as
+  a matrix, and the quaternion read back from it differs in the last bits;
+  without rounding, rewriting an unchanged document would change its text.
+
+### Source binaries
+
+Source binaries share `asset/source_file.h`: a 16-byte header (magic,
+version, reserved, body size) and a body. Unlike an artifact's, the header
+carries no content hash, as nothing derives a source, and decoders accept
+every version from the type's `oldest` to its current one.
+
+- **`.vmesh` stores a `SurfaceMesh` with all its columns**, whatever made
+  them: glTF's flat normals are import's reading of the file, not a cook
+  setting. Polygons are face sizes and corner points face after face, the
+  order `SurfaceMesh::fromPolygons` numbers corners and edges in, so corner
+  and edge columns are written in that order and load onto the elements
+  they were written for. Edges outside faces cannot be stored. Column
+  element types are a closed list of tags, so a tag never changes meaning.
+- **`ImportedGeometry` holds the source mesh**, not built geometry: the
+  importers stopped calling `buildGeometry`, and what consumes an imported
+  scene (`splitScene`, the robot build) builds it, as a mesh cook will.
 
 Layer 2 binaries have stable names beside their document; content-hash names
 are for Layer 3, where they deduplicate. In git a hash name would turn each
@@ -314,6 +364,34 @@ ordinary prefab data, so `*.model.json` and `*.robot.json` disappear.
   collisions, bodies, deformables, attachments, continua) still lacks the
   skeletons, animations, joints and actuators that skinned models and
   robots need.
+- Import runs in C++ (`importScene`): Python reads the formats C++ does not
+  into a `libvcore.ImportedScene` and hands it over, so splitting and
+  writing have one implementation. Files are written into
+  `<folder>.importing` beside the target, read back and cooked in memory
+  there, and only then renamed into place, so a failed import leaves no
+  folder and cannot write what the cook rejects. Images are copied as they
+  are (embedded ones by their signature: PNG, JPEG, BMP) beside a
+  `.texture.json`; the builtin texture cook's root is all of
+  `assets/builtin`, so imported textures cook with no build change.
+- `python -m engine.assets import <model or robot>` imports into
+  `--destination` (or `<asset-root>/<stem>`) with `--force` replacing;
+  robots take `--base` and `--collision-from-visuals`, and a
+  `*.robot.json` gives its id and actuator groups. The Layer 1 to Layer 3
+  `cook-model` and `cook-robot` commands are gone.
+- **Robot colliders are recipes over collision meshes.** A URDF mesh
+  collision is cut into convex pieces and an MJCF mesh geom collides as
+  its hull; both are derived from the mesh, so a prefab collider names a
+  collision mesh asset (`{"convex_decomposition": {mesh, min_thickness?}}`,
+  `{"convex_hull": {mesh}}`, `MeshShape`) and the prefab cook computes the
+  shapes (`cookCollider`). The robot build still computes them, because
+  MJCF bodies' inertias are filled from them; it records the recipe beside
+  each collider, and a test holds that every builtin robot's recipes cook
+  to exactly its computed colliders. Bodies are inline (`inertia`), so an
+  imported robot holds no cooked data.
+- **Collision meshes are `"draw": false` meshes**: a surface only
+  colliders are cut from has no cooked form, so it is not built for drawing
+  (a closed collision mesh cannot be uv-unwrapped); the prefab cook reads
+  its source (`CookSources`).
 - The prefab records `import: {source, content_hash, importer, options}`
   for provenance only. The build ignores it and the cook leaves it out of
   the cooked prefab and its content hash.
@@ -368,12 +446,11 @@ before `libvcore` exists (`VernonModelCooker` / `VernonTextureCooker` →
 host cookers read only Layer 2, including cross builds through
 `VERNON_HOST_MODEL_COOKER`.
 
-The editor edits Layer 2 and recooks what changed in process with the same
-cook code, then reloads it from Layer 3, so what it plays is what ships.
+The editor edits Layer 2 files and re-derives what changed through the same
+cook code into its derived-data cache ("The editor loads Layer 2" above).
 
 Cooks are one asset to one output, by per-type cook kinds whose inputs are
-exact: the document, its binary, and the assets it reads. This replaces the
-`model` kind, whose inputs are every file under the source's directory.
+exact: the document, its binary, and the assets it reads ("Model cook").
 
 ### Migration
 
@@ -384,17 +461,27 @@ exact: the document, its binary, and the assets it reads. This replaces the
    and pruning removes the old extensions once so stale build directories
    do not keep them. This lands before step 2, so `.vmesh` never means both
    formats in one commit.
-2. Add the source formats and documents: `.vmesh` (`geometry::SurfaceMesh`),
+2. (Done.) Add the source formats and documents: `.vmesh` (`geometry::SurfaceMesh`),
    `.vanimation`, `.mesh.json`, `.skeleton.json`, `.animation.json`, and
    the prefab keys for skeletons, animations, joints and actuators.
 3. Import writes a new Layer 2 folder (prefab and parts); `cook-model` and
-   `cook-robot` stop writing Layer 3.
-4. Per-type cook kinds; import the sources of `*.model.json` and
+   `cook-robot` stop writing Layer 3. (Done.)
+4. (Done.) Per-type cook kinds; import the sources of `*.model.json` and
    `*.robot.json` once into prefabs and remove the `model` and `robot`
-   kinds.
-5. Cook the remaining JSON types to `.<type>.cooked.json` and stop
-   mounting the authored root `assets/builtin/`
-   (`engineBuiltinAssetRoots`), which runtime reads directly today.
+   kinds. The builtins are imported into `assets/builtin/models/<name>/` and
+   `assets/builtin/robotics/<name>/`; `*.robot.json` stays beside its URDF
+   or MJCF as the import's descriptor (id, options, actuator groups).
+5. (Done.) The editor mounts authored roots through its derived-data cache
+   (`mountAuthoredRoots`), and after an edit `reloadAuthoredRoots`
+   re-derives what changed and starts the `AssetService` again (providers
+   cannot forget a root; handles loaded before keep their assets). A
+   packaged layout (`AssetLayout::Packaged`) mounts only cooked roots: the
+   build cooks the documents loaded as they are (materials, material
+   instances, physics materials, motors; `documentCookKinds`) into
+   `builtin_documents/` as `<id>.<type>.cooked.json`, which the document
+   providers read like authored ones. Their records are
+   `<id>.<type>.document.cooked.json`, so a record never takes a cooked
+   document's name.
 
 
 ## Runtime vs. offline import/cooking boundary (models & robots)
@@ -410,11 +497,9 @@ Runtime and Editor (`veditor`, mobile, WASM) load **`.cooked.vprefab` assets by
 - **Import path:** see "Import and build order" above; import writes
   Layer 2 assets and no Layer 3 data, and `VernonModelCooker` cooks every
   Layer 2 root into Layer 3 at build time.
-- **Current migration state:** `frontend/python/engine/assets/{models,robots}.py`
-  implements a transitional `cook-model` / `cook-robot` path that cooks
-  Layer 1 directly to Layer 3 via `libvcore.cook_scene` /
-  `libvcore.cook_robot`. Step 3 of the migration above turns them into the
-  Layer 2 importer.
+- **Python cooks Layer 2 roots, not sources:** `libvcore.cook_asset_roots`
+  runs the build's cook over source roots, for tests that cook an edited
+  description (`test_go2_mujoco.py` writes a `*.robot.json` beside it).
 - **General-purpose C++ utilities:** `tinyxml2` remains in the C++ dependency
   set alongside `nlohmann_json` as a lightweight XML utility for engine and
   gameplay code, independent of whether raw URDF/MJCF runtime loading exists.

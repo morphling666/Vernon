@@ -226,7 +226,7 @@ TEST_F(RenderRecordsTest, JointMovesReposeTheirSkinsAndNothingElse) {
 
 TEST_F(RenderRecordsTest, ImportedScenesSpawnRecordsTheirParentOwns) {
     ImportedScene scene;
-    scene.meshes.push_back({"plane", geometryOf(geometry::planeMesh(2.0F, 2.0F))});
+    scene.meshes.push_back({"plane", geometry::planeMesh(2.0F, 2.0F)});
     scene.materials.push_back({"lit", {}, {}});
     ImportedNode node;
     node.name = "node";

@@ -1,0 +1,71 @@
+name: Linux CI
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches:
+      - master
+  workflow_dispatch: # allow to trigger by hand
+  push:
+    branches:
+      - master # trigger when merging into master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest  # Linux build
+    continue-on-error: true # Linux runner often run out of disk
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup SSH Agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      
+      - name: Set up environment
+        run: |
+          sudo apt-get update
+          sudo apt install -y build-essential autoconf automake libtool \
+            pkg-config libltdl-dev libxkbcommon-dev bison libgl1-mesa-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libxtst-dev libxft-dev libxext-dev libva-dev libva-dev libvdpau-dev \
+            libudev-dev libx11-dev libx11-xcb-dev libfontenc-dev libice-dev libsm-dev \
+            libxau-dev libxaw7-dev libxcomposite-dev libxdamage-dev libxkbfile-dev \
+            libxmu-dev libxmuu-dev libxpm-dev libxres-dev libxss-dev libxt-dev \
+            libxv-dev libxxf86vm-dev libxcb-glx0-dev libxcb-render0-dev libxcb-render-util0-dev \
+            libxcb-xkb-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev \
+            libxcb-randr0-dev libxcb-shape0-dev libxcb-sync-dev libxcb-xfixes0-dev \
+            libxcb-xinerama0-dev libxcb-dri3-dev libxcb-cursor-dev libxcb-dri2-0-dev \
+            libxcb-present-dev libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev libxcb-util0-dev
+
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cpm
+          key: ${{ runner.os }}-cpm-${{ hashFiles('cmake/package-lock.cmake') }}
+          restore-keys: |
+            ${{ runner.os }}-cpm-
+
+      - name: Create build directory
+        run: |
+          mkdir build
+          cd build
+          cmake -DCMAKE_BUILD_TYPE=Release ..  # Configure the project
+      
+      - name: Build project
+        run: |
+          cd build
+          make veditor  # Build the specific target
+      
+      - name: Run tests
+        run: |
+          cd build
+          make tests  # Execute your test target

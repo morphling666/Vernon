@@ -1,9 +1,7 @@
 #include "asset/asset_service.h"
+#include "model/asset_cook.h"
 #include "model/model_asset_providers.h"
-#include "model/model_cook.h"
-#include "model/prefab_cook.h"
 #include "render/material/asset/material_provider.h"
-#include "robotics/robot_assets.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -19,12 +17,18 @@ struct CookerArguments {
     std::filesystem::path output;
     std::vector<std::filesystem::path> material_roots;
     std::filesystem::path stamp;
+    /// Cook the documents the runtime loads as they are (`documentCookKinds`) rather than what Layer 2 derives.
+    bool documents{false};
 };
 
 vernon::Result<CookerArguments, std::string> parseArguments(int argc, char **argv) {
     CookerArguments arguments;
     for (int index = 1; index < argc; ++index) {
         const std::string_view flag = argv[index];
+        if (flag == "--documents") {
+            arguments.documents = true;
+            continue;
+        }
         if (index + 1 >= argc) {
             return vernon::Err("Missing value for " + std::string(flag));
         }
@@ -70,9 +74,8 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "Model cook failed: %s\n", initialized.unwrap_err().c_str());
         return 1;
     }
-    auto summary =
-        vernon::cookAssets(cook.source_roots, cook.output,
-                           {vernon::modelCookKind(), vernon::robotics::robotCookKind(), vernon::prefabCookKind()});
+    auto summary = vernon::cookAssets(cook.source_roots, cook.output,
+                                      cook.documents ? vernon::documentCookKinds() : vernon::assetCookKinds());
     vernon::asset::AssetService::destroy();
     if (!summary) {
         std::fprintf(stderr, "Model cook failed: %s\n", summary.unwrap_err().c_str());

@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "type": "skeleton",
+  "id": "robots/compass_gait_limit_cycle/skeletons/skeleton",
+  "bones": [
+    {
+      "name": "ground",
+      "joint": {
+        "name": "ground_is_world",
+        "type": "fixed",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "floating_base_x",
+      "parent": "ground",
+      "joint": {
+        "type": "prismatic",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "floating_base_z",
+      "parent": "floating_base_x",
+      "joint": {
+        "type": "prismatic",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "stance_leg",
+      "parent": "floating_base_z",
+      "joint": {
+        "name": "floating_base_y",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "body",
+      "parent": "stance_leg",
+      "translation": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "joint": {
+        "name": "body_on_stance_leg",
+        "type": "fixed",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "swing_leg",
+      "parent": "body",
+      "joint": {
+        "name": "hip_pin",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    }
+  ]
+}

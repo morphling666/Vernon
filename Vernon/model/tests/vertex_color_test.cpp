@@ -25,7 +25,7 @@ const SurfaceMesh &meshNamed(const ImportedScene &scene, const std::string &name
     const auto mesh = std::find_if(scene.meshes.begin(), scene.meshes.end(),
                                    [&](const ImportedGeometry &candidate) { return candidate.name == name; });
     EXPECT_NE(mesh, scene.meshes.end()) << name;
-    return *render::geometryMesh(mesh == scene.meshes.end() ? scene.meshes.front().geometry : mesh->geometry);
+    return mesh == scene.meshes.end() ? scene.meshes.front().mesh : mesh->mesh;
 }
 
 /// The colors of the corners at the point at `position`, which must have some.
@@ -95,7 +95,7 @@ TEST(VertexColorTest, ObjColorsFollowTheirPositionsAndAWeightIsNoColor) {
                                     "f 2 4 3\n");
     const ImportedScene scene = imported(obj.path());
     ASSERT_EQ(scene.meshes.size(), 1U);
-    const SurfaceMesh &mesh = *render::geometryMesh(scene.meshes.front().geometry);
+    const SurfaceMesh &mesh = scene.meshes.front().mesh;
     expectColorAt(mesh, {0, 0, 0}, {1, 0, 0, 1});
     expectColorAt(mesh, {1, 0, 0}, {0, 1, 0, 1});
     expectColorAt(mesh, {0, 1, 0}, {0, 0, 1, 1});
@@ -103,8 +103,7 @@ TEST(VertexColorTest, ObjColorsFollowTheirPositionsAndAWeightIsNoColor) {
 
     const ImportedScene plain = imported(vernon_base_dir + "assets/builtin/models/obj/marry/Marry.obj");
     for (const ImportedGeometry &uncolored : plain.meshes) {
-        EXPECT_FALSE(render::geometryMesh(uncolored.geometry)->attributes().has(attributes::color0.name))
-            << uncolored.name;
+        EXPECT_FALSE(uncolored.mesh.attributes().has(attributes::color0.name)) << uncolored.name;
     }
 }
 

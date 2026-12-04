@@ -1,5 +1,6 @@
 #include "asset/asset_service.h"
 #include "env.h"
+#include "model/asset_cook.h"
 #include "model/import/importer.h"
 #include "model/model.h"
 #include "model/model_asset_providers.h"
@@ -134,7 +135,8 @@ Result<world::Entity, std::string> spawnCompiledUrdf(world::World &world, const 
     }
     const RobotAssets &robot = split.unwrap();
     for (auto inserted :
-         {insertSplitAssets<MeshAssetProvider>(robot.meshes), insertSplitAssets<SkeletonAssetProvider>(robot.skeletons),
+         {insertSplitAssets<MeshAssetProvider>(buildMeshes(robot.meshes).expect("the robot's meshes build")),
+          insertSplitAssets<SkeletonAssetProvider>(robot.skeletons),
           insertSplitAssets<AnimationAssetProvider>(robot.animations),
           insertSplitAssets<physics::ColliderProvider>(robot.colliders),
           insertSplitAssets<physics::BodyProvider>(robot.bodies),
@@ -584,21 +586,26 @@ TEST_F(URDFTest, TheManifestAsksForCollisionsFromVisuals) {
         << wrong.unwrap_err();
 }
 
-TEST_F(URDFTest, CookedRobotsSpawnAsTheirURDFs) {
+TEST_F(URDFTest, ImportedRobotsCookAndSpawnAsTheirURDFs) {
     const TemporaryRoot source;
     const TemporaryRoot cooked;
-    std::filesystem::copy(urdf_dir + "acrobot", source.path / "acrobot", std::filesystem::copy_options::recursive);
-    std::ofstream(source.path / "acrobot/acrobot.robot.json")
-        << nlohmann::json{{"schema_version", 1}, {"type", "robot"}, {"id", "tests/acrobot"}, {"source", "Acrobot.urdf"}}
-               .dump();
-    auto summary = cookAssets({source.path}, cooked.path, {robotCookKind()});
+    auto description = readRobot(urdf_dir + "acrobot/Acrobot.urdf");
+    ASSERT_TRUE(description) << description.unwrap_err();
+    auto imported = importRobot(
+        description.unwrap(), asset::AssetId("tests/acrobot"), source.path / "acrobot", {}, {},
+        [](const std::filesystem::path &file) { return importFile(file); },
+        ImportProvenance{"Acrobot.urdf", 0, "urdf", {}}, false);
+    ASSERT_TRUE(imported) << imported.unwrap_err();
+    auto summary = cookAssets({source.path}, cooked.path, assetCookKinds());
     ASSERT_TRUE(summary) << summary.unwrap_err();
-    EXPECT_EQ(summary.unwrap().compiled, 1U);
-    auto again = cookAssets({source.path}, cooked.path, {robotCookKind()});
+    EXPECT_GT(summary.unwrap().compiled, 1U);
+    auto again = cookAssets({source.path}, cooked.path, assetCookKinds());
     ASSERT_TRUE(again) << again.unwrap_err();
-    EXPECT_EQ(again.unwrap().up_to_date, 1U);
+    EXPECT_EQ(again.unwrap().compiled, 0U);
 
+    // Motors and physics materials are documents the runtime reads from their authored root.
     ASSERT_TRUE(asset::AssetService::mount(cooked.path));
+    ASSERT_TRUE(asset::AssetService::mount(source.path));
     auto prefab = asset::AssetService::load<PrefabAsset>(asset::AssetId("tests/acrobot"));
     ASSERT_TRUE(prefab) << prefab.unwrap_err();
     auto spawned = physics::spawnSimulated(world_, *prefab.unwrap());

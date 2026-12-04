@@ -46,16 +46,18 @@ Result<Unit, std::string> normalizeWeights(SurfaceMesh &mesh) {
 
 } // namespace
 
+geometry::MeshOperatorRegistry meshOperators(f32 crease_angle) {
+    geometry::MeshOperatorRegistry registry;
+    registry.add(std::make_shared<geometry::ComputeNormals>(crease_angle))
+        .expect("ComputeNormals is the only normal producer");
+    registry.add(std::make_shared<geometry::UnwrapUVs>()).expect("UnwrapUVs is the only uv0 producer");
+    registry.add(std::make_shared<geometry::GenerateTangents>())
+        .expect("GenerateTangents is the only tangent producer");
+    return registry;
+}
+
 const geometry::MeshOperatorRegistry &defaultMeshOperators() {
-    static const geometry::MeshOperatorRegistry operators = [] {
-        geometry::MeshOperatorRegistry registry;
-        registry.add(std::make_shared<geometry::ComputeNormals>(static_cast<f32>(EIGEN_PI) / 3.0F))
-            .expect("ComputeNormals is the only normal producer");
-        registry.add(std::make_shared<geometry::UnwrapUVs>()).expect("UnwrapUVs is the only uv0 producer");
-        registry.add(std::make_shared<geometry::GenerateTangents>())
-            .expect("GenerateTangents is the only tangent producer");
-        return registry;
-    }();
+    static const geometry::MeshOperatorRegistry operators = meshOperators(static_cast<f32>(EIGEN_PI) / 3.0F);
     return operators;
 }
 

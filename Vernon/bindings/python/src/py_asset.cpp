@@ -1,17 +1,19 @@
 #include "py_asset.h"
 
 #include "asset/asset_service.h"
+#include "model/asset_cook.h"
 #include "model/import/imported_mesh.h"
 #include "model/import/imported_scene.h"
 #include "model/import/importer.h"
-#include "model/mesh_build.h"
 #include "model/model_asset_providers.h"
 #include "model/model_cook.h"
+#include "model/model_import.h"
 #include "physics/physics_assets.h"
 #include "render/material/asset/material_provider.h"
 #include "render/texture/asset/texture_compiler.h"
 #include "render/texture/asset/texture_cook.h"
 #include "robotics/robot_assets.h"
+#include "utils/file_io.h"
 #include "utils/fnv_hash.h"
 
 #include <Eigen/Geometry>
@@ -23,6 +25,8 @@
 #include <nanobind/stl/vector.h>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -174,11 +178,7 @@ ImportedScene buildImportedScene(const PyImportedScene &py_scene) {
         if (!description) {
             throw std::runtime_error(description.unwrap_err());
         }
-        auto geometry = buildGeometry(std::move(description).unwrap());
-        if (!geometry) {
-            throw std::runtime_error(label + ": " + geometry.unwrap_err());
-        }
-        scene.meshes.push_back(ImportedGeometry{label, std::move(geometry).unwrap()});
+        scene.meshes.push_back(ImportedGeometry{label, std::move(description).unwrap()});
     }
 
     scene.materials.reserve(py_scene.materials.size());
@@ -301,17 +301,6 @@ bool isRobotManifestPath(const std::filesystem::path &path) {
            std::string_view(filename).substr(filename.size() - suffix.size()) == suffix;
 }
 
-template <typename T>
-Result<Unit, std::string> writeAllRobotAssets(CookWriter &writer,
-                                              const std::vector<std::pair<asset::AssetId, T>> &assets) {
-    for (const auto &[id, item] : assets) {
-        if (auto written = writer.write(id, item); !written) {
-            return written;
-        }
-    }
-    return Ok(unit);
-}
-
 } // namespace
 
 std::string validateTextureAsset(const std::string &manifest_path, const std::string &asset_root) {
@@ -326,77 +315,58 @@ std::string validateTextureAsset(const std::string &manifest_path, const std::st
     return descriptor.unwrap().id;
 }
 
-std::string validateModelAsset(const std::string &manifest_path) {
-    auto manifest = ModelManifest::parse(manifest_path);
-    if (!manifest) {
-        throw std::runtime_error(manifest.unwrap_err());
-    }
-    auto scene = importFile(manifest.unwrap().source);
-    if (!scene) {
-        throw std::runtime_error(scene.unwrap_err());
-    }
-    return manifest.unwrap().id.string();
-}
+namespace {
 
-std::vector<std::string> cookImportedScene(const std::string &asset_id, const PyImportedScene &py_scene,
-                                           const std::string &output_root,
-                                           const std::vector<std::string> &material_roots, u64 content_hash) {
+/// The scene as the Layer 2 assets of `asset_id` in `folder`, with `source` hashed into its provenance.
+std::vector<std::string> importIntoFolder(const ImportedScene &scene, const std::string &asset_id,
+                                          const std::string &folder, const std::vector<std::string> &material_roots,
+                                          const std::string &source, const std::string &importer, bool replace) {
     const asset::AssetId id(asset_id);
     if (auto valid = id.validate(); !valid) {
         throw std::runtime_error(valid.unwrap_err());
     }
     if (material_roots.empty()) {
-        throw std::runtime_error("cook_imported_scene requires at least one material_root");
+        throw std::runtime_error("an import requires at least one material_root serving the built-in lit materials");
     }
-
-    ImportedScene scene = buildImportedScene(py_scene);
+    auto bytes = utils::readFile(source);
+    if (!bytes) {
+        throw std::runtime_error(bytes.unwrap_err());
+    }
+    u64 hash = utils::fnv_offset;
+    utils::fnvBytes(hash, bytes.unwrap().data(), bytes.unwrap().size());
     ScopedAssetService scoped_service(material_roots);
+    const ImportProvenance provenance{std::filesystem::path(source).filename().string(), hash, importer, {}};
+    auto files = importScene(scene, id, folder, provenance, replace);
+    if (!files) {
+        throw std::runtime_error(files.unwrap_err());
+    }
+    std::vector<std::string> relative;
+    for (const std::filesystem::path &file : files.unwrap().files) {
+        relative.push_back(file.generic_string());
+    }
+    return relative;
+}
 
-    const std::filesystem::path out_root = std::filesystem::path(output_root).lexically_normal();
-    if (content_hash == 0) {
-        content_hash = utils::fnv_offset;
-        utils::fnvBytes(content_hash, asset_id.data(), asset_id.size());
-    }
+} // namespace
 
-    CookWriter writer(id, out_root, content_hash);
-    auto prefab = writer.scene(scene, id);
-    if (!prefab) {
-        throw std::runtime_error(prefab.unwrap_err());
+std::vector<std::string> importModelFile(const std::string &source, const std::string &asset_id,
+                                         const std::string &folder, const std::vector<std::string> &material_roots,
+                                         bool replace) {
+    auto scene = importFile(source);
+    if (!scene) {
+        throw std::runtime_error(scene.unwrap_err());
     }
-    if (auto written = writer.write(id, prefab.unwrap()); !written) {
-        throw std::runtime_error(written.unwrap_err());
-    }
+    std::string importer = std::filesystem::path(source).extension().string();
+    std::transform(importer.begin(), importer.end(), importer.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return importIntoFolder(scene.unwrap(), asset_id, folder, material_roots, source,
+                            importer == ".obj" ? "obj" : "gltf", replace);
+}
 
-    const std::filesystem::path record_path = (out_root / (id.string() + ".model.cooked.json")).lexically_normal();
-    std::error_code ec;
-    std::filesystem::create_directories(record_path.parent_path(), ec);
-    if (ec) {
-        throw std::runtime_error("Cannot create output directory for " + record_path.string() + ": " + ec.message());
-    }
-
-    std::vector<std::string> relative_outputs;
-    nlohmann::ordered_json listed = nlohmann::ordered_json::array();
-    for (const std::filesystem::path &output : writer.outputs()) {
-        const std::string rel = output.lexically_relative(out_root).generic_string();
-        listed.push_back(rel);
-        relative_outputs.push_back(rel);
-    }
-    const nlohmann::ordered_json record_json = {{"schema_version", 1},
-                                                {"type", "model"},
-                                                {"id", id.string()},
-                                                {"content_hash", render::textureHashString(content_hash)},
-                                                {"outputs", std::move(listed)}};
-    std::ofstream record_file(record_path, std::ios::binary | std::ios::trunc);
-    if (!record_file) {
-        throw std::runtime_error("Cannot write cooked record " + record_path.string());
-    }
-    record_file << record_json.dump(2) << "\n";
-    record_file.close();
-    if (!record_file) {
-        throw std::runtime_error("Failed writing cooked record " + record_path.string());
-    }
-    relative_outputs.push_back(record_path.lexically_relative(out_root).generic_string());
-    return relative_outputs;
+std::vector<std::string> importImportedScene(const std::string &asset_id, const PyImportedScene &py_scene,
+                                             const std::string &folder, const std::vector<std::string> &material_roots,
+                                             const std::string &source, const std::string &importer, bool replace) {
+    return importIntoFolder(buildImportedScene(py_scene), asset_id, folder, material_roots, source, importer, replace);
 }
 
 std::vector<std::string> robotReferencedFiles(const std::string &source_path) {
@@ -419,19 +389,18 @@ std::vector<std::string> robotReferencedFiles(const std::string &source_path) {
     return files;
 }
 
-std::vector<std::string> cookRobotAsset(const std::string &source_path, const std::string &asset_id,
-                                        const std::string &output_root, const std::vector<std::string> &material_roots,
-                                        const std::unordered_map<std::string, PyImportedScene> &mesh_scenes,
-                                        const std::string &base, bool collision_from_visuals, u64 content_hash) {
+std::vector<std::string> importRobotAsset(const std::string &source_path, const std::string &asset_id,
+                                          const std::string &folder, const std::vector<std::string> &material_roots,
+                                          const std::unordered_map<std::string, PyImportedScene> &mesh_scenes,
+                                          const std::string &base, bool collision_from_visuals, bool replace) {
     if (material_roots.empty()) {
-        throw std::runtime_error("cook_robot requires at least one material_root");
+        throw std::runtime_error("an import requires at least one material_root serving the built-in lit materials");
     }
-
     std::filesystem::path robot_path(source_path);
     robotics::RobotOptions options;
     std::vector<robotics::ActuatorGroup> actuators;
     std::string resolved_id = asset_id;
-
+    nlohmann::json recorded = nlohmann::json::object();
     if (isRobotManifestPath(robot_path)) {
         auto manifest = robotics::RobotManifest::parse(robot_path);
         if (!manifest) {
@@ -443,132 +412,76 @@ std::vector<std::string> cookRobotAsset(const std::string &source_path, const st
         if (resolved_id.empty()) {
             resolved_id = manifest.unwrap().id.string();
         }
+        recorded["manifest"] = std::filesystem::path(source_path).filename().string();
     }
-
-    if (!base.empty()) {
-        if (base == "fixed") {
-            options.base = JointType::Fixed;
-        } else if (base == "free") {
-            options.base = JointType::Free;
-        } else {
-            throw std::runtime_error("robot base must be 'free', 'fixed', or empty");
-        }
+    if (base == "fixed") {
+        options.base = JointType::Fixed;
+    } else if (base == "free") {
+        options.base = JointType::Free;
+    } else if (!base.empty()) {
+        throw std::runtime_error("robot base must be 'free', 'fixed', or empty");
     }
-    if (collision_from_visuals) {
-        options.collision_from_visuals = true;
+    options.collision_from_visuals = options.collision_from_visuals || collision_from_visuals;
+    if (options.base) {
+        recorded["base"] = *options.base == JointType::Fixed ? "fixed" : "free";
     }
-
+    if (options.collision_from_visuals) {
+        recorded["collision_from_visuals"] = true;
+    }
     const asset::AssetId id(resolved_id);
     if (auto valid = id.validate(); !valid) {
         throw std::runtime_error(valid.unwrap_err());
     }
-
     auto description = robotics::readRobot(robot_path);
     if (!description) {
         throw std::runtime_error(description.unwrap_err());
     }
-
     std::unordered_map<std::string, const PyImportedScene *> scene_lookup;
-    scene_lookup.reserve(mesh_scenes.size());
     for (const auto &[key, py_scene] : mesh_scenes) {
         scene_lookup.emplace(canonicalPathKey(std::filesystem::path(key)), &py_scene);
     }
-
-    ScopedAssetService scoped_service(material_roots);
-
-    const std::filesystem::path out_root = std::filesystem::path(output_root).lexically_normal();
-    if (content_hash == 0) {
-        content_hash = utils::fnv_offset;
-        utils::fnvBytes(content_hash, id.string().data(), id.string().size());
-        utils::fnvFile(content_hash, robot_path);
-    }
-
-    CookWriter writer(id, out_root, content_hash);
-    const robotics::RobotSources sources{
-        [&](const ImportedMaterial &material) { return writer.material(material); },
-        [&](const std::filesystem::path &mesh_path) -> Result<ImportedScene, std::string> {
-            const auto found = scene_lookup.find(canonicalPathKey(mesh_path));
-            if (found != scene_lookup.end()) {
-                try {
-                    return Ok(buildImportedScene(*found->second));
-                } catch (const std::exception &error) {
-                    return Err(mesh_path.string() + ": " + error.what());
-                }
+    const auto import = [&](const std::filesystem::path &mesh_path) -> Result<ImportedScene, std::string> {
+        const auto found = scene_lookup.find(canonicalPathKey(mesh_path));
+        if (found != scene_lookup.end()) {
+            try {
+                return Ok(buildImportedScene(*found->second));
+            } catch (const std::exception &error) {
+                return Err(mesh_path.string() + ": " + error.what());
             }
-            return importFile(mesh_path);
-        }};
-
-    auto split =
-        std::visit([&](const auto &model) { return robotics::splitRobot(model, id, options, actuators, sources); },
-                   description.unwrap());
-    if (!split) {
-        throw std::runtime_error(split.unwrap_err());
-    }
-    const robotics::RobotAssets &robot = split.unwrap();
-
-    if (auto written = writeAllRobotAssets(writer, robot.meshes); !written) {
-        throw std::runtime_error(written.unwrap_err());
-    }
-    if (auto written = writeAllRobotAssets(writer, robot.skeletons); !written) {
-        throw std::runtime_error(written.unwrap_err());
-    }
-    if (auto written = writeAllRobotAssets(writer, robot.animations); !written) {
-        throw std::runtime_error(written.unwrap_err());
-    }
-    if (auto written = writeAllRobotAssets(writer, robot.colliders); !written) {
-        throw std::runtime_error(written.unwrap_err());
-    }
-    if (auto written = writeAllRobotAssets(writer, robot.bodies); !written) {
-        throw std::runtime_error(written.unwrap_err());
-    }
-    for (const auto &[mat_id, material] : robot.physics_materials) {
-        if (auto written = writer.writeJson(mat_id, DocumentType<physics::PhysicsMaterialAsset>::suffix,
-                                            physics::physicsMaterialJson(mat_id, material));
-            !written) {
-            throw std::runtime_error(written.unwrap_err());
         }
+        return importFile(mesh_path);
+    };
+    u64 hash = utils::fnv_offset;
+    if (!utils::fnvFile(hash, robot_path)) {
+        throw std::runtime_error("cannot read " + robot_path.string());
     }
-    for (const auto &[motor_id, motor] : robot.motors) {
-        if (auto written = writer.writeJson(motor_id, DocumentType<physics::MotorAsset>::suffix,
-                                            physics::motorJson(motor_id, motor));
-            !written) {
-            throw std::runtime_error(written.unwrap_err());
-        }
+    std::string importer = robot_path.extension().string();
+    std::transform(importer.begin(), importer.end(), importer.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const ImportProvenance provenance{robot_path.filename().string(), hash, importer == ".xml" ? "mjcf" : "urdf",
+                                      std::move(recorded)};
+    ScopedAssetService scoped_service(material_roots);
+    auto imported =
+        robotics::importRobot(description.unwrap(), id, folder, options, actuators, import, provenance, replace);
+    if (!imported) {
+        throw std::runtime_error(imported.unwrap_err());
     }
-    if (auto written = writer.write(id, robot.prefab); !written) {
-        throw std::runtime_error(written.unwrap_err());
+    std::vector<std::string> relative;
+    for (const std::filesystem::path &file : imported.unwrap().files) {
+        relative.push_back(file.generic_string());
     }
+    return relative;
+}
 
-    const std::filesystem::path record_path = (out_root / (id.string() + ".robot.cooked.json")).lexically_normal();
-    std::error_code ec;
-    std::filesystem::create_directories(record_path.parent_path(), ec);
-    if (ec) {
-        throw std::runtime_error("Cannot create output directory for " + record_path.string() + ": " + ec.message());
+std::vector<std::string> cookAssetRoots(const std::vector<std::string> &source_roots, const std::string &output_root,
+                                        const std::vector<std::string> &material_roots) {
+    std::vector<std::filesystem::path> roots(source_roots.begin(), source_roots.end());
+    ScopedAssetService scoped_service(material_roots);
+    auto summary = cookAssets(roots, output_root, assetCookKinds());
+    if (!summary) {
+        throw std::runtime_error(summary.unwrap_err());
     }
-
-    std::vector<std::string> relative_outputs;
-    nlohmann::ordered_json listed = nlohmann::ordered_json::array();
-    for (const std::filesystem::path &output : writer.outputs()) {
-        const std::string rel = output.lexically_relative(out_root).generic_string();
-        listed.push_back(rel);
-        relative_outputs.push_back(rel);
-    }
-    const nlohmann::ordered_json record_json = {{"schema_version", 1},
-                                                {"type", "robot"},
-                                                {"id", id.string()},
-                                                {"content_hash", render::textureHashString(content_hash)},
-                                                {"outputs", std::move(listed)}};
-    std::ofstream record_file(record_path, std::ios::binary | std::ios::trunc);
-    if (!record_file) {
-        throw std::runtime_error("Cannot write cooked record " + record_path.string());
-    }
-    record_file << record_json.dump(2) << "\n";
-    record_file.close();
-    if (!record_file) {
-        throw std::runtime_error("Failed writing cooked record " + record_path.string());
-    }
-    relative_outputs.push_back(record_path.lexically_relative(out_root).generic_string());
-    return relative_outputs;
+    return summary.unwrap().warnings;
 }
 
 usize verifyCookedPrefab(const std::string &asset_id, const std::vector<std::string> &mount_roots) {
@@ -632,8 +545,6 @@ void mountAssetRoot(const std::string &asset_root) {
 void bindAssets(nb::module_ &m) {
     m.def("validate_texture_asset", &validateTextureAsset, nb::arg("manifest_path"), nb::arg("asset_root"),
           nb::call_guard<nb::gil_scoped_release>());
-    m.def("validate_model_asset", &validateModelAsset, nb::arg("manifest_path"),
-          nb::call_guard<nb::gil_scoped_release>());
 
     nb::class_<PyImportedTexture>(m, "ImportedTexture")
         .def(nb::init<>())
@@ -695,13 +606,18 @@ void bindAssets(nb::module_ &m) {
         .def_rw("materials", &PyImportedScene::materials)
         .def_rw("nodes", &PyImportedScene::nodes);
 
-    m.def("cook_imported_scene", &cookImportedScene, nb::arg("asset_id"), nb::arg("scene"), nb::arg("output_root"),
-          nb::arg("material_roots"), nb::arg("content_hash") = 0, nb::call_guard<nb::gil_scoped_release>());
+    m.def("import_model_file", &importModelFile, nb::arg("source"), nb::arg("asset_id"), nb::arg("folder"),
+          nb::arg("material_roots"), nb::arg("replace") = false, nb::call_guard<nb::gil_scoped_release>());
+    m.def("import_imported_scene", &importImportedScene, nb::arg("asset_id"), nb::arg("scene"), nb::arg("folder"),
+          nb::arg("material_roots"), nb::arg("source"), nb::arg("importer"), nb::arg("replace") = false,
+          nb::call_guard<nb::gil_scoped_release>());
     m.def("robot_referenced_files", &robotReferencedFiles, nb::arg("source_path"),
           nb::call_guard<nb::gil_scoped_release>());
-    m.def("cook_robot", &cookRobotAsset, nb::arg("source_path"), nb::arg("asset_id"), nb::arg("output_root"),
+    m.def("cook_asset_roots", &cookAssetRoots, nb::arg("source_roots"), nb::arg("output_root"),
+          nb::arg("material_roots"), nb::call_guard<nb::gil_scoped_release>());
+    m.def("import_robot", &importRobotAsset, nb::arg("source_path"), nb::arg("asset_id"), nb::arg("folder"),
           nb::arg("material_roots"), nb::arg("mesh_scenes") = std::unordered_map<std::string, PyImportedScene>{},
-          nb::arg("base") = "", nb::arg("collision_from_visuals") = false, nb::arg("content_hash") = 0,
+          nb::arg("base") = "", nb::arg("collision_from_visuals") = false, nb::arg("replace") = false,
           nb::call_guard<nb::gil_scoped_release>());
     m.def("verify_cooked_prefab", &verifyCookedPrefab, nb::arg("asset_id"), nb::arg("mount_roots"),
           nb::call_guard<nb::gil_scoped_release>());

@@ -292,12 +292,13 @@ private:
             return Ok(found->second);
         }
         const Model::MeshAsset &asset = mjcf_.meshes[mesh];
-        auto surface = build_.surface(asset.file, asset.scale);
+        auto surface = build_.collisionMesh(asset.file, asset.scale);
         if (!surface) {
             return Err(std::move(surface).unwrap_err());
         }
+        hull_meshes_.emplace(mesh, surface.unwrap().first);
         std::vector<Eigen::Vector3d> points;
-        for (const Eigen::Vector3f &position : surface.unwrap().positions()) {
+        for (const Eigen::Vector3f &position : surface.unwrap().second.positions()) {
             points.push_back(position.cast<f64>());
         }
         if (points.size() < 4) {
@@ -368,8 +369,13 @@ private:
                 return Err(std::move(filter).unwrap_err());
             }
             const asset::AssetId material = build_.physicsMaterial(geomMaterial(geom));
-            if (auto collided =
-                    build_.collide(place(body), name, {{collider.unwrap(), local, material}}, filter.unwrap());
+            Option<ColliderRecipe> recipe;
+            if (const auto *mesh = std::get_if<Model::Mesh>(&geom.shape)) {
+                recipe = ColliderRecipe{
+                    {{MeshShape{MeshShape::Kind::Hull, hull_meshes_.at(mesh->asset), none}, local, material}}};
+            }
+            if (auto collided = build_.collide(place(body), name, {{collider.unwrap(), local, material}},
+                                               filter.unwrap(), std::move(recipe));
                 !collided) {
                 return collided;
             }
@@ -493,6 +499,8 @@ private:
     /// Each body's content offset in its bone: the anchor of its last joint, in the body's frame.
     std::vector<Eigen::Vector3d> anchors_;
     std::map<usize, physics::ColliderShape> hulls_;
+    /// The collision mesh each hull is made of, by MJCF mesh index.
+    std::map<usize, asset::AssetId> hull_meshes_;
 };
 
 } // namespace

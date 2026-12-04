@@ -1,6 +1,5 @@
 #include "object_loader.h"
 #include "model/import/imported_mesh.h"
-#include "model/mesh_build.h"
 #include "utils/log.h"
 
 #include <algorithm>
@@ -221,14 +220,10 @@ Result<ImportedScene, std::string> importObj(const std::filesystem::path &path) 
         if (!description) {
             return Err(std::move(description).unwrap_err());
         }
-        auto geometry = buildGeometry(std::move(description).unwrap());
-        if (!geometry) {
-            return Err(source + ": " + std::move(geometry).unwrap_err());
-        }
         ImportedRenderer &renderer = node.renderers.emplace_back();
         renderer.name = block.name;
         renderer.mesh = scene.meshes.size();
-        scene.meshes.push_back({block.name, std::move(geometry).unwrap()});
+        scene.meshes.push_back({block.name, std::move(description).unwrap()});
         const std::vector<std::string> &slots = block.mesh.slot_names;
         for (usize slot = 0; slot < slots.size(); ++slot) {
             const auto found = materials.find(slots[slot]);

@@ -1,8 +1,10 @@
 #include "env.h"
+#include "model/asset_cook.h"
 #include "model/import/importer.h"
 #include "model/model.h"
 #include "model/model_asset_providers.h"
 #include "model/model_cook.h"
+#include "model/model_import.h"
 #include "render/material/asset/material_provider.h"
 #include "render/material/asset/surface_material.h"
 #include "render/scene/mesh_geometry.h"
@@ -63,18 +65,17 @@ nlohmann::json readJson(const std::filesystem::path &path) {
     return nlohmann::json::parse(utils::readFile(path).expect("the file is readable"));
 }
 
-/// Copies the test model directory `model` to `directory` under `source` and declares its `file` as the model `id`.
-void addModel(const TemporaryRoot &source, const std::string &directory, const std::string &model,
-              const std::string &file, const std::string &id) {
-    std::filesystem::copy(test_models / model, source.path / directory, std::filesystem::copy_options::recursive);
-    writeJson(source.path / directory / (directory + ".model.json"),
-              {{"schema_version", 1}, {"type", "model"}, {"id", id}, {"source", file}});
+/// Copies the test model directory `model` to `directory` under `source`, the folder its import reads.
+std::filesystem::path copyModel(const TemporaryRoot &source, const std::string &directory, const std::string &model) {
+    const std::filesystem::path copied = source.path / "raw" / directory;
+    std::filesystem::create_directories(copied.parent_path());
+    std::filesystem::copy(test_models / model, copied, std::filesystem::copy_options::recursive);
+    return copied;
 }
 
 class ModelCookTest : public ::testing::Test {
 protected:
     ModelCookTest() { world_.addDerivation<TransformHierarchy>(); }
-
     void SetUp() override {
         asset::AssetServiceConfig config;
         ASSERT_TRUE(render::material::addMaterialAssetProviders(config));
@@ -85,17 +86,30 @@ protected:
     }
     void TearDown() override { asset::AssetService::destroy(); }
 
-    Result<CookSummary, std::string> cookModels() const {
-        return cookAssets({source_.path}, cooked_.path, {modelCookKind()});
+    /// Imports the model file `file` as `id` into the Layer 2 folder `directory` of the source root.
+    void addModel(const std::filesystem::path &file, const std::string &directory, const std::string &id) const {
+        auto scene = importFile(file);
+        ASSERT_TRUE(scene) << scene.unwrap_err();
+        auto imported = importScene(scene.unwrap(), asset::AssetId(id), source_.path / "layer2" / directory,
+                                    {file.filename().string(), 0, "gltf", {}}, false);
+        ASSERT_TRUE(imported) << imported.unwrap_err();
     }
-
+    Result<CookSummary, std::string> cookModels() const {
+        return cookAssets({source_.path / "layer2"}, cooked_.path, assetCookKinds());
+    }
     CookSummary cook() const {
         auto cooked = cookModels();
         EXPECT_TRUE(cooked) << cooked.unwrap_err();
         return cooked ? cooked.unwrap() : CookSummary{};
     }
-
-    std::filesystem::path record(const std::string &id) const { return cooked_.path / (id + ".model.cooked.json"); }
+    /// Mounts the cooked root and the imported documents, which the runtime reads from their authored root.
+    void mount() const {
+        ASSERT_TRUE(asset::AssetService::mount(cooked_.path));
+        ASSERT_TRUE(asset::AssetService::mount(source_.path / "layer2"));
+    }
+    std::filesystem::path record(const std::string &id, const std::string &type) const {
+        return cooked_.path / (id + "." + type + ".cooked.json");
+    }
 
     TemporaryRoot source_;
     TemporaryRoot cooked_;
@@ -135,15 +149,16 @@ ExpectedModel expectedModel(const std::filesystem::path &path, const std::string
 }
 
 TEST_F(ModelCookTest, CookedModelsLoadAsTheirSplitImportsAndSpawn) {
-    addModel(source_, "cube", "gltf/cube", "cube2.gltf", "tests/cube");
-    addModel(source_, "skin", "gltf/simple_skin", "scene.gltf", "tests/skin");
+    addModel(test_models / "gltf/cube/cube2.gltf", "cube", "tests/cube");
+    addModel(test_models / "gltf/simple_skin/scene.gltf", "skin", "tests/skin");
     const CookSummary summary = cook();
-    EXPECT_EQ(summary.compiled, 2U);
-    ASSERT_TRUE(asset::AssetService::mount(cooked_.path));
+    EXPECT_GT(summary.compiled, 2U);
+    mount();
 
-    for (const auto &[file, id] : {std::pair<std::filesystem::path, std::string>{"cube/cube2.gltf", "tests/cube"},
-                                   {"skin/scene.gltf", "tests/skin"}}) {
-        const ExpectedModel model = expectedModel(source_.path / file, id);
+    for (const auto &[file, id] :
+         {std::pair<std::filesystem::path, std::string>{test_models / "gltf/cube/cube2.gltf", "tests/cube"},
+          {test_models / "gltf/simple_skin/scene.gltf", "tests/skin"}}) {
+        const ExpectedModel model = expectedModel(file, id);
         const ModelAssets &expected = model.split;
         auto prefab = asset::AssetService::load<PrefabAsset>(id);
         ASSERT_TRUE(prefab) << prefab.unwrap_err();
@@ -196,37 +211,18 @@ TEST_F(ModelCookTest, CookedModelsLoadAsTheirSplitImportsAndSpawn) {
     }
 }
 
-TEST_F(ModelCookTest, ImagesCookIntoTexturesOfTheirModel) {
-    addModel(source_, "cube", "gltf/cube", "cube2.gltf", "tests/cube");
-    cook();
-
-    auto texture = render::parseCookedTextureManifest(cooked_.path / "tests/cube/textures/checker.texture.cooked.json");
-    ASSERT_TRUE(texture) << texture.unwrap_err();
-    EXPECT_EQ(texture.unwrap().id, "tests/cube/textures/checker");
-    const std::string image = utils::readFile(source_.path / "cube/checker.png").expect("the image is readable");
-    const ImportedScene scene = importFile(source_.path / "cube/cube2.gltf").expect("the test model imports");
-    ASSERT_TRUE(scene.materials.at(0).maps.base_color);
-    const render::TextureImportOptions &options = scene.materials[0].maps.base_color->options;
-    const auto *bytes = reinterpret_cast<const u8 *>(image.data());
-    auto compiled = render::TextureCompiler().compileImage(bytes, image.size(), options);
-    ASSERT_TRUE(compiled) << compiled.unwrap_err();
-    auto artifact = render::readTextureArtifact(texture.unwrap().artifact_path,
-                                                render::textureImportHash(bytes, image.size(), options));
-    ASSERT_TRUE(artifact) << artifact.unwrap_err();
-    EXPECT_EQ(artifact.unwrap().payload, compiled.unwrap().payload);
-}
-
-TEST_F(ModelCookTest, MaskedMaterialsCookBesideTheInstancesDerivingFromThem) {
-    addModel(source_, "cube", "gltf/cube", "cube2.gltf", "tests/cube");
-    nlohmann::json gltf = readJson(source_.path / "cube/cube2.gltf");
+TEST_F(ModelCookTest, MaskedMaterialsImportBesideTheInstancesDerivingFromThem) {
+    const std::filesystem::path raw = copyModel(source_, "cube", "gltf/cube");
+    nlohmann::json gltf = readJson(raw / "cube2.gltf");
     gltf["materials"][0]["alphaMode"] = "MASK";
     gltf["materials"][0]["alphaCutoff"] = 0.25;
-    writeJson(source_.path / "cube/cube2.gltf", gltf);
+    writeJson(raw / "cube2.gltf", gltf);
+    addModel(raw / "cube2.gltf", "cube", "tests/cube");
     cook();
-    ASSERT_TRUE(asset::AssetService::mount(cooked_.path));
+    mount();
 
-    const std::string leaf = LeafNames().take(
-        importFile(source_.path / "cube/cube2.gltf").expect("imports").materials.at(0).name, "material");
+    const std::string leaf =
+        LeafNames().take(importFile(raw / "cube2.gltf").expect("imports").materials.at(0).name, "material");
     auto instance = asset::AssetService::load<render::material::MaterialInstance>("tests/cube/materials/" + leaf);
     ASSERT_TRUE(instance) << instance.unwrap_err();
     const render::material::Material &masked = instance.unwrap()->material();
@@ -238,16 +234,17 @@ TEST_F(ModelCookTest, MaskedMaterialsCookBesideTheInstancesDerivingFromThem) {
 }
 
 TEST_F(ModelCookTest, MaterialsDeriveFromTheMaterialTheirExtrasName) {
-    addModel(source_, "cube", "gltf/cube", "cube2.gltf", "tests/cube");
-    nlohmann::json gltf = readJson(source_.path / "cube/cube2.gltf");
+    const std::filesystem::path raw = copyModel(source_, "cube", "gltf/cube");
+    nlohmann::json gltf = readJson(raw / "cube2.gltf");
     gltf["materials"][0]["alphaMode"] = "MASK";
     gltf["materials"][0]["extras"] = {{"vernon_material", "materials/foliage_leaves"}};
-    writeJson(source_.path / "cube/cube2.gltf", gltf);
+    writeJson(raw / "cube2.gltf", gltf);
+    addModel(raw / "cube2.gltf", "cube", "tests/cube");
     cook();
-    ASSERT_TRUE(asset::AssetService::mount(cooked_.path));
+    mount();
 
-    const std::string leaf = LeafNames().take(
-        importFile(source_.path / "cube/cube2.gltf").expect("imports").materials.at(0).name, "material");
+    const std::string leaf =
+        LeafNames().take(importFile(raw / "cube2.gltf").expect("imports").materials.at(0).name, "material");
     auto instance = asset::AssetService::load<render::material::MaterialInstance>("tests/cube/materials/" + leaf);
     ASSERT_TRUE(instance) << instance.unwrap_err();
     const render::material::Material &masked = instance.unwrap()->material();
@@ -257,32 +254,38 @@ TEST_F(ModelCookTest, MaterialsDeriveFromTheMaterialTheirExtrasName) {
     EXPECT_TRUE(instance.unwrap()->parameters().contains("wind"));
 
     gltf["materials"][0]["extras"]["vernon_material"] = "materials/unlit";
-    writeJson(source_.path / "cube/cube2.gltf", gltf);
-    const ImportedScene unlit = importFile(source_.path / "cube/cube2.gltf").expect("imports");
+    writeJson(raw / "cube2.gltf", gltf);
+    const ImportedScene unlit = importFile(raw / "cube2.gltf").expect("imports");
     EXPECT_FALSE(buildMaterial(unlit.materials.at(0)));
 }
 
-TEST_F(ModelCookTest, UnchangedModelsAreNotImportedAgainAndAnyFileBesideTheSourceRecooks) {
-    addModel(source_, "cube", "gltf/cube", "cube2.gltf", "tests/cube");
-    cook();
-    const std::filesystem::file_time_type cooked_at = std::filesystem::last_write_time(record("tests/cube"));
+TEST_F(ModelCookTest, UnchangedAssetsAreNotCookedAgainAndAnEditRecooksItsAsset) {
+    addModel(test_models / "gltf/cube/cube2.gltf", "cube", "tests/cube");
+    const CookSummary first = cook();
+    const std::filesystem::file_time_type cooked_at = std::filesystem::last_write_time(record("tests/cube", "prefab"));
 
     const CookSummary again = cook();
     EXPECT_EQ(again.compiled, 0U);
-    EXPECT_EQ(again.up_to_date, 1U);
+    EXPECT_EQ(again.up_to_date, first.compiled);
     EXPECT_EQ(again.removed, 0U);
-    EXPECT_EQ(std::filesystem::last_write_time(record("tests/cube")), cooked_at);
+    EXPECT_EQ(std::filesystem::last_write_time(record("tests/cube", "prefab")), cooked_at);
 
-    std::ofstream(source_.path / "cube/notes.txt") << "the cube's material library could be here";
+    // A file no document reads changes nothing; an edited document recooks.
+    std::ofstream(source_.path / "layer2/cube/notes.txt") << "notes beside the assets";
+    EXPECT_EQ(cook().compiled, 0U);
+    const std::filesystem::path prefab = source_.path / "layer2/cube/cube.prefab.json";
+    nlohmann::json json = readJson(prefab);
+    json["nodes"][0]["translation"] = {0.0, 1.0, 0.0};
+    writeJson(prefab, json);
     const CookSummary changed = cook();
     EXPECT_EQ(changed.compiled, 1U);
     EXPECT_EQ(changed.removed, 0U);
 }
 
-TEST_F(ModelCookTest, DeletingAnOutputRecooksItsModel) {
-    addModel(source_, "cube", "gltf/cube", "cube2.gltf", "tests/cube");
+TEST_F(ModelCookTest, DeletingAnOutputRecooksItsAsset) {
+    addModel(test_models / "gltf/cube/cube2.gltf", "cube", "tests/cube");
     cook();
-    const nlohmann::json outputs = readJson(record("tests/cube"))["outputs"];
+    const nlohmann::json outputs = readJson(record("tests/cube", "prefab"))["outputs"];
     ASSERT_FALSE(outputs.empty());
     std::filesystem::remove(cooked_.path / outputs.back().get<std::string>());
 
@@ -290,67 +293,52 @@ TEST_F(ModelCookTest, DeletingAnOutputRecooksItsModel) {
     EXPECT_TRUE(std::filesystem::is_regular_file(cooked_.path / outputs.back().get<std::string>()));
 }
 
-TEST_F(ModelCookTest, PruningRemovesOnlyCookedFilesNoModelProduces) {
-    addModel(source_, "cube", "gltf/cube", "cube2.gltf", "tests/cube");
-    addModel(source_, "skin", "gltf/simple_skin", "scene.gltf", "tests/skin");
+TEST_F(ModelCookTest, PruningRemovesOnlyCookedFilesNoAssetProduces) {
+    addModel(test_models / "gltf/cube/cube2.gltf", "cube", "tests/cube");
+    addModel(test_models / "gltf/simple_skin/scene.gltf", "skin", "tests/skin");
     std::filesystem::create_directories(cooked_.path / "programs");
     std::ofstream(cooked_.path / "programs/other.program.json") << "{}";
-    cook();
-    const usize skin_files = readJson(record("tests/skin"))["outputs"].size() + 1;
+    const CookSummary first = cook();
     std::set<std::string> kept;
+    usize skin_files = 0;
     for (const std::string &file : cooked_.files()) {
         if (file.rfind("tests/skin", 0) != 0) {
             kept.insert(file);
+        } else {
+            ++skin_files;
         }
     }
 
-    std::filesystem::remove(source_.path / "skin/skin.model.json");
+    std::filesystem::remove_all(source_.path / "layer2/skin");
     const CookSummary pruned = cook();
-    EXPECT_EQ(pruned.up_to_date, 1U);
+    EXPECT_EQ(pruned.compiled, 0U);
+    EXPECT_LT(pruned.up_to_date, first.compiled);
     EXPECT_EQ(pruned.removed, skin_files);
     EXPECT_EQ(cooked_.files(), kept);
 }
 
-TEST_F(ModelCookTest, DuplicateAndNestedIdsFailBeforeAnythingIsWritten) {
-    addModel(source_, "cube", "gltf/cube", "cube2.gltf", "tests/cube");
-    addModel(source_, "skin", "gltf/simple_skin", "scene.gltf", "tests/cube");
-    auto duplicate = cookModels();
-    ASSERT_FALSE(duplicate);
-    EXPECT_NE(duplicate.unwrap_err().find("is also declared by"), std::string::npos) << duplicate.unwrap_err();
-
-    writeJson(source_.path / "skin/skin.model.json",
-              {{"schema_version", 1}, {"type", "model"}, {"id", "tests/cube/skin"}, {"source", "scene.gltf"}});
-    auto nested = cookModels();
-    ASSERT_FALSE(nested);
-    EXPECT_NE(nested.unwrap_err().find("is named under the asset of"), std::string::npos) << nested.unwrap_err();
-    EXPECT_TRUE(cooked_.files().empty());
-}
-
-TEST_F(ModelCookTest, ManifestsRejectSchemaErrors) {
-    std::filesystem::copy(test_models / "gltf/cube", source_.path, std::filesystem::copy_options::recursive);
-    const nlohmann::json valid = {
-        {"schema_version", 1}, {"type", "model"}, {"id", "tests/cube"}, {"source", "cube2.gltf"}};
-    const std::filesystem::path path = source_.path / "cube.model.json";
-    writeJson(path, valid);
-    auto parsed = ModelManifest::parse(path);
-    ASSERT_TRUE(parsed) << parsed.unwrap_err();
-    EXPECT_EQ(parsed.unwrap().source, (source_.path / "cube2.gltf").lexically_normal());
-
-    const std::vector<std::pair<std::function<void(nlohmann::json &)>, std::string>> cases = {
-        {[](nlohmann::json &json) { json["schema_version"] = 2; }, "schema_version must be 1"},
-        {[](nlohmann::json &json) { json["type"] = "texture"; }, "type must be 'model'"},
-        {[](nlohmann::json &json) { json["id"] = "/tests/cube"; }, "id must be an asset id:"},
-        {[](nlohmann::json &json) { json["source"] = "missing.gltf"; }, "is not a file"},
-        {[](nlohmann::json &json) { json["options"] = nlohmann::json::object(); }, "unknown model key 'options'"},
-    };
-    for (const auto &[mutate, message] : cases) {
-        nlohmann::json json = valid;
-        mutate(json);
-        writeJson(path, json);
-        auto manifest = ModelManifest::parse(path);
-        ASSERT_FALSE(manifest) << message;
-        EXPECT_NE(manifest.unwrap_err().find(message), std::string::npos) << manifest.unwrap_err();
+TEST_F(ModelCookTest, TwoManifestsWritingOneFileFail) {
+    // A prefab's primitive renderer writes its mesh at `<id>/meshes/<renderer>`, which a mesh document may also name.
+    writeJson(source_.path / "layer2/box.prefab.json",
+              {{"schema_version", 1},
+               {"type", "prefab"},
+               {"id", "tests/box"},
+               {"nodes",
+                {{{"name", "box"}, {"renderers", {{{"name", "lid"}, {"mesh", {{"box", {{"size", {1, 1, 1}}}}}}}}}}}}});
+    addModel(test_models / "gltf/cube/cube2.gltf", "cube", "tests/cube");
+    std::filesystem::path mesh;
+    for (const auto &entry : std::filesystem::recursive_directory_iterator(source_.path / "layer2/cube")) {
+        if (entry.path().filename().string().find(".mesh.json") != std::string::npos) {
+            mesh = entry.path();
+        }
     }
+    ASSERT_FALSE(mesh.empty());
+    nlohmann::json json = readJson(mesh);
+    json["id"] = "tests/box/meshes/lid";
+    writeJson(mesh, json);
+    auto twice = cookModels();
+    ASSERT_FALSE(twice);
+    EXPECT_NE(twice.unwrap_err().find("is written by both"), std::string::npos) << twice.unwrap_err();
 }
 
 } // namespace

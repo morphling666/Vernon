@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "models/ball",
+  "nodes": [
+    {
+      "name": "LTEObj",
+      "translation": [
+        0.0,
+        0.00019999999494757503,
+        0.0
+      ],
+      "rotation": [
+        0.999998660733272,
+        0.0,
+        0.00163662202795099,
+        0.0
+      ],
+      "scale": [
+        100.0,
+        100.0,
+        100.0
+      ]
+    },
+    {
+      "name": "InnerSphere",
+      "parent": "LTEObj",
+      "translation": [
+        0.0,
+        -0.00019999999494757503,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "renderers": [
+        {
+          "name": "Untitled",
+          "mesh": "models/ball/meshes/Untitled"
+        }
+      ]
+    },
+    {
+      "name": "Equation",
+      "parent": "LTEObj",
+      "translation": [
+        0.0,
+        -0.00019999999494757503,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "renderers": [
+        {
+          "name": "Untitled.008",
+          "mesh": "models/ball/meshes/Untitled_008"
+        }
+      ]
+    },
+    {
+      "name": "OuterSphere",
+      "parent": "LTEObj",
+      "translation": [
+        0.0,
+        -0.00019999999494757503,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "renderers": [
+        {
+          "name": "Untitled.002",
+          "mesh": "models/ball/meshes/Untitled_002"
+        }
+      ]
+    },
+    {
+      "name": "ObjBase",
+      "parent": "LTEObj",
+      "translation": [
+        0.0,
+        -0.00019999999494757503,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "renderers": [
+        {
+          "name": "Untitled.004",
+          "mesh": "models/ball/meshes/Untitled_004"
+        }
+      ]
+    }
+  ],
+  "import": {
+    "source": "ball.gltf",
+    "content_hash": "07a9dc02ddec79ec",
+    "importer": "gltf",
+    "options": null
+  }
+}

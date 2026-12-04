@@ -17,6 +17,11 @@ Result<Unit, std::string> checkDocument(const nlohmann::json &json, std::string_
                                         std::initializer_list<std::string_view> keys);
 /// The valid asset id at `json[key]`.
 Result<AssetId, std::string> parseAssetId(const nlohmann::json &json, std::string_view key);
+/// The name a document of authored `suffix` (`.<type>.json`) has once cooked, `.<type>.cooked.json`: what a packaged
+/// build mounts in place of the authored document (assets/design.md, "Packaged builds").
+std::string cookedDocumentSuffix(std::string_view suffix);
+/// Whether `path` is a document of authored `suffix`, authored or cooked.
+bool isDocument(const std::filesystem::path &path, std::string_view suffix);
 /// The JSON document at `path`.
 Result<nlohmann::json, std::string> readDocument(const std::filesystem::path &path);
 

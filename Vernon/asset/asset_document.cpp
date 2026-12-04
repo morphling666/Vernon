@@ -39,6 +39,20 @@ Result<AssetId, std::string> parseAssetId(const nlohmann::json &json, std::strin
     return Ok(std::move(id));
 }
 
+std::string cookedDocumentSuffix(std::string_view suffix) {
+    constexpr std::string_view json = ".json";
+    const std::string_view stem = suffix.substr(0, suffix.size() - json.size());
+    return std::string(stem) + ".cooked.json";
+}
+
+bool isDocument(const std::filesystem::path &path, std::string_view suffix) {
+    const std::string name = path.filename().string();
+    const auto endsWith = [&](std::string_view tail) {
+        return name.size() > tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    return endsWith(suffix) || endsWith(cookedDocumentSuffix(suffix));
+}
+
 Result<nlohmann::json, std::string> readDocument(const std::filesystem::path &path) {
     auto text = utils::readFile(path);
     if (!text) {

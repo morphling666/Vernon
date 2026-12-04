@@ -1,7 +1,6 @@
 #include "model/import/gltf_import.h"
 #include "geometry/algorithm/compute_normals.h"
 #include "model/import/imported_mesh.h"
-#include "model/mesh_build.h"
 #include "utils/format.hpp"
 #include "utils/log.h"
 #include <algorithm>
@@ -406,11 +405,7 @@ Result<ImportedGeometry, std::string> GLTFImporter::importGeometry(int mesh_id) 
             return Err(source + ": " + std::move(flat).unwrap_err());
         }
     }
-    auto geometry = buildGeometry(std::move(built));
-    if (!geometry) {
-        return Err(source + ": " + std::move(geometry).unwrap_err());
-    }
-    return Ok(ImportedGeometry{mesh.name, std::move(geometry).unwrap()});
+    return Ok(ImportedGeometry{mesh.name, std::move(built)});
 }
 
 Result<Unit, std::string> GLTFImporter::importNode(int node_id, Option<usize> parent) {

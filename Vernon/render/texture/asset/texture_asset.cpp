@@ -534,6 +534,8 @@ bool validTextureAssetId(std::string_view id) {
 
 std::string_view textureDimensionName(TextureDimension dimension) { return nameOf(dimension_names, dimension); }
 
+std::string_view textureContentName(TextureContent content) { return nameOf(content_names, content); }
+
 Result<TextureDimension, std::string> parseTextureDimension(std::string_view name) {
     return parseNamed(dimension_names, name, "dimension");
 }

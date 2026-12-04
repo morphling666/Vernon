@@ -1,42 +1,35 @@
-"""Import native 3D models and directly cook authoring 3D scenes via libvcore.
+"""Import 3D model files as Layer 2 assets (``specs/assets/design.md``).
 
-Native runtime formats (``.gltf``, ``.glb``, ``.obj``) can be authored as
-``*.model.json`` manifests for build-time cooking. Authoring 3D formats
-(``.fbx``, ``.dae``, ``.stl``, ``.ply``, ``.3ds``, ``.blend``, and 40+ other
-formats supported by ``assimp-py``, plus custom Python URDF/MJCF importers)
-populate ``libvcore.ImportedScene`` directly and invoke C++ ``CookWriter`` to
-emit ``<id>.vprefab`` + part artifacts with no intermediate ``.glb`` hop.
+An import is a one-shot copy into a new folder: a ``*.prefab.json``
+composing the model, and its meshes, skeletons, animations, materials and
+textures as documents beside their source binaries. Formats C++ reads
+(``.gltf``, ``.glb``, ``.obj``) are imported there; for other formats
+(``.fbx``, ``.dae``, ``.stl``, ``.ply``, ``.3ds``, ``.blend`` and the rest
+``assimp-py`` reads) Python builds a ``libvcore.ImportedScene`` and hands it
+to C++, which splits and writes it.
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
 import struct
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from engine.assets.authoring import (
-    AssetImportError,
-    AuthoredWrites,
-    destination_directory,
-    json_bytes,
-    validate_asset_id,
-    within,
-)
+from engine.assets.authoring import AssetImportError, validate_asset_id
 from scipy.spatial.transform import Rotation
 
-MODEL_MANIFEST_VERSION = 1
-MODEL_MANIFEST_SUFFIX = ".model.json"
+PREFAB_SUFFIX = ".prefab.json"
+# The built-in lit materials imported materials derive from.
+BUILTIN_ASSET_ROOT = Path(__file__).resolve().parents[4] / "assets" / "builtin"
 
 # Formats natively imported by VernonModel C++ (`import/gltf_import.cpp` and
 # `import/object_loader.cpp`).
 NATIVE_MODEL_EXTENSIONS = frozenset({".gltf", ".glb", ".obj"})
 
-# Authoring 3D formats directly cooked via Python -> ImportedScene -> CookWriter
-# (built-in numpy parsers for .stl/.ply and assimp-py for 40+ DCC formats).
+# Formats Python reads into an ImportedScene for C++ to import (built-in numpy
+# parsers for .stl/.ply and assimp-py for 40+ DCC formats).
 ASSIMP_MODEL_EXTENSIONS = frozenset(
     {
         ".fbx",
@@ -69,7 +62,6 @@ ASSIMP_MODEL_EXTENSIONS = frozenset(
         ".x3d",
     }
 )
-DIRECT_COOK_MODEL_EXTENSIONS = ASSIMP_MODEL_EXTENSIONS
 AUTHORING_MODEL_EXTENSIONS = ASSIMP_MODEL_EXTENSIONS
 MODEL_EXTENSIONS = NATIVE_MODEL_EXTENSIONS | AUTHORING_MODEL_EXTENSIONS
 
@@ -94,18 +86,11 @@ _PLY_TYPE_MAP: dict[str, tuple[str, int]] = {
 
 
 @dataclass(frozen=True)
-class ModelImport:
-    """One native 3D model to author under an asset root."""
-
-    source: Path
-    asset_id: str | None = None
-
-
-@dataclass(frozen=True)
-class CookedModelResult:
+class ImportedModelResult:
     asset_id: str
+    folder: Path
     prefab_path: Path
-    outputs: tuple[Path, ...]
+    files: tuple[Path, ...]
 
 
 def _load_libvcore():
@@ -752,247 +737,98 @@ def build_imported_scene_from_file(source: Path):
     )
 
 
-def _file_hash64(path: Path) -> int:
-    digest = hashlib.blake2b(path.read_bytes(), digest_size=8).digest()
-    return int.from_bytes(digest, byteorder="little", signed=False)
-
-
-def cook_scene(
+def import_scene(
     scene,
     *,
-    output_root: Path,
+    source: Path,
+    folder: Path,
     asset_id: str,
-    material_roots: Sequence[Path],
-    content_hash: int = 0,
-) -> CookedModelResult:
-    """Cook a ``libvcore.ImportedScene`` directly into ``<asset_id>.vprefab``
-    + part artifacts through C++ ``CookWriter``."""
+    importer: str,
+    material_roots: Sequence[Path] = (BUILTIN_ASSET_ROOT,),
+    replace: bool = False,
+) -> ImportedModelResult:
+    """Import a ``libvcore.ImportedScene`` read from ``source`` by
+    ``importer`` as the Layer 2 assets of ``asset_id`` in the new folder
+    ``folder`` (``specs/assets/design.md``, "Import").
+
+    C++ writes the prefab, meshes, skeletons, animations, materials and
+    textures, and cooks them in memory before the folder appears, so a failed
+    import leaves nothing behind. ``replace`` deletes an existing folder.
+    """
     validate_asset_id(asset_id)
-    if not material_roots:
-        raise AssetImportError(
-            "cook_scene requires at least one material_root containing "
-            "built-in lit materials."
-        )
-    out_root = output_root.resolve()
-    mat_roots = [str(Path(r).resolve()) for r in material_roots]
-    libvcore = _load_libvcore()
+    folder = folder.resolve()
     try:
-        rel_outputs = libvcore.cook_imported_scene(
-            asset_id, scene, str(out_root), mat_roots, int(content_hash)
+        files = _load_libvcore().import_imported_scene(
+            asset_id,
+            scene,
+            str(folder),
+            [str(Path(root).resolve()) for root in material_roots],
+            str(source.resolve()),
+            importer,
+            replace,
         )
     except Exception as exc:
         raise AssetImportError(
-            f"Cooking model '{asset_id}' failed: {exc}"
+            f"Importing model '{asset_id}' failed: {exc}"
         ) from exc
-
-    outputs = tuple((out_root / rel).resolve() for rel in rel_outputs)
-    prefab_path = (out_root / f"{asset_id}.vprefab").resolve()
-    return CookedModelResult(
-        asset_id=asset_id,
-        prefab_path=prefab_path,
-        outputs=outputs,
-    )
-
-
-def cook_model(
-    source: Path,
-    *,
-    output_root: Path,
-    asset_id: str,
-    material_roots: Sequence[Path],
-) -> CookedModelResult:
-    """Parse an authoring 3D file in Python directly into
-    ``libvcore.ImportedScene`` and cook ``<asset_id>.vprefab`` + parts via C++
-    ``CookWriter``."""
-    source = source.resolve()
-    scene = build_imported_scene_from_file(source)
-    return cook_scene(
-        scene,
-        output_root=output_root,
-        asset_id=asset_id,
-        material_roots=material_roots,
-        content_hash=_file_hash64(source),
-    )
-
-
-def _gltf_sidecars(source: Path) -> list[tuple[Path, Path]]:
-    """Collect relative buffer/image files referenced by a ``.gltf`` file."""
-    data = json.loads(source.read_text(encoding="utf-8"))
-    base = source.parent.resolve()
-    sidecars: list[tuple[Path, Path]] = []
-    seen: set[Path] = set()
-    for section in ("buffers", "images"):
-        for entry in data.get(section, ()):
-            uri = entry.get("uri")
-            if not isinstance(uri, str) or uri.startswith("data:"):
-                continue
-            rel = Path(uri)
-            if rel.is_absolute() or ".." in rel.parts:
-                raise AssetImportError(
-                    f"glTF external URI '{uri}' escapes source directory."
-                )
-            resolved = (base / rel).resolve()
-            if not within(resolved, base) or not resolved.is_file():
-                raise AssetImportError(
-                    f"glTF external resource '{uri}' not found beside "
-                    f"{source.name}."
-                )
-            if rel not in seen:
-                seen.add(rel)
-                sidecars.append((resolved, rel))
-    return sidecars
-
-
-def _mtl_texture_path(tokens: Sequence[str]) -> str | None:
-    """Extract texture path from an MTL ``map_*`` directive."""
-    idx = 1
-    while idx < len(tokens) and tokens[idx].startswith("-"):
-        flag = tokens[idx]
-        idx += 1
-        if flag in {"-o", "-s", "-t"}:
-            idx += 3
-        elif flag in {"-mm"}:
-            idx += 2
-        elif flag in {
-            "-bm",
-            "-boost",
-            "-texres",
-            "-clamp",
-            "-blendu",
-            "-blendv",
-            "-imfchan",
-            "-type",
-        }:
-            idx += 1
-    if idx >= len(tokens):
-        return None
-    return " ".join(tokens[idx:])
-
-
-def _obj_sidecars(source: Path) -> list[tuple[Path, Path]]:
-    """Collect ``.mtl`` libraries and texture maps referenced by an ``.obj``."""
-    base = source.parent.resolve()
-    sidecars: list[tuple[Path, Path]] = []
-    seen: set[Path] = set()
-    mtl_files: list[Path] = []
-    obj_text = source.read_text(encoding="utf-8", errors="replace")
-    for raw_line in obj_text.splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#"):
-            continue
-        parts = line.split(maxsplit=1)
-        if len(parts) == 2 and parts[0].lower() == "mtllib":
-            rel = Path(parts[1].strip())
-            if rel.is_absolute() or ".." in rel.parts:
-                continue
-            resolved = (base / rel).resolve()
-            if (
-                within(resolved, base)
-                and resolved.is_file()
-                and rel not in seen
-            ):
-                seen.add(rel)
-                sidecars.append((resolved, rel))
-                mtl_files.append(resolved)
-
-    for mtl in mtl_files:
-        mtl_dir = mtl.parent.resolve()
-        mtl_text = mtl.read_text(encoding="utf-8", errors="replace")
-        for raw_line in mtl_text.splitlines():
-            line = raw_line.strip()
-            if not line or line.startswith("#"):
-                continue
-            tokens = line.split()
-            if not tokens or not tokens[0].lower().startswith(
-                ("map_", "bump", "disp", "decal", "norm")
-            ):
-                continue
-            tex_str = _mtl_texture_path(tokens)
-            if not tex_str:
-                continue
-            tex_path = (mtl_dir / tex_str.replace("\\", "/")).resolve()
-            if not within(tex_path, base) or not tex_path.is_file():
-                continue
-            rel = tex_path.relative_to(base)
-            if rel not in seen:
-                seen.add(rel)
-                sidecars.append((tex_path, rel))
-    return sidecars
+    return _result(asset_id, folder, files)
 
 
 def import_model(
-    request: ModelImport,
-    asset_root: Path,
-    destination: Path = Path(),
-    force: bool = False,
-    validate: bool = True,
-) -> Path:
-    """Import a native 3D model (``.gltf``, ``.glb``, ``.obj``) into an
-    authored asset root (``<stem>.model.json`` + source + sidecars) and
-    validate it through C++ ``VernonModel``.
+    source: Path,
+    *,
+    folder: Path,
+    asset_id: str,
+    material_roots: Sequence[Path] = (BUILTIN_ASSET_ROOT,),
+    replace: bool = False,
+) -> ImportedModelResult:
+    """Import the model file ``source`` as the Layer 2 assets of ``asset_id``
+    in the new folder ``folder``.
 
-    Authoring formats (``.fbx``, ``.dae``, ``.stl``, ``.ply``, ``.3ds``, etc.)
-    should be cooked directly into ``.vprefab`` via ``cook_model`` /
-    ``cook_scene`` instead of transcoded through intermediate ``.glb`` files.
+    Formats C++ reads (``.gltf``, ``.glb``, ``.obj``) are imported there;
+    others are parsed here into a ``libvcore.ImportedScene`` (numpy for
+    ``.stl`` and ``.ply``, ``assimp-py`` for the rest) and handed to C++.
     """
-    source = request.source.resolve()
+    source = source.resolve()
     if not source.is_file():
         raise AssetImportError(f"Model source does not exist: {source}")
-
     ext = source.suffix.lower()
-    if ext in AUTHORING_MODEL_EXTENSIONS:
+    if ext not in MODEL_EXTENSIONS:
         raise AssetImportError(
-            f"'{ext}' is not a native C++ runtime format. Cook it directly "
-            "into `.vprefab` via `python -m engine.assets cook-model` "
-            "(or `engine.assets.models.cook_scene` for custom Python "
-            "importers)."
+            f"'{ext or '<none>'}' is not a supported 3D model format."
         )
-    if ext not in NATIVE_MODEL_EXTENSIONS:
-        raise AssetImportError(
-            f"Unsupported model extension: {ext or '<none>'}"
-        )
-
-    asset_root = asset_root.resolve()
-    directory = destination_directory(asset_root, destination)
-    stem = source.stem
-    inferred_rel = (directory / stem).relative_to(asset_root).as_posix()
-    authored_id = (
-        request.asset_id if request.asset_id is not None else inferred_rel
+    if ext in NATIVE_MODEL_EXTENSIONS:
+        validate_asset_id(asset_id)
+        folder = folder.resolve()
+        try:
+            files = _load_libvcore().import_model_file(
+                str(source),
+                asset_id,
+                str(folder),
+                [str(Path(root).resolve()) for root in material_roots],
+                replace,
+            )
+        except Exception as exc:
+            raise AssetImportError(
+                f"Importing model '{asset_id}' failed: {exc}"
+            ) from exc
+        return _result(asset_id, folder, files)
+    return import_scene(
+        build_imported_scene_from_file(source),
+        source=source,
+        folder=folder,
+        asset_id=asset_id,
+        importer=ext[1:] if ext in {".stl", ".ply"} else "assimp",
+        material_roots=material_roots,
+        replace=replace,
     )
-    validate_asset_id(authored_id)
 
-    authored_source_name = source.name
-    files_to_write: list[tuple[Path, bytes]] = [
-        (directory / authored_source_name, source.read_bytes())
-    ]
-    sidecars = (
-        _gltf_sidecars(source)
-        if ext == ".gltf"
-        else _obj_sidecars(source)
-        if ext == ".obj"
-        else []
+
+def _result(asset_id: str, folder: Path, files) -> ImportedModelResult:
+    leaf = asset_id.rsplit("/", 1)[-1]
+    return ImportedModelResult(
+        asset_id=asset_id,
+        folder=folder,
+        prefab_path=folder / f"{leaf}{PREFAB_SUFFIX}",
+        files=tuple(folder / file for file in files),
     )
-    for src_path, rel_path in sidecars:
-        files_to_write.append((directory / rel_path, src_path.read_bytes()))
-
-    manifest_path = directory / f"{stem}{MODEL_MANIFEST_SUFFIX}"
-    manifest = {
-        "schema_version": MODEL_MANIFEST_VERSION,
-        "type": "model",
-        "id": authored_id,
-        "source": authored_source_name,
-    }
-    files_to_write.append((manifest_path, json_bytes(manifest)))
-
-    with AuthoredWrites(force) as writes:
-        for path, content in files_to_write:
-            writes.write(path, content)
-        if validate:
-            try:
-                _load_libvcore().validate_model_asset(str(manifest_path))
-            except Exception as exc:
-                raise AssetImportError(
-                    f"Model validation failed for '{source.name}': {exc}"
-                ) from exc
-
-    return manifest_path

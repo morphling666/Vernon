@@ -2,6 +2,7 @@
 #define VERNON_SCENE_IMPORTED_SCENE_H
 
 #include "animation/animation.h"
+#include "geometry/surface_mesh/surface_mesh.h"
 #include "render/material/asset/surface_material.h"
 #include "render/texture/asset/texture_asset.h"
 #include "scene/render_components.h"
@@ -17,10 +18,12 @@
 
 namespace vernon {
 
-/// A mesh of an imported scene, as `render::makeGeometry` makes it.
+/// A mesh of an imported scene as its file gives it, before `buildMesh` derives what drawing needs: it is the source
+/// data a Layer 2 mesh keeps (assets/design.md, "Layer rule"), so derived corner normals, uv0 and tangents are
+/// never part of it.
 struct ImportedGeometry {
     std::string name;
-    render::Geometry geometry;
+    geometry::SurfaceMesh mesh;
 };
 
 /// An image a material samples: a cooked texture, an image file, or an encoded image such as one a glTF buffer holds.

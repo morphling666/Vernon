@@ -7,8 +7,11 @@
 
 namespace vernon {
 
-/// What a mesh lacking its own attributes gets: corner normals smooth across edges whose faces are at most 60 degrees
-/// apart, uv0 from `UnwrapUVs`, and tangents.
+/// What a mesh lacking its own attributes gets: corner normals smooth across edges whose faces are at most
+/// `crease_angle` radians apart, uv0 from `UnwrapUVs`, and tangents.
+geometry::MeshOperatorRegistry meshOperators(f32 crease_angle);
+
+/// `meshOperators` with a 60 degree crease angle.
 const geometry::MeshOperatorRegistry &defaultMeshOperators();
 
 /// `mesh` as geometry, after `operators` produce what its geometry kind requires (corner normals, uv0 and tangents).

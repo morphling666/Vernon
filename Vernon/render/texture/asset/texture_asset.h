@@ -82,6 +82,8 @@ bool textureLutSource(const std::filesystem::path &path);
 /// A non-empty '/'-separated logical path without empty, '.', or '..' segments or backslashes.
 bool validTextureAssetId(std::string_view id);
 std::string_view textureDimensionName(TextureDimension dimension);
+/// The manifest `usage` naming `content`.
+std::string_view textureContentName(TextureContent content);
 Result<TextureDimension, std::string> parseTextureDimension(std::string_view name);
 std::string_view textureStreamingName(TextureStreaming streaming);
 Result<TextureStreaming, std::string> parseTextureStreaming(std::string_view name);

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import torch
 from engine import libvcore
-from engine.assets.robots import cook_robot
+from engine.assets.robots import import_robot
 from engine.physics.template import GRAVITY
 
 mujoco = pytest.importorskip("mujoco")
@@ -67,12 +67,14 @@ class _Pair:
         source.write_text(text)
         cooked_root = directory / "cooked"
         asset_id = f"tests/go2_mujoco_{_COOKED_COUNTER}"
-        cook_robot(
-            source,
-            output_root=cooked_root,
-            material_roots=[BUILTIN_ROOT],
-            asset_id=asset_id,
+        # The edited description is imported into a Layer 2 folder and cooked as the build cooks one.
+        layer2 = directory / "layer2"
+        import_robot(source, folder=layer2 / "go2", asset_id=asset_id)
+        libvcore.cook_asset_roots(
+            [str(layer2)], str(cooked_root), [str(BUILTIN_ROOT)]
         )
+        # Its motors and physics materials are documents read from their authored root.
+        libvcore.mount_asset_root(str(layer2))
         libvcore.mount_asset_root(str(cooked_root))
         self.worlds = libvcore.physics.Worlds(
             app, str(_scene(directory, asset_id)), 1

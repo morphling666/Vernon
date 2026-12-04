@@ -2,6 +2,7 @@ file(
     GLOB
     TEST_SOURCES
     asset_bootstrap_test.cpp
+    authored_roots_test.cpp
     ui_renderer_test.cpp
     ui_test.cpp)
 

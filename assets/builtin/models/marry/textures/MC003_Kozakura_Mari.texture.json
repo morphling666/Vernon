@@ -1,0 +1,9 @@
+{
+  "schema_version": 3,
+  "type": "texture",
+  "id": "models/marry/textures/MC003_Kozakura_Mari",
+  "dimension": "2d",
+  "usage": "color",
+  "source": "MC003_Kozakura_Mari.png",
+  "flip_y": true
+}

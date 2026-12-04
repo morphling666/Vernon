@@ -1,0 +1,314 @@
+{
+  "schema_version": 1,
+  "type": "skeleton",
+  "id": "robots/go2/skeletons/skeleton",
+  "bones": [
+    {
+      "name": "base",
+      "joint": {
+        "name": "base_joint",
+        "type": "free"
+      }
+    },
+    {
+      "name": "FL_hip",
+      "parent": "base",
+      "translation": [
+        0.1934,
+        0.0465,
+        0.0
+      ],
+      "joint": {
+        "name": "FL_hip_joint",
+        "type": "revolute",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "range": [
+          -1.0472,
+          1.0472
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "FL_thigh",
+      "parent": "FL_hip",
+      "translation": [
+        0.0,
+        0.0955,
+        0.0
+      ],
+      "joint": {
+        "name": "FL_thigh_joint",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -1.5708,
+          3.4907
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "FL_calf",
+      "parent": "FL_thigh",
+      "translation": [
+        0.0,
+        0.0,
+        -0.213
+      ],
+      "joint": {
+        "name": "FL_calf_joint",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -2.7227,
+          -0.83776
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "FR_hip",
+      "parent": "base",
+      "translation": [
+        0.1934,
+        -0.0465,
+        0.0
+      ],
+      "joint": {
+        "name": "FR_hip_joint",
+        "type": "revolute",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "range": [
+          -1.0472,
+          1.0472
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "FR_thigh",
+      "parent": "FR_hip",
+      "translation": [
+        0.0,
+        -0.0955,
+        0.0
+      ],
+      "joint": {
+        "name": "FR_thigh_joint",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -1.5708,
+          3.4907
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "FR_calf",
+      "parent": "FR_thigh",
+      "translation": [
+        0.0,
+        0.0,
+        -0.213
+      ],
+      "joint": {
+        "name": "FR_calf_joint",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -2.7227,
+          -0.83776
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "RL_hip",
+      "parent": "base",
+      "translation": [
+        -0.1934,
+        0.0465,
+        0.0
+      ],
+      "joint": {
+        "name": "RL_hip_joint",
+        "type": "revolute",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "range": [
+          -1.0472,
+          1.0472
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "RL_thigh",
+      "parent": "RL_hip",
+      "translation": [
+        0.0,
+        0.0955,
+        0.0
+      ],
+      "joint": {
+        "name": "RL_thigh_joint",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -0.5236,
+          4.5379
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "RL_calf",
+      "parent": "RL_thigh",
+      "translation": [
+        0.0,
+        0.0,
+        -0.213
+      ],
+      "joint": {
+        "name": "RL_calf_joint",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -2.7227,
+          -0.83776
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "RR_hip",
+      "parent": "base",
+      "translation": [
+        -0.1934,
+        -0.0465,
+        0.0
+      ],
+      "joint": {
+        "name": "RR_hip_joint",
+        "type": "revolute",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "range": [
+          -1.0472,
+          1.0472
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "RR_thigh",
+      "parent": "RR_hip",
+      "translation": [
+        0.0,
+        -0.0955,
+        0.0
+      ],
+      "joint": {
+        "name": "RR_thigh_joint",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -0.5236,
+          4.5379
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    },
+    {
+      "name": "RR_calf",
+      "parent": "RR_thigh",
+      "translation": [
+        0.0,
+        0.0,
+        -0.213
+      ],
+      "joint": {
+        "name": "RR_calf_joint",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -2.7227,
+          -0.83776
+        ],
+        "damping": 2.0,
+        "frictionloss": 0.2,
+        "armature": 0.01
+      }
+    }
+  ]
+}

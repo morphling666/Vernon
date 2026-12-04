@@ -52,14 +52,14 @@ Eigen::Matrix4d sceneFromLocal(const ImportedScene &scene, usize index) {
 }
 
 /// A plane whose points both joints weight equally.
-render::Geometry skinnedPlane() {
+geometry::SurfaceMesh skinnedPlane() {
     geometry::SurfaceMesh mesh = geometry::planeMesh(1.0F, 1.0F);
     const usize points = mesh.pointCount();
     mesh.attributes().writable(geometry::attributes::joint_indices).expect("a plane has no joints").get() =
         std::vector<Eigen::Vector4i>(points, Eigen::Vector4i(0, 1, 0, 0));
     mesh.attributes().writable(geometry::attributes::joint_weights).expect("a plane has no weights").get() =
         std::vector<Eigen::Vector4f>(points, Eigen::Vector4f(0.5F, 0.5F, 0.0F, 0.0F));
-    return buildGeometry(std::move(mesh)).expect("a skinned plane builds");
+    return mesh;
 }
 
 constexpr usize armature_node = 0;
@@ -86,7 +86,7 @@ ImportedScene rig() {
         node("body", armature_node, Rigid::from(about(Vector::UnitZ(), 0.1), Vector(1, 0, 0)).unwrap()));
     scene.nodes.push_back(node("sword", hand_node, Rigid::from(about(Vector::UnitY(), 0.7), Vector(0, 2, 0)).unwrap()));
     scene.meshes.push_back({"skin", skinnedPlane()});
-    scene.meshes.push_back({"box", buildGeometry(geometry::boxMesh()).expect("a box builds")});
+    scene.meshes.push_back({"box", geometry::boxMesh()});
     scene.nodes[body_node].renderers.push_back(renderer("body", 0, 0));
     scene.nodes[sword_node].renderers.push_back(renderer("blade", 1));
     scene.nodes[hand_node].renderers.push_back(renderer("ring", 1));
@@ -345,7 +345,7 @@ TEST_F(ModelAssetsTest, SplitRejectsASkinWithJointsOutsideOneSkeleton) {
 
 TEST_F(ModelAssetsTest, RenderersOverrideOnlySlotsTheirMeshDrawsOtherwiseAndARecordCanReplaceAll) {
     ImportedScene scene;
-    scene.meshes.push_back({"box", buildGeometry(geometry::boxMesh()).expect("a box builds")});
+    scene.meshes.push_back({"box", geometry::boxMesh()});
     for (const Eigen::Vector4f &color : {Eigen::Vector4f(1, 0, 0, 1), Eigen::Vector4f(0, 0, 1, 1)}) {
         ImportedMaterial material;
         material.name = "painted";
@@ -398,7 +398,7 @@ TEST_F(ModelAssetsTest, RenderersOverrideOnlySlotsTheirMeshDrawsOtherwiseAndARec
 
 TEST_F(ModelAssetsTest, DerivingANodesMaterialsRecolorsOnlyItAndSharesTheRest) {
     ImportedScene scene;
-    scene.meshes.push_back({"box", buildGeometry(geometry::boxMesh()).expect("a box builds")});
+    scene.meshes.push_back({"box", geometry::boxMesh()});
     for (const Eigen::Vector4f &color : {Eigen::Vector4f(0.5F, 0.3F, 0.2F, 1), Eigen::Vector4f(0.4F, 0.8F, 0.2F, 1)}) {
         ImportedMaterial material;
         material.desc.base_color = color;

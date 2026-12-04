@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "robots/go2/collision_meshes/calf_mirror_0",
+  "source": "calf_mirror_0.vmesh",
+  "draw": false
+}

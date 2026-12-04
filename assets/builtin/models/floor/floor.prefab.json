@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "models/floor",
+  "nodes": [
+    {
+      "name": "floor",
+      "renderers": [
+        {
+          "name": "Plane",
+          "mesh": "models/floor/meshes/Plane"
+        }
+      ]
+    }
+  ],
+  "import": {
+    "source": "floor.obj",
+    "content_hash": "0341b28f7740becc",
+    "importer": "obj",
+    "options": null
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "robots/littledog_ground/meshes/box",
+  "source": "box.vmesh"
+}

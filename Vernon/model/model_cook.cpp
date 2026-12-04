@@ -7,6 +7,7 @@
 #include "model/model_artifact.h"
 #include "render/material/asset/material_asset.h"
 #include "render/material/asset/surface_material.h"
+#include "render/scene/mesh_geometry.h"
 #include "render/texture/asset/texture_compiler.h"
 #include "render/texture/asset/texture_cook.h"
 #include "utils/file_io.h"
@@ -20,9 +21,6 @@
 namespace vernon {
 namespace {
 
-using render::material::MaterialTexture;
-
-constexpr u32 model_manifest_version = 1;
 constexpr u32 cooked_record_version = 1;
 constexpr std::string_view material_suffix = ".material.json";
 constexpr std::string_view material_instance_suffix = ".material_instance.json";
@@ -33,11 +31,24 @@ bool endsWith(std::string_view text, std::string_view suffix) {
 
 std::string recordSuffix(const CookKind &kind) { return "." + kind.type + ".cooked.json"; }
 
-/// Artifact names before the `.cooked.` rename (assets/design.md, "Migration"). Pruning removes them so build
+/// Artifact names before the `.cooked.` rename, and the records and documents of the model and robot kinds Layer 2
+/// documents replaced (assets/design.md, "Migration"); physics materials and motors are Layer 2 documents now, read
+/// from their authored root, so a copy in an output root would declare their ids twice. Pruning removes them so build
 /// directories do not keep them; they are not cooked file types, so a record listing one is stale.
-constexpr std::string_view legacy_artifact_suffixes[] = {".vmesh",      ".vtetmesh", ".vpolyline", ".vskeleton",
-                                                         ".vanimation", ".vprefab",  ".vcollider", ".vbody",
-                                                         ".vderived",   ".vtex"};
+constexpr std::string_view legacy_artifact_suffixes[] = {".vmesh",
+                                                         ".vtetmesh",
+                                                         ".vpolyline",
+                                                         ".vskeleton",
+                                                         ".vanimation",
+                                                         ".vprefab",
+                                                         ".vcollider",
+                                                         ".vbody",
+                                                         ".vderived",
+                                                         ".vtex",
+                                                         ".model.cooked.json",
+                                                         ".robot.cooked.json",
+                                                         ".physics_material.json",
+                                                         ".motor.json"};
 
 bool legacyArtifact(const std::filesystem::path &path) {
     const std::string name = path.filename().string();
@@ -101,11 +112,20 @@ Result<u64, std::string> contentHash(const CookKind &kind, const CookJob &job, c
         return Err("cannot read " + job.manifest_path.string());
     }
     utils::fnvBytes(hash, parents.data(), parents.size());
-    std::set<std::filesystem::path> directories;
+    std::set<std::filesystem::path> inputs;
     for (const std::filesystem::path &input : job.inputs) {
-        directories.insert(input.lexically_normal());
+        inputs.insert(input.lexically_normal());
     }
-    for (const std::filesystem::path &directory : directories) {
+    for (const std::filesystem::path &directory : inputs) {
+        if (std::filesystem::is_regular_file(directory)) {
+            const std::string name = directory.lexically_relative(job.manifest_path.parent_path()).generic_string();
+            utils::fnvValue(hash, static_cast<u64>(name.size()));
+            utils::fnvBytes(hash, name.data(), name.size());
+            if (!utils::fnvFile(hash, directory)) {
+                return Err("cannot read " + directory.string());
+            }
+            continue;
+        }
         std::vector<std::filesystem::path> files;
         std::error_code error;
         for (std::filesystem::recursive_directory_iterator entry(directory, error), end; !error && entry != end;
@@ -184,8 +204,9 @@ struct ScannedJob {
 };
 
 Result<std::vector<ScannedJob>, std::string> scanManifests(const std::vector<std::filesystem::path> &source_roots,
-                                                           const std::vector<CookKind> &kinds) {
+                                                           const std::vector<CookKind> &kinds, CookSources &sources) {
     std::vector<std::pair<std::filesystem::path, const CookKind *>> paths;
+    std::vector<std::filesystem::path> mesh_documents;
     for (const std::filesystem::path &root : source_roots) {
         if (!std::filesystem::is_directory(root)) {
             return Err("cook source root is not a directory: " + root.string());
@@ -194,6 +215,9 @@ Result<std::vector<ScannedJob>, std::string> scanManifests(const std::vector<std
         for (std::filesystem::recursive_directory_iterator entry(root, error), end; !error && entry != end;
              entry.increment(error)) {
             const std::string name = entry->path().filename().string();
+            if (entry->is_regular_file() && endsWith(name, mesh_document_suffix)) {
+                mesh_documents.push_back(entry->path());
+            }
             for (const CookKind &kind : kinds) {
                 if (entry->is_regular_file() && endsWith(name, kind.manifest_suffix)) {
                     paths.emplace_back(entry->path(), &kind);
@@ -204,10 +228,22 @@ Result<std::vector<ScannedJob>, std::string> scanManifests(const std::vector<std
             return Err("cannot scan cook sources " + root.string() + ": " + error.message());
         }
     }
+    std::sort(mesh_documents.begin(), mesh_documents.end());
+    for (const std::filesystem::path &path : mesh_documents) {
+        auto id = asset::readDocument(path).and_then(
+            [](const nlohmann::json &json) { return asset::parseAssetId(json, "id"); });
+        if (!id) {
+            return Err(path.string() + ": " + id.unwrap_err());
+        }
+        if (const auto [found, added] = sources.meshes.emplace(id.unwrap().string(), path); !added) {
+            return Err("mesh " + id.unwrap().string() + " of " + path.string() + " is also declared by " +
+                       found->second.string());
+        }
+    }
     std::sort(paths.begin(), paths.end());
     std::vector<ScannedJob> jobs;
     for (const auto &[path, kind] : paths) {
-        auto job = kind->parse(path);
+        auto job = kind->parse(path, sources);
         if (!job) {
             return Err(std::move(job).unwrap_err());
         }
@@ -217,9 +253,8 @@ Result<std::vector<ScannedJob>, std::string> scanManifests(const std::vector<std
         for (const ScannedJob &second : jobs) {
             const std::string &a = first.job.id.string();
             const std::string &b = second.job.id.string();
-            if (&first != &second && (a == b || (b.size() > a.size() && b.compare(0, a.size() + 1, a + "/") == 0))) {
-                return Err("asset " + b + " of " + second.job.manifest_path.string() +
-                           (a == b ? " is also declared by " : " is named under the asset of ") +
+            if (&first != &second && a == b && first.kind == second.kind) {
+                return Err("asset " + b + " of " + second.job.manifest_path.string() + " is also declared by " +
                            first.job.manifest_path.string());
             }
         }
@@ -256,187 +291,70 @@ Result<Unit, std::string> CookWriter::writeJson(const asset::AssetId &id, std::s
     return Ok(unit);
 }
 
-Result<MaterialTexture, std::string> CookWriter::texture(const ImportedTexture &texture) {
-    if (const auto *id = std::get_if<asset::AssetId>(&texture.source)) {
-        return Ok(MaterialTexture{*id, texture.sampler});
+Option<Result<std::pair<MeshDocument, SourceMesh>, std::string>> CookSources::mesh(const asset::AssetId &id) const {
+    const auto found = meshes.find(id.string());
+    if (found == meshes.end()) {
+        return none;
     }
-    std::string bytes;
-    std::string name;
-    if (const auto *path = std::get_if<std::filesystem::path>(&texture.source)) {
-        auto read = utils::readFile(*path);
-        if (!read) {
-            return Err(std::move(read).unwrap_err());
-        }
-        bytes = std::move(read).unwrap();
-        name = path->stem().string();
-    } else if (const auto &image = std::get<ImportedTexture::EncodedImage>(texture.source)) {
-        bytes.assign(image->begin(), image->end());
-        name = "image";
-    } else {
-        return Err("the image of " + texture.describe() + " is null");
-    }
-    const auto *data = reinterpret_cast<const u8 *>(bytes.data());
-    const u64 hash = render::textureImportHash(data, bytes.size(), texture.options);
-    if (const auto found = textures_.find(hash); found != textures_.end()) {
-        return Ok(MaterialTexture{found->second, texture.sampler});
-    }
-    const asset::AssetId id = part("textures", texture_leaves_.take(name, "image"));
-    auto written = render::writeCookedTexture(
-        file(id, render::cooked_texture_manifest_suffix), id.string(), render::TextureDimension::Texture2D,
-        render::TextureStreaming::Auto, {}, hash, [&]() -> Result<render::TextureAssetData, std::string> {
-            auto compiled = render::TextureCompiler().compileImage(data, bytes.size(), texture.options);
-            if (!compiled) {
-                return Err(texture.describe() + ": " + compiled.unwrap_err());
-            }
-            return compiled;
-        });
-    if (!written) {
-        return Err(std::move(written).unwrap_err());
-    }
-    outputs_.push_back(written.unwrap().manifest);
-    outputs_.push_back(written.unwrap().artifact);
-    textures_.emplace(hash, id);
-    return Ok(MaterialTexture{id, texture.sampler});
-}
-
-Result<asset::AssetId, std::string> CookWriter::material(const ImportedMaterial &material) {
-    auto desc = resolveMaterial(material, [this](const ImportedTexture &image) { return texture(image); });
-    if (!desc) {
-        return Err(std::move(desc).unwrap_err());
-    }
-    auto recipe = render::material::litMaterialRecipe(desc.unwrap());
-    if (!recipe) {
-        return Err("material '" + material.name + "': " + recipe.unwrap_err());
-    }
-    auto base = asset::AssetService::load<render::material::Material>(recipe.unwrap().parent);
-    if (!base) {
-        return Err("material '" + material.name + "': " + base.unwrap_err());
-    }
-    if (auto checked = render::material::checkLitParent(desc.unwrap(), *base.unwrap()); !checked) {
-        return Err("material '" + material.name + "': " + checked.unwrap_err());
-    }
-    if (auto merged = render::material::mergeParameters(base.unwrap()->parameters(), recipe.unwrap().overrides);
-        !merged) {
-        return Err("material '" + material.name + "': " + merged.unwrap_err());
-    }
-    const std::string leaf = material_leaves_.take(material.name, "material");
-    asset::AssetId parent = recipe.unwrap().parent;
-    if (const Option<render::material::OpacityMask> &mask = recipe.unwrap().mask) {
-        // Instance leaves hold no '/', so masked ids never collide with them.
-        parent = part("materials/masked", leaf);
-        auto masked = base.unwrap()->masked(parent, *mask);
-        if (!masked) {
-            return Err("material '" + material.name + "': " + masked.unwrap_err());
-        }
-        if (auto written = writeJson(parent, material_suffix, masked.unwrap().json()); !written) {
-            return Err(std::move(written).unwrap_err());
-        }
-    }
-    const asset::AssetId id = part("materials", leaf);
-    const render::material::MaterialInstanceDesc instance{id, parent, recipe.unwrap().overrides};
-    if (auto written = writeJson(id, material_instance_suffix, instance.json()); !written) {
-        return Err(std::move(written).unwrap_err());
-    }
-    return Ok(id);
-}
-
-Result<PrefabAsset, std::string> CookWriter::scene(const ImportedScene &scene, const asset::AssetId &id) {
-    std::vector<asset::AssetId> material_ids;
-    for (const ImportedMaterial &imported : scene.materials) {
-        auto cooked = material(imported);
-        if (!cooked) {
-            return Err(std::move(cooked).unwrap_err());
-        }
-        material_ids.push_back(std::move(cooked).unwrap());
-    }
-    auto split = splitScene(scene, id, material_ids);
-    if (!split) {
-        return Err(std::move(split).unwrap_err());
-    }
-    ModelAssets &model = split.unwrap();
-    for (const auto &[mesh_id, mesh] : model.meshes) {
-        if (auto written = write(mesh_id, mesh); !written) {
-            return Err(std::move(written).unwrap_err());
-        }
-    }
-    for (const auto &[skeleton_id, skeleton] : model.skeletons) {
-        if (auto written = write(skeleton_id, skeleton); !written) {
-            return Err(std::move(written).unwrap_err());
-        }
-    }
-    for (const auto &[animation_id, animation] : model.animations) {
-        if (auto written = write(animation_id, animation); !written) {
-            return Err(std::move(written).unwrap_err());
-        }
-    }
-    return Ok(std::move(model.prefab));
-}
-
-Result<ModelManifest, std::string> ModelManifest::parse(const std::filesystem::path &manifest_path) {
-    const auto fail = [&](const std::string &message) -> Result<ModelManifest, std::string> {
-        return Err("invalid model manifest " + manifest_path.string() + ": " + message);
-    };
-    auto document = asset::readDocument(manifest_path);
+    auto document = asset::readDocument(found->second).and_then(MeshDocument::parse);
     if (!document) {
-        return fail(document.unwrap_err());
+        return Result<std::pair<MeshDocument, SourceMesh>, std::string>(
+            Err(found->second.string() + ": " + document.unwrap_err()));
     }
-    const nlohmann::json &json = document.unwrap();
-    if (auto header =
-            asset::checkDocument(json, "model", model_manifest_version, {"schema_version", "type", "id", "source"});
-        !header) {
-        return fail(header.unwrap_err());
+    auto source = readSource<SourceMesh>(found->second.parent_path() / document.unwrap().source);
+    if (!source) {
+        return Result<std::pair<MeshDocument, SourceMesh>, std::string>(Err(std::move(source).unwrap_err()));
     }
-    auto id = asset::parseAssetId(json, "id");
-    if (!id) {
-        return fail(id.unwrap_err());
-    }
-    ModelManifest manifest;
-    manifest.id = std::move(id).unwrap();
-    const auto source = json.find("source");
-    if (source == json.end() || !source->is_string() || source->get<std::string>().empty()) {
-        return fail("source must be a model file relative to the manifest");
-    }
-    manifest.source = (manifest_path.parent_path() / source->get<std::string>()).lexically_normal();
-    if (!std::filesystem::is_regular_file(manifest.source)) {
-        return fail("source " + manifest.source.string() + " is not a file");
-    }
-    manifest.manifest_path = manifest_path;
-    return Ok(std::move(manifest));
+    return Result<std::pair<MeshDocument, SourceMesh>, std::string>(
+        Ok(std::make_pair(std::move(document).unwrap(), std::move(source).unwrap())));
 }
 
-CookKind modelCookKind() {
-    CookKind kind;
-    kind.manifest_suffix = model_manifest_suffix;
-    kind.type = "model";
-    kind.parse = [](const std::filesystem::path &manifest_path) -> Result<CookJob, std::string> {
-        auto manifest = ModelManifest::parse(manifest_path);
-        if (!manifest) {
-            return Err(std::move(manifest).unwrap_err());
+Result<asset::AssetHandle<MeshAsset>, std::string> CookSources::cookedMesh(const asset::AssetId &id) const {
+    auto layer2 = mesh(id);
+    if (!layer2) {
+        return asset::AssetService::load<MeshAsset>(id);
+    }
+    if (!*layer2) {
+        return Err(std::move(*layer2).unwrap_err());
+    }
+    auto cooked = cookMesh(layer2->unwrap().first, layer2->unwrap().second);
+    if (!cooked) {
+        return Err("mesh " + id.string() + ": " + cooked.unwrap_err());
+    }
+    return Ok(asset::AssetHandle<MeshAsset>(id, std::make_shared<MeshAsset>(std::move(cooked).unwrap())));
+}
+
+Result<geometry::SurfaceMesh, std::string> CookSources::surface(const asset::AssetId &id) const {
+    if (auto layer2 = mesh(id)) {
+        if (!*layer2) {
+            return Err(std::move(*layer2).unwrap_err());
         }
-        CookJob job;
-        job.id = manifest.unwrap().id;
-        job.manifest_path = manifest_path;
-        job.inputs = {manifest.unwrap().source.parent_path()};
-        job.cook = [source = manifest.unwrap().source](CookWriter &writer) -> Result<Unit, std::string> {
-            auto scene = importFile(source);
-            if (!scene) {
-                return Err(std::move(scene).unwrap_err());
-            }
-            auto prefab = writer.scene(scene.unwrap(), writer.id());
-            if (!prefab) {
-                return Err(std::move(prefab).unwrap_err());
-            }
-            return writer.write(writer.id(), prefab.unwrap());
-        };
-        return Ok(std::move(job));
-    };
-    return kind;
+        return Ok(std::move(layer2->unwrap().second.mesh));
+    }
+    auto loaded = asset::AssetService::load<MeshAsset>(id);
+    if (!loaded) {
+        return Err(std::move(loaded).unwrap_err());
+    }
+    return Ok(geometry::SurfaceMesh(*render::geometryMesh(loaded.unwrap()->geometry)));
+}
+
+std::vector<std::filesystem::path> CookSources::files(const asset::AssetId &id) const {
+    const auto found = meshes.find(id.string());
+    if (found == meshes.end()) {
+        return {};
+    }
+    std::vector<std::filesystem::path> read{found->second};
+    if (auto document = asset::readDocument(found->second).and_then(MeshDocument::parse)) {
+        read.push_back(found->second.parent_path() / document.unwrap().source);
+    }
+    return read;
 }
 
 Result<CookSummary, std::string> cookAssets(const std::vector<std::filesystem::path> &source_roots,
                                             const std::filesystem::path &output_root,
                                             const std::vector<CookKind> &kinds) {
-    auto jobs = scanManifests(source_roots, kinds);
+    CookSources sources;
+    auto jobs = scanManifests(source_roots, kinds, sources);
     if (!jobs) {
         return Err(std::move(jobs).unwrap_err());
     }
@@ -455,6 +373,8 @@ Result<CookSummary, std::string> cookAssets(const std::vector<std::filesystem::p
 
     CookSummary summary;
     std::set<std::filesystem::path> produced;
+    // The manifest that wrote each output, as two manifests writing one file would silently overwrite each other.
+    std::map<std::filesystem::path, std::filesystem::path> written_by;
     for (const auto &[kind, job] : jobs.unwrap()) {
         auto hash = contentHash(*kind, job, parents.unwrap());
         if (!hash) {
@@ -465,7 +385,7 @@ Result<CookSummary, std::string> cookAssets(const std::vector<std::filesystem::p
         if (outputs) {
             ++summary.up_to_date;
         } else {
-            CookWriter writer(job.id, output_root, hash.unwrap());
+            CookWriter writer(job.id, output_root, hash.unwrap(), &sources);
             if (auto cooked = job.cook(writer); !cooked) {
                 return Err(job.manifest_path.string() + ": " + cooked.unwrap_err());
             }
@@ -488,6 +408,12 @@ Result<CookSummary, std::string> cookAssets(const std::vector<std::filesystem::p
             }
             outputs = std::move(written);
             ++summary.compiled;
+        }
+        for (const std::filesystem::path &output : *outputs) {
+            if (const auto [found, added] = written_by.emplace(output, job.manifest_path); !added) {
+                return Err(output.string() + " is written by both " + found->second.string() + " and " +
+                           job.manifest_path.string());
+            }
         }
         produced.insert(outputs->begin(), outputs->end());
         produced.insert(record);

@@ -2,8 +2,11 @@
 
 #include "asset/asset_document.h"
 #include "asset/asset_service.h"
+#include "geometry/algorithm/convex_decompose.h"
+#include "geometry/algorithm/quick_hull.h"
 #include "geometry/algorithm/tetrahedralize.h"
 #include "geometry/surface_mesh/shapes.h"
+#include "model/document_json.h"
 #include "model/mesh_build.h"
 #include "model/model_artifact.h"
 #include "physics/deformable_derivation.h"
@@ -14,108 +17,16 @@
 #include <cmath>
 #include <initializer_list>
 #include <limits>
+#include <set>
 #include <type_traits>
 #include <utility>
 
 namespace vernon {
 namespace {
 
-using Json = nlohmann::json;
+using namespace document;
 
 constexpr i64 prefab_document_version = 1;
-
-Result<Unit, std::string> onlyKeys(const Json &json, std::initializer_list<std::string_view> keys,
-                                   const std::string &what) {
-    if (!json.is_object()) {
-        return Err(what + " must be an object");
-    }
-    for (const auto &[key, value] : json.items()) {
-        if (std::find(keys.begin(), keys.end(), key) == keys.end()) {
-            return Err(what + " has an unknown key '" + key + "'");
-        }
-    }
-    return Ok(unit);
-}
-
-/// The entries of the optional array `json[key]`.
-Result<std::vector<Json>, std::string> entries(const Json &json, std::string_view key) {
-    const auto found = json.find(key);
-    if (found == json.end()) {
-        return Ok(std::vector<Json>{});
-    }
-    if (!found->is_array()) {
-        return Err(std::string(key) + " must be an array");
-    }
-    return Ok(std::vector<Json>(found->begin(), found->end()));
-}
-
-Result<std::string, std::string> text(const Json &json, std::string_view key, const std::string &what) {
-    const auto found = json.find(key);
-    if (found == json.end() || !found->is_string() || found->get<std::string>().empty()) {
-        return Err(what + " needs a " + std::string(key) + " that is a nonempty string");
-    }
-    return Ok(found->get<std::string>());
-}
-
-Result<asset::AssetId, std::string> idAt(const Json &json, std::string_view key, const std::string &what) {
-    auto parsed = asset::parseAssetId(json, key);
-    if (!parsed) {
-        return Err(what + ": " + parsed.unwrap_err());
-    }
-    return parsed;
-}
-
-Result<f64, std::string> number(const Json &json, std::string_view key, const std::string &what) {
-    const auto found = json.find(key);
-    if (found == json.end() || !found->is_number() || !std::isfinite(found->get<f64>())) {
-        return Err(what + " needs a finite number " + std::string(key));
-    }
-    return Ok(found->get<f64>());
-}
-
-template <int N>
-Result<Eigen::Matrix<f64, N, 1>, std::string> numbers(const Json &json, std::string_view key, const std::string &what) {
-    const auto found = json.find(key);
-    const auto fail = [&] {
-        return Err(what + " needs " + std::string(key) + " of " + std::to_string(N) + " numbers");
-    };
-    if (found == json.end() || !found->is_array() || found->size() != static_cast<usize>(N)) {
-        return fail();
-    }
-    Eigen::Matrix<f64, N, 1> out;
-    for (int k = 0; k < N; ++k) {
-        const Json &value = (*found)[static_cast<usize>(k)];
-        if (!value.is_number() || !std::isfinite(value.get<f64>())) {
-            return fail();
-        }
-        out[k] = value.get<f64>();
-    }
-    return Ok(out);
-}
-
-bool positiveCount(const Json &value) {
-    return value.is_number_integer() && value.get<i64>() > 0 && value.get<i64>() <= 0xFFFFFFFFLL;
-}
-
-template <usize N>
-Result<std::array<u32, N>, std::string> counts(const Json &json, std::string_view key, const std::string &what) {
-    const auto found = json.find(key);
-    const auto fail = [&] {
-        return Err(what + " needs " + std::string(key) + " of " + std::to_string(N) + " positive integers");
-    };
-    if (found == json.end() || !found->is_array() || found->size() != N) {
-        return fail();
-    }
-    std::array<u32, N> out{};
-    for (usize k = 0; k < N; ++k) {
-        const Json &value = (*found)[k];
-        if (!positiveCount(value)) {
-            return fail();
-        }
-        out[k] = static_cast<u32>(value.get<i64>());
-    }
-    return Ok(out);
-}
 
 /// Material instance ids by slot, as `{"0": id}`.
 Result<std::map<u32, asset::AssetId>, std::string> materials(const Json &json, const std::string &what) {
@@ -140,51 +51,64 @@ Result<std::map<u32, asset::AssetId>, std::string> materials(const Json &json, c
     return Ok(std::move(out));
 }
 
-/// The index of the node `json[key]` names.
-Result<usize, std::string> node(const std::map<std::string, usize> &nodes, const Json &json, std::string_view key,
-                                const std::string &what) {
-    auto name = text(json, key, what);
-    if (!name) {
-        return Err(std::move(name).unwrap_err());
+/// The bone `json[key]` names of skeleton `json["skeleton"]`, an index into the prefab's skeletons, its first when
+/// absent.
+Result<PrefabAsset::Bone, std::string> boneAt(const Json &json, std::string_view key, usize skeletons,
+                                              const std::string &what) {
+    auto bone = text(json, key, what);
+    if (!bone) {
+        return Err(std::move(bone).unwrap_err());
     }
-    const auto found = nodes.find(name.unwrap());
-    if (found == nodes.end()) {
-        return Err(what + " names node '" + name.unwrap() + "', which is not an earlier node");
+    usize skeleton = 0;
+    if (const auto found = json.find("skeleton"); found != json.end()) {
+        if (!found->is_number_unsigned()) {
+            return Err(what + " needs a skeleton that is an index into skeletons");
+        }
+        skeleton = found->get<usize>();
     }
-    return Ok(found->second);
+    if (skeleton >= skeletons) {
+        return Err(what + " names a bone of skeleton " + std::to_string(skeleton) + ", which does not exist");
+    }
+    return Ok(PrefabAsset::Bone{skeleton, bone.unwrap()});
 }
 
-/// The optional `translation` and `rotation` (a quaternion `[w, x, y, z]`) of `json`.
-Result<utils::RigidTransform<f64, 3>, std::string> parsePlace(const Json &json, const std::string &what) {
-    Eigen::Vector3d translation = Eigen::Vector3d::Zero();
-    if (json.contains("translation")) {
-        auto parsed = numbers<3>(json, "translation", what);
-        if (!parsed) {
-            return Err(std::move(parsed).unwrap_err());
+/// The index of the node `json[key]` names.
+/// The nodes read so far, which references name by a name only one of them has or else by index.
+struct NodeNames {
+    std::map<std::string, usize> unique;
+    std::set<std::string> shared;
+    usize count{0};
+
+    void add(const std::string &name) {
+        if (!shared.count(name) && !unique.emplace(name, count).second) {
+            unique.erase(name);
+            shared.insert(name);
         }
-        translation = parsed.unwrap();
+        ++count;
     }
-    utils::Rotation<f64, 3> rotation;
-    if (json.contains("rotation")) {
-        auto parsed = numbers<4>(json, "rotation", what);
-        if (!parsed) {
-            return Err(std::move(parsed).unwrap_err());
+};
+
+Result<usize, std::string> node(const NodeNames &nodes, const Json &json, std::string_view key,
+                                const std::string &what) {
+    const auto found = json.find(key);
+    if (found != json.end() && found->is_number_unsigned()) {
+        if (found->get<usize>() >= nodes.count) {
+            return Err(what + " names node " + std::to_string(found->get<usize>()) + ", which is not an earlier node");
         }
-        const Eigen::Quaterniond turn(parsed.unwrap()[0], parsed.unwrap()[1], parsed.unwrap()[2], parsed.unwrap()[3]);
-        if (!(turn.norm() > 0.0)) {
-            return Err(what + " needs a nonzero rotation quaternion");
-        }
-        auto made = utils::Rotation<f64, 3>::from(turn.normalized().toRotationMatrix());
-        if (!made) {
-            return Err(what + " has a rotation that is not one");
-        }
-        rotation = made.unwrap();
+        return Ok(found->get<usize>());
     }
-    auto place = utils::RigidTransform<f64, 3>::from(rotation, translation);
-    if (!place) {
-        return Err(what + " has a transform that is not rigid");
+    auto name = text(json, key, what);
+    if (!name) {
+        return Err(what + " needs a " + std::string(key) + " that is a node's name or index");
     }
-    return Ok(place.unwrap());
+    if (nodes.shared.count(name.unwrap()) != 0) {
+        return Err(what + " names node '" + name.unwrap() + "', which several nodes are named; name it by its index");
+    }
+    const auto named = nodes.unique.find(name.unwrap());
+    if (named == nodes.unique.end()) {
+        return Err(what + " names node '" + name.unwrap() + "', which is not an earlier node");
+    }
+    return Ok(named->second);
 }
 
 constexpr std::array<std::string_view, 3> primitive_keys{"box", "sphere", "capsule"};
@@ -252,7 +176,45 @@ Result<std::string, std::string> primitiveKey(const Json &json, const std::strin
     return Ok(std::move(found));
 }
 
-Result<physics::ColliderAsset, std::string> parseShapes(const Json &json, const std::string &what) {
+/// A cylinder along z of `{length, radius}`, both positive.
+Result<geometry::Cylinderf, std::string> parseCylinder(const Json &json, const std::string &what) {
+    if (auto keys = onlyKeys(json, {"length", "radius"}, what); !keys) {
+        return Err(std::move(keys).unwrap_err());
+    }
+    auto length = number(json, "length", what);
+    auto radius = number(json, "radius", what);
+    if (!length || !radius || !(length.unwrap() > 0.0) || !(radius.unwrap() > 0.0)) {
+        return Err(what + " needs a positive length and radius");
+    }
+    return Ok(geometry::Cylinderf(static_cast<f32>(length.unwrap()), static_cast<f32>(radius.unwrap())));
+}
+
+Result<MeshShape, std::string> parseMeshShape(const Json &json, MeshShape::Kind kind, const std::string &what) {
+    const bool decomposition = kind == MeshShape::Kind::Decomposition;
+    if (auto keys = decomposition ? onlyKeys(json, {"mesh", "min_thickness"}, what) : onlyKeys(json, {"mesh"}, what);
+        !keys) {
+        return Err(std::move(keys).unwrap_err());
+    }
+    auto mesh = idAt(json, "mesh", what);
+    if (!mesh) {
+        return Err(std::move(mesh).unwrap_err());
+    }
+    MeshShape shape{kind, mesh.unwrap(), none};
+    if (json.contains("min_thickness")) {
+        auto thickness = number(json, "min_thickness", what);
+        if (!thickness || !(thickness.unwrap() >= 0.0)) {
+            return Err(what + " needs a min_thickness that is not negative");
+        }
+        shape.min_thickness = thickness.unwrap();
+    }
+    return Ok(std::move(shape));
+}
+
+/// The keys of a collider shape besides its pose and material, exactly one of which a shape gives.
+constexpr std::array<std::string_view, 7> shape_keys{
+    "plane", "box", "sphere", "capsule", "cylinder", "convex_hull", "convex_decomposition"};
+
+Result<ColliderRecipe, std::string> parseShapes(const Json &json, const std::string &what) {
     if (auto keys = onlyKeys(json, {"shapes"}, what + " collider"); !keys) {
         return Err(std::move(keys).unwrap_err());
     }
@@ -260,80 +222,189 @@ Result<physics::ColliderAsset, std::string> parseShapes(const Json &json, const 
     if (!shapes) {
         return Err(what + ": " + shapes.unwrap_err());
     }
-    physics::ColliderAsset collider;
+    if (shapes.unwrap().empty()) {
+        return Err(what + " collider has no shape");
+    }
+    ColliderRecipe collider;
     for (usize index = 0; index < shapes.unwrap().size(); ++index) {
         const Json &entry = shapes.unwrap()[index];
         const std::string shape = what + " shape " + std::to_string(index);
-        if (auto keys =
-                onlyKeys(entry, {"box", "sphere", "capsule", "plane", "translation", "rotation", "material"}, shape);
+        if (auto keys = onlyKeys(entry,
+                                 {"box", "sphere", "capsule", "cylinder", "plane", "convex_hull",
+                                  "convex_decomposition", "translation", "rotation", "material"},
+                                 shape);
             !keys) {
             return Err(std::move(keys).unwrap_err());
         }
-        auto pose = parsePlace(entry, shape);
+        std::string key;
+        for (const std::string_view candidate : shape_keys) {
+            if (entry.contains(candidate)) {
+                if (!key.empty()) {
+                    return Err(shape + " gives both a " + key + " and a " + std::string(candidate));
+                }
+                key = candidate;
+            }
+        }
+        if (key.empty()) {
+            return Err(shape + " needs one of box, sphere, capsule, cylinder, plane, convex_hull and "
+                               "convex_decomposition");
+        }
+        auto pose = parseRigid(entry, shape);
         if (!pose) {
             return Err(std::move(pose).unwrap_err());
         }
-        Option<physics::ColliderShape> held;
-        if (entry.contains("plane")) {
+        const Json &value = entry.at(key);
+        ColliderRecipe::Shape &held = collider.shapes.emplace_back();
+        held.pose = pose.unwrap();
+        if (key == "plane") {
             // A plane is the solid below its frame's xy-plane; it has no size and no renderer mesh.
-            for (const std::string_view key : primitive_keys) {
-                if (entry.contains(key)) {
-                    return Err(shape + " gives both a plane and a " + std::string(key));
-                }
-            }
-            if (!entry.at("plane").is_object() || !entry.at("plane").empty()) {
+            if (!value.is_object() || !value.empty()) {
                 return Err(shape + " plane takes no keys");
             }
-            held = physics::ColliderShape(geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
-        } else {
-            auto key = primitiveKey(entry, shape);
-            if (!key) {
-                return Err(std::move(key).unwrap_err());
+            held.shape =
+                physics::ColliderShape(geometry::PlaneSurface3f(Eigen::Vector3f::Zero(), Eigen::Vector3f::UnitZ()));
+        } else if (key == "cylinder") {
+            auto cylinder = parseCylinder(value, shape + " cylinder");
+            if (!cylinder) {
+                return Err(std::move(cylinder).unwrap_err());
             }
-            auto primitive = parsePrimitive(key.unwrap(), entry.at(key.unwrap()), shape);
+            held.shape = physics::ColliderShape(cylinder.unwrap());
+        } else if (key == "convex_hull" || key == "convex_decomposition") {
+            auto made =
+                parseMeshShape(value, key == "convex_hull" ? MeshShape::Kind::Hull : MeshShape::Kind::Decomposition,
+                               shape + " " + key);
+            if (!made) {
+                return Err(std::move(made).unwrap_err());
+            }
+            held.shape = made.unwrap();
+        } else {
+            auto primitive = parsePrimitive(key, value, shape);
             if (!primitive) {
                 return Err(std::move(primitive).unwrap_err());
             }
-            held = std::visit([](const auto &value) { return physics::ColliderShape(value); }, primitive.unwrap());
+            held.shape = std::visit([](const auto &primitive_shape) { return physics::ColliderShape(primitive_shape); },
+                                    primitive.unwrap());
         }
-        Option<asset::AssetId> material;
         if (entry.contains("material")) {
             auto parsed = idAt(entry, "material", shape);
             if (!parsed) {
                 return Err(std::move(parsed).unwrap_err());
             }
-            material = parsed.unwrap();
+            held.material = parsed.unwrap();
         }
-        collider.shapes.push_back({std::move(*held), pose.unwrap(), std::move(material)});
-    }
-    if (auto valid = collider.validate(); !valid) {
-        return Err(what + ": " + valid.unwrap_err());
+        if (const auto *whole = std::get_if<physics::ColliderShape>(&held.shape)) {
+            if (auto valid = physics::ColliderAsset{{{*whole, held.pose, held.material}}}.validate(); !valid) {
+                return Err(shape + ": " + valid.unwrap_err());
+            }
+        }
     }
     return Ok(std::move(collider));
 }
 
-/// The node `json` describes as the `index`th, the primitives its renderers draw recorded by renderer index.
-Result<PrefabAsset::Node, std::string> parseNode(const Json &json, const std::map<std::string, usize> &nodes,
-                                                 usize index,
-                                                 std::map<std::pair<usize, usize>, Primitive> &primitives) {
-    auto name = text(json, "name", "a node");
-    if (!name) {
-        return Err(std::move(name).unwrap_err());
+/// A body's explicit mass `{mass, center?, rotational}`.
+Result<physics::BodyAsset, std::string> parseInertia(const Json &json, const std::string &what) {
+    if (auto keys = onlyKeys(json, {"mass", "center", "rotational"}, what); !keys) {
+        return Err(std::move(keys).unwrap_err());
     }
-    const std::string what = "node '" + name.unwrap() + "'";
-    if (auto keys = onlyKeys(json, {"name", "parent", "translation", "rotation", "renderers"}, what); !keys) {
+    auto mass = number(json, "mass", what);
+    if (!mass) {
+        return Err(std::move(mass).unwrap_err());
+    }
+    physics::BodyAsset body;
+    body.inertia.mass = mass.unwrap();
+    if (json.contains("center")) {
+        auto center = numbers<3>(json, "center", what);
+        if (!center) {
+            return Err(std::move(center).unwrap_err());
+        }
+        body.inertia.center = center.unwrap();
+    }
+    const auto rows = json.find("rotational");
+    if (rows == json.end() || !rows->is_array() || rows->size() != 3) {
+        return Err(what + " needs rotational of three rows of three numbers");
+    }
+    for (usize row = 0; row < 3; ++row) {
+        auto values = numbers<3>(Json{{"row", (*rows)[row]}}, "row", what + " rotational");
+        if (!values) {
+            return Err(std::move(values).unwrap_err());
+        }
+        body.inertia.rotational.row(static_cast<Eigen::Index>(row)) = values.unwrap().transpose();
+    }
+    if (auto valid = body.validate(); !valid) {
+        return Err(what + ": " + valid.unwrap_err());
+    }
+    return Ok(body);
+}
+
+/// A place named by a node's name at `node_key` or a bone at `bone_key` (`boneAt`); none when neither is given.
+Result<Option<PrefabAsset::Place>, std::string> placeAt(const Json &json, std::string_view node_key,
+                                                        std::string_view bone_key, const NodeNames &nodes,
+                                                        usize skeletons, const std::string &what) {
+    const bool at_node = json.contains(node_key);
+    const bool at_bone = json.contains(bone_key);
+    if (at_node && at_bone) {
+        return Err(what + " gives both " + std::string(node_key) + " and " + std::string(bone_key));
+    }
+    if (!at_bone && json.contains("skeleton")) {
+        return Err(what + " gives a skeleton without a " + std::string(bone_key));
+    }
+    if (at_node) {
+        auto at = node(nodes, json, node_key, what);
+        if (!at) {
+            return Err(std::move(at).unwrap_err());
+        }
+        return Ok(Option<PrefabAsset::Place>(PrefabAsset::Place(at.unwrap())));
+    }
+    if (at_bone) {
+        auto bone = boneAt(json, bone_key, skeletons, what);
+        if (!bone) {
+            return Err(std::move(bone).unwrap_err());
+        }
+        return Ok(Option<PrefabAsset::Place>(PrefabAsset::Place(bone.unwrap())));
+    }
+    return Ok(Option<PrefabAsset::Place>(none));
+}
+
+/// `placeAt` for an entry that must be somewhere.
+Result<PrefabAsset::Place, std::string> requiredPlace(const Json &json, std::string_view node_key,
+                                                      std::string_view bone_key, const NodeNames &nodes,
+                                                      usize skeletons, const std::string &what) {
+    auto place = placeAt(json, node_key, bone_key, nodes, skeletons, what);
+    if (!place) {
+        return Err(std::move(place).unwrap_err());
+    }
+    if (!place.unwrap()) {
+        return Err(what + " needs a " + std::string(node_key) + " or a " + std::string(bone_key));
+    }
+    return Ok(*place.unwrap());
+}
+
+/// The node `json` describes as the `index`th, the primitives its renderers draw recorded by renderer index.
+Result<PrefabAsset::Node, std::string> parseNode(const Json &json, const NodeNames &nodes, usize index, usize skeletons,
+                                                 std::map<std::pair<usize, usize>, Primitive> &primitives) {
+    // Names may be empty or repeat, as imported ones do; references then name the node by index.
+    const auto named = json.is_object() ? json.find("name") : json.end();
+    if (named == json.end() || !named->is_string()) {
+        return Err("node " + std::to_string(index) + " needs a name that is a string");
+    }
+    const std::string name = named->get<std::string>();
+    const std::string what = "node " + std::to_string(index) + " '" + name + "'";
+    if (auto keys = onlyKeys(
+            json, {"name", "parent", "bone", "skeleton", "translation", "rotation", "scale", "linear", "renderers"},
+            what);
+        !keys) {
         return Err(std::move(keys).unwrap_err());
     }
     PrefabAsset::Node out;
-    out.name = name.unwrap();
-    if (json.contains("parent")) {
-        auto parent = node(nodes, json, "parent", what);
-        if (!parent) {
-            return Err(std::move(parent).unwrap_err());
-        }
-        out.parent = parent.unwrap();
+    out.name = name;
+    auto parent = placeAt(json, "parent", "bone", nodes, skeletons, what);
+    if (!parent) {
+        return Err(std::move(parent).unwrap_err());
     }
-    auto place = parsePlace(json, what);
+    if (parent.unwrap()) {
+        std::visit([&](const auto &at) { out.parent = at; }, *parent.unwrap());
+    }
+    auto place = parseTransform(json, what);
     if (!place) {
         return Err(std::move(place).unwrap_err());
     }
@@ -343,13 +414,22 @@ Result<PrefabAsset::Node, std::string> parseNode(const Json &json, const std::ma
         return Err(what + ": " + renderers.unwrap_err());
     }
     for (const Json &entry : renderers.unwrap()) {
-        auto renderer_name = text(entry, "name", what + " renderer");
-        if (!renderer_name) {
-            return Err(std::move(renderer_name).unwrap_err());
+        // Renderer names may be empty, as imported ones are.
+        const auto named_renderer = entry.is_object() ? entry.find("name") : entry.end();
+        if (named_renderer == entry.end() || !named_renderer->is_string()) {
+            return Err(what + " renderer needs a name that is a string");
         }
-        const std::string renderer = what + " renderer '" + renderer_name.unwrap() + "'";
-        if (auto keys = onlyKeys(entry, {"name", "mesh", "materials"}, renderer); !keys) {
+        const std::string renderer_name = named_renderer->get<std::string>();
+        const std::string renderer = what + " renderer '" + renderer_name + "'";
+        if (auto keys = onlyKeys(entry, {"name", "mesh", "materials", "skeleton"}, renderer); !keys) {
             return Err(std::move(keys).unwrap_err());
+        }
+        Option<usize> posed_by;
+        if (const auto found = entry.find("skeleton"); found != entry.end()) {
+            if (!found->is_number_unsigned() || found->get<usize>() >= skeletons) {
+                return Err(renderer + " needs a skeleton that is an index into skeletons");
+            }
+            posed_by = found->get<usize>();
         }
         auto slots = materials(entry, renderer);
         if (!slots) {
@@ -376,7 +456,7 @@ Result<PrefabAsset::Node, std::string> parseNode(const Json &json, const std::ma
             }
             mesh = named.unwrap();
         }
-        out.renderers.push_back({renderer_name.unwrap(), std::move(mesh), slots.unwrap(), none});
+        out.renderers.push_back({renderer_name, std::move(mesh), slots.unwrap(), posed_by});
     }
     return Ok(std::move(out));
 }
@@ -625,7 +705,7 @@ Result<Simulated, std::string> simulationMesh(CookWriter &writer, PrefabAsset::D
         deformable.mesh = *named;
         switch (deformable.kind) {
         case Kind::Triangles: {
-            auto mesh = load<MeshAsset>(*named);
+            auto mesh = writer.sources().cookedMesh(*named);
             if (!mesh) {
                 return Err(std::move(mesh).unwrap_err());
             }
@@ -674,7 +754,7 @@ Result<Simulated, std::string> simulationMesh(CookWriter &writer, PrefabAsset::D
                                                           geometry::linePolyline(line->from, line->to, line->segments));
     }
     const auto &carved = std::get<TetrahedralizedMesh>(source);
-    auto mesh = load<MeshAsset>(carved.mesh);
+    auto mesh = writer.sources().cookedMesh(carved.mesh);
     if (!mesh) {
         return Err(std::move(mesh).unwrap_err());
     }
@@ -792,7 +872,7 @@ Result<Unit, std::string> cookDeformable(CookWriter &writer, PrefabAsset &prefab
                 drawn.push_back(cooked->second);
                 continue;
             }
-            auto loaded = load<MeshAsset>(renderer.mesh);
+            auto loaded = writer.sources().cookedMesh(renderer.mesh);
             if (!loaded) {
                 return Err(what + ": " + loaded.unwrap_err());
             }
@@ -825,9 +905,10 @@ Result<Unit, std::string> cookDeformable(CookWriter &writer, PrefabAsset &prefab
 } // namespace
 
 Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
-    if (auto header = asset::checkDocument(json, "prefab", prefab_document_version,
-                                           {"schema_version", "type", "id", "nodes", "collisions", "bodies",
-                                            "deformables", "attachments", "continua"});
+    if (auto header =
+            asset::checkDocument(json, "prefab", prefab_document_version,
+                                 {"schema_version", "type", "id", "import", "skeletons", "animations", "nodes",
+                                  "collisions", "bodies", "actuators", "deformables", "attachments", "continua"});
         !header) {
         return Err(std::move(header).unwrap_err());
     }
@@ -838,20 +919,67 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
     }
     document.id = prefab_id.unwrap();
     PrefabAsset &prefab = document.prefab;
-    std::map<std::string, usize> nodes;
+    // Skeletons come first, as nodes name their bones, but the node a skeleton is attached to is resolved after the
+    // nodes are read.
+    auto skeleton_entries = entries(json, "skeletons");
+    if (!skeleton_entries) {
+        return Err(std::move(skeleton_entries).unwrap_err());
+    }
+    std::vector<Option<Json>> skeleton_nodes;
+    for (const Json &entry : skeleton_entries.unwrap()) {
+        const std::string what = "skeleton " + std::to_string(prefab.skeletons.size());
+        if (auto keys = onlyKeys(entry, {"skeleton", "node", "self_collision"}, what); !keys) {
+            return Err(std::move(keys).unwrap_err());
+        }
+        auto skeleton = idAt(entry, "skeleton", what);
+        if (!skeleton) {
+            return Err(std::move(skeleton).unwrap_err());
+        }
+        PrefabAsset::Skeleton &added = prefab.skeletons.emplace_back();
+        added.skeleton = skeleton.unwrap();
+        if (const auto found = entry.find("self_collision"); found != entry.end()) {
+            if (!found->is_boolean()) {
+                return Err(what + " needs a self_collision that is true or false");
+            }
+            added.self_collision = found->get<bool>();
+        }
+        skeleton_nodes.push_back(entry.contains("node") ? Option<Json>(Json{{"node", entry.at("node")}})
+                                                        : Option<Json>(none));
+    }
+    auto animation_entries = entries(json, "animations");
+    if (!animation_entries) {
+        return Err(std::move(animation_entries).unwrap_err());
+    }
+    for (usize index = 0; index < animation_entries.unwrap().size(); ++index) {
+        auto animation = idAt(Json{{"animation", animation_entries.unwrap()[index]}}, "animation",
+                              "animation " + std::to_string(index));
+        if (!animation) {
+            return Err(std::move(animation).unwrap_err());
+        }
+        prefab.animations.push_back(animation.unwrap());
+    }
+
+    NodeNames nodes;
     auto node_entries = entries(json, "nodes");
     if (!node_entries) {
         return Err(std::move(node_entries).unwrap_err());
     }
     for (const Json &entry : node_entries.unwrap()) {
-        auto parsed = parseNode(entry, nodes, prefab.nodes.size(), document.primitives);
+        auto parsed = parseNode(entry, nodes, prefab.nodes.size(), prefab.skeletons.size(), document.primitives);
         if (!parsed) {
             return Err(std::move(parsed).unwrap_err());
         }
-        if (!nodes.emplace(parsed.unwrap().name, prefab.nodes.size()).second) {
-            return Err("node '" + parsed.unwrap().name + "' is named as another");
-        }
+        nodes.add(parsed.unwrap().name);
         prefab.nodes.push_back(std::move(parsed).unwrap());
+    }
+    for (usize index = 0; index < skeleton_nodes.size(); ++index) {
+        if (skeleton_nodes[index]) {
+            auto at = node(nodes, *skeleton_nodes[index], "node", "skeleton " + std::to_string(index));
+            if (!at) {
+                return Err(std::move(at).unwrap_err());
+            }
+            prefab.skeletons[index].node = at.unwrap();
+        }
     }
 
     auto collisions = entries(json, "collisions");
@@ -864,10 +992,11 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
             return Err(std::move(name).unwrap_err());
         }
         const std::string what = "collision '" + name.unwrap() + "'";
-        if (auto keys = onlyKeys(entry, {"name", "node", "collider", "groups", "mask"}, what); !keys) {
+        if (auto keys = onlyKeys(entry, {"name", "node", "bone", "skeleton", "collider", "groups", "mask"}, what);
+            !keys) {
             return Err(std::move(keys).unwrap_err());
         }
-        auto at = node(nodes, entry, "node", what);
+        auto at = requiredPlace(entry, "node", "bone", nodes, prefab.skeletons.size(), what);
         if (!at) {
             return Err(std::move(at).unwrap_err());
         }
@@ -894,7 +1023,7 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
             }
             collider = named.unwrap();
         }
-        prefab.collisions.push_back({name.unwrap(), PrefabAsset::Place(at.unwrap()), std::move(collider), filter});
+        prefab.collisions.push_back({name.unwrap(), at.unwrap(), std::move(collider), filter});
     }
 
     auto bodies = entries(json, "bodies");
@@ -902,14 +1031,14 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
         return Err(std::move(bodies).unwrap_err());
     }
     for (const Json &entry : bodies.unwrap()) {
-        if (auto keys = onlyKeys(entry, {"node", "body"}, "a body"); !keys) {
+        if (auto keys = onlyKeys(entry, {"node", "bone", "skeleton", "body", "inertia"}, "a body"); !keys) {
             return Err(std::move(keys).unwrap_err());
         }
-        auto at = node(nodes, entry, "node", "a body");
+        auto at = requiredPlace(entry, "node", "bone", nodes, prefab.skeletons.size(), "a body");
         if (!at) {
             return Err(std::move(at).unwrap_err());
         }
-        PrefabAsset::Body body{PrefabAsset::Place(at.unwrap()), none};
+        PrefabAsset::Body body{at.unwrap(), none};
         if (entry.contains("body")) {
             auto explicit_mass = idAt(entry, "body", "a body");
             if (!explicit_mass) {
@@ -917,7 +1046,48 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
             }
             body.body = explicit_mass.unwrap();
         }
+        if (entry.contains("inertia")) {
+            if (entry.contains("body")) {
+                return Err(std::string("a body gives both a body and an inertia"));
+            }
+            auto inertia = parseInertia(entry.at("inertia"), "a body's inertia");
+            if (!inertia) {
+                return Err(std::move(inertia).unwrap_err());
+            }
+            document.bodies.emplace(prefab.bodies.size(), inertia.unwrap());
+        }
         prefab.bodies.push_back(std::move(body));
+    }
+
+    auto actuators = entries(json, "actuators");
+    if (!actuators) {
+        return Err(std::move(actuators).unwrap_err());
+    }
+    for (const Json &entry : actuators.unwrap()) {
+        auto name = text(entry, "name", "an actuator");
+        if (!name) {
+            return Err(std::move(name).unwrap_err());
+        }
+        const std::string what = "actuator '" + name.unwrap() + "'";
+        if (auto keys = onlyKeys(entry, {"name", "skeleton", "joint", "motor", "gear", "control_range"}, what); !keys) {
+            return Err(std::move(keys).unwrap_err());
+        }
+        auto joint = boneAt(entry, "joint", prefab.skeletons.size(), what);
+        auto motor = idAt(entry, "motor", what);
+        auto gear = numberOr(entry, "gear", 1.0, what);
+        if (!joint || !motor || !gear) {
+            return Err(!joint ? joint.unwrap_err() : !motor ? motor.unwrap_err() : gear.unwrap_err());
+        }
+        PrefabAsset::Actuator actuator{name.unwrap(),  joint.unwrap().skeleton, joint.unwrap().bone,
+                                       motor.unwrap(), gear.unwrap(),           none};
+        if (entry.contains("control_range")) {
+            auto range = interval(entry, "control_range", what);
+            if (!range) {
+                return Err(std::move(range).unwrap_err());
+            }
+            actuator.control_range = range.unwrap();
+        }
+        prefab.actuators.push_back(std::move(actuator));
     }
 
     std::map<std::string, usize> deformables;
@@ -990,7 +1160,9 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
             return Err(std::move(name).unwrap_err());
         }
         const std::string what = "attachment '" + name.unwrap() + "'";
-        if (auto keys = onlyKeys(entry, {"name", "deformable", "low", "high", "to", "stiffness"}, what); !keys) {
+        if (auto keys =
+                onlyKeys(entry, {"name", "deformable", "low", "high", "to", "to_bone", "skeleton", "stiffness"}, what);
+            !keys) {
             return Err(std::move(keys).unwrap_err());
         }
         auto held = text(entry, "deformable", what);
@@ -1007,13 +1179,11 @@ Result<PrefabDocument, std::string> PrefabDocument::parse(const Json &json) {
             return Err(!low ? low.unwrap_err() : high.unwrap_err());
         }
         PrefabAsset::Attachment attachment{name.unwrap(), found->second, low.unwrap(), high.unwrap(), none, 0.0};
-        if (entry.contains("to")) {
-            auto to = node(nodes, entry, "to", what);
-            if (!to) {
-                return Err(std::move(to).unwrap_err());
-            }
-            attachment.to = PrefabAsset::Place(to.unwrap());
+        auto to = placeAt(entry, "to", "to_bone", nodes, prefab.skeletons.size(), what);
+        if (!to) {
+            return Err(std::move(to).unwrap_err());
         }
+        attachment.to = to.unwrap();
         if (entry.contains("stiffness")) {
             auto stiffness = number(entry, "stiffness", what);
             if (!stiffness) {
@@ -1081,17 +1251,122 @@ Result<PrefabDocument, std::string> PrefabDocument::read(const std::filesystem::
     return document;
 }
 
+Result<physics::ColliderAsset, std::string> cookCollider(const ColliderRecipe &recipe, const MeshSurfaces &surfaces,
+                                                         std::vector<std::string> *warnings) {
+    physics::ColliderAsset collider;
+    for (const ColliderRecipe::Shape &shape : recipe.shapes) {
+        if (const auto *whole = std::get_if<physics::ColliderShape>(&shape.shape)) {
+            collider.shapes.push_back({*whole, shape.pose, shape.material});
+            continue;
+        }
+        const MeshShape &made = std::get<MeshShape>(shape.shape);
+        auto surface = surfaces(made.mesh);
+        if (!surface) {
+            return Err("mesh " + made.mesh.string() + ": " + surface.unwrap_err());
+        }
+        if (made.kind == MeshShape::Kind::Hull) {
+            std::vector<Eigen::Vector3d> points;
+            for (const Eigen::Vector3f &position : surface.unwrap().positions()) {
+                points.push_back(position.cast<f64>());
+            }
+            if (points.size() < 4) {
+                return Err("mesh " + made.mesh.string() + " has fewer than 4 vertices, which bound no volume");
+            }
+            collider.shapes.push_back(
+                {physics::ColliderShape(geometry::ConvexHullf(geometry::QuickHull(points).generate())), shape.pose,
+                 shape.material});
+            continue;
+        }
+        geometry::AxisAlignedBound3f bound;
+        for (const Eigen::Vector3f &position : surface.unwrap().positions()) {
+            bound.Union(position);
+        }
+        geometry::ConvexDecomposition options;
+        options.min_thickness =
+            made.min_thickness.value_or(std::max(1e-3, 1e-2 * static_cast<f64>(bound.sizes().maxCoeff())));
+        auto pieces = geometry::convexDecompose(surface.unwrap(), options);
+        if (!pieces) {
+            return Err("mesh " + made.mesh.string() + ": " + pieces.unwrap_err());
+        }
+        if (pieces.unwrap().thickened && warnings != nullptr) {
+            warnings->push_back("mesh " + made.mesh.string() + " is flat; it is thickened to " +
+                                std::to_string(*pieces.unwrap().thickened) + " m");
+        }
+        for (geometry::ConvexHullf &hull : pieces.unwrap().hulls) {
+            collider.shapes.push_back({physics::ColliderShape(std::move(hull)), shape.pose, shape.material});
+        }
+    }
+    if (auto valid = collider.validate(); !valid) {
+        return Err(std::move(valid).unwrap_err());
+    }
+    return Ok(std::move(collider));
+}
+
+Result<nlohmann::ordered_json, std::string> colliderJson(const ColliderRecipe &recipe) {
+    OrderedJson shapes = OrderedJson::array();
+    for (const ColliderRecipe::Shape &shape : recipe.shapes) {
+        OrderedJson entry = OrderedJson::object();
+        if (const auto *made = std::get_if<MeshShape>(&shape.shape)) {
+            OrderedJson value = {{"mesh", made->mesh.string()}};
+            if (made->min_thickness) {
+                value["min_thickness"] = *made->min_thickness;
+            }
+            entry[made->kind == MeshShape::Kind::Hull ? "convex_hull" : "convex_decomposition"] = std::move(value);
+        } else {
+            const physics::ColliderShape &whole = std::get<physics::ColliderShape>(shape.shape);
+            if (const auto *box = std::get_if<geometry::Box3f>(&whole)) {
+                entry["box"] = {{"size", array(Eigen::Vector3d(box->size().cast<f64>()))}};
+            } else if (const auto *sphere = std::get_if<geometry::Sphere3f>(&whole)) {
+                entry["sphere"] = {{"radius", sphere->radius()}};
+            } else if (const auto *capsule = std::get_if<geometry::Capsule3f>(&whole)) {
+                entry["capsule"] = {{"length", capsule->length()}, {"radius", capsule->radius()}};
+            } else if (const auto *cylinder = std::get_if<geometry::Cylinderf>(&whole)) {
+                entry["cylinder"] = {{"length", cylinder->length()}, {"radius", cylinder->radius()}};
+            } else if (std::holds_alternative<geometry::PlaneSurface3f>(whole)) {
+                entry["plane"] = OrderedJson::object();
+            } else {
+                return Err(std::string("a computed collider shape has no document form; give the mesh it is made of"));
+            }
+        }
+        writeTransform(entry, SpaceTransform(shape.pose));
+        if (shape.material) {
+            entry["material"] = shape.material->string();
+        }
+        shapes.push_back(std::move(entry));
+    }
+    return Ok(OrderedJson{{"shapes", std::move(shapes)}});
+}
+
 Result<Unit, std::string> cookPrefab(const PrefabDocument &document, CookWriter &writer) {
     PrefabAsset prefab = document.prefab;
     LeafNames mesh_leaves;
     LeafNames collider_leaves;
     LeafNames derived_leaves;
-    for (const auto &[index, collider] : document.colliders) {
+    // Mesh shapes are made from the sources of the meshes the document names (`CookSources::surface`).
+    const MeshSurfaces surfaces = [&writer](const asset::AssetId &mesh) { return writer.sources().surface(mesh); };
+    for (const auto &[index, recipe] : document.colliders) {
         PrefabAsset::Collision &collision = prefab.collisions[index];
+        std::vector<std::string> warnings;
+        auto collider = cookCollider(recipe, surfaces, &warnings);
+        if (!collider) {
+            return Err(document.id.string() + ": collision '" + collision.name + "': " + collider.unwrap_err());
+        }
+        for (std::string &warning : warnings) {
+            writer.warn("collision '" + collision.name + "': " + warning);
+        }
         collision.collider = writer.part("colliders", collider_leaves.take(collision.name, "collision"));
-        if (auto written = writer.write(collision.collider, collider); !written) {
+        if (auto written = writer.write(collision.collider, collider.unwrap()); !written) {
             return Err(document.id.string() + ": collision '" + collision.name + "': " + written.unwrap_err());
         }
+    }
+    LeafNames body_leaves;
+    for (const auto &[index, body] : document.bodies) {
+        PrefabAsset::Body &placed = prefab.bodies[index];
+        const asset::AssetId id = writer.part("bodies", body_leaves.take("body" + std::to_string(index), "body"));
+        if (auto written = writer.write(id, body); !written) {
+            return Err(document.id.string() + ": body " + std::to_string(index) + ": " + written.unwrap_err());
+        }
+        placed.body = id;
     }
     auto primitives = cookPrimitives(writer, prefab, document.primitives, mesh_leaves);
     if (!primitives) {
@@ -1114,10 +1389,12 @@ CookKind prefabCookKind() {
     kind.type = "prefab";
     kind.outputs = {
         {ArtifactType<physics::ColliderAsset>::extension, readArtifactHash<physics::ColliderAsset>},
+        {ArtifactType<physics::BodyAsset>::extension, readArtifactHash<physics::BodyAsset>},
         {ArtifactType<TetMeshAsset>::extension, readArtifactHash<TetMeshAsset>},
         {ArtifactType<PolylineAsset>::extension, readArtifactHash<PolylineAsset>},
         {ArtifactType<physics::DerivedDeformableAsset>::extension, readArtifactHash<physics::DerivedDeformableAsset>}};
-    kind.parse = [](const std::filesystem::path &manifest_path) -> Result<CookJob, std::string> {
+    kind.parse = [](const std::filesystem::path &manifest_path,
+                    const CookSources &sources) -> Result<CookJob, std::string> {
         auto document = PrefabDocument::read(manifest_path);
         if (!document) {
             return Err(std::move(document).unwrap_err());
@@ -1125,10 +1402,250 @@ CookKind prefabCookKind() {
         CookJob job;
         job.id = document.unwrap().id;
         job.manifest_path = manifest_path;
+        // The meshes the cook reads from their Layer 2 sources: those colliders are cut from and deformables simulate
+        // or embed. A change to one recooks the prefab.
+        const PrefabDocument &parsed = document.unwrap();
+        std::vector<asset::AssetId> read;
+        for (const auto &[index, recipe] : parsed.colliders) {
+            for (const ColliderRecipe::Shape &shape : recipe.shapes) {
+                if (const auto *made = std::get_if<MeshShape>(&shape.shape)) {
+                    read.push_back(made->mesh);
+                }
+            }
+        }
+        for (usize index = 0; index < parsed.prefab.deformables.size(); ++index) {
+            if (const auto *named = std::get_if<asset::AssetId>(&parsed.sources[index])) {
+                read.push_back(*named);
+            } else if (const auto *carved = std::get_if<TetrahedralizedMesh>(&parsed.sources[index])) {
+                read.push_back(carved->mesh);
+            }
+            for (const PrefabAsset::Renderer &renderer :
+                 parsed.prefab.nodes[parsed.prefab.deformables[index].node].renderers) {
+                read.push_back(renderer.mesh);
+            }
+        }
+        for (const asset::AssetId &mesh : read) {
+            for (std::filesystem::path &file : sources.files(mesh)) {
+                job.inputs.push_back(std::move(file));
+            }
+        }
         job.cook = [document = document.unwrap()](CookWriter &writer) { return cookPrefab(document, writer); };
         return Ok(std::move(job));
     };
     return kind;
+}
+
+namespace {
+
+OrderedJson primitiveJson(const physics::ContinuumRegion &region) {
+    return std::visit(
+        [](const auto &shape) -> OrderedJson {
+            using T = std::decay_t<decltype(shape)>;
+            if constexpr (std::is_same_v<T, geometry::Box3f>) {
+                return {{"box", {{"size", array(Eigen::Vector3d(shape.size().template cast<f64>()))}}}};
+            } else if constexpr (std::is_same_v<T, geometry::Sphere3f>) {
+                return {{"sphere", {{"radius", shape.radius()}}}};
+            } else {
+                return {{"capsule", {{"length", shape.length()}, {"radius", shape.radius()}}}};
+            }
+        },
+        region);
+}
+
+OrderedJson materialsJson(const std::map<u32, asset::AssetId> &materials) {
+    OrderedJson out = OrderedJson::object();
+    for (const auto &[slot, material] : materials) {
+        out[std::to_string(slot)] = material.string();
+    }
+    return out;
+}
+
+/// Adds the keys naming `bone`: `bone_key`, and `skeleton` unless it is the first.
+void putBone(OrderedJson &json, const PrefabAsset::Bone &bone, const char *bone_key) {
+    json[bone_key] = bone.bone;
+    if (bone.skeleton != 0) {
+        json["skeleton"] = bone.skeleton;
+    }
+}
+
+/// How a document refers to each node: by its name when no other node has it, else by its index.
+std::vector<OrderedJson> nodeReferences(const PrefabAsset &prefab) {
+    std::map<std::string, usize> uses;
+    for (const PrefabAsset::Node &node : prefab.nodes) {
+        ++uses[node.name];
+    }
+    std::vector<OrderedJson> references;
+    for (usize index = 0; index < prefab.nodes.size(); ++index) {
+        const std::string &name = prefab.nodes[index].name;
+        references.push_back(!name.empty() && uses[name] == 1 ? OrderedJson(name) : OrderedJson(index));
+    }
+    return references;
+}
+
+void putPlace(OrderedJson &json, const PrefabAsset::Place &place, const std::vector<OrderedJson> &nodes,
+              const char *node_key, const char *bone_key) {
+    if (const auto *node = std::get_if<usize>(&place)) {
+        json[node_key] = nodes[*node];
+    } else {
+        putBone(json, std::get<PrefabAsset::Bone>(place), bone_key);
+    }
+}
+
+} // namespace
+
+Result<nlohmann::ordered_json, std::string> prefabJson(const asset::AssetId &id, const PrefabAsset &prefab,
+                                                       const PrefabInlines &inlines) {
+    if (auto valid = prefab.validate(); !valid) {
+        return Err(std::move(valid).unwrap_err());
+    }
+    const std::vector<OrderedJson> nodes = nodeReferences(prefab);
+    std::string failure;
+    OrderedJson json = {{"schema_version", prefab_document_version}, {"type", "prefab"}, {"id", id.string()}};
+    const auto list = [&](const char *key, const auto &values, const auto &write) {
+        if (!values.empty()) {
+            OrderedJson out = OrderedJson::array();
+            for (const auto &value : values) {
+                out.push_back(write(value));
+            }
+            json[key] = std::move(out);
+        }
+    };
+    list("skeletons", prefab.skeletons, [&](const PrefabAsset::Skeleton &skeleton) {
+        OrderedJson out = {{"skeleton", skeleton.skeleton.string()}};
+        if (skeleton.node) {
+            out["node"] = nodes[*skeleton.node];
+        }
+        if (skeleton.self_collision) {
+            out["self_collision"] = true;
+        }
+        return out;
+    });
+    list("animations", prefab.animations, [](const asset::AssetId &animation) { return animation.string(); });
+    list("nodes", prefab.nodes, [&](const PrefabAsset::Node &node) {
+        OrderedJson out = {{"name", node.name}};
+        if (const auto *parent = std::get_if<usize>(&node.parent)) {
+            out["parent"] = nodes[*parent];
+        } else if (const auto *bone = std::get_if<PrefabAsset::Bone>(&node.parent)) {
+            putBone(out, *bone, "bone");
+        }
+        writeTransform(out, node.parent_from_local);
+        OrderedJson renderers = OrderedJson::array();
+        for (const PrefabAsset::Renderer &renderer : node.renderers) {
+            OrderedJson entry = {{"name", renderer.name}, {"mesh", renderer.mesh.string()}};
+            if (!renderer.materials.empty()) {
+                entry["materials"] = materialsJson(renderer.materials);
+            }
+            if (renderer.skeleton) {
+                entry["skeleton"] = *renderer.skeleton;
+            }
+            renderers.push_back(std::move(entry));
+        }
+        if (!renderers.empty()) {
+            out["renderers"] = std::move(renderers);
+        }
+        return out;
+    });
+    list("collisions", prefab.collisions, [&](const PrefabAsset::Collision &collision) {
+        OrderedJson out = {{"name", collision.name}};
+        putPlace(out, collision.at, nodes, "node", "bone");
+        if (const auto inlined = inlines.colliders.find(collision.collider.string());
+            inlined != inlines.colliders.end()) {
+            auto shapes = colliderJson(inlined->second);
+            if (!shapes) {
+                failure = "collision '" + collision.name + "': " + shapes.unwrap_err();
+            } else {
+                out["collider"] = std::move(shapes).unwrap();
+            }
+        } else {
+            out["collider"] = collision.collider.string();
+        }
+        const physics::CollisionFilter defaults;
+        if (collision.filter.groups != defaults.groups) {
+            out["groups"] = collision.filter.groups;
+        }
+        if (collision.filter.mask != defaults.mask) {
+            out["mask"] = collision.filter.mask;
+        }
+        return out;
+    });
+    list("bodies", prefab.bodies, [&](const PrefabAsset::Body &body) {
+        OrderedJson out = OrderedJson::object();
+        putPlace(out, body.at, nodes, "node", "bone");
+        if (const auto inlined = body.body ? inlines.bodies.find(body.body->string()) : inlines.bodies.end();
+            inlined != inlines.bodies.end()) {
+            const physics::BodyInertia &inertia = inlined->second.inertia;
+            OrderedJson rotational = OrderedJson::array();
+            for (Eigen::Index row = 0; row < 3; ++row) {
+                rotational.push_back(array(Eigen::Vector3d(inertia.rotational.row(row).transpose())));
+            }
+            out["inertia"] = {{"mass", inertia.mass}, {"center", array(inertia.center)}, {"rotational", rotational}};
+        } else if (body.body) {
+            out["body"] = body.body->string();
+        }
+        return out;
+    });
+    list("actuators", prefab.actuators, [&](const PrefabAsset::Actuator &actuator) {
+        OrderedJson out = {{"name", actuator.name}};
+        putBone(out, {actuator.skeleton, actuator.joint}, "joint");
+        out["motor"] = actuator.motor.string();
+        if (actuator.gear != 1.0) {
+            out["gear"] = actuator.gear;
+        }
+        if (actuator.control_range) {
+            out["control_range"] = intervalJson(*actuator.control_range);
+        }
+        return out;
+    });
+    const auto kindKey = [](PrefabAsset::SimulationMesh kind) {
+        return kind == PrefabAsset::SimulationMesh::Triangles ? "triangles"
+               : kind == PrefabAsset::SimulationMesh::Tets    ? "tets"
+                                                              : "polyline";
+    };
+    list("deformables", prefab.deformables, [&](const PrefabAsset::Deformable &deformable) {
+        OrderedJson out = {{"name", deformable.name},
+                           {"node", nodes[deformable.node]},
+                           {"material", deformable.material.string()},
+                           {"mesh", {{kindKey(deformable.kind), deformable.mesh.string()}}}};
+        if (deformable.mass) {
+            out["mass"] = *deformable.mass;
+        }
+        if (deformable.drag != 0.0) {
+            out["drag"] = deformable.drag;
+        }
+        if (deformable.self_contact) {
+            out["self_contact"] = true;
+        }
+        return out;
+    });
+    list("attachments", prefab.attachments, [&](const PrefabAsset::Attachment &attachment) {
+        OrderedJson out = {{"name", attachment.name},
+                           {"deformable", prefab.deformables[attachment.deformable].name},
+                           {"low", array(attachment.low)},
+                           {"high", array(attachment.high)}};
+        if (attachment.to) {
+            putPlace(out, *attachment.to, nodes, "to", "to_bone");
+        }
+        if (attachment.stiffness != 0.0) {
+            out["stiffness"] = attachment.stiffness;
+        }
+        return out;
+    });
+    list("continua", prefab.continua, [&](const PrefabAsset::Continuum &continuum) {
+        OrderedJson out = {
+            {"name", continuum.name}, {"node", nodes[continuum.node]}, {"material", continuum.material.string()}};
+        out.update(primitiveJson(continuum.region));
+        if (!continuum.velocity.isZero(0.0)) {
+            out["velocity"] = array(continuum.velocity);
+        }
+        if (continuum.bed) {
+            out["bed"] = true;
+        }
+        return out;
+    });
+    if (!failure.empty()) {
+        return Err(std::move(failure));
+    }
+    return Ok(std::move(json));
 }
 
 } // namespace vernon

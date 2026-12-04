@@ -47,8 +47,8 @@ Result<asset::AssetHandle<PrefabAsset>, std::string> prefabOf(const PrefabInstan
     std::transform(extension.begin(), extension.end(), extension.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (extension == ".urdf" || extension == ".xml") {
-        return Err(utils::format("cannot load raw robot file '{}' at runtime; cook it offline with "
-                                 "'python -m engine.assets cook-robot' and reference its .cooked.vprefab AssetId via "
+        return Err(utils::format("cannot load raw robot file '{}' at runtime; import it with "
+                                 "'python -m engine.assets import' and reference its prefab's AssetId via "
                                  "PrefabInstance.asset",
                                  instance.path));
     }

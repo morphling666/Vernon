@@ -8,11 +8,8 @@
 namespace vernon::render::material {
 namespace {
 
-bool hasSuffix(const std::filesystem::path &path, std::string_view suffix) {
-    const std::string filename = path.filename().string();
-    return filename.size() >= suffix.size() &&
-           filename.compare(filename.size() - suffix.size(), suffix.size(), suffix) == 0;
-}
+/// Authored or cooked (`asset::isDocument`).
+bool hasSuffix(const std::filesystem::path &path, std::string_view suffix) { return asset::isDocument(path, suffix); }
 
 Result<std::vector<std::filesystem::path>, std::string> scan(const std::filesystem::path &asset_root,
                                                              std::string_view suffix) {

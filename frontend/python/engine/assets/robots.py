@@ -1,16 +1,16 @@
-"""Cook URDF, MJCF, and ``*.robot.json`` robot descriptions via ``libvcore``.
+"""Import URDF, MJCF, and ``*.robot.json`` robot descriptions as Layer 2
+assets via ``libvcore`` (``specs/assets/design.md``, "Import").
 
-C++ ``VernonRobotics`` parses the URDF (``.urdf``) or MJCF (``.xml``) physics
-and articulation model, while Python supplies ``libvcore.ImportedScene`` for
-any non-native link meshes (``.stl``, ``.dae``, ``.ply``, ``.fbx``, etc. via
-``numpy`` / ``assimp-py``). Both native (``.obj``/``.gltf``/``.glb``) and
-authoring meshes flow through C++ ``splitRobot`` and ``CookWriter`` into
-``<id>.vprefab`` + skeleton, bodies, colliders, meshes, materials, and motors.
+C++ ``VernonRobotics`` reads the URDF (``.urdf``) or MJCF (``.xml``) and
+writes a new folder: a prefab with the robot's colliders and bodies inline,
+its meshes, skeleton, physics materials and motors, and the meshes mesh
+collisions are cut from. Python supplies ``libvcore.ImportedScene`` for link
+meshes C++ does not read (``.stl``, ``.dae``, ``.ply``, ``.fbx``, etc. via
+``numpy`` / ``assimp-py``).
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -19,6 +19,8 @@ from pathlib import Path
 from engine.assets.authoring import AssetImportError, validate_asset_id
 from engine.assets.models import (
     AUTHORING_MODEL_EXTENSIONS,
+    BUILTIN_ASSET_ROOT,
+    PREFAB_SUFFIX,
     build_imported_scene_from_file,
 )
 
@@ -27,10 +29,11 @@ ROBOT_SOURCE_EXTENSIONS = frozenset({".urdf", ".xml"})
 
 
 @dataclass(frozen=True)
-class CookedRobotResult:
+class ImportedRobotResult:
     asset_id: str
+    folder: Path
     prefab_path: Path
-    outputs: tuple[Path, ...]
+    files: tuple[Path, ...]
 
 
 def _load_libvcore():
@@ -43,107 +46,96 @@ def _is_robot_manifest(path: Path) -> bool:
     return path.name.lower().endswith(ROBOT_MANIFEST_SUFFIX)
 
 
-def _robot_hash64(source: Path, referenced_files: Sequence[Path]) -> int:
-    hasher = hashlib.blake2b(digest_size=8)
-    for file_path in (source, *referenced_files):
-        if file_path.is_file():
-            hasher.update(file_path.name.encode("utf-8"))
-            hasher.update(b"\x00")
-            hasher.update(file_path.read_bytes())
-            hasher.update(b"\x00")
-    return int.from_bytes(hasher.digest(), byteorder="little", signed=False)
+def is_robot_source(path: Path) -> bool:
+    """Whether ``path`` is a robot description the importer reads."""
+    return (
+        _is_robot_manifest(path)
+        or path.suffix.lower() in ROBOT_SOURCE_EXTENSIONS
+    )
 
 
-def cook_robot(
+def manifest_id(source: Path) -> str | None:
+    """The id a ``*.robot.json`` manifest gives, if ``source`` is one."""
+    if not _is_robot_manifest(source):
+        return None
+    try:
+        value = json.loads(source.read_text(encoding="utf-8")).get("id")
+    except Exception as exc:
+        raise AssetImportError(
+            f"Cannot read robot manifest '{source.name}': {exc}"
+        ) from exc
+    return value if isinstance(value, str) and value else None
+
+
+def import_robot(
     source: Path,
     *,
-    output_root: Path,
-    material_roots: Sequence[Path],
+    folder: Path,
     asset_id: str | None = None,
+    material_roots: Sequence[Path] = (BUILTIN_ASSET_ROOT,),
     base: str | None = None,
     collision_from_visuals: bool = False,
-) -> CookedRobotResult:
-    """Cook a URDF (``.urdf``), MJCF (``.xml``), or ``*.robot.json`` manifest
-    directly into ``<asset_id>.vprefab`` and its physics/render part artifacts.
+    replace: bool = False,
+) -> ImportedRobotResult:
+    """Import a URDF (``.urdf``), MJCF (``.xml``), or ``*.robot.json``
+    manifest as the Layer 2 assets of ``asset_id`` (a manifest's own id by
+    default) in the new folder ``folder``.
 
-    Referenced ``.stl`` / ``.dae`` / ``.ply`` / ``.fbx`` link meshes are parsed
-    in Python into ``libvcore.ImportedScene`` and handed directly to C++
-    ``splitRobot`` (covering both visual geometry and collision convex hulls).
+    Link meshes in formats C++ does not read are parsed here into
+    ``libvcore.ImportedScene`` and handed to C++ with the description.
+    ``replace`` deletes an existing folder.
     """
     source = source.resolve()
     if not source.is_file():
         raise AssetImportError(f"Robot source does not exist: {source}")
-
-    is_manifest = _is_robot_manifest(source)
-    if not is_manifest and source.suffix.lower() not in ROBOT_SOURCE_EXTENSIONS:
+    if not is_robot_source(source):
         raise AssetImportError(
             f"Unsupported robot source '{source.name}'; expected .urdf, "
             f".xml (MJCF), or *{ROBOT_MANIFEST_SUFFIX}."
         )
-    if not material_roots:
-        raise AssetImportError(
-            "cook_robot requires at least one material_root containing "
-            "built-in lit materials."
-        )
     if base is not None and base not in {"free", "fixed"}:
         raise AssetImportError("Robot base must be 'free' or 'fixed'.")
-
-    resolved_id = asset_id
-    if resolved_id is None:
-        if is_manifest:
-            try:
-                manifest_data = json.loads(source.read_text(encoding="utf-8"))
-            except Exception as exc:
-                raise AssetImportError(
-                    f"Cannot read robot manifest '{source.name}': {exc}"
-                ) from exc
-            resolved_id = manifest_data.get("id")
-        if not isinstance(resolved_id, str) or not resolved_id:
-            raise AssetImportError(
-                "cook_robot requires asset_id for raw .urdf/.xml sources."
-            )
+    resolved_id = asset_id or manifest_id(source)
+    if not resolved_id:
+        raise AssetImportError(
+            "import_robot requires asset_id for raw .urdf/.xml sources."
+        )
     validate_asset_id(resolved_id)
 
     libvcore = _load_libvcore()
     try:
-        ref_strings = libvcore.robot_referenced_files(str(source))
+        referenced = libvcore.robot_referenced_files(str(source))
     except Exception as exc:
         raise AssetImportError(
             f"Failed to read robot '{source.name}': {exc}"
         ) from exc
-
-    referenced_paths = [Path(p).resolve() for p in ref_strings]
     mesh_scenes: dict[str, object] = {}
-    for ref_path in referenced_paths:
-        if ref_path.suffix.lower() in AUTHORING_MODEL_EXTENSIONS:
-            mesh_scenes[str(ref_path)] = build_imported_scene_from_file(
-                ref_path
+    for reference in (Path(p).resolve() for p in referenced):
+        if reference.suffix.lower() in AUTHORING_MODEL_EXTENSIONS:
+            mesh_scenes[str(reference)] = build_imported_scene_from_file(
+                reference
             )
 
-    out_root = output_root.resolve()
-    mat_roots = [str(Path(r).resolve()) for r in material_roots]
-    content_hash = _robot_hash64(source, referenced_paths)
-
+    folder = folder.resolve()
     try:
-        rel_outputs = libvcore.cook_robot(
+        files = libvcore.import_robot(
             str(source),
             resolved_id,
-            str(out_root),
-            mat_roots,
+            str(folder),
+            [str(Path(root).resolve()) for root in material_roots],
             mesh_scenes,
             base or "",
             bool(collision_from_visuals),
-            int(content_hash),
+            replace,
         )
     except Exception as exc:
         raise AssetImportError(
-            f"Cooking robot '{resolved_id}' failed: {exc}"
+            f"Importing robot '{resolved_id}' failed: {exc}"
         ) from exc
-
-    outputs = tuple((out_root / rel).resolve() for rel in rel_outputs)
-    prefab_path = (out_root / f"{resolved_id}.vprefab").resolve()
-    return CookedRobotResult(
+    leaf = resolved_id.rsplit("/", 1)[-1]
+    return ImportedRobotResult(
         asset_id=resolved_id,
-        prefab_path=prefab_path,
-        outputs=outputs,
+        folder=folder,
+        prefab_path=folder / f"{leaf}{PREFAB_SUFFIX}",
+        files=tuple(folder / file for file in files),
     )

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "type": "motor",
+  "id": "robots/double_pendulum/motors/shoulder",
+  "control": "torque",
+  "kp": 0.0,
+  "kv": 0.0,
+  "rotor_inertia": 0.0
+}

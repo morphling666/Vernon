@@ -133,7 +133,8 @@ Result<world::Entity, std::string> spawnCompiledMjcf(world::World &world, const 
     }
     const RobotAssets &robot = split.unwrap();
     for (auto inserted :
-         {insertSplitAssets<MeshAssetProvider>(robot.meshes), insertSplitAssets<SkeletonAssetProvider>(robot.skeletons),
+         {insertSplitAssets<MeshAssetProvider>(buildMeshes(robot.meshes).expect("the robot's meshes build")),
+          insertSplitAssets<SkeletonAssetProvider>(robot.skeletons),
           insertSplitAssets<AnimationAssetProvider>(robot.animations),
           insertSplitAssets<physics::ColliderProvider>(robot.colliders),
           insertSplitAssets<physics::BodyProvider>(robot.bodies),

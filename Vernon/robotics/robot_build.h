@@ -52,12 +52,16 @@ public:
 
     /// Every surface the model file at `file` draws as one mesh in the file's space, scaled by `scale`.
     Result<geometry::SurfaceMesh, std::string> surface(const std::filesystem::path &file, const Eigen::Vector3d &scale);
+    /// `surface` as a collision mesh asset, made once per file and scale.
+    Result<std::pair<asset::AssetId, geometry::SurfaceMesh>, std::string>
+    collisionMesh(const std::filesystem::path &file, const Eigen::Vector3d &scale);
     /// The physics material of `contact`.
     asset::AssetId physicsMaterial(const physics::ContactMaterial &contact);
-    /// A collision named `name` at `at`, of `shapes` placed in its space.
+    /// A collision named `name` at `at`, of `shapes` placed in its space, which `recipe` makes; without a recipe the
+    /// shapes are given whole.
     Result<Unit, std::string> collide(const PrefabAsset::Place &at, const std::string &name,
                                       std::vector<physics::ColliderAsset::Shape> shapes,
-                                      const physics::CollisionFilter &filter);
+                                      const physics::CollisionFilter &filter, Option<ColliderRecipe> recipe = none);
 
     /// The actuator group whose `joints` match all of `joint`; none for none, and an error for two.
     Result<const ActuatorGroup *, std::string> group(const std::string &joint);
@@ -90,6 +94,8 @@ private:
     std::map<std::string, asset::AssetId> physics_materials_;
     std::map<u64, PrefabAsset> models_;
     std::map<std::string, asset::AssetId> primitives_;
+    std::map<std::string, std::pair<asset::AssetId, geometry::SurfaceMesh>> collision_meshes_;
+    LeafNames collision_mesh_leaves_;
     /// The material slots of each mesh the robot draws, by id.
     std::map<std::string, std::set<u32>> slots_;
     LeafNames body_leaves_;

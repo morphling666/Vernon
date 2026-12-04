@@ -1,0 +1,9 @@
+{
+  "schema_version": 3,
+  "type": "texture",
+  "id": "robots/littledog/textures/body3",
+  "dimension": "2d",
+  "usage": "color",
+  "source": "body3.jpg",
+  "flip_y": true
+}

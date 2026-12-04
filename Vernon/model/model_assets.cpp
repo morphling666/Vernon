@@ -1,4 +1,5 @@
 #include "model/model_assets.h"
+#include "model/mesh_build.h"
 
 #include "render/scene/mesh_geometry.h"
 
@@ -468,6 +469,45 @@ Result<Unit, std::string> PrefabAsset::validate() const {
 
 Result<ModelAssets, std::string> splitScene(const ImportedScene &scene, const asset::AssetId &id,
                                             const std::vector<asset::AssetId> &material_ids) {
+    auto sources = splitSceneSources(scene, id, material_ids);
+    if (!sources) {
+        return Err(std::move(sources).unwrap_err());
+    }
+    auto meshes = buildMeshes(std::move(sources.unwrap().meshes));
+    if (!meshes) {
+        return Err(std::move(meshes).unwrap_err());
+    }
+    return Ok(ModelAssets{std::move(sources.unwrap().prefab), std::move(meshes).unwrap(),
+                          std::move(sources.unwrap().skeletons), std::move(sources.unwrap().animations)});
+}
+
+Result<std::vector<std::pair<asset::AssetId, MeshAsset>>, std::string>
+buildMeshes(std::vector<std::pair<asset::AssetId, MeshPart>> parts) {
+    std::vector<std::pair<asset::AssetId, MeshAsset>> meshes;
+    for (auto &[mesh_id, part] : parts) {
+        auto geometry = buildGeometry(std::move(part.mesh));
+        if (!geometry) {
+            return Err("mesh " + mesh_id.string() + ": " + geometry.unwrap_err());
+        }
+        MeshAsset asset{std::move(geometry).unwrap(), std::move(part.materials), std::move(part.skin)};
+        if (auto valid = asset.validate(); !valid) {
+            return Err("mesh " + mesh_id.string() + ": " + valid.unwrap_err());
+        }
+        meshes.emplace_back(mesh_id, std::move(asset));
+    }
+    return Ok(std::move(meshes));
+}
+
+std::set<u32> meshSlots(const geometry::SurfaceMesh &mesh) {
+    const auto slots = mesh.attributes().get(geometry::attributes::material_slot);
+    if (!slots) {
+        return mesh.faceCount() == 0 ? std::set<u32>{} : std::set<u32>{0};
+    }
+    return std::set<u32>(slots->get().begin(), slots->get().end());
+}
+
+Result<ModelSources, std::string> splitSceneSources(const ImportedScene &scene, const asset::AssetId &id,
+                                                    const std::vector<asset::AssetId> &material_ids) {
     if (auto valid = scene.validate(); !valid) {
         return Err(std::move(valid).unwrap_err());
     }
@@ -475,7 +515,7 @@ Result<ModelAssets, std::string> splitScene(const ImportedScene &scene, const as
         return Err(std::string("a split scene needs one material instance id per material"));
     }
     const std::string root = id.string() + "/";
-    ModelAssets model;
+    ModelSources model;
     PrefabAsset &prefab = model.prefab;
 
     // Joints become bones and stop being nodes, so the skeletons come first: every node needs to know whether its
@@ -554,11 +594,7 @@ Result<ModelAssets, std::string> splitScene(const ImportedScene &scene, const as
         if (added) {
             const ImportedGeometry &mesh = scene.meshes[imported.mesh];
             const asset::AssetId mesh_id(root + "meshes/" + mesh_leaves.take(mesh.name, "mesh"));
-            MeshAsset asset{mesh.geometry, materials, std::move(skin)};
-            if (auto valid = asset.validate(); !valid) {
-                return Err("mesh '" + mesh.name + "': " + valid.unwrap_err());
-            }
-            model.meshes.emplace_back(mesh_id, std::move(asset));
+            model.meshes.emplace_back(mesh_id, MeshPart{mesh.mesh, materials, std::move(skin)});
         }
         const auto &[mesh_id, mesh] = model.meshes[found->second];
         drawn.mesh = mesh_id;

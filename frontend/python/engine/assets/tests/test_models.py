@@ -9,12 +9,7 @@ import pytest
 from engine import libvcore
 from engine.assets.authoring import AssetImportError
 from engine.assets.cli import main
-from engine.assets.models import (
-    ModelImport,
-    cook_model,
-    cook_scene,
-    import_model,
-)
+from engine.assets.models import import_model, import_scene
 
 REPO_ROOT = Path(__file__).resolve().parents[5]
 BUILTIN_MATERIAL_ROOT = REPO_ROOT / "assets" / "builtin"
@@ -102,79 +97,64 @@ def _write_colored_ply(path: Path) -> Path:
     return path
 
 
-def test_obj_import_copies_mtl_writes_manifest_and_validates(tmp_path: Path):
+def _suffixes(result) -> list[str]:
+    return sorted(file.name.split(".", 1)[1] for file in result.files)
+
+
+def _prefab(result) -> dict:
+    return json.loads(result.prefab_path.read_text(encoding="utf-8"))
+
+
+def test_obj_import_writes_a_new_folder_of_layer_two_assets(tmp_path: Path):
     src_dir = tmp_path / "source"
     src_dir.mkdir()
     obj = _write_obj_with_mtl(src_dir)
-    root = tmp_path / "assets"
-    root.mkdir()
+    folder = tmp_path / "assets" / "models" / "crate"
 
-    manifest_path = import_model(
-        ModelImport(source=obj, asset_id="models/crate"),
-        asset_root=root,
-        destination=Path("models/crate"),
+    result = import_model(obj, folder=folder, asset_id="models/crate")
+    assert result.prefab_path == folder / "crate.prefab.json"
+    assert result.prefab_path.is_file()
+    assert {"mesh.json", "vmesh", "material_instance.json"} <= set(
+        _suffixes(result)
     )
-    assert manifest_path == root / "models/crate/crate.model.json"
-    assert (root / "models/crate/crate.obj").is_file()
-    assert (root / "models/crate/crate.mtl").is_file()
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest == {
-        "schema_version": 1,
-        "type": "model",
-        "id": "models/crate",
-        "source": "crate.obj",
-    }
+    prefab = _prefab(result)
+    assert prefab["id"] == "models/crate"
+    assert prefab["import"]["source"] == "crate.obj"
+    assert prefab["import"]["importer"] == "obj"
+    # The folder holds what the import wrote and nothing of the source.
+    assert sorted(result.files) == sorted(
+        path for path in folder.rglob("*") if path.is_file()
+    )
+    assert not list(folder.rglob("*.obj"))
 
-    # Identical re-import succeeds idempotently.
-    repeat = import_model(
-        ModelImport(source=obj, asset_id="models/crate"),
-        asset_root=root,
-        destination=Path("models/crate"),
+    with pytest.raises(AssetImportError, match="exists"):
+        import_model(obj, folder=folder, asset_id="models/crate")
+    replaced = import_model(
+        obj, folder=folder, asset_id="models/crate", replace=True
     )
-    assert repeat == manifest_path
+    assert replaced.files == result.files
 
 
 @pytest.mark.parametrize("writer", [_write_ascii_stl, _write_binary_stl])
-def test_stl_cooks_directly_to_prefab_without_glb_hop(tmp_path: Path, writer):
+def test_stl_imports_through_python(tmp_path: Path, writer):
     stl = writer(tmp_path / "part.stl")
-    cooked_root = tmp_path / "cooked"
-
-    result = cook_model(
-        stl,
-        output_root=cooked_root,
-        asset_id="models/part",
-        material_roots=[BUILTIN_MATERIAL_ROOT],
-    )
-    assert result.prefab_path.is_file()
-    assert result.prefab_path.name == "part.vprefab"
-    assert not list(cooked_root.rglob("*.glb"))
-
-    node_count = libvcore.verify_cooked_prefab(
-        "models/part", [str(BUILTIN_MATERIAL_ROOT), str(cooked_root)]
-    )
-    assert node_count == 1
+    result = import_model(stl, folder=tmp_path / "part", asset_id="models/part")
+    assert result.prefab_path.name == "part.prefab.json"
+    assert _prefab(result)["import"]["importer"] == "stl"
+    assert "vmesh" in _suffixes(result)
+    assert not list((tmp_path / "part").rglob("*.glb"))
 
 
-def test_colored_ply_cooks_directly_to_prefab_and_loads(tmp_path: Path):
+def test_colored_ply_imports_its_vertex_colors(tmp_path: Path):
     ply = _write_colored_ply(tmp_path / "colored.ply")
-    cooked_root = tmp_path / "cooked"
-
-    result = cook_model(
-        ply,
-        output_root=cooked_root,
-        asset_id="models/colored",
-        material_roots=[BUILTIN_MATERIAL_ROOT],
+    result = import_model(
+        ply, folder=tmp_path / "colored", asset_id="models/colored"
     )
-    assert result.prefab_path.is_file()
-    assert any(p.suffix == ".vmesh" for p in result.outputs)
-
-    node_count = libvcore.verify_cooked_prefab(
-        "models/colored", [str(BUILTIN_MATERIAL_ROOT), str(cooked_root)]
-    )
-    assert node_count == 1
+    assert _prefab(result)["import"]["importer"] == "ply"
+    assert "vmesh" in _suffixes(result)
 
 
-def test_programmatic_imported_scene_cooks_material_and_hierarchy(
+def test_programmatic_imported_scene_imports_material_and_hierarchy(
     tmp_path: Path,
 ):
     mesh = libvcore.ImportedMesh()
@@ -210,39 +190,41 @@ def test_programmatic_imported_scene_cooks_material_and_hierarchy(
     scene.materials = [mat]
     scene.nodes = [root_node, child_node]
 
-    cooked_root = tmp_path / "cooked"
-    result = cook_scene(
+    source = tmp_path / "arm.custom"
+    source.write_bytes(b"custom arm")
+    result = import_scene(
         scene,
-        output_root=cooked_root,
+        source=source,
+        folder=tmp_path / "custom_arm",
         asset_id="robots/custom_arm",
-        material_roots=[BUILTIN_MATERIAL_ROOT],
+        importer="custom",
     )
-    assert result.prefab_path.is_file()
-    assert any(
-        p.name.endswith(".material_instance.json") for p in result.outputs
-    )
-
-    node_count = libvcore.verify_cooked_prefab(
-        "robots/custom_arm", [str(BUILTIN_MATERIAL_ROOT), str(cooked_root)]
-    )
-    assert node_count == 2
-
-
-def test_authoring_format_sent_to_import_points_to_cook_model(tmp_path: Path):
-    fbx = tmp_path / "character.fbx"
-    fbx.write_bytes(b"Kaydara FBX Binary  \x00")
-    root = tmp_path / "assets"
-    root.mkdir()
-
-    with pytest.raises(AssetImportError, match="cook-model"):
-        import_model(
-            ModelImport(source=fbx),
-            asset_root=root,
-            destination=Path("models/hero"),
+    prefab = _prefab(result)
+    assert [node["name"] for node in prefab["nodes"]] == [
+        "robot_root",
+        "arm_link",
+    ]
+    assert prefab["nodes"][1]["parent"] == "robot_root"
+    assert prefab["nodes"][1]["translation"] == [0.0, 0.5, 0.0]
+    mesh_document = json.loads(
+        (tmp_path / "custom_arm" / "meshes" / "link0.mesh.json").read_text(
+            encoding="utf-8"
         )
+    )
+    # Materials name slots by their names in the source.
+    assert mesh_document["materials"] == {
+        "metal": "robots/custom_arm/materials/metal"
+    }
 
 
-def test_dae_cooks_directly_with_textures_via_assimp_py(tmp_path: Path):
+def test_unknown_extensions_are_rejected(tmp_path: Path):
+    source = tmp_path / "notes.txt"
+    source.write_text("not a model", encoding="utf-8")
+    with pytest.raises(AssetImportError, match="not a supported"):
+        import_model(source, folder=tmp_path / "notes", asset_id="models/notes")
+
+
+def test_dae_imports_with_textures_via_assimp_py(tmp_path: Path):
     dae = (
         REPO_ROOT
         / "assets"
@@ -255,28 +237,15 @@ def test_dae_cooks_directly_with_textures_via_assimp_py(tmp_path: Path):
     if not dae.is_file():
         pytest.skip("vampire .dae test asset not present")
 
-    cooked_root = tmp_path / "cooked"
-    result = cook_model(
-        dae,
-        output_root=cooked_root,
-        asset_id="models/vampire",
-        material_roots=[BUILTIN_MATERIAL_ROOT],
+    result = import_model(
+        dae, folder=tmp_path / "vampire", asset_id="models/vampire"
     )
-    assert result.prefab_path.is_file()
-    assert any(p.suffix == ".vmesh" for p in result.outputs)
-    assert any(
-        p.name.endswith(".material_instance.json") for p in result.outputs
-    )
-    assert any(p.suffix == ".vtex" for p in result.outputs)
-    assert not list(cooked_root.rglob("*.glb"))
-
-    node_count = libvcore.verify_cooked_prefab(
-        "models/vampire", [str(BUILTIN_MATERIAL_ROOT), str(cooked_root)]
-    )
-    assert node_count >= 1
+    suffixes = set(_suffixes(result))
+    assert {"mesh.json", "material_instance.json", "texture.json"} <= suffixes
+    assert _prefab(result)["import"]["importer"] == "assimp"
 
 
-def test_fbx_cooks_directly_with_hierarchy_via_assimp_py(tmp_path: Path):
+def test_fbx_imports_with_hierarchy_via_assimp_py(tmp_path: Path):
     fbx = (
         REPO_ROOT
         / "assets"
@@ -290,50 +259,31 @@ def test_fbx_cooks_directly_with_hierarchy_via_assimp_py(tmp_path: Path):
     if not fbx.is_file():
         pytest.skip("black_dragon .fbx test asset not present")
 
-    cooked_root = tmp_path / "cooked"
-    result = cook_model(
-        fbx,
-        output_root=cooked_root,
-        asset_id="models/dragon",
-        material_roots=[BUILTIN_MATERIAL_ROOT],
+    result = import_model(
+        fbx, folder=tmp_path / "dragon", asset_id="models/dragon"
     )
-    assert result.prefab_path.is_file()
-    assert sum(1 for p in result.outputs if p.suffix == ".vmesh") == 4
-    assert any(
-        p.name.endswith(".material_instance.json") for p in result.outputs
-    )
-    assert not list(cooked_root.rglob("*.glb"))
-
-    node_count = libvcore.verify_cooked_prefab(
-        "models/dragon", [str(BUILTIN_MATERIAL_ROOT), str(cooked_root)]
-    )
-    assert node_count >= 4
+    assert _suffixes(result).count("mesh.json") == 4
+    assert len(_prefab(result)["nodes"]) >= 4
 
 
-def test_corrupt_glb_rolls_back_import(tmp_path: Path):
+def test_corrupt_glb_leaves_no_folder(tmp_path: Path):
     bad = tmp_path / "broken.glb"
     bad.write_bytes(b"not a valid glb")
-    root = tmp_path / "assets"
-    root.mkdir()
+    folder = tmp_path / "assets" / "models" / "broken"
 
     with pytest.raises(AssetImportError):
-        import_model(
-            ModelImport(source=bad),
-            asset_root=root,
-            destination=Path("models/broken"),
-        )
-    assert not (root / "models/broken/broken.glb").exists()
-    assert not (root / "models/broken/broken.model.json").exists()
+        import_model(bad, folder=folder, asset_id="models/broken")
+    assert not folder.exists()
+    assert not folder.with_name("broken.importing").exists()
 
 
-def test_cli_imports_native_and_direct_cooks_stl(tmp_path: Path):
+def test_cli_imports_native_and_python_read_models(tmp_path: Path):
     src_dir = tmp_path / "src"
     src_dir.mkdir()
     obj = _write_obj_with_mtl(src_dir)
     stl = _write_ascii_stl(src_dir / "link.stl")
     root = tmp_path / "assets"
     root.mkdir()
-    cooked = tmp_path / "cooked"
 
     assert (
         main(
@@ -344,26 +294,19 @@ def test_cli_imports_native_and_direct_cooks_stl(tmp_path: Path):
                 str(root),
                 "--destination",
                 "models/crate",
-                "--id",
-                "models/crate",
             ]
         )
         == 0
     )
-    assert (
-        main(
-            [
-                "cook-model",
-                str(stl),
-                "--id",
-                "models/link",
-                "--output-root",
-                str(cooked),
-                "--material-root",
-                str(BUILTIN_MATERIAL_ROOT),
-            ]
-        )
-        == 0
+    assert main(["import", str(stl), "--asset-root", str(root)]) == 0
+    crate = json.loads(
+        (root / "models/crate/crate.prefab.json").read_text(encoding="utf-8")
     )
-    assert (root / "models/crate/crate.model.json").is_file()
-    assert (cooked / "models/link.vprefab").is_file()
+    assert crate["id"] == "models/crate"
+    link = json.loads(
+        (root / "link/link.prefab.json").read_text(encoding="utf-8")
+    )
+    assert link["id"] == "link"
+    # Importing into an existing folder needs --force, which replaces it.
+    assert main(["import", str(stl), "--asset-root", str(root)]) == 1
+    assert main(["import", str(stl), "--asset-root", str(root), "--force"]) == 0

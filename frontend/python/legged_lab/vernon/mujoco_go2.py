@@ -3,7 +3,7 @@ on Vernon physics (`sim2sim.py`).
 
 The twin steps the same MJCF at the environment's substep with Vernon's gravity, over the environment's terrain as a
 static flex of its triangles (or a plane), and drives each joint by a position servo with the environment's gains, within the effort
-limit and DC torque-speed curve of the motor the robot asset gives the joint (`go2.robot.json`), which MuJoCo has
+limit and DC torque-speed curve of the motor the robot asset gives the joint (`go2.prefab.json`), which MuJoCo has
 not: each substep bounds the actuator's force at the joint's speed as Vernon's step does. A `latency` holds the last
 target over the substeps Vernon's would (`kernels.Control`). MuJoCo's `implicitfast` integrator linearizes the servo's damping about the step's end as Vernon does;
 Vernon also takes the servo's position error at `q + h v`, which MuJoCo does not. Contacts stay as the MJCF authors
@@ -20,7 +20,6 @@ velocity along the body's axes.
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 import mujoco
@@ -36,7 +35,9 @@ GO2 = (
     Path(__file__).resolve().parents[4]
     / "assets/builtin/robotics/mjcf/unitree_go2/go2.xml"
 )
-ROBOT = GO2.with_name("go2.robot.json")
+ROBOTICS = Path(__file__).resolve().parents[4] / "assets/builtin/robotics"
+# The robot asset, Layer 2: the prefab the MJCF was imported into, whose actuators name each joint's motor.
+PREFAB = ROBOTICS / "go2/go2.prefab.json"
 FEET = ("FL", "FR", "RL", "RR")
 DEFAULT_SOLIMP = [0.9, 0.95, 0.001, 0.5, 2.0]
 # A terrain triangle collides as itself thickened by this radius, which must exceed the deepest a foot sinks
@@ -57,16 +58,18 @@ def _rotate_inverse(quaternion: np.ndarray, vector: np.ndarray) -> np.ndarray:
 
 def motor_limits(joints: list[str]) -> np.ndarray:
     """Per joint of `joints` the effort limit, DC saturation torque and no-load speed of the motor the robot asset's
-    actuator groups give it; the motors sit beside it as `*.motor.json`."""
-    groups = json.loads(ROBOT.read_text())["actuators"]
+    actuator on it drives it with; motors are `*.motor.json` documents under the builtin robotics root."""
+    actuators = {
+        actuator["joint"]: actuator["motor"]
+        for actuator in json.loads(PREFAB.read_text())["actuators"]
+    }
     motors = {}
-    for path in ROBOT.parent.glob("*.motor.json"):
+    for path in ROBOTICS.rglob("*.motor.json"):
         motor = json.loads(path.read_text())
         motors[motor["id"]] = motor
     limits = np.zeros((len(joints), 3))
     for k, joint in enumerate(joints):
-        (group,) = [g for g in groups if re.fullmatch(g["joints"], joint)]
-        motor = motors[group["motor"]]
+        motor = motors[actuators[joint]]
         dc = motor["dc"]
         limits[k] = (
             motor["effort_limit"],

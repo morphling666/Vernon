@@ -256,24 +256,24 @@ private:
         return build_.drawPrimitive(parent(link), name, pose.unwrap(), primitiveShape(visual.geometry), material);
     }
 
-    /// The convex pieces standing in for a mesh collision. A flat mesh is thickened to 1 mm or 1% of its size,
-    /// whichever is more.
-    Result<geometry::ConvexPieces, std::string> meshPieces(const Model::Mesh &mesh) {
-        auto surface = build_.surface(mesh.file, mesh.scale);
+    /// The convex pieces standing in for a mesh collision (`MeshShape::Kind::Decomposition`), and the collision mesh
+    /// they are cut from. A flat mesh is thickened to 1 mm or 1% of its size, whichever is more.
+    Result<std::pair<asset::AssetId, geometry::ConvexPieces>, std::string> meshPieces(const Model::Mesh &mesh) {
+        auto surface = build_.collisionMesh(mesh.file, mesh.scale);
         if (!surface) {
             return Err(std::move(surface).unwrap_err());
         }
         geometry::AxisAlignedBound3f bound;
-        for (const Eigen::Vector3f &position : surface.unwrap().positions()) {
+        for (const Eigen::Vector3f &position : surface.unwrap().second.positions()) {
             bound.Union(position);
         }
         geometry::ConvexDecomposition options;
         options.min_thickness = std::max(1e-3, 1e-2 * static_cast<f64>(bound.sizes().maxCoeff()));
-        auto pieces = geometry::convexDecompose(surface.unwrap(), options);
+        auto pieces = geometry::convexDecompose(surface.unwrap().second, options);
         if (!pieces) {
             return Err(mesh.file.string() + ": " + std::move(pieces).unwrap_err());
         }
-        return pieces;
+        return Ok(std::make_pair(surface.unwrap().first, std::move(pieces).unwrap()));
     }
 
     Result<Unit, std::string> collision(const std::string &link, const std::string &name,
@@ -283,22 +283,25 @@ private:
             return Err(std::move(pose).unwrap_err());
         }
         std::vector<physics::ColliderAsset::Shape> shapes;
+        Option<ColliderRecipe> recipe;
         if (const auto *mesh = std::get_if<Model::Mesh>(&collision.geometry)) {
             auto pieces = meshPieces(*mesh);
             if (!pieces) {
                 return Err(std::move(pieces).unwrap_err());
             }
-            if (const Option<f64> thickness = pieces.unwrap().thickened) {
+            if (const Option<f64> thickness = pieces.unwrap().second.thickened) {
                 build_.warn(utils::format("collision {} of link {} is a flat mesh; it is thickened to {} m", name, link,
                                           *thickness));
             }
-            for (geometry::ConvexHullf &hull : pieces.unwrap().hulls) {
+            for (geometry::ConvexHullf &hull : pieces.unwrap().second.hulls) {
                 shapes.push_back({std::move(hull), pose.unwrap(), none});
             }
+            recipe = ColliderRecipe{
+                {{MeshShape{MeshShape::Kind::Decomposition, pieces.unwrap().first, none}, pose.unwrap(), none}}};
         } else {
             shapes.push_back({primitiveShape(collision.geometry), pose.unwrap(), none});
         }
-        return build_.collide(place(link), name, std::move(shapes), {});
+        return build_.collide(place(link), name, std::move(shapes), {}, std::move(recipe));
     }
 
     Result<Unit, std::string> frames() {
@@ -427,16 +430,6 @@ Result<Unit, std::string> takeGroups(const nlohmann::json &json, std::vector<Act
     return Ok(unit);
 }
 
-template <typename T>
-Result<Unit, std::string> writeAll(CookWriter &writer, const std::vector<std::pair<asset::AssetId, T>> &assets) {
-    for (const auto &[id, asset] : assets) {
-        if (auto written = writer.write(id, asset); !written) {
-            return written;
-        }
-    }
-    return Ok(unit);
-}
-
 Result<RobotAssets, std::string> splitDescription(const RobotDescription &robot, const asset::AssetId &id,
                                                   const RobotOptions &options,
                                                   const std::vector<ActuatorGroup> &actuators,
@@ -530,77 +523,85 @@ Result<RobotManifest, std::string> RobotManifest::parse(const std::filesystem::p
     return Ok(std::move(manifest));
 }
 
-CookKind robotCookKind() {
-    CookKind kind;
-    kind.manifest_suffix = robot_manifest_suffix;
-    kind.type = "robot";
-    kind.version = robot_cook_version;
-    kind.outputs = {{ArtifactType<physics::ColliderAsset>::extension, readArtifactHash<physics::ColliderAsset>},
-                    {ArtifactType<physics::BodyAsset>::extension, readArtifactHash<physics::BodyAsset>},
-                    {DocumentType<physics::PhysicsMaterialAsset>::suffix},
-                    {DocumentType<physics::MotorAsset>::suffix}};
-    kind.parse = [](const std::filesystem::path &manifest_path) -> Result<CookJob, std::string> {
-        auto manifest = RobotManifest::parse(manifest_path);
-        if (!manifest) {
-            return Err(std::move(manifest).unwrap_err());
+Result<ImportResult, std::string>
+importRobot(const RobotDescription &robot, const asset::AssetId &id, const std::filesystem::path &folder,
+            const RobotOptions &options, const std::vector<ActuatorGroup> &actuators,
+            const std::function<Result<ImportedScene, std::string>(const std::filesystem::path &path)> &import,
+            const ImportProvenance &provenance, bool replace) {
+    return importInto(id, folder, replace, [&](ImportWriter &writer) -> Result<Unit, std::string> {
+        const RobotSources sources{[&](const ImportedMaterial &material) { return writer.material(material); }, import};
+        auto split = splitDescription(robot, id, options, actuators, sources);
+        if (!split) {
+            return Err(std::move(split).unwrap_err());
         }
-        auto description = readRobot(manifest.unwrap().source);
-        if (!description) {
-            return Err(manifest_path.string() + ": " + description.unwrap_err());
+        RobotAssets &assets = split.unwrap();
+        for (std::string &warning : assets.warnings) {
+            writer.warn(std::move(warning));
         }
-        CookJob job;
-        job.id = manifest.unwrap().id;
-        job.manifest_path = manifest_path;
-        job.inputs = {manifest.unwrap().source.parent_path()};
-        for (const std::filesystem::path &file : robotFiles(description.unwrap())) {
-            job.inputs.push_back(file.parent_path());
+        for (const auto &[mesh_id, part] : assets.meshes) {
+            if (auto written = writer.mesh(mesh_id, part); !written) {
+                return written;
+            }
         }
-        job.cook = [manifest = manifest.unwrap(),
-                    description = description.unwrap()](CookWriter &writer) -> Result<Unit, std::string> {
-            const RobotSources sources{[&](const ImportedMaterial &material) { return writer.material(material); },
-                                       [](const std::filesystem::path &path) { return importFile(path); }};
-            auto split = splitDescription(description, writer.id(), manifest.options, manifest.actuators, sources);
-            if (!split) {
-                return Err(std::move(split).unwrap_err());
-            }
-            const RobotAssets &robot = split.unwrap();
-            for (const std::string &warning : robot.warnings) {
-                writer.warn(warning);
-            }
-            if (auto written = writeAll(writer, robot.meshes); !written) {
+        // Nothing draws a collision mesh: it is only what colliders are cut from.
+        for (const auto &[mesh_id, part] : assets.collision_meshes) {
+            if (auto written = writer.mesh(mesh_id, part, false); !written) {
                 return written;
             }
-            if (auto written = writeAll(writer, robot.skeletons); !written) {
+        }
+        for (const auto &[skeleton_id, skeleton] : assets.skeletons) {
+            if (auto written = writer.skeleton(skeleton_id, skeleton); !written) {
                 return written;
             }
-            if (auto written = writeAll(writer, robot.animations); !written) {
+        }
+        for (const auto &[animation_id, animation] : assets.animations) {
+            if (auto written = writer.animation(animation_id, animation); !written) {
                 return written;
             }
-            if (auto written = writeAll(writer, robot.colliders); !written) {
-                return written;
+        }
+        for (const auto &[material_id, material] : assets.physics_materials) {
+            if (auto written = writer.json(material_id, DocumentType<physics::PhysicsMaterialAsset>::suffix,
+                                           physics::physicsMaterialJson(material_id, material));
+                !written) {
+                return Err(std::move(written).unwrap_err());
             }
-            if (auto written = writeAll(writer, robot.bodies); !written) {
-                return written;
+        }
+        for (const auto &[motor_id, motor] : assets.motors) {
+            if (auto written = writer.json(motor_id, DocumentType<physics::MotorAsset>::suffix,
+                                           physics::motorJson(motor_id, motor));
+                !written) {
+                return Err(std::move(written).unwrap_err());
             }
-            for (const auto &[id, material] : robot.physics_materials) {
-                if (auto written = writer.writeJson(id, DocumentType<physics::PhysicsMaterialAsset>::suffix,
-                                                    physics::physicsMaterialJson(id, material));
-                    !written) {
-                    return written;
+        }
+        // The colliders' mesh shapes are cooked here from the collision meshes, as the build will, so a recipe that
+        // does not cook is not written.
+        const MeshSurfaces surfaces = [&](const asset::AssetId &mesh) -> Result<geometry::SurfaceMesh, std::string> {
+            for (const auto &[mesh_id, part] : assets.collision_meshes) {
+                if (mesh_id.string() == mesh.string()) {
+                    return Ok(part.mesh);
                 }
             }
-            for (const auto &[id, motor] : robot.motors) {
-                if (auto written =
-                        writer.writeJson(id, DocumentType<physics::MotorAsset>::suffix, physics::motorJson(id, motor));
-                    !written) {
-                    return written;
-                }
-            }
-            return writer.write(writer.id(), robot.prefab);
+            return Err("no collision mesh " + mesh.string());
         };
-        return Ok(std::move(job));
-    };
-    return kind;
+        PrefabInlines inlines;
+        for (const auto &[collider_id, recipe] : assets.collider_recipes) {
+            if (auto cooked = cookCollider(recipe, surfaces); !cooked) {
+                return Err("collider " + collider_id.string() + ": " + cooked.unwrap_err());
+            }
+            inlines.colliders.emplace(collider_id.string(), recipe);
+        }
+        for (const auto &[body_id, body] : assets.bodies) {
+            inlines.bodies.emplace(body_id.string(), body);
+        }
+        auto prefab = prefabJson(id, assets.prefab, inlines);
+        if (!prefab) {
+            return Err(std::move(prefab).unwrap_err());
+        }
+        prefab.unwrap()["import"] = provenance.json();
+        return writer.json(id, prefab_manifest_suffix, prefab.unwrap()).map([](const std::filesystem::path &) {
+            return unit;
+        });
+    });
 }
 
 } // namespace robotics
