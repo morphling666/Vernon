@@ -19,7 +19,8 @@ include(GoogleTest)
 
 # Registers the tests of `target` once per test device, as <test>@<device>, each run with `--vernon-device=<device>`.
 # FILTER_<device> <gtest filter> narrows what a device runs; a filter for a device the build has no row for is unused.
-# The target's main is the GPU test main, which selects the device before any test creates it.
+# The target's main is the GPU test main, which selects the device before any test creates it. The tests carry the label
+# `gpu`, so a machine without a graphics device (a CI runner) skips them with `ctest -LE gpu`.
 function(vernon_add_gpu_tests target)
     set(filter_keywords)
     foreach(
@@ -47,6 +48,7 @@ function(vernon_add_gpu_tests target)
         gtest_discover_tests(
             ${target}
             TEST_SUFFIX "@${device}" TEST_FILTER "${filter}"
-            EXTRA_ARGS "--vernon-device=${device}")
+            EXTRA_ARGS "--vernon-device=${device}"
+            PROPERTIES LABELS gpu)
     endforeach()
 endfunction()

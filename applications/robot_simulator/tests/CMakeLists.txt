@@ -12,4 +12,6 @@ if(WIN32)
 endif()
 
 include(GoogleTest)
-gtest_discover_tests(RobotSimulatorTests)
+# The editor tests draw to a window's swapchain, so they carry the label `gui`; `ctest -LE gui` skips them.
+gtest_discover_tests(RobotSimulatorTests TEST_FILTER "-EditorTest.*")
+gtest_discover_tests(RobotSimulatorTests TEST_FILTER "EditorTest.*" PROPERTIES LABELS gui)

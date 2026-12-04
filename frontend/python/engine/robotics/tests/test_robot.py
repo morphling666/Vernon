@@ -7,9 +7,12 @@ import gc
 import unittest
 
 import numpy as np
+import pytest
 from engine import api, application
 from engine.robotics.robot import ArticulationSimBody
 from engine.scene.scene import SceneSystem
+
+pytestmark = pytest.mark.gui
 
 _ACROBOT = "robots/acrobot"
 _LITTLEDOG = "robots/littledog"

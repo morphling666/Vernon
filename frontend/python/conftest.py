@@ -3,6 +3,17 @@ import sys
 import pytest
 from engine.application import application
 
+# The vendored motion_imitation examples are scripts named `test_*.py`, not tests: they need the real robot's
+# `robot_interface` and packages the project does not install.
+collect_ignore = ["engine/motion"]
+
+
+def pytest_configure(config):
+    # CI runners have no visible desktop, so they run `pytest -m "not gui"`.
+    config.addinivalue_line(
+        "markers", "gui: opens a window, so it needs a visible desktop"
+    )
+
 
 @pytest.fixture(scope="module")
 def app():
