@@ -108,13 +108,3 @@ $ mkdir jetson_build && cd jetson_build
 $ cmake -DEMBEDED_DEVICE=ON ..
 $ make veditor
 ```
-
-## Isaac Lab Eanble
-Please confirm you are using high performance NVIDIA GPU and only works on Windows and Linux.
-```
-$ cmake  -DENABLE_ISAACLAB=ON ..
-```
-Activate your python venv first and verify isaac lab installed with:
-```
-$ isaacsim
-```

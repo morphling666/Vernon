@@ -86,8 +86,7 @@ template <typename Vector> OrderedJson array(const Vector &values) {
 Result<std::filesystem::path, std::string> sourceUri(const Json &json, std::string_view extension);
 
 /// The keys of a transform a frame takes besides its others.
-inline constexpr std::initializer_list<std::string_view> transform_keys = {"translation", "rotation", "scale",
-                                                                           "linear"};
+inline constexpr std::array<std::string_view, 4> transform_keys = {"translation", "rotation", "scale", "linear"};
 
 /// The optional `translation` and `rotation` (a quaternion `[w, x, y, z]`) of `json`, identity when absent.
 Result<utils::RigidTransform<f64, 3>, std::string> parseRigid(const Json &json, const std::string &what);
