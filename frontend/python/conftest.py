@@ -9,9 +9,12 @@ collect_ignore = ["engine/motion"]
 
 
 def pytest_configure(config):
-    # CI runners have no visible desktop, so they run `pytest -m "not gui"`.
+    # CI runners have no visible desktop or graphics device, so they run `pytest -m "not gui and not gpu"`.
     config.addinivalue_line(
         "markers", "gui: opens a window, so it needs a visible desktop"
+    )
+    config.addinivalue_line(
+        "markers", "gpu: runs on a graphics device, so it needs one"
     )
 
 

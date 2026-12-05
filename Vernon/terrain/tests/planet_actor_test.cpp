@@ -807,7 +807,7 @@ TEST_F(PlanetActorTest, ALandscapeTileCarriesItsSitesRoadsAndGrassOnItsPlane) {
     }
 }
 
-TEST_F(PlanetActorTest, TheCameraSelectsTheTilesInItsView) {
+TEST_F(PlanetActorTest, TheCameraSelectsTheTilesAroundItWhicheverWayItLooks) {
     // Above the bounds of the leaves around the anchor, which reach 500 m while unloaded, and near enough to them to
     // select them.
     const Eigen::Vector3d above(0.0, 0.0, 800.0);
@@ -815,7 +815,8 @@ TEST_F(PlanetActorTest, TheCameraSelectsTheTilesInItsView) {
     TerrainCamera camera;
     camera.anchor_from_camera = utils::RigidTransform<f64, 3>::from({}, above).expect("a finite pose");
     ASSERT_TRUE(actor.update(anchor_, camera));
-    EXPECT_GT(actor.tileCount(), 0U) << "a camera looking down sees the ground";
+    const usize looking_down = actor.tileCount();
+    EXPECT_GT(looking_down, 0U) << "a camera above the ground selects it";
 
     camera.anchor_from_camera =
         utils::RigidTransform<f64, 3>::from(
@@ -824,7 +825,9 @@ TEST_F(PlanetActorTest, TheCameraSelectsTheTilesInItsView) {
             above)
             .expect("a finite pose");
     ASSERT_TRUE(actor.update(anchor_, camera));
-    EXPECT_EQ(actor.tileCount(), 0U) << "a camera looking up sees the sky";
+    // Selection ignores the view direction (`LandscapeNode::recursiveVisitNode`): the tiles behind a camera stay, so
+    // turning around rebuilds nothing, and instance culling keeps what is off screen from drawing.
+    EXPECT_EQ(actor.tileCount(), looking_down) << "a camera looking up keeps the ground below it";
 }
 
 TEST_F(PlanetActorTest, ACameraIsATerrainCameraWhereItIsPlacedInTerrainSpace) {

@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build-linux:
-    runs-on: ubuntu-20.04  # Linux build
+    runs-on: ubuntu-22.04  # Linux build
     continue-on-error: true # Linux runner often run out of disk
 
     steps:
@@ -45,6 +45,9 @@ jobs:
             libxcb-randr0-dev libxcb-shape0-dev libxcb-sync-dev libxcb-xfixes0-dev \
             libxcb-xinerama0-dev libxcb-dri3-dev libxcb-cursor-dev libxcb-dri2-0-dev \
             libxcb-present-dev libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev libxcb-util0-dev
+          # The tests' application services create a Vulkan device; the runner has no GPU, so Lavapipe (Mesa's
+          # Vulkan on the CPU) gives it one.
+          sudo apt install -y libvulkan1 mesa-vulkan-drivers
 
       - name: Cache CPM sources
         uses: actions/cache@v4
@@ -78,10 +81,11 @@ jobs:
           cd build
           ctest --output-on-failure --timeout 1800 -j 4 -LE "gpu|gui" -E "/(Vulkan|DirectX|Metal|Cuda)( |$)"
 
-      # Python tests that open a window carry the `gui` marker; CI has no visible desktop. engine and legged_lab
+      # Python tests that open a window carry the `gui` marker and those on a graphics device the `gpu` one; CI has
+      # neither a visible desktop nor a graphics device. engine and legged_lab
       # both have a tests/test_sensors.py outside any package, so they run as separate pytest sessions.
       - name: Run Python tests
         if: ${{ !cancelled() }}
         run: |
-          .venv/bin/python -m pytest frontend/python/engine -m "not gui" -q
-          .venv/bin/python -m pytest frontend/python/legged_lab -m "not gui" -q
+          .venv/bin/python -m pytest frontend/python/engine -m "not gui and not gpu" -q
+          .venv/bin/python -m pytest frontend/python/legged_lab -m "not gui and not gpu" -q

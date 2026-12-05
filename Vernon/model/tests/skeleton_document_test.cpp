@@ -1,4 +1,5 @@
 #include "env.h"
+#include "model/document_json.h"
 #include "model/import/importer.h"
 #include "model/skeleton_document.h"
 
@@ -89,8 +90,8 @@ SkeletonAsset roundTrip(const SkeletonAsset &skeleton) {
     if (!parsed) {
         return {};
     }
-    // Writing what was read writes the same document.
-    EXPECT_EQ(nlohmann::json(parsed.unwrap().json()), written);
+    // Writing what was read writes the same document, up to conversion noise (`document::keepAuthored`).
+    EXPECT_TRUE(document::sameDocument(written, parsed.unwrap().json()));
     return std::move(parsed).unwrap().skeleton;
 }
 

@@ -449,6 +449,18 @@ host cookers read only Layer 2, including cross builds through
 The editor edits Layer 2 files and re-derives what changed through the same
 cook code into its derived-data cache ("The editor loads Layer 2" above).
 
+**Saving a document changes only what was edited.** Documents keep
+rotations as quaternions and the engine keeps them as matrices; the
+conversions are not exact in floating point, so a document regenerated from
+what was read has wandering last digits, which differ by platform math
+library (macOS's libm and MSVC's disagree). Exact rewriting is therefore not
+a property the writer can promise. A tool that rewrites an existing document
+saves through `document::keepAuthored`, which takes back every number that
+differs from the authored one only by conversion noise (relative 1e-9), and
+round-trip tests compare documents by meaning (`document::sameDocument`), not
+text. Making `utils::Rotation` keep its quaternion would remove the
+conversion but touches the whole engine for a document concern.
+
 Cooks are one asset to one output, by per-type cook kinds whose inputs are
 exact: the document, its binary, and the assets it reads ("Model cook").
 

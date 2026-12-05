@@ -97,6 +97,16 @@ Result<SpaceTransform, std::string> parseTransform(const Json &json, const std::
 /// Adds the keys `parseTransform` reads `transform` back from to `json`, leaving out identity parts.
 void writeTransform(OrderedJson &json, const SpaceTransform &transform);
 
+/// `written`, a document regenerated from what `authored` was read into, with every number that differs from
+/// `authored`'s at the same place only by conversion noise (relative 1e-9) taken from `authored`, so saving a document
+/// changes only what was edited. Documents keep rotations as quaternions and the engine as matrices, and the
+/// conversions are not exact in floating point, so a regenerated document's last digits wander, and differently on
+/// each platform's math library; a tool that rewrites an existing document saves through this. Objects match by key and
+/// arrays by index when their lengths agree; anything else is `written`'s.
+OrderedJson keepAuthored(const Json &authored, OrderedJson written);
+/// Whether `written` says what `authored` does: equal once `keepAuthored` takes back what conversion changed.
+bool sameDocument(const Json &authored, const OrderedJson &written);
+
 /// `[lower, upper]`, ordered and finite.
 Result<physics::Interval, std::string> interval(const Json &json, std::string_view key, const std::string &what);
 OrderedJson intervalJson(const physics::Interval &interval);

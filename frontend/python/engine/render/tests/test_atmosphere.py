@@ -335,6 +335,7 @@ def _drawing(lut):
     )
 
 
+# The LUTs are drawn on a Vulkan device, so the tests reading them carry the `gpu` marker.
 @pytest.fixture(scope="module")
 def luts():
     vd.init(arch=vd.vulkan)
@@ -422,6 +423,7 @@ def _tent_integral(z):
     )
 
 
+@pytest.mark.gpu
 def test_transmittance_zenith_matches_analytic_optical_depth(luts) -> None:
     height, mu, _ = _transmittance_parameters()
     np.testing.assert_allclose(mu[:, 0], 1.0, atol=1e-12)
@@ -448,6 +450,7 @@ def test_transmittance_zenith_matches_analytic_optical_depth(luts) -> None:
     )
 
 
+@pytest.mark.gpu
 def test_transmittance_matches_quadrature_over_the_whole_lut(luts) -> None:
     height, mu, distance = _transmittance_parameters()
     reference = np.exp(-_optical_depth(height, mu, distance, steps=400))
@@ -456,6 +459,7 @@ def test_transmittance_matches_quadrature_over_the_whole_lut(luts) -> None:
     )
 
 
+@pytest.mark.gpu
 @pytest.mark.parametrize(
     "texel", [(31, 0), (16, 0), (24, 10), (20, 16), (31, 31), (12, 4)]
 )
@@ -503,6 +507,7 @@ def test_multi_scattering_matches_a_finer_reference(luts, texel) -> None:
     )
 
 
+@pytest.mark.gpu
 def test_sky_view_matches_a_reference_march(luts) -> None:
     width, height = atm.SKY_VIEW_WIDTH, atm.SKY_VIEW_HEIGHT
     # Zenith, mid-sky, both sides of the horizon, and below it; toward the
@@ -543,6 +548,7 @@ def test_sky_view_matches_a_reference_march(luts) -> None:
     )
 
 
+@pytest.mark.gpu
 def test_aerial_perspective_matches_a_reference_march(luts) -> None:
     size = atm.AERIAL_PERSPECTIVE_SIZE
     # Center, the horizon's neighborhood, and corners that land on the

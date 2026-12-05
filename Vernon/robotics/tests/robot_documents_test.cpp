@@ -1,5 +1,6 @@
 #include "asset/asset_service.h"
 #include "env.h"
+#include "model/document_json.h"
 #include "model/import/importer.h"
 #include "model/model_asset_providers.h"
 #include "model/prefab_cook.h"
@@ -90,7 +91,7 @@ TEST(RobotDocumentsTest, RobotPrefabsRoundTripThroughTheirDocuments) {
         const PrefabAsset &loaded = parsed.unwrap().prefab;
         auto rewritten = prefabJson(asset::AssetId("tests/robot"), loaded);
         ASSERT_TRUE(rewritten) << rewritten.unwrap_err();
-        EXPECT_EQ(rewritten.unwrap(), written.unwrap()) << source;
+        EXPECT_TRUE(document::sameDocument(nlohmann::json(written.unwrap()), rewritten.unwrap())) << source;
         EXPECT_EQ(loaded.nodes.size(), robot.prefab.nodes.size()) << source;
         EXPECT_EQ(loaded.collisions.size(), robot.prefab.collisions.size()) << source;
         EXPECT_EQ(loaded.bodies.size(), robot.prefab.bodies.size()) << source;

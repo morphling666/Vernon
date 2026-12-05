@@ -1,6 +1,8 @@
 #include "model/document_json.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -76,6 +78,19 @@ bool positiveCount(const Json &value) {
 
 namespace {
 
+/// The rotation a document's quaternion `(w, x, y, z)` reads as.
+Result<utils::Rotation<f64, 3>, std::string> readRotation(const Eigen::Vector4d &wxyz) {
+    const Eigen::Quaterniond turn(wxyz[0], wxyz[1], wxyz[2], wxyz[3]);
+    if (!(turn.norm() > 0.0)) {
+        return Err(std::string("needs a nonzero rotation quaternion"));
+    }
+    auto made = utils::Rotation<f64, 3>::from(turn.normalized().toRotationMatrix());
+    if (!made) {
+        return Err(std::string("has a rotation that is not one"));
+    }
+    return Ok(made.unwrap());
+}
+
 Result<utils::Rotation<f64, 3>, std::string> rotation(const Json &json, const std::string &what) {
     if (!json.contains("rotation")) {
         return Ok(utils::Rotation<f64, 3>());
@@ -84,13 +99,9 @@ Result<utils::Rotation<f64, 3>, std::string> rotation(const Json &json, const st
     if (!parsed) {
         return Err(std::move(parsed).unwrap_err());
     }
-    const Eigen::Quaterniond turn(parsed.unwrap()[0], parsed.unwrap()[1], parsed.unwrap()[2], parsed.unwrap()[3]);
-    if (!(turn.norm() > 0.0)) {
-        return Err(what + " needs a nonzero rotation quaternion");
-    }
-    auto made = utils::Rotation<f64, 3>::from(turn.normalized().toRotationMatrix());
+    auto made = readRotation(parsed.unwrap());
     if (!made) {
-        return Err(what + " has a rotation that is not one");
+        return Err(what + " " + made.unwrap_err());
     }
     return Ok(made.unwrap());
 }
@@ -108,8 +119,8 @@ template <typename Made> Result<SpaceTransform, std::string> made(Made transform
     return Ok(SpaceTransform(transform.unwrap()));
 }
 
-/// `value` to 15 significant digits. A rotation is kept as a matrix, and the quaternion read back from it differs from
-/// the written one in the last bits; rounding them away makes rewriting a document reproduce its text.
+/// `value` to 15 significant digits, which drops the conversion noise a quaternion read back from a matrix carries,
+/// so documents read `0.707106781186548` rather than `0.70710678118654746`.
 f64 rounded(f64 value) {
     std::array<char, 32> text{};
     std::snprintf(text.data(), text.size(), "%.15g", value);
@@ -250,6 +261,33 @@ Result<physics::SoftConstraint, std::string> softConstraint(const Json &json, co
 
 OrderedJson softConstraintJson(const physics::SoftConstraint &softness) {
     return {{"solref", softness.solref}, {"solimp", softness.solimp}, {"impratio", softness.impratio}};
+}
+
+OrderedJson keepAuthored(const Json &authored, OrderedJson written) {
+    if (written.is_number() && authored.is_number()) {
+        const f64 was = authored.get<f64>();
+        const f64 now = written.get<f64>();
+        const f64 scale = std::max({1.0, std::abs(was), std::abs(now)});
+        return std::abs(was - now) <= 1e-9 * scale ? OrderedJson(authored) : written;
+    }
+    if (written.is_object() && authored.is_object()) {
+        for (auto &[key, value] : written.items()) {
+            if (const auto found = authored.find(key); found != authored.end()) {
+                value = keepAuthored(*found, std::move(value));
+            }
+        }
+        return written;
+    }
+    if (written.is_array() && authored.is_array() && written.size() == authored.size()) {
+        for (usize index = 0; index < written.size(); ++index) {
+            written[index] = keepAuthored(authored[index], std::move(written[index]));
+        }
+    }
+    return written;
+}
+
+bool sameDocument(const Json &authored, const OrderedJson &written) {
+    return Json(keepAuthored(authored, written)) == authored;
 }
 
 } // namespace vernon::document

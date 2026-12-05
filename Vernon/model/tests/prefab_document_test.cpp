@@ -1,4 +1,5 @@
 #include "env.h"
+#include "model/document_json.h"
 #include "model/import/importer.h"
 #include "model/prefab_cook.h"
 
@@ -93,7 +94,11 @@ PrefabAsset roundTrip(const PrefabAsset &prefab) {
         return {};
     }
     auto rewritten = prefabJson(asset::AssetId("tests/prefab"), parsed.unwrap().prefab);
-    EXPECT_TRUE(rewritten && rewritten.unwrap() == written.unwrap());
+    // The same document up to conversion noise, whose last digits differ by platform (`document::keepAuthored`).
+    EXPECT_TRUE(rewritten && document::sameDocument(nlohmann::json(written.unwrap()), rewritten.unwrap()))
+        << "written:\n"
+        << written.unwrap().dump(2) << "\nrewritten:\n"
+        << (rewritten ? rewritten.unwrap().dump(2) : rewritten.unwrap_err());
     return std::move(parsed).unwrap().prefab;
 }
 
@@ -176,6 +181,25 @@ TEST(PrefabDocumentTest, RejectsWhatNamesCannotReach) {
     EXPECT_TRUE(rejects([](nlohmann::json &copy) { copy["skeletons"][1]["node"] = "nowhere"; }));
     EXPECT_TRUE(rejects([](nlohmann::json &copy) { copy["actuators"][0]["control_range"] = {1, -1}; }));
     EXPECT_TRUE(rejects([](nlohmann::json &copy) { copy["nodes"][1]["renderers"][0]["skeleton"] = 2; }));
+}
+
+TEST(PrefabDocumentTest, SavingKeepsWhatConversionAloneChanged) {
+    const nlohmann::json authored = {{"translation", {0.1, 0.2, 0.3}},
+                                     {"rotation", {0.707106781186548, 0.0, 0.707106781186548, 0.0}},
+                                     {"name", "arm"}};
+    // A regenerated rotation's last digits wander; an edit moves the translation and adds a key.
+    nlohmann::ordered_json written = {{"translation", {0.1, 0.25, 0.3}},
+                                      {"rotation", {0.70710678118654746, 0.0, 0.70710678118654757, 0.0}},
+                                      {"name", "arm"},
+                                      {"scale", 2.0}};
+    const nlohmann::json saved(document::keepAuthored(authored, written));
+    EXPECT_EQ(saved.at("rotation"), authored.at("rotation"));
+    EXPECT_EQ(saved.at("translation"), nlohmann::json::parse("[0.1, 0.25, 0.3]"));
+    EXPECT_EQ(saved.at("scale").get<f64>(), 2.0);
+    EXPECT_FALSE(document::sameDocument(authored, written));
+    written.erase("scale");
+    written["translation"][1] = 0.2;
+    EXPECT_TRUE(document::sameDocument(authored, written));
 }
 
 } // namespace
