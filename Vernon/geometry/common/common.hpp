@@ -1,11 +1,15 @@
 #pragma once
 #ifndef VERNON_GEOMETRY_COMMON_COMMON_HPP
 #define VERNON_GEOMETRY_COMMON_COMMON_HPP
-#include "macro.h"
+#include "env.h"
 #include "utils/common.hpp"
+#include "utils/numeric.h"
 #include "utils/option.hpp"
 #include "utils/types.h"
-#include "utils/utils.h"
+
+#include <algorithm>
+#include <limits>
+#include <vector>
 
 namespace vernon::geometry {
 
@@ -89,10 +93,6 @@ enum class SetRelation { Contain, Intersect, Disjoint };
 
 using ShapeRelation = SetRelation;
 
-struct ShapeRelationResult {
-    std::vector<ShapeRelation> relation;
-};
-
 template <typename T, int DIM> class Line {
 public:
     Line(const Eigen::Vector<T, DIM> &direction, Eigen::Vector<T, DIM> point)
@@ -144,13 +144,14 @@ public:
             }
         }
     }
-    /// \brief closest two points between this and line, point 1 on this and point2 on line
+    /// \brief closest two points between this and line, point 1 on this and point2 on line (Ericson, Real-Time
+    /// Collision Detection 5.1.9)
     LineSegment closestPointsBetweenSegments(const LineSegment &line) const {
         const Eigen::Vector<T, DIM> &endpoint0 = Simplex<T, 1, DIM>::vertex(0);
         const Eigen::Vector<T, DIM> &endpoint1 = Simplex<T, 1, DIM>::vertex(1);
 
-        Eigen::Vector<T, DIM> d1 = endpoint0 - endpoint1;
-        Eigen::Vector<T, DIM> d2 = line.vertex(0) - line.vertex(1);
+        Eigen::Vector<T, DIM> d1 = endpoint1 - endpoint0;
+        Eigen::Vector<T, DIM> d2 = line.vertex(1) - line.vertex(0);
         Eigen::Vector<T, DIM> r = endpoint0 - line.vertex(0);
         T a = d1.dot(d1);
         T e = d2.dot(d2);
@@ -162,7 +163,6 @@ public:
         Eigen::Vector<T, DIM> c1, c2;
         // Check if either segment length is zero
         if (a <= EPSILON && e <= EPSILON) {
-            s = t = 0.0;
             c1 = endpoint0;
             c2 = line.vertex(0);
             return LineSegment(std::move(c1), std::move(c2));
@@ -180,13 +180,16 @@ public:
             } else {
                 T b = d1.dot(d2);
                 T denom = a * e - b * b;
-                if (denom != 0.0) {
+                // parallel segments: any s works, the clamps below pick the matching t. denom is a*e*sin^2 of the
+                // angle between them, so axes parallel up to rounding (of float inputs, or of denom itself) count as
+                // parallel rather than turning the rounding into an arbitrary s.
+                const T parallel = std::max<T>(T(1e-12), 16 * std::numeric_limits<T>::epsilon());
+                if (denom > parallel * a * e) {
                     s = std::clamp<T>((b * f - c * e) / denom, 0.0, 1.0);
                 } else {
                     s = 0.0;
                 }
                 t = (b * s + f) / e;
-                t = std::clamp<T>(t, 0.0, 1.0);
 
                 if (t < 0.0) {
                     t = 0.0;
@@ -248,12 +251,19 @@ public:
     T area() const {
         Eigen::Vector<T, DIM> u = Simplex<T, 2, DIM>::data_.col(1) - Simplex<T, 2, DIM>::data_.col(0);
         Eigen::Vector<T, DIM> v = Simplex<T, 2, DIM>::data_.col(2) - Simplex<T, 2, DIM>::data_.col(0);
-        Eigen::Matrix<T, 2, 2> G;
-        G(0, 0) = u.dot(u);
-        G(0, 1) = u.dot(v);
-        G(1, 0) = v.dot(u);
-        G(1, 1) = v.dot(v);
-        return 0.5 * std::sqrt(G.determinant());
+        if constexpr (DIM == 2) {
+            return T(0.5) * std::abs((u.x() * v.y()) - (u.y() * v.x()));
+        } else if constexpr (DIM == 3) {
+            return T(0.5) * u.cross(v).norm();
+        } else {
+            Eigen::Matrix<T, 2, 2> G;
+            G(0, 0) = u.dot(u);
+            G(0, 1) = u.dot(v);
+            G(1, 0) = v.dot(u);
+            G(1, 1) = v.dot(v);
+            // The Gram determinant cancels catastrophically near degeneracy and can round below zero.
+            return T(0.5) * std::sqrt(std::max(G.determinant(), T(0)));
+        }
     }
 
 private:
@@ -278,23 +288,39 @@ public:
     }
 };
 
-template <int DIM> struct SupportVertex {
-    bool operator==(const SupportVertex &v) const noexcept {
-        if (vertex_id && v.vertex_id) {
-            // mesh vertex id
-            return vertex_id.unwrap() == v.vertex_id.unwrap();
-        } else if (!vertex_id && !v.vertex_id) {
-            // analytic shape
-            return pos.isApprox(v.pos);
-        }
-        return false;
+enum class FeatureKind : u8 { Vertex, Edge, Face };
+
+/// \brief A vertex, edge or face of a polytope; `id` numbers it among the polytope's features of that kind, as the
+/// polytope defines.
+struct Feature {
+    bool operator==(const Feature &other) const { return kind == other.kind && id == other.id; }
+    bool operator!=(const Feature &other) const { return !(*this == other); }
+    FeatureKind kind;
+    u32 id;
+};
+
+/// \brief A point of a convex set farthest along a direction. `vertex` is the polytope vertex it is, none for a smooth
+/// shape.
+template <typename T, int DIM> struct SupportPoint {
+    Eigen::Vector<T, DIM> pos;
+    Option<u32> vertex;
+};
+
+/// \brief The face of a convex shape whose outward normal lies nearest a direction: a polygon, or two points for an
+/// edge, or one for a vertex. Edge i joins vertex i to vertex i + 1 (the last to the first in a polygon). A feature is
+/// none on a smooth shape, and `feature` names the face itself.
+template <typename T> struct SupportingFace {
+    std::vector<Eigen::Vector3<T>> vertices;
+    std::vector<Option<Feature>> vertex_features;
+    std::vector<Option<Feature>> edge_features;
+    Option<Feature> feature;
+
+    void add(const Eigen::Vector3<T> &vertex, Option<Feature> vertex_feature = none,
+             Option<Feature> edge_feature = none) {
+        vertices.push_back(vertex);
+        vertex_features.push_back(vertex_feature);
+        edge_features.push_back(edge_feature);
     }
-    // h(v) = min {x.dot(v), x \in convex }
-    double result{0};
-    // The solution of h(v)
-    Eigen::Vector<double, DIM> pos{Eigen::Vector<double, DIM>::Zero()};
-    // If not analytic shape(box/sphere/capsule and etc), it has vertex id
-    Option<int> vertex_id;
 };
 
 /// \brief get tagent and bitagent from normal
@@ -355,22 +381,14 @@ std::array<Eigen::Vector<T, DIM>, DIM - 1> getOrthogonalVectors(const Eigen::Vec
     return orthogonal_vectors;
 }
 
-} // namespace vernon::geometry
-
-namespace std {
-
-template <int DIM> struct hash<vernon::geometry::SupportVertex<DIM>> {
-    std::size_t operator()(const vernon::geometry::SupportVertex<DIM> &v) const noexcept {
-        size_t seed = 0;
-        if (v.vertex_id) {
-            vernon::hashCombine(seed, v.vertex_id.unwrap());
-        } else {
-            vernon::hashCombine(seed, v.pos);
-        }
-        return seed;
+/// \brief a unit vector orthogonal to `vector`; any axis for a zero vector
+template <typename T, int DIM> Eigen::Vector<T, DIM> anyPerpendicular(const Eigen::Vector<T, DIM> &vector) {
+    if (vector.isZero(utils::epsilon<T>())) {
+        return Eigen::Vector<T, DIM>::UnitX();
     }
-};
+    return getOrthogonalVectors<T, DIM>(vector.normalized())[0];
+}
 
-} // namespace std
+} // namespace vernon::geometry
 
 #endif

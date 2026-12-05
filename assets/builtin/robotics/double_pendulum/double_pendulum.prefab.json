@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/double_pendulum",
+  "skeletons": [
+    {
+      "skeleton": "robots/double_pendulum/skeletons/skeleton",
+      "node": "SimpleDoublePendulum"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "SimpleDoublePendulum"
+    },
+    {
+      "name": "upper_arm_visual_0",
+      "bone": "upper_arm",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "upper_arm_visual_0",
+          "mesh": "robots/double_pendulum/meshes/cylinder",
+          "materials": {
+            "0": "robots/double_pendulum/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "upper_arm_visual_1",
+      "bone": "upper_arm",
+      "translation": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "renderers": [
+        {
+          "name": "upper_arm_visual_1",
+          "mesh": "robots/double_pendulum/meshes/sphere",
+          "materials": {
+            "0": "robots/double_pendulum/materials/MITred"
+          }
+        }
+      ]
+    },
+    {
+      "name": "lower_arm_visual_0",
+      "bone": "lower_arm",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "lower_arm_visual_0",
+          "mesh": "robots/double_pendulum/meshes/cylinder",
+          "materials": {
+            "0": "robots/double_pendulum/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "lower_arm_visual_1",
+      "bone": "lower_arm",
+      "translation": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "renderers": [
+        {
+          "name": "lower_arm_visual_1",
+          "mesh": "robots/double_pendulum/meshes/sphere",
+          "materials": {
+            "0": "robots/double_pendulum/materials/MITred"
+          }
+        }
+      ]
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "base",
+      "inertia": {
+        "mass": 0.01,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "upper_arm",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "lower_arm",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    }
+  ],
+  "actuators": [
+    {
+      "name": "shoulder",
+      "joint": "shoulder",
+      "motor": "robots/double_pendulum/motors/shoulder"
+    },
+    {
+      "name": "elbow",
+      "joint": "elbow",
+      "motor": "robots/double_pendulum/motors/elbow"
+    }
+  ],
+  "import": {
+    "source": "double_pendulum.urdf",
+    "content_hash": "38802d8a4906d8f3",
+    "importer": "urdf",
+    "options": {
+      "manifest": "double_pendulum.robot.json"
+    }
+  }
+}

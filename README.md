@@ -5,17 +5,17 @@ Vernon
 It is a supler powerful engine which supports 3D modeling, material creation, physics simulation and Robotics control.
 Below is some examples of current functionality like generating UV, modeling Pikchu, terrian generation and material Editor.
 
-<img src="./Vernon/assets/screenshot/pikachu_half.png" width="300">
-<img src="./Vernon/assets/screenshot/marry_glossy.png" width="300">
-<img src="./Vernon/assets/screenshot/ssr.png" width="300">
-<img src="./Vernon/assets/screenshot/terrian.png" width="300">
-<img src="./Vernon/assets/screenshot/sphere_uv.png" width="300">
-<img src="./Vernon/assets/screenshot/material_editor_pbr.png" width="300">
-<img src="./Vernon/assets/screenshot/game.png" width="300">
+<img src="./docs/images/pikachu_half.png" width="300">
+<img src="./docs/images/marry_glossy.png" width="300">
+<img src="./docs/images/ssr.png" width="300">
+<img src="./docs/images/terrian.png" width="300">
+<img src="./docs/images/sphere_uv.png" width="300">
+<img src="./docs/images/material_editor_pbr.png" width="300">
+<img src="./docs/images/game.png" width="300">
 
 ## Prerequisites
 
-This repository uses [Git LFS](https://git-lfs.github.com/) to manage large binary assets (models, textures, etc.). Install it **before** cloning:
+This repository uses [Git LFS](https://git-lfs.github.com/) to manage large binary assets (onnx, pkl, etc.). Install it **before** cloning:
 
 ```
 $ brew install git-lfs      # macOS
@@ -107,14 +107,4 @@ Similar with Linux build, use following cmds:
 $ mkdir jetson_build && cd jetson_build
 $ cmake -DEMBEDED_DEVICE=ON ..
 $ make veditor
-```
-
-## Isaac Lab Eanble
-Please confirm you are using high performance NVIDIA GPU and only works on Windows and Linux.
-```
-$ cmake  -DENABLE_ISAACLAB=ON ..
-```
-Activate your python venv first and verify isaac lab installed with:
-```
-$ isaacsim
 ```

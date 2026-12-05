@@ -1,4 +1,4 @@
-#include "utils/utils.h"
+#include "utils/numeric.h"
 #include <Eigen/Eigen>
 #include <gtest/gtest.h>
 #include <iostream>

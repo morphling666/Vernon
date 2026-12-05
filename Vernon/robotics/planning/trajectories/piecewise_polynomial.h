@@ -1,7 +1,3 @@
-//
-// Created by teh on 1/5/2025.
-//
-
 #ifndef VERNON_PIECEWISE_POLYNOMIAL_H
 #define VERNON_PIECEWISE_POLYNOMIAL_H
 
@@ -110,13 +106,13 @@ public:
      * @warning See warning in the @ref polynomial_warning "constructor overview"
      *          above.
      */
-    MatrixX<T> value(const T &t) const { return do_value(t); }
+    Eigen::MatrixX<T> value(const T &t) const { return do_value(t); }
 
 private:
     // Trajectory overrides.
     std::unique_ptr<Trajectory<T>> cloneImpl() const;
 
-    MatrixX<T> do_value(const T &t) const {
+    Eigen::MatrixX<T> do_value(const T &t) const {
         const int derivative_order = 0;
         return evalDerivativeImpl(t, derivative_order);
     }
@@ -125,7 +121,7 @@ private:
     //
     // @warning This method comes with the same caveats as value(). See value()
     // @pre derivative_order must be non-negative.
-    MatrixX<T> evalDerivativeImpl(const T &t, int derivative_order) const;
+    Eigen::MatrixX<T> evalDerivativeImpl(const T &t, int derivative_order) const;
     std::unique_ptr<Trajectory<T>> makeDerivativeImpl(int derivative_order) const {
         return derivative(derivative_order).clone();
     }

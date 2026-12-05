@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "models/marry",
+  "nodes": [
+    {
+      "name": "Marry",
+      "renderers": [
+        {
+          "name": "文本",
+          "mesh": "models/marry/meshes/______"
+        },
+        {
+          "name": "Body_MC003_Kozakura_Mari_face",
+          "mesh": "models/marry/meshes/Body_MC003_Kozakura_Mari_face"
+        }
+      ]
+    }
+  ],
+  "import": {
+    "source": "Marry.obj",
+    "content_hash": "f172993cecf1a552",
+    "importer": "obj",
+    "options": null
+  }
+}

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.11)
+cmake_minimum_required(VERSION 3.18)
 
 project(
     Vernon
@@ -59,7 +59,7 @@ if(VERNON_ENABLE_WARNING_AS_ERROR)
     endif()
 endif()
 
-add_compile_definitions(PROJECT_DIR=${CMAKE_CURRENT_SOURCE_DIR}/Vernon)
+add_compile_definitions(PROJECT_DIR=${CMAKE_CURRENT_SOURCE_DIR})
 
 # Optional sanitizers for Debug (diagnose memory/UB/thread bugs). ASan+UBSan and TSan are mutually exclusive (cannot
 # link in one binary).
@@ -131,62 +131,12 @@ set(BUILD_TESTING
     OFF
     CACHE BOOL "Disable testing for external library" FORCE)
 
-include(cmake/IncludeEigen.cmake)
-include(cmake/IncludeGTest.cmake)
-include(cmake/IncludeTinyxml2.cmake)
-include(cmake/IncludeOsqp.cmake)
-include(cmake/ConanEnv.cmake)
+include(cmake/Dependencies.cmake)
 
-include_eigen()
-include_tinyxml2()
-include_osqp()
+vernon_load_dependencies()
 
 message(STATUS "toolchain file: ${CMAKE_TOOLCHAIN_FILE}")
 message(STATUS "prefix path: ${CMAKE_PREFIX_PATH}")
-
-# Find the prebuilt packages
-find_package(OpenCV REQUIRED)
-find_package(nlohmann_json CONFIG REQUIRED)
-find_package(NLopt CONFIG REQUIRED)
-find_package(assimp CONFIG REQUIRED)
-find_package(pybind11 REQUIRED)
-find_package(symengine CONFIG REQUIRED)
-find_package(lua REQUIRED)
-find_package(sol2 REQUIRED)
-
-if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    # Add SDL.xcodeproj as subproject
-    include(ExternalProject)
-
-    ExternalProject_Add(
-        SDLFramework
-        SOURCE_DIR ${CMAKE_SOURCE_DIR}/third_party/SDL/Xcode/SDL
-        CONFIGURE_COMMAND ""
-        BUILD_COMMAND
-            ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> xcodebuild -project SDL.xcodeproj -scheme SDL3 -sdk iphonesimulator
-            -configuration ${CMAKE_BUILD_TYPE}
-            CONFIGURATION_BUILD_DIR=${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator
-        INSTALL_COMMAND ""
-        BUILD_BYPRODUCTS ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator/SDL3.framework)
-
-    # Set SDL3 framework path for VCore
-    set(SDL3_FRAMEWORK_PATH ${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}-iphonesimulator)
-    message(STATUS "SDL3 Framework Path: ${SDL3_FRAMEWORK_PATH}")
-else()
-    # use conan's version
-    find_package(SDL3 REQUIRED)
-endif()
-
-# internal include
-include_directories(Vernon)
-include_directories(Vernon/external/v-hacd/include)
-include_directories(Vernon/external/imgui)
-include_directories(Vernon/external/imgui/backends)
-
-# external include
-include_directories(${eigen_SOURCE_DIR})
-include_directories(${tinyxml2_SOURCE_DIR})
-include_directories(${OpenCV_INCLUDE_DIRS})
 
 # Detect if the current build is desktop (macOS, Windows, Linux)
 if(CMAKE_SYSTEM_NAME STREQUAL "Darwin"
@@ -199,6 +149,19 @@ endif()
 
 # Optionally, print for debug
 message(STATUS "IS_DESKTOP = ${IS_DESKTOP}")
+
+if(IS_DESKTOP)
+    find_package(
+        Python 3
+        COMPONENTS Interpreter Development.Module
+        REQUIRED)
+    find_package(nanobind CONFIG REQUIRED)
+else()
+    find_package(
+        Python 3
+        COMPONENTS Interpreter
+        REQUIRED)
+endif()
 
 if(WIN32)
     # MSVC build need bigobj
@@ -223,254 +186,428 @@ elseif(APPLE)
         find_library(IOKitLIB IOKit)
         find_library(CoreVideoLIB CoreVideo)
     endif()
+elseif(EMSCRIPTEN)
+    # WebGL / OpenGL ES3 is provided by Emscripten link flags.
 elseif(UNIX)
     # string(APPEND CMAKE_CXX_FLAGS " -fsanitize=address")
     find_package(OpenGL REQUIRED)
 endif()
 
-add_subdirectory(Vernon/geometry)
-add_subdirectory(Vernon/physics_engine)
-add_subdirectory(Vernon/robotics)
-add_subdirectory(Vernon/render)
-add_subdirectory(Vernon/arch)
-add_subdirectory(Vernon/math)
-add_subdirectory(Vernon/wrapper)
-add_subdirectory(Vernon/external)
-add_subdirectory(Vernon/editor)
-
-if(IS_DESKTOP)
-    include_directories(Vernon/backends/OpenGL/gl3/include)
-    file(GLOB GL_SOURCES Vernon/backends/OpenGL/gl3/src/*.c)
-else()
-    include_directories(Vernon/backends/OpenGL/gles3/include)
-    file(GLOB GL_SOURCES Vernon/backends/OpenGL/gles3/src/*.c)
+# The system libraries the graphics device and the windows link.
+add_library(VernonSystemLibraries INTERFACE)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    target_link_libraries(
+        VernonSystemLibraries
+        INTERFACE ${OpenGLES_LIB}
+                  ${UIKit_LIB}
+                  ${QuartzCore_LIB}
+                  ${CoreGraphics_LIB}
+                  ${CoreFoundation_LIB})
+elseif(APPLE)
+    target_link_libraries(
+        VernonSystemLibraries
+        INTERFACE ${OpenGLLIB}
+                  ${CocoaLIB}
+                  ${IOKitLIB}
+                  ${CoreVideoLIB})
+elseif(NOT EMSCRIPTEN)
+    target_link_libraries(VernonSystemLibraries INTERFACE ${OPENGL_LIBRARIES})
 endif()
 
+set(VERNON_COOKED_ASSET_DIR "${CMAKE_BINARY_DIR}/assets")
+
+# A static library per module, linking only the modules below it (specs/module_layout.md). Each executable and libvcore
+# links them once, so a process holds one copy of every process-wide state, such as the Runtime and the AssetService.
+add_subdirectory(Vernon/utils)
+add_subdirectory(Vernon/math)
+add_subdirectory(Vernon/geometry)
+add_subdirectory(Vernon/pcg)
+add_subdirectory(Vernon/world)
+add_subdirectory(Vernon/asset)
+add_subdirectory(Vernon/backends)
+add_subdirectory(Vernon/network)
+add_subdirectory(Vernon/program)
+add_subdirectory(Vernon/render)
+add_subdirectory(Vernon/physics)
+add_subdirectory(Vernon/animation)
+add_subdirectory(Vernon/scene)
+add_subdirectory(Vernon/model)
+add_subdirectory(Vernon/robotics)
+add_subdirectory(Vernon/terrain)
+add_subdirectory(Vernon/external)
+add_subdirectory(Vernon/app)
+add_subdirectory(Vernon/editor)
+add_subdirectory(Vernon/bindings)
+
+# The cooked built-ins, which what mounts the engine's roots links: a CPU copy's objects register its Program.
+add_library(VernonBuiltinAssets INTERFACE)
+
+include(cmake/IncludeProgram.cmake)
+# A process creates the device VERNON_GRAPHICS_BACKEND resolves to unless a flag or a test row asks for another, and may
+# ask for any device whose Programs the build cooks (VERNON_GRAPHICS_TARGETS).
+set(_vernon_device_backends
+    VULKAN
+    Vulkan
+    DIRECTX12
+    DirectX
+    METAL
+    Metal
+    OPENGL
+    OpenGL)
+list(
+    FIND
+    _vernon_device_backends
+    "${VERNON_DEFAULT_GRAPHICS_BACKEND}"
+    _vernon_device_index)
+if(_vernon_device_index LESS 0)
+    message(FATAL_ERROR "Vernon renders through VULKAN, DIRECTX12, METAL or OPENGL, not "
+                        "VERNON_GRAPHICS_BACKEND=${VERNON_DEFAULT_GRAPHICS_BACKEND}")
+endif()
+math(EXPR _vernon_device_index "${_vernon_device_index} + 1")
+list(
+    GET
+    _vernon_device_backends
+    ${_vernon_device_index}
+    _vernon_default_device)
+target_compile_definitions(VernonBackendRuntime PUBLIC VERNON_DEFAULT_DEVICE_BACKEND=${_vernon_default_device})
+foreach(_target IN LISTS VERNON_GRAPHICS_TARGETS)
+    string(TOUPPER "${_target}" _target)
+    target_compile_definitions(VernonBackendRuntime PUBLIC VERNON_COOKS_${_target}_PROGRAMS)
+endforeach()
+
+# Cooked built-ins mirror assets/builtin/ under the build tree, the models in builtin_models/; createEngineAssetConfig()
+# mounts every root, and duplicate asset ids across them are rejected. A Program's id is its directory under a root,
+# where the Program provider looks it up; AssetBootstrapTest checks every cooked bundle sits there. Each owned or
+# compute device cooks its copy of a Program under <target>/builtin, with the same id (cmake/VernonCookVariants.cmake);
+# the Program provider loads the copy for the device that runs it and skips the others.
+set(VERNON_SHADER_LIBRARY "${CMAKE_SOURCE_DIR}/frontend/python/engine/render/shader")
 file(
     GLOB
-    BASE_SOURCES
-    Vernon/scene/*.cpp
-    Vernon/env.cpp
-    Vernon/animation/*.cpp
-    Vernon/stroke/stroke.cpp
-    Vernon/procedual_generator/*.cpp
-    Vernon/utils/*.cpp
-    Vernon/logger/*.cpp
-    ${GL_SOURCES})
+    VERNON_SHADER_LIBRARY_SOURCES
+    CONFIGURE_DEPENDS
+    "${VERNON_SHADER_LIBRARY}/*.py")
+include(cmake/VernonCookVariants.cmake)
+vernon_cook_variants(_graphics_variants OPENGL OWNED)
+# Each entry is <target suffix>|<declaration under the shader library>|<its id under pipelines/>|<GLSL version>.
+# Programs both tiers run cook at the compatibility tier's GLSL 330; only the high tier's compute Programs need 430.
+foreach(
+    pipeline IN
+    ITEMS
+        "CubeMap|cube_map.py:cube_map_asset|cube_map|330"
+        "DisplayResolve|display_resolve.py:display_resolve_asset|display_resolve|330"
+        "SkyCubeMap|sky.py:cube_map_sky_asset|sky/cube_map|330"
+        "SkyIrradiance|sky_light.py:irradiance_asset|sky/irradiance|330"
+        "SkyTransmittance|atmosphere.py:transmittance_asset|sky/transmittance|330"
+        "SkyMultiScattering|atmosphere.py:multi_scattering_asset|sky/multi_scattering|330"
+        "SkyView|atmosphere.py:sky_view_asset|sky/sky_view|330"
+        "HighSkyAtmosphere|sky.py:atmosphere_sky_asset|high/sky/atmosphere|330"
+        "HighSkyAerialPerspective|atmosphere.py:aerial_perspective_asset|high/sky/aerial_perspective|430"
+        "CompatibilitySkyAtmosphere|sky.py:atmosphere_atlas_sky_asset|compatibility/sky/atmosphere|330"
+        "CompatibilitySkyAerialPerspective|atmosphere.py:aerial_perspective_atlas_asset|compatibility/sky/aerial_perspective|330"
+        "PostTemporal|post.py:temporal_asset|post/temporal|330"
+        "PostCopy|post.py:copy_asset|post/copy|330"
+        "PostBloomDownsample|post.py:bloom_downsample_asset|post/bloom_downsample|330"
+        "PostBloomUpsample|post.py:bloom_upsample_asset|post/bloom_upsample|330"
+        "HighPostExposure|post.py:exposure_asset|high/post/exposure|430"
+        "CompatibilityPostExposure|post.py:fixed_exposure_asset|compatibility/post/exposure|330"
+        "PostDisplay|post.py:display_asset|post/display|330"
+        "HighInstanceCull|cull.py:high_instance_cull_asset|high/instance_cull|430"
+        "EditorOutline|outline.py:outline_asset|editor/outline|330"
+        "EditorDebugLines|debug.py:debug_lines_asset|editor/debug_lines|330"
+        "EditorImGui|imgui.py:imgui_asset|editor/imgui|330")
+    string(
+        REPLACE "|"
+                ";"
+                pipeline
+                "${pipeline}")
+    list(
+        GET
+        pipeline
+        0
+        suffix)
+    list(
+        GET
+        pipeline
+        1
+        declaration)
+    list(
+        GET
+        pipeline
+        2
+        directory)
+    list(
+        GET
+        pipeline
+        3
+        glsl_version)
+    foreach(variant IN LISTS _graphics_variants)
+        vernon_cook_variant_parts("${variant}" _pipeline)
+        set(cook_options)
+        if(_pipeline_target STREQUAL "opengl")
+            set(cook_options COOK_OPTIONS --opengl-version ${glsl_version})
+        endif()
+        vernon_add_program_asset(
+            VernonBuiltin${suffix}_${_pipeline_target}
+            SOURCE
+            "${VERNON_SHADER_LIBRARY}/${declaration}"
+            TARGET
+            ${_pipeline_target}
+            ${cook_options}
+            OUTPUT_DIRECTORY
+            "${VERNON_COOKED_ASSET_DIR}/${_pipeline_root}/pipelines/${directory}"
+            PYTHON_PATH
+            "${CMAKE_SOURCE_DIR}/frontend/python"
+            DEPENDS
+            ${VERNON_SHADER_LIBRARY_SOURCES})
+        target_link_libraries(VernonBuiltinAssets INTERFACE VernonBuiltin${suffix}_${_pipeline_target})
+    endforeach()
+endforeach()
+# The scene passes' instance cull where the device has no compute shaders or device draw streams.
+vernon_add_program_asset(
+    VernonBuiltinInstanceCull
+    SOURCE
+    "${VERNON_SHADER_LIBRARY}/cull.py:instance_cull_asset"
+    TARGET
+    cpu
+    OUTPUT_DIRECTORY
+    "${VERNON_COOKED_ASSET_DIR}/builtin/pipelines/instance_cull"
+    PYTHON_PATH
+    "${CMAKE_SOURCE_DIR}/frontend/python"
+    DEPENDS
+    ${VERNON_SHADER_LIBRARY_SOURCES})
+target_link_libraries(VernonBuiltinAssets INTERFACE VernonBuiltinInstanceCull)
+include(cmake/VernonMaterialPrograms.cmake)
+foreach(variant IN LISTS _graphics_variants)
+    vernon_cook_variant_parts("${variant}" _material)
+    vernon_add_material_programs(
+        VernonBuiltinMaterialPrograms_${_material_target}
+        MATERIALS
+        "${CMAKE_SOURCE_DIR}/assets/builtin/materials"
+        TARGET
+        ${_material_target}
+        OUTPUT_DIRECTORY
+        "${VERNON_COOKED_ASSET_DIR}/${_material_root}")
+    target_link_libraries(VernonBuiltinAssets INTERFACE VernonBuiltinMaterialPrograms_${_material_target})
+endforeach()
+include(cmake/VernonPhysicsPrograms.cmake)
+include(cmake/VernonTextureAssets.cmake)
+vernon_add_texture_assets(
+    VernonBuiltinTextures
+    SOURCE_ROOT
+    "${CMAKE_SOURCE_DIR}/assets/builtin"
+    OUTPUT_DIRECTORY
+    "${VERNON_COOKED_ASSET_DIR}/builtin")
+target_link_libraries(VernonBuiltinAssets INTERFACE VernonBuiltinTextures)
 
-if(WIN32)
-    # generate static lib on windows now TODO: modify code to support dynamic lib
-    add_library(
-        VCore STATIC
-        ${BASE_SOURCES}
-        ${GEOMETRY_SOURCE}
-        ${EXTERNAL_SOURCE}
-        ${ARCH_SOURCE}
-        ${RENDER_SOURCE}
-        ${ROBOTICS_SOURCE}
-        ${MATH_SOURCE}
-        ${PHYSICS_SOURCE}
-        ${EDITOR_SOURCE})
-    target_link_libraries(
-        VCore
-        PUBLIC nlohmann_json::nlohmann_json
-               NLopt::nlopt
-               assimp::assimp
-               symengine
-               SDL3::SDL3
-               lua::lua
-               sol2::sol2
-               tinyxml2
-               osqp
-               ${OpenCV_LIBS}
-               ${OPENGL_LIBRARIES})
-
-    message(OPENGL_LIBRARIES="${OPENGL_LIBRARIES}")
-
-    if(IS_DESKTOP)
-        pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
-        target_link_libraries(libvcore PRIVATE VCore)
-        set_target_properties(
-            libvcore
-            PROPERTIES LIBRARY_OUTPUT_DIRECTORY_DEBUG ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-                       LIBRARY_OUTPUT_DIRECTORY_RELEASE ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-                       LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine
-                       LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+if(NOT CMAKE_CROSSCOMPILING)
+    add_executable(VernonModelCooker Vernon/tools/cook_models.cpp)
+    target_link_libraries(VernonModelCooker PRIVATE VernonRobotics)
+    if(WIN32)
+        add_custom_command(
+            TARGET VernonModelCooker
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:osqp> $<TARGET_FILE_DIR:VernonModelCooker>)
     endif()
-elseif(APPLE)
-    # link_directories(${IPOPT_LIBRARIES})
-    add_library(
-        VCore SHARED
-        ${BASE_SOURCES}
-        ${GEOMETRY_SOURCE}
-        ${EXTERNAL_SOURCE}
-        ${ARCH_SOURCE}
-        ${RENDER_SOURCE}
-        ${ROBOTICS_SOURCE}
-        ${MATH_SOURCE}
-        ${PHYSICS_SOURCE}
-        ${EDITOR_SOURCE})
+    add_executable(VernonWorldBenchmark Vernon/tools/world_benchmark.cpp)
+    target_link_libraries(VernonWorldBenchmark PRIVATE VernonPhysics VernonScene)
+    if(WIN32)
+        add_custom_command(
+            TARGET VernonWorldBenchmark
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:osqp> $<TARGET_FILE_DIR:VernonWorldBenchmark>)
+    endif()
+endif()
+include(cmake/VernonModelAssets.cmake)
+# Its own root: the model cook prunes cooked textures, which the texture cook writes into builtin/.
+vernon_add_model_assets(
+    VernonBuiltinModels
+    SOURCE_ROOTS
+    "${CMAKE_SOURCE_DIR}/assets/builtin/models"
+    "${CMAKE_SOURCE_DIR}/assets/builtin/robotics"
+    "${CMAKE_SOURCE_DIR}/assets/builtin/physics/prefabs"
+    OUTPUT_DIRECTORY
+    "${VERNON_COOKED_ASSET_DIR}/builtin_models"
+    MATERIAL_ROOTS
+    "${CMAKE_SOURCE_DIR}/assets/builtin")
+# The documents a packaged build loads as cooked JSON, in place of the authored root it does not mount.
+vernon_add_model_assets(
+    VernonBuiltinDocuments
+    DOCUMENTS
+    SOURCE_ROOTS
+    "${CMAKE_SOURCE_DIR}/assets/builtin"
+    OUTPUT_DIRECTORY
+    "${VERNON_COOKED_ASSET_DIR}/builtin_documents"
+    MATERIAL_ROOTS
+    "${CMAKE_SOURCE_DIR}/assets/builtin")
+target_link_libraries(VernonBuiltinAssets INTERFACE VernonBuiltinModels VernonBuiltinDocuments)
+
+# The whole engine with its built-ins, which what mounts the engine's roots (createEngineAssetConfig) links.
+set(VERNON_ENGINE_LIBRARIES
+    VernonUtils
+    VernonSerialization
+    VernonMath
+    VernonSurfaceMesh
+    VernonGeometry
+    VernonPcg
+    VernonWorld
+    VernonAsset
+    VernonBackendOpenGL
+    VernonBackendRuntime
+    VernonBackendGraphics
+    VernonNetwork
+    VernonProgramCore
+    VernonRenderImage
+    VernonRenderDevice
+    VernonTextureAssetFormat
+    VernonRenderScene
+    VernonRenderMaterial
+    VernonRenderFrame
+    VernonRender
+    VernonPhysics
+    VernonAnimation
+    VernonScene
+    VernonModel
+    VernonRobotics
+    VernonTerrain
+    VernonImGui
+    VernonApp
+    VernonEditor)
+add_library(VernonEngine INTERFACE)
+target_link_libraries(VernonEngine INTERFACE ${VERNON_ENGINE_LIBRARIES} VernonBuiltinAssets)
+
+add_subdirectory(Vernon/api)
+include(cmake/VernonHostApp.cmake)
+add_subdirectory(applications/robot_simulator)
+add_subdirectory(applications/robot)
+
+if(IS_DESKTOP)
+    function(vernon_python_module_output target)
+        foreach(
+            config IN
+            ITEMS DEBUG
+                  RELEASE
+                  RELWITHDEBINFO
+                  MINSIZEREL)
+            set_target_properties(${target} PROPERTIES LIBRARY_OUTPUT_DIRECTORY_${config}
+                                                       ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+        endforeach()
+        set_target_properties(${target} PROPERTIES LIBRARY_OUTPUT_DIRECTORY
+                                                   ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
+    endfunction()
+
+    # One module: a second copy of the engine would duplicate its registries. NB_STATIC links nanobind into it.
+    nanobind_add_module(
+        libvcore
+        NB_STATIC
+        ${WRAPPER_SOURCE}
+        ${BINDING_SOURCE}
+        Vernon/api/generated/vernon_engine_api_nanobind.cpp)
+    # libvcore holds the generated module as its `api` submodule, sharing the engine's handle tables.
+    target_compile_definitions(libvcore PRIVATE VERNON_ENGINE_NANOBIND_HOSTED)
+    target_link_libraries(libvcore PRIVATE VernonApi)
+    vernon_python_module_output(libvcore)
+endif()
+
+# create target for Makefile, eg. make lib, make editor and etc.
+if(IS_DESKTOP)
+    add_custom_target(lib DEPENDS libvcore)
+else()
+    # Mobile and wasm apps link the engine as one shared image, which holds every module library whole and the API.
+    file(
+        CONFIGURE
+        OUTPUT
+        "${CMAKE_BINARY_DIR}/vcore.cpp"
+        CONTENT
+        "")
+    add_library(VCore SHARED "${CMAKE_BINARY_DIR}/vcore.cpp")
+    list(
+        JOIN
+        VERNON_ENGINE_LIBRARIES
+        ","
+        _vcore_libraries)
+    target_link_libraries(VCore PUBLIC "$<LINK_LIBRARY:WHOLE_ARCHIVE,${_vcore_libraries},VernonApi>"
+                                       VernonBuiltinAssets)
     if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-        target_link_libraries(
-            VCore
-            PUBLIC nlohmann_json::nlohmann_json
-                   NLopt::nlopt
-                   assimp::assimp
-                   symengine
-                   lua::lua
-                   sol2::sol2
-                   tinyxml2
-                   osqp
-                   ${OpenCV_LIBS}
-                   "-F${SDL3_FRAMEWORK_PATH}"
-                   "-framework SDL3"
-                   ${OpenGLES_LIB}
-                   ${UIKit_LIB}
-                   ${QuartzCore_LIB}
-                   ${CoreGraphics_LIB}
-                   ${CoreFoundation_LIB})
-        message("OpenGLES_LIB=${OpenGLES_LIB}")
-        message("UIKit_LIB=${UIKit_LIB}")
-        message("QuartzCore_LIB=${QuartzCore_LIB}")
-        message("CoreGraphics_LIB=${CoreGraphics_LIB}")
-        message("CoreFoundation_LIB=${CoreFoundation_LIB}")
-        add_dependencies(VCore SDLFramework)
-        target_compile_definitions(VCore PRIVATE IMGUI_IMPL_OPENGL_ES3)
-        # SDL_MAIN_HANDLED
-        target_include_directories(VCore PUBLIC ${CMAKE_SOURCE_DIR}/third_party/SDL/include)
         set_target_properties(VCore PROPERTIES FRAMEWORK TRUE MACOSX_FRAMEWORK_IDENTIFIER personal.VCore)
         install(
             TARGETS VCore
-            FRAMEWORK
             FRAMEWORK DESTINATION ${CMAKE_INSTALL_PREFIX}/Frameworks
             ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib)
-    else()
-        target_link_libraries(
-            VCore
-            PUBLIC nlohmann_json::nlohmann_json
-                   NLopt::nlopt
-                   assimp::assimp
-                   symengine
-                   SDL3::SDL3
-                   lua::lua
-                   sol2::sol2
-                   tinyxml2
-                   osqp
-                   ${OpenCV_LIBS}
-                   ${OpenGLLIB}
-                   ${CocoaLIB}
-                   ${IOKitLIB}
-                   ${CoreVideoLIB})
-        set_target_properties(
-            VCore
-            PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
-                       MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-                       MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-                       MACOSX_BUNDLE TRUE)
     endif()
-
-    message(STATUS "${eigen_SOURCE_DIR}")
-    message(STATUS "${glfw_SOURCE_DIR}")
-    message(STATUS "${tinyxml2_SOURCE_DIR}")
-    message(STATUS "${googletest_SOURCE_DIR}")
-    message(STATUS "${OpenCV_INCLUDE_DIRS}")
-
-    if(IS_DESKTOP)
-        pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
-        target_link_libraries(libvcore PRIVATE VCore)
-        set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY
-                                                  ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
-    endif()
-elseif(UNIX)
-
-    add_library(
-        VCore SHARED
-        ${BASE_SOURCES}
-        ${GEOMETRY_SOURCE}
-        ${EXTERNAL_SOURCE}
-        ${ARCH_SOURCE}
-        ${RENDER_SOURCE}
-        ${ROBOTICS_SOURCE}
-        ${MATH_SOURCE}
-        ${PHYSICS_SOURCE}
-        ${EDITOR_SOURCE})
-    target_link_libraries(
-        VCore
-        PUBLIC nlohmann_json::nlohmann_json
-               NLopt::nlopt
-               assimp::assimp
-               symengine
-               SDL3::SDL3
-               lua::lua
-               sol2::sol2
-               tinyxml2
-               osqp
-               ${OpenCV_LIBS}
-               ${OPENGL_LIBRARIES})
-    message(STATUS OPENGL_LIBRARIES="${OPENGL_LIBRARIES}")
-    pybind11_add_module(libvcore ${WRAPPER_SOURCE} ${PYBIND_SOURCE})
-    target_link_libraries(libvcore PUBLIC VCore)
-    set_target_properties(libvcore PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/frontend/python/engine)
-endif()
-
-add_subdirectory(applications/robot_simulator)
-# add_subdirectory(applications/game) add_subdirectory(applications/cache_model)
-
-# create target for Makefile, eg. make lib, make game and etc.
-if(IS_DESKTOP)
-    # desktop using pybind
-    add_custom_target(lib DEPENDS libvcore)
-else()
-    # mobile,wasm should not use pybind
+    # Mobile and wasm builds have no Python module.
     add_custom_target(lib DEPENDS VCore)
 endif()
 
 add_custom_target(veditor DEPENDS lib Editor)
-# add_custom_target(vgame DEPENDS lib Game) add_custom_target(cache_model DEPENDS CacheModel)
-include_gtest()
 
-enable_testing()
+option(VERNON_BUILD_TESTS "Build Vernon C++ unit and integration tests" ${IS_DESKTOP})
+if(VERNON_BUILD_TESTS)
+    vernon_load_test_dependencies()
 
-include_directories(${googletest_SOURCE_DIR}/googletest/include)
+    enable_testing()
 
-# Apple clang 21+ libc++ ASAN annotations trigger false positive container-overflow in GoogleTest during test discovery
-# and execution. PRE_TEST defers discovery to ctest time; TEST_LAUNCHER wraps both discovery and execution with the
-# suppression.
-if(VERNON_ENABLE_SANITIZERS
-   AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang"
-   AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "21")
+    # Defer gtest discovery to ctest time instead of POST_BUILD: running `--gtest_list_tests` concurrently with parallel
+    # links (and antivirus scans on Windows CI runners) hits CMake's discovery timeout, and Apple clang 21+ libc++ ASAN
+    # needs TEST_LAUNCHER to wrap discovery as well as execution.
     set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE "PRE_TEST")
-    cmake_policy(SET CMP0178 NEW)
-    set(CMAKE_TEST_LAUNCHER
-        "${CMAKE_COMMAND}"
-        "-E"
-        "env"
-        "ASAN_OPTIONS=detect_container_overflow=0")
+
+    # Apple clang 21+ libc++ ASAN annotations trigger false positive container-overflow in GoogleTest during test
+    # discovery and execution. TEST_LAUNCHER wraps both with the suppression.
+    if(VERNON_ENABLE_SANITIZERS
+       AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang"
+       AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "21")
+        cmake_policy(SET CMP0178 NEW)
+        set(CMAKE_TEST_LAUNCHER
+            "${CMAKE_COMMAND}"
+            "-E"
+            "env"
+            "ASAN_OPTIONS=detect_container_overflow=0")
+    endif()
+
+    include(cmake/VernonTestDevices.cmake)
+    add_subdirectory(Vernon/testing)
+    add_subdirectory(Vernon/utils/tests)
+    add_subdirectory(Vernon/asset/tests)
+    add_subdirectory(Vernon/network/tests)
+    add_subdirectory(Vernon/geometry/tests)
+    add_subdirectory(Vernon/physics/tests)
+    add_subdirectory(Vernon/render/tests)
+    add_subdirectory(Vernon/program/tests)
+    add_subdirectory(Vernon/robotics/tests)
+    add_subdirectory(Vernon/app/tests)
+    add_subdirectory(Vernon/scene/tests)
+    add_subdirectory(Vernon/model/tests)
+    add_subdirectory(Vernon/terrain/tests)
+    add_subdirectory(Vernon/animation/tests)
+    add_subdirectory(Vernon/math/tests)
+    add_subdirectory(Vernon/editor/tests)
+    add_subdirectory(Vernon/pcg/tests)
+    add_subdirectory(Vernon/world/tests)
+    add_subdirectory(Vernon/api/tests)
+    add_subdirectory(applications/robot_simulator/tests)
+
+    # create tests target for Makefile
+    add_custom_target(
+        tests
+        DEPENDS UtilsUnitTests
+                AnimationUnitTests
+                AssetUnitTests
+                NetworkUnitTests
+                RenderUnitTests
+                RenderSceneTests
+                ProgramUnitTests
+                EditorModuleUnitTests
+                AppUnitTests
+                GeometryUnitTests
+                PhysicsUnitTests
+                RoboticsUnitTests
+                SceneUnitTests
+                ModelUnitTests
+                TerrainUnitTests
+                MathUnitTests
+                PcgUnitTests
+                WorldUnitTests
+                ApiUnitTests
+                HostPatrolApp
+                RobotSimulatorTests)
 endif()
-
-add_subdirectory(Vernon/utils/tests)
-add_subdirectory(Vernon/logger/tests)
-add_subdirectory(Vernon/geometry/tests)
-add_subdirectory(Vernon/physics_engine/tests)
-add_subdirectory(Vernon/render/tests)
-add_subdirectory(Vernon/robotics/tests)
-add_subdirectory(Vernon/arch/tests)
-add_subdirectory(Vernon/scene/tests)
-add_subdirectory(Vernon/math/tests)
-add_subdirectory(Vernon/editor/tests)
-add_subdirectory(Vernon/procedual_generator/tests)
-
-# create tests target for Makefile
-add_custom_target(
-    tests
-    DEPENDS UtilsUnitTests
-            RenderUnitTests
-            EditorModuleUnitTests
-            LoggerUnitTests
-            ArchUnitTests
-            GeometryUnitTests
-            PhysicsUnitTests
-            RoboticsUnitTests
-            SceneUnitTests
-            MathUnitTests
-            ProcedualGeneratorUnitTests)

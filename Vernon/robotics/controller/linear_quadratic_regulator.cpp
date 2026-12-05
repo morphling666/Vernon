@@ -1,6 +1,6 @@
 #include "linear_quadratic_regulator.h"
-#include "logger/logger.h"
 #include "utils/common.hpp"
+#include "utils/log.h"
 #include <iostream>
 #include <optional>
 #include <unsupported/Eigen/MatrixFunctions>

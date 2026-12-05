@@ -1,969 +1,799 @@
 #include "editor.h"
-#include "arch/ui_system/dialog.h"
-#include "arch/ui_system/menu_bar.h"
-#include "arch/ui_system/tree_view.h"
-#include "camera_control.h"
-#include "editor/module_lib.h"
-#include "editor/node/robot.h"
+#include "api/prefab_instance.h"
+#include "api/scene_file.h"
+#include "asset/asset_service.h"
+#include "backends/device_runtime.h"
+#include "backends/runtime.h"
+#include "demo_scenes.h"
+#include "editor/editor_camera.h"
+#include "editor/selection.h"
 #include "env.h"
-#include "geometry/algorithm/quadric_error_metric.h"
-#include "geometry/surface_mesh/arrow_mesh.h"
-#include "geometry/surface_mesh/box_mesh.h"
-#include "geometry/surface_mesh/capsule_mesh.h"
-#include "geometry/surface_mesh/cone_mesh.h"
-#include "geometry/surface_mesh/cylinder_mesh.h"
-#include "geometry/surface_mesh/plane_mesh.h"
-#include "geometry/surface_mesh/sphere_mesh.h"
-#include "geometry/surface_mesh/torus_mesh.h"
-#include "imgui.h"
-#include "logger/logger.h"
-#include "physics_engine/particle.h"
-#include "physics_engine/rigid_body.h"
-#include "physics_engine/simulator.h"
-#include "procedual_generator/landscape.h"
-#include "quadruped/little_dog.h"
-#include "render/pass/bloom.h"
-#include "render/pass/bound_renderer.h"
-#include "render/pass/coord_shading.h"
-#include "render/pass/deferred_shading.h"
-#include "render/pass/outline_pass.h"
-#include "render/pass/ssao.h"
+#include "geometry/surface_mesh/shapes.h"
+#include "model/deformable_mesh.h"
+#include "model/import/imported_scene.h"
+#include "model/mesh_build.h"
+#include "model/model.h"
+#include "model/model_asset_providers.h"
+#include "physics/physics_components.h"
+#include "robotics/locomotion/quadruped.h"
 #include "robotics/robot.h"
-#include "robotics/urdf_loader.h"
-#include "scene/component/mesh_component.h"
-#include "scene/gltf_adaptor.h"
-#include "scene/importer.h"
+#include "scene/camera.h"
+#include "scene/render_proxies.h"
+#include "scene/render_records.h"
+#include "terrain/planet_terrain.h"
 #include "utils/format.hpp"
-#include <cstdlib>
+#include "utils/log.h"
+#include "world/transient.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <filesystem>
+#include <map>
 #include <memory>
-#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace vernon {
+namespace {
 
-EditorRenderSystem::EditorRenderSystem(Scene *scene, DirectionalLight *sun_light) : render::RenderSystem(scene) {
-    // setup render pass
-    // std::array<std::string, 6> faces{
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posx.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negx.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posy.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negy.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/posz.jpg",
-    //     vernon::vernon_base_dir + "models/cubemap/Skybox/negz.jpg",
-    // };
-    std::array<std::string, 6> faces{
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/right.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/left.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/top.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/bottom.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/front.jpg",
-        vernon_base_dir + "assets/models/cubemap/Skybox/skybox/back.jpg",
-    };
+// The viewport's size until its window reports one.
+constexpr std::array<u32, 2> initial_viewport_extent{1280, 720};
 
-    render::MeshPreProcessor &prep = preprocessor();
-    // cubemap
-    auto *cubemap_pass = buildRenderPass<render::CubeMapEnvironmentPass>(scene->renderContext(), faces);
-    // std::shared_ptr<render::BloomPass> bloom_pass = render_graph.buildPass<render::BloomPass>(2048, 2048, 2);
-    // forward pass, shadow pass + cubmap pass shading pass
-    // shading_pass = scene->buildRenderPass<render::ForwardShading>(scene->renderContext(), scene->meshPass());
-    // shadow_pass = scene->buildRenderPass<render::CascadedShadowMapPass>(scene->renderContext(), scene->meshPass(),
-    //                                                                     sun_light, 2048, 2048);
-    shadow_pass_ = buildRenderPass<render::ShadowMapPass>(scene->renderContext(), sun_light, &prep, 2048, 2048);
-    shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), &prep, shadow_pass_->lightVPPort(),
-                                                         shadow_pass_->shadowMapPort());
-    // shading_pass_ = buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
-    // auto *bvh_pass = buildRenderPass<render::BVHRenderPass>(scene->renderContext(), &scene->bvh());
-    // auto *coord_pass = buildRenderPass<render::CoordinatorRenderPass>(scene->renderContext(),
-    // scene->getCoordinator()); auto *outline_pass = buildRenderPass<render::OutlinePass>(scene->renderContext(),
-    // scene->getMeshPass());
-    //  shading_pass = scene->buildRenderPass<render::ForwardPass>(scene->renderContext(), scene->getMeshPass());
-    //  std::shared_ptr<render::GeometryPass> gbuffer_pass =
-    //      render_graph.buildPass<render::GeometryPass>(scene->renderContext(), shadow_pass, shading_pass);
-    //  std::shared_ptr<render::LightingPass> light_pass =
-    //      render_graph.buildPass<render::LightingPass>(scene->renderContext(), gbuffer_pass, scene->framebuffer());
-    //  std::shared_ptr<render::SSAOPass> ao_pass = render_graph.buildPass<render::SSAOPass>(gbuffer_pass);
-    cubemap_pass->prolog = [this, scene]() {
-        // after shadow pass, bind default framebuffer for cubemap pass and shading pass
-        const render::FrameBuffer &framebuffer = scene->framebuffer();
-        VernonOpenGLBackend.glViewport(0, 0, framebuffer.width(), framebuffer.height());
-        framebuffer.bind();
-        VernonOpenGLBackend.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    };
+const std::string scene_file_suffix = ".scene.json";
+const std::string untitled_scene = "scenes/untitled.scene.json";
 
-    addDependency(shadow_pass_, cubemap_pass);
-    // addDependency(cubemap_pass, shading_pass);
-    addDependency(cubemap_pass, shading_pass_);
-    // addDependency(shading_pass_, bvh_pass);
-    // addDependency(shading_pass_, outline_pass);
-    // addDependency(shading_pass_, coord_pass);
-}
-
-SimulationSystem::SimulationSystem(Scene *scene) : scene_(scene) {}
-
-void SimulationSystem::loadRobotDescriptionFile(const std::string &path) {
-    robotics::URDFLoader loader(path);
-    std::shared_ptr<robotics::Robot> robot = std::make_shared<robotics::Robot>();
-    loader >> *robot;
-    robots_[robot->name()] = robot.get();
-
-    scene_->addObject(robot);
-
-    Eigen::VectorXd gv(robot->degreeOfFreedom());
-    gv.setZero();
-    Eigen::VectorXd configuration(robot->configLength());
-    configuration.setZero();
-    // configuration(0) = PI / 3;
-    // state of little dog
-    configuration(0) = 1;
-    configuration(1) = 0;
-    configuration(2) = 0;
-    configuration(3) = 0;
-    // configuration(0) = std::cos(PI / 6);
-    // configuration(1) = 0.5;
-    // configuration(2) = 0;
-    // configuration(3) = 0;
-    robot->setStateVector(configuration, gv);
-    // rigidbody test
-    // std::shared_ptr<Object> pen = std::make_shared<Object>("pen");
-    // auto *pen_geo_comp = pen->addGeometryComponent<DeformableMeshComponent>();
-    // auto capsule_geo = std::make_shared<geometry::DeformableMesh>();
-    // CapsuleMeshCreator creator(0.2, 0.1);
-    // creator.build(capsule_geo.get());
-    // pen_geo_comp->setMesh(capsule_geo);
-    // pen_geo_comp->setMaterial(utils::makeCopyOnWrite<render::BlinnPhongMaterial>());
-    // auto *pen_cld_comp = pen->addColliderComponent<CapsuleColliderComponent<float, 3>>();
-    // auto capsule_cld = std::make_shared<geometry::CapsuleCollider3f>(0.2, 0.1);
-    // pen_cld_comp->setCollider(capsule_cld);
-    // auto *rigid = pen->setPhysicsBody<physics::RigidBody>(pen.get());
-    // rigid->setMass(10);
-    // Eigen::Matrix3d inertia(Eigen::Matrix3d::Identity());
-    // inertia.diagonal() = Eigen::Vector3d(0.271442, 0.271442, 0.0615385);
-    // rigid->setInertia(inertia);
-    // // rigid->inferInertiaFromGeometry();
-    // Eigen::Vector<double, 7> q(Eigen::Vector<double, 7>::Zero());
-    // q(0) = std::cos(M_PI / 6);
-    // q(1) = 0;
-    // q(2) = 0.5;
-    // q(3) = 0;
-    // rigid->updateConfiguration(physics::MotionVectord::Zero(), q);
-    // scene_->addObject(pen);
-
-    // add plane as ground
-    std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
-    auto plane = std::make_shared<DeformableMesh>();
-    PlaneMeshCreator plane_creator(10, 10);
-    plane_creator.build(plane.get());
-
-    auto *plane_comp = ground->addGeometryComponent<DeformableMeshComponent>();
-    plane_comp->setMesh(plane);
-    plane_comp->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
-    plane_comp->translate(Eigen::Vector3f(0, 0, -0.2), utils::Transform3f::FrameUpdate);
-    auto cld = std::make_shared<BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.2));
-    auto *cld_comp = ground->addColliderComponent<BoxColliderComponent<float, 3>>();
-    cld_comp->setCollider(cld);
-    // auto *rigid_body = ground->setPhysicsBody<physics::RigidBody>(ground.get());
-    auto *particle = ground->setPhysicsBody<physics::Particle>(ground.get());
-    auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
-    plane_comp->setMaterial(tile);
-    // collidable but no update
-    ground->freeze() = true;
-    scene_->addObject(ground);
-}
-
-void SimulationSystem::addRobot(robotics::Robot *robot) { robots_[robot->name()] = robot; }
-
-void SimulationSystem::simulatorBegin() {
-    if (!sim_) {
-        sim_ = std::make_unique<physics::PhysicsSimulator>(tickInterval());
-        sim_->bindScene(scene_);
-        start_ = true;
+void createShape(world::World &world, const ProceduralMesh &shape) {
+    const world::Entity entity = spawnPart(world, "geometry", {}, utils::RigidTransform<f64, 3>{});
+    auto mesh = spawnProceduralMesh(world, "geometry", entity, shape);
+    if (!mesh) {
+        world.destroy(entity).expect("a new part is alive");
+        VLogging.getLogger("Editor").VError("cannot create the shape: {}", mesh.unwrap_err());
+        return;
     }
+    world.set(entity, MeshRenderer{mesh.unwrap().entity(), {}}).expect("a new part is alive");
 }
 
-void SimulationSystem::simulatorStop() { start_ = false; }
+/// The robot app's prop catalog, which its baked tiles' labels name.
+std::string robotProps() { return vernon_base_dir + "applications/robot/assets/placement/props.json"; }
 
-void SimulationSystem::fixedUpdate() {
-    if (sim_ && start_) {
-        auto collisions = sim_->collisionDetection();
-        // add robot controller here
-        for (auto &robot : robots_) {
-            robot.second->update(collisions);
+void createTerrain(world::World &world, std::string storage) {
+    const world::Entity entity = spawnPart(world, "terrain", {}, utils::RigidTransform<f64, 3>{});
+    LandscapeTerrain terrain;
+    terrain.storage = std::move(storage);
+    terrain.props = robotProps();
+    world.set(entity, std::move(terrain)).expect("a new part is alive");
+}
+
+/// A transient planet terrain at the origin around the anchor its baked tiles in `applications/robot/terrain_data` were
+/// made for, so terrain space is world space.
+world::Entity spawnPlanet(world::World &world) {
+    const world::Entity entity = spawnPart(world, "planet", {}, utils::RigidTransform<f64, 3>{});
+    world.set(entity, world::Transient{}).expect("a new part is alive");
+    PlanetTerrain planet;
+    planet.storage = vernon_base_dir + "applications/robot/terrain_data";
+    planet.props = robotProps();
+    planet.latitude = 31.185;
+    planet.longitude = 121.63;
+    world.set(entity, std::move(planet)).expect("a new part is alive");
+    return entity;
+}
+
+bool isSceneFile(const std::string &path) {
+    return path.size() > scene_file_suffix.size() &&
+           path.compare(path.size() - scene_file_suffix.size(), scene_file_suffix.size(), scene_file_suffix) == 0;
+}
+
+/// Destroys what a scene file saves, the entities neither transient nor owned, with what they own.
+void clearScene(world::World &world) {
+    std::vector<world::Entity> saved;
+    for (const world::Entity entity : world.entities()) {
+        if (!world.has<world::Transient>(entity) && !world.has<world::OwnedBy>(entity)) {
+            saved.push_back(entity);
         }
-        sim_->update(collisions);
+    }
+    for (const world::Entity entity : saved) {
+        if (world.alive(entity)) {
+            world.destroy(entity).expect("a saved entity is alive");
+        }
     }
 }
 
-void SimulationSystem::update() {}
+/// A tree node per placed entity under `entity`, which is placed, through `world::OwnedBy`.
+void showHierarchy(const EditorView::Context &world, ui::Ui &ui, world::Entity entity) {
+    std::vector<world::Entity> parts;
+    for (const world::Entity part : world.sources<world::OwnedBy>(entity)) {
+        if (world.has<ParentFromLocal>(part)) {
+            parts.push_back(part);
+        }
+    }
+    const auto name = world.get<world::Name>(entity);
+    ui::TreeOptions options;
+    options.open = false;
+    options.leaf = parts.empty();
+    options.selected = world.has<Selected>(entity);
+    options.clicked = ui::Message(SelectEntity{entity});
+    const ui::Ui::Scope node =
+        ui.tree(world::describe(entity), name ? name->get().value : world::describe(entity), options);
+    // A collapsed node shows none of its parts, and a planet's tiles own thousands.
+    if (!node) {
+        return;
+    }
+    for (const world::Entity part : parts) {
+        showHierarchy(world, ui, part);
+    }
+}
 
-RobotSim::RobotSim()
-    : Application("Vernon", 1280, 720,
-                  GUIConfig{Resizable, vernon_base_dir + "../applications/robot_simulator/imgui.ini"}),
-      fsm_(BaseState), scene_("Scene") {
-    // imgui ini config setup
-    GUI &gui = *getGUI();
-    // bind little dog
-    ModuleLib::instance().bindAdaptor<LittleDog, ObjectAdaptor>("Object");
-    // fsm setup
-    // clang-format off
-    fsm_.transition<MouseEvent>(BaseState, [this](const MouseEvent &event) {
-        // handle mouse event in base state
-        return mouseEventHandler(event);
-    }).transition<WheelEvent>(BaseState, [this](const WheelEvent &event) {
-        cameraViewScale(event.offset);
-        return BaseState;
-    }).transition<KeyboardEvent>(BaseState, [this](const KeyboardEvent &event) {
-        // handle keyboard event in base state
-        return keyboardEventHandler(event);
-    }).transition<KeyboardEvent>(InSimState, [this](const KeyboardEvent &event) {
-        if (event.action == KeyPress) {
-            switch (event.key) {
-            case Key_U:
-                simulatorEnd();
-                return BaseState;
-            default:
-                // VLogging.getLogger("Editor").VWarning("key {} not support", event.key());
-                break;
+} // namespace
+
+Result<Unit, std::string> ViewportSystem::run(const Context &world, const world::Clock &) {
+    return viewport_->render(world, camera_);
+}
+
+Result<Unit, std::string> TerrainSystem::run(world::World &world, const world::Clock &) {
+    for (auto drawn = terrains_.begin(); drawn != terrains_.end();) {
+        if (world.alive(drawn->first) && holdsTerrain(world, drawn->first)) {
+            ++drawn;
+        } else {
+            drawn = terrains_.erase(drawn);
+        }
+    }
+    for (const world::Entity entity : terrainEntities(world)) {
+        Drawn &drawn = terrains_[entity];
+        Result<Unit, std::string> updated = Ok(unit);
+        if (drawn.terrain == nullptr) {
+            auto made = Terrain::create(world, entity);
+            if (made) {
+                drawn.terrain = std::move(made).unwrap();
+            } else {
+                updated = Err(std::move(made).unwrap_err());
             }
         }
-        return InSimState;
+        if (drawn.terrain != nullptr) {
+            updated = drawn.terrain->update(camera_, viewport_.extent());
+        }
+        if (updated) {
+            drawn.error.clear();
+        } else if (updated.unwrap_err() != drawn.error) {
+            drawn.error = updated.unwrap_err();
+            VLogging.getLogger("Editor").VError("cannot draw the terrain of {}: {}", world::describe(entity),
+                                                drawn.error);
+        }
+    }
+    return Ok(unit);
+}
+
+Result<f64, std::string> TerrainSystem::groundHeight(world::Entity terrain, f64 east, f64 north) const {
+    const auto drawn = terrains_.find(terrain);
+    if (drawn == terrains_.end() || drawn->second.terrain == nullptr) {
+        return Err(world::describe(terrain) + " draws no terrain");
+    }
+    return drawn->second.terrain->groundHeight(east, north);
+}
+
+EditorSystem::EditorSystem(world::World &world, EditorViewport &viewport, RobotControlSystem &control,
+                           const TerrainSystem &terrains, world::Entity camera, world::Entity editor)
+    : viewport_(viewport), control_(control), drawn_terrains_(terrains), camera_(camera), editor_(editor),
+      inputs_(world.eventCursor<ui::ViewportInput>()), shapes_(world.eventCursor<CreateShape>()),
+      terrains_(world.eventCursor<CreateTerrain>()), files_(world.eventCursor<OpenFile>()),
+      prefabs_(world.eventCursor<SpawnPrefab>()), saves_(world.eventCursor<SaveScene>()),
+      saves_as_(world.eventCursor<SaveSceneAs>()), save_as_edits_(world.eventCursor<SaveAsEdited>()),
+      save_as_closes_(world.eventCursor<CloseSaveAs>()), demos_(world.eventCursor<OpenDemo>()),
+      body_drops_(world.eventCursor<OpenBodyDrop>()), deformable_demos_(world.eventCursor<OpenDeformableDemo>()),
+      selections_(world.eventCursor<SelectEntity>()), gizmos_(world.eventCursor<SetGizmo>()),
+      drags_(world.eventCursor<GizmoDragged>()), edits_(world.eventCursor<TransformEdited>()) {}
+
+Result<Unit, std::string> EditorSystem::run(world::World &world, const world::Clock &clock) {
+    if (const f64 speed = world.get<EditorState>(editor_).expect("the editor keeps its state").get().orbit_speed;
+        speed != 0.0) {
+        EditorCamera::cast(world, camera_)
+            .expect("the editor camera stays one")
+            .circle(speed * clock.real_step.count());
+    }
+    Result<Unit, std::string> handled = Ok(unit);
+    world.events(inputs_, [&](const ui::ViewportInput &input) {
+        if (handled) {
+            handled = viewportInput(world, input, clock.real_step.count());
+        }
     });
-    // clang-format on
-
-    // create dock space
-    gui.buildDockSpace();
-    // visualized window
-    visual_window_ = gui.buildElement<Window>("Visualizer");
-    visual_window_->hideTabBar() = true;
-
-    // hierarchy window
-    Window *hierarchy_window_ = gui.buildElement<Window>("Scene Hierarchy");
-    hierarchy_window_->flags() = ImGuiWindowFlags_NoScrollbar;
-    // scene hierarchy
-    heirarchy_root_ = gui.buildElement<TreeNode>("Transform Tree");
-    hierarchy_window_->addChild(heirarchy_root_);
-
-    // assets window
-    Window *asset_window = gui.buildElement<Window>("Assets");
-
-    FileDialog *file_browser = gui.buildElement<FileDialog>("Browser");
-    asset_window->addChild(file_browser);
-
-    file_browser->setSuffix(".obj;.stl;.gltf;.glb;.urdf;.sdf");
-    file_browser->select_file_handler = [this](const std::string &path) {
-        if (path.find(".gltf") != std::string::npos || path.find(".glb") != std::string::npos) {
-            loadSceneDescriptionFile(path);
-        } else if (path.find(".urdf") != std::string::npos) {
-            loadRobotDescriptionFile(path);
+    world.events(shapes_, [&](const CreateShape &shape) { createShape(world, shape.mesh); });
+    world.events(terrains_, [&](const CreateTerrain &terrain) { createTerrain(world, terrain.storage); });
+    world.events(files_, [&](const OpenFile &file) { open(world, file.path); });
+    world.events(prefabs_, [&](const SpawnPrefab &prefab) { spawnPrefab(world, prefab.asset_id); });
+    world.events(saves_, [&](const SaveScene &) {
+        EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        if (!state.scene_file) {
+            state.saving_as = untitled_scene;
+            setState(world, std::move(state));
+        } else if (auto saved = save(world, *state.scene_file); !saved) {
+            VLogging.getLogger("Editor").VError("{}", saved.unwrap_err());
+        }
+    });
+    world.events(saves_as_, [&](const SaveSceneAs &) {
+        EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        state.saving_as = state.scene_file.value_or(untitled_scene);
+        setState(world, std::move(state));
+    });
+    world.events(save_as_edits_, [&](const SaveAsEdited &edited) {
+        EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        state.saving_as = edited.path;
+        setState(world, std::move(state));
+    });
+    world.events(save_as_closes_, [&](const CloseSaveAs &closed) {
+        EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        if (!state.saving_as) {
+            return;
+        }
+        if (closed.save) {
+            // A failed save keeps the window, so the path can be corrected.
+            if (auto saved = save(world, *state.saving_as); !saved) {
+                VLogging.getLogger("Editor").VError("{}", saved.unwrap_err());
+                return;
+            }
+            state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        }
+        state.saving_as = none;
+        setState(world, std::move(state));
+    });
+    world.events(demos_, [&](const OpenDemo &demo) {
+        if (demo.ground == DemoGround::Plane) {
+            spawnGround(world, 0.0);
+            spawnDemoDog(world, [](const Eigen::Vector2d &) { return 0.0; }, nullptr);
         } else {
-            loadObjectFile(path);
+            planet_demo_ = spawnPlanet(world);
         }
-        updateHierarchy();
+    });
+    world.events(body_drops_, [&](const OpenBodyDrop &) {
+        spawnGround(world, 0.0);
+        spawnBodyDrop(world);
+        EditorCamera::cast(world, camera_)
+            .expect("the editor camera stays one")
+            .look(Eigen::Vector3d(5.5, -6.5, 4.0), Eigen::Vector3d(0, 0, 0.3))
+            .expect("the demo camera looks down at the drop");
+    });
+    world.events(deformable_demos_, [&](const OpenDeformableDemo &opened) {
+        // Opening a scene clears the editor's, so it precedes the transient ground and dog.
+        open(world, demoScene(opened.demo).generic_string());
+        spawnGround(world, 0.0);
+        if (opened.demo == DeformableDemo::StripCurtain) {
+            spawnDemoDog(world, [](const Eigen::Vector2d &) { return 0.0; }, nullptr);
+        } else if (opened.demo == DeformableDemo::SandBed) {
+            addDemoDog(world, spawnSandDog(world), nullptr);
+        }
+        std::vector<world::Entity> continua;
+        world.each<physics::Continuum>(
+            [&](world::Entity entity, const physics::Continuum &) { continua.push_back(entity); });
+        for (const world::Entity continuum : continua) {
+            undrawn_continua_.emplace_back(continuum, paintContinuumKinds(world, continuum));
+        }
+        const DemoView view = demoView(opened.demo);
+        EditorCamera::cast(world, camera_)
+            .expect("the editor camera stays one")
+            .look(view.eye, view.focus)
+            .expect("the demo camera looks down at the deformable");
+        world::TimeControl time = world.get<world::TimeControl>(editor_).expect("the editor keeps the time").get();
+        time.paused = false;
+        world.set(editor_, time).expect("the editor is alive");
+    });
+    standOnPlanet(world);
+    drawContinua(world);
+    world.events(selections_, [&](const SelectEntity &selected) { select(world, {selected.entity}); });
+    world.events(gizmos_, [&](const SetGizmo &gizmo) {
+        EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+        state.gizmo = gizmo.operation;
+        setState(world, std::move(state));
+    });
+    world.events(drags_, [&](const GizmoDragged &dragged) { dragEntities(world, selection(world), dragged.drag); });
+    world.events(edits_, [&](const TransformEdited &edited) {
+        if (auto written = setTransformFields(world, edited.entity, edited.fields); !written) {
+            VLogging.getLogger("Editor").VWarning("{}", written.unwrap_err());
+        }
+    });
+    follow(world);
+    return handled;
+}
+
+void EditorSystem::follow(world::World &world) {
+    const std::vector<robotics::Robot *> robots = control_.robots();
+    if (robots.empty()) {
+        followed_ = none;
+        return;
+    }
+    const Eigen::Vector3d at = robots.front()->centerOfMass();
+    if (followed_) {
+        EditorCamera::cast(world, camera_).expect("the editor camera stays one").shift(at - *followed_);
+    }
+    followed_ = at;
+}
+
+void EditorSystem::spawnDemoDog(world::World &world, robotics::GroundHeight ground,
+                                std::unique_ptr<physics::GroundPatch> patch) {
+    addDemoDog(
+        world,
+        robotics::Quadruped::spawn(world, robotics::littleDog(), Eigen::Vector2d::Zero(), 0.0, std::move(ground)),
+        std::move(patch));
+}
+
+void EditorSystem::addDemoDog(world::World &world, Result<std::unique_ptr<robotics::Quadruped>, std::string> dog,
+                              std::unique_ptr<physics::GroundPatch> patch) {
+    if (!dog) {
+        VLogging.getLogger("Editor").VError("cannot open the demo: {}", dog.unwrap_err());
+        return;
+    }
+    world.set(dog.unwrap()->root(), world::Transient{}).expect("the robot is alive");
+    if (patch != nullptr) {
+        world.set(patch->entity(), world::Transient{}).expect("the ground patch is alive");
+    }
+    const Eigen::Vector3d at = dog.unwrap()->state().position;
+    control_.add(std::move(dog).unwrap(), std::move(patch));
+    EditorCamera::cast(world, camera_)
+        .expect("the editor camera stays one")
+        .look(at + Eigen::Vector3d(-0.6, -0.9, 0.33), at)
+        .expect("the demo camera looks down at the dog");
+    followed_ = none;
+}
+
+void EditorSystem::standOnPlanet(world::World &world) {
+    if (!planet_demo_) {
+        return;
+    }
+    const world::Entity planet = *planet_demo_;
+    if (!world.alive(planet)) {
+        planet_demo_ = none;
+        return;
+    }
+    if (!drawn_terrains_.groundHeight(planet, 0.0, 0.0)) {
+        return;
+    }
+    planet_demo_ = none;
+    auto patch = physics::GroundPatch::spawn(
+        world,
+        [&terrains = drawn_terrains_, planet](const Eigen::Vector2d &point) {
+            return terrains.groundHeight(planet, point.x(), point.y());
+        },
+        Eigen::Vector2d::Zero());
+    if (!patch) {
+        VLogging.getLogger("Editor").VError("cannot open the demo: {}", patch.unwrap_err());
+        return;
+    }
+    const physics::GroundPatch *ground = patch.unwrap().get();
+    spawnDemoDog(
+        world, [ground](const Eigen::Vector2d &point) { return ground->height(point); }, std::move(patch).unwrap());
+}
+
+void EditorSystem::drawContinua(world::World &world) {
+    std::vector<std::pair<world::Entity, std::map<u32, world::Entity>>> waiting_continua;
+    for (auto &[continuum, materials] : undrawn_continua_) {
+        if (!world.alive(continuum)) {
+            continue;
+        }
+        if (!world.has<physics::ContinuumState>(continuum)) {
+            waiting_continua.emplace_back(continuum, std::move(materials));
+        } else if (auto mesh = drawContinuum(world, continuum, sand_point_radius, materials); !mesh) {
+            VLogging.getLogger("Editor").VError("cannot draw the continuum: {}", mesh.unwrap_err());
+        }
+    }
+    undrawn_continua_ = std::move(waiting_continua);
+}
+
+void EditorSystem::open(world::World &world, const std::string &path) {
+    if (!isSceneFile(path)) {
+        VLogging.getLogger("Editor").VError(
+            "cannot open '{}': editor opens .scene.json scenes or spawns mounted .cooked.vprefab assets by AssetId",
+            path);
+        return;
+    }
+    clearScene(world);
+    EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+    state.scene_file = none;
+    if (auto read = api::readSceneFile(world, path); !read) {
+        VLogging.getLogger("Editor").VError("{}", read.unwrap_err());
+    } else {
+        state.scene_file = path;
+    }
+    setState(world, std::move(state));
+}
+
+void EditorSystem::spawnPrefab(world::World &world, const std::string &asset_id) {
+    if (auto spawned = api::spawnAssetInstance(world, asset::AssetId(asset_id), world::Entity{}); !spawned) {
+        VLogging.getLogger("Editor").VError("cannot spawn prefab '{}': {}", asset_id, spawned.unwrap_err());
+    }
+}
+
+Result<Unit, std::string> EditorSystem::save(world::World &world, const std::string &path) {
+    std::filesystem::path file(path);
+    if (file.is_relative()) {
+        file = std::filesystem::path(vernon_base_dir) / file;
+    }
+    std::error_code error;
+    std::filesystem::create_directories(file.parent_path(), error);
+    if (error) {
+        return Err(utils::format("cannot make the directory of {}: {}", file.string(), error.message()));
+    }
+    auto written = api::writeSceneFile(world, file);
+    if (!written) {
+        return written;
+    }
+    EditorState state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+    state.scene_file = file.lexically_normal().generic_string();
+    setState(world, std::move(state));
+    return Ok(unit);
+}
+
+void EditorSystem::setState(world::World &world, EditorState state) {
+    world.set(editor_, std::move(state)).expect("the editor is alive");
+}
+
+Result<Unit, std::string> EditorSystem::viewportInput(world::World &world, const ui::ViewportInput &input,
+                                                      f64 real_step) {
+    if (input.extent() != viewport_.extent()) {
+        if (auto resized = viewport_.resize(input.extent()); !resized) {
+            return Err("failed to resize the editor viewport: " + resized.unwrap_err());
+        }
+    }
+    world::TimeControl time = world.get<world::TimeControl>(editor_).expect("the editor keeps the time").get();
+    if (!time.paused || input.keyPressed(Key_Y)) {
+        if (input.keyPressed(Key_U) || input.keyPressed(Key_Y)) {
+            time.paused = !input.keyPressed(Key_Y);
+            world.set(editor_, time).expect("the editor is alive");
+        }
+        command(world, input);
+        return Ok(unit);
+    }
+
+    const EditorCamera camera = EditorCamera::cast(world, camera_).expect("the editor camera stays one");
+    const f64 focus = camera.rig().focus_distance;
+    // The camera looks along its -z, with +y toward the image's top row.
+    for (const auto &[key, axis] : {std::pair<Key, Eigen::Vector3d>{Key_W, {0, 0, -1}},
+                                    {Key_S, {0, 0, 1}},
+                                    {Key_A, {-1, 0, 0}},
+                                    {Key_D, {1, 0, 0}},
+                                    {Key_Q, {0, 1, 0}},
+                                    {Key_E, {0, -1, 0}}}) {
+        if (input.keyDown(key)) {
+            camera.fly(axis * focus * real_step);
+        }
+    }
+
+    if (input.pressed(LeftButton) && (input.modifiers == NoModifier || input.modifiers == ShiftModifier)) {
+        auto hit = entityAt(input);
+        if (!hit) {
+            return Err(hit.unwrap_err());
+        }
+        if (input.modifiers == ShiftModifier) {
+            if (hit.unwrap()) {
+                addToSelection(world, *hit.unwrap());
+            }
+        } else {
+            select(world, hit.unwrap() ? std::vector<world::Entity>{*hit.unwrap()} : std::vector<world::Entity>{});
+        }
+    }
+    const Eigen::Vector2d to = input.pointer.cast<f64>();
+    const Eigen::Vector2d from = (input.pointer - input.pointer_delta).cast<f64>();
+    const std::array<f64, 2> extent{input.size.x(), input.size.y()};
+    if (input.down(LeftButton) && !input.pressed(LeftButton) && input.modifiers == ControlModifier && from != to) {
+        camera.turn(from, to, extent);
+    }
+    if (input.down(RightButton) && !input.pressed(RightButton) && input.modifiers == NoModifier && from != to) {
+        camera.orbit(from, to, extent);
+    }
+    if (input.wheel.y() != 0.0F) {
+        // A wheel notch moves a tenth of the way to the focus.
+        camera.dolly(0.1 * input.wheel.y() * focus);
+    }
+    return Ok(unit);
+}
+
+void EditorSystem::command(world::World &world, const ui::ViewportInput &input) {
+    constexpr f64 forward_speed = 0.4;
+    constexpr f64 side_speed = 0.2;
+    constexpr f64 turn_rate = 1.0;
+    const auto axis = [&](Key positive, Key negative) {
+        return (input.keyDown(positive) ? 1.0 : 0.0) - (input.keyDown(negative) ? 1.0 : 0.0);
     };
-
-    // auto *file_dialog_ex =
-    //     gui.buildElement<FileDialogEx>("Browser", ".obj;.gltf;.urdf;.sdf", vernon_base_dir + "robotics/models");
-    // file_dialog_ex->select_file_handler = [this](const std::string &path) { loadRobotDescriptionFile(path); };
-    // asset_window->addChild(file_dialog_ex);
-
-    // property window
-    property_window_ = gui.buildElement<Window>("Property");
-
-    // toolbar window
-    Window *toolbar_window = gui.buildElement<Window>("ToolBar");
-
-    toolbar_window->hideTabBar() = true;
-
-    // setup menubar
-    auto *menu_bar = gui.buildElement<MenuBar>();
-    menu_bar->addChild(menu_bar);
-
-    auto *file_menu = gui.buildElement<Menu>("File");
-    file_menu->addChild(gui.buildElement<MenuItem>("Open", "Ctrl+0"));
-    file_menu->addChild(gui.buildElement<MenuItem>("Save", "Ctrl+S"));
-    file_menu->addChild(gui.buildElement<MenuItem>("Save as"));
-
-    menu_bar->addChild(file_menu);
-
-    menu_bar->addChild(gui.buildElement<Menu>("Edit"));
-    menu_bar->addChild(gui.buildElement<Menu>("View"));
-
-    auto *help_menu = gui.buildElement<Menu>("Help");
-    menu_bar->addChild(help_menu);
-
-    help_menu->addChild(gui.buildElement<MenuItem>("Version"));
-
-    auto *box_btn = gui.buildElement<Button>("Cube");
-    box_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
-        if (event.buttons == LeftButton) {
-            createBasicGeometry(BasicObjectType::MeshCube);
+    const std::array<Key, robotics::gait_kinds.size()> gait_keys{Key_1, Key_2, Key_3, Key_4, Key_5,    Key_6,
+                                                                 Key_7, Key_8, Key_9, Key_0, Key_Minus};
+    for (const auto &robot : control_.robots()) {
+        auto command = world.get<robotics::LocomotionCommand>(robot->root());
+        if (!command) {
+            continue;
         }
-    });
-    auto *sphere_btn = gui.buildElement<Button>("Sphere");
-    sphere_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
-        if (event.buttons == LeftButton) {
-            createBasicGeometry(BasicObjectType::MeshSphere);
+        robotics::LocomotionCommand next = command->get();
+        next.velocity = Eigen::Vector2d(forward_speed * axis(Key_W, Key_S), side_speed * axis(Key_A, Key_D));
+        next.yaw_rate = turn_rate * axis(Key_Q, Key_E);
+        for (usize i = 0; i < gait_keys.size(); ++i) {
+            if (input.keyPressed(gait_keys[i])) {
+                next.gait = robotics::gait_kinds[i];
+            }
         }
-    });
-    auto *plane_btn = gui.buildElement<Button>("Plane");
-    plane_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
-        if (event.buttons == LeftButton) {
-            createBasicGeometry(BasicObjectType::MeshPlane);
-        }
-    });
-    auto *cylinder_btn = gui.buildElement<Button>("Cylinder");
-    cylinder_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
-        if (event.buttons == LeftButton) {
-            createBasicGeometry(BasicObjectType::MeshCylinder);
-        }
-    });
-
-    auto *capsule_btn = gui.buildElement<Button>("Capsule");
-    capsule_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
-        if (event.buttons == LeftButton) {
-            createBasicGeometry(BasicObjectType::MeshCapsule);
-        }
-    });
-
-    auto *cone_btn = gui.buildElement<Button>("Cone");
-    cone_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
-        if (event.buttons == LeftButton) {
-            createBasicGeometry(BasicObjectType::MeshCone);
-        }
-    });
-    auto *arrow_btn = gui.buildElement<Button>("Arrow");
-    arrow_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
-        if (event.buttons == LeftButton) {
-            createBasicGeometry(BasicObjectType::MeshArrow);
-        }
-    });
-    auto *double_arrow_btn = gui.buildElement<Button>("DoubleArrow");
-    double_arrow_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
-        if (event.buttons == LeftButton) {
-            createBasicGeometry(BasicObjectType::MeshDoubleArrow);
-        }
-    });
-    auto *torus_btn = gui.buildElement<Button>("Torus");
-    torus_btn->subscribe<MouseEvent>([this](const MouseEvent &event) {
-        if (event.buttons == LeftButton) {
-            createBasicGeometry(BasicObjectType::MeshTorus);
-        }
-    });
-    toolbar_window->addChild(box_btn);
-    toolbar_window->addChild(sphere_btn);
-    toolbar_window->addChild(plane_btn);
-    toolbar_window->addChild(cylinder_btn);
-    toolbar_window->addChild(capsule_btn);
-    toolbar_window->addChild(cone_btn);
-    toolbar_window->addChild(arrow_btn);
-    toolbar_window->addChild(double_arrow_btn);
-    toolbar_window->addChild(torus_btn);
-
-    toolbar_window->addChild(menu_bar);
-
-    toolbar_window->flags() = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar;
-
-    // setup scene
-    sceneSetup();
-
-    // update hierachy window
-    updateHierarchy();
-}
-
-void RobotSim::sceneSetup() {
-    scene_.initScene();
-
-    std::shared_ptr<DirectionalLight> sun_light =
-        std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5));
-    scene_.addLight(sun_light);
-    // scene_.addLight(std::make_shared<DirectionalLight>(Eigen::Vector3f(0, -1, -1), Eigen::Vector3f(0.5, 0.5, 0.5)));
-    // scene_.addLight(std::make_shared<PointLight>(Eigen::Vector3f(10, 10, 10), Eigen::Vector3f(2, 2, 2)));
-    // scene_.addLight(std::make_shared<PointLight>(Eigen::Vector3f(-10, 10, 10), Eigen::Vector3f(2, 2, 2)));
-    // scene_.addLight(std::make_shared<SpotLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(0, -1, -1),
-    //                                             Eigen::Vector3f(100, 100, 100), PI / 6, PI / 3));
-    // scene_.addLight(std::make_shared<PointLight>(Eigen::Vector3f(0, 30, 30), Eigen::Vector3f(100, 100, 100)));
-
-    float z_near = 0.1f;
-    float z_far = 1000.0f;
-    // default camera
-    // auto default_camera = std::make_shared<PerspectiveCamera>(Eigen::Vector3f(0.0f, 2.0f, 6.0f),
-    //                                                           Eigen::Vector3f(0, 1.0f, 0), Eigen::Vector3f(0, 1, 0));
-    PerspCameraParam param;
-    // param.eye = Eigen::Vector3f(0.0f, -2.0f, 0.0f);
-    // param.focus = Eigen::Vector3f(0, 0, 0);
-    param.eye = Eigen::Vector3f(0.0f, 2.0, 6.0);
-    param.focus = Eigen::Vector3f(0, 1.0, 0);
-    param.width = scene_.width();
-    param.height = scene_.height();
-    param.z_near = z_near;
-    param.z_far = z_far;
-    // auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 0, 1));
-    auto default_camera = std::make_shared<PerspectiveCamera>(param, Eigen::Vector3f(0, 1, 0));
-    CameraId id = scene_.addCamera(default_camera);
-    scene_.activeCameraById(id);
-
-    // build system graph
-    render_system_ = addSystem<EditorRenderSystem>(&scene_, sun_light.get());
-    simulation_system_ = addSystem<SimulationSystem>(&scene_);
-    // make scene system update after simulation system
-    addDependency(simulation_system_, render_system_);
-    // obj->addGeometry<geometry::BoxMesh>();
-    // obj->addGeometry<geometry::SphereSurfaceMesh>();
-    // obj->addGeometry<geometry::CapsuleMesh>(0.2, 1.0);
-    // obj->addGeometry<geometry::PlaneMesh>(1.0, 1.0, 4, 4);
-    // scene->addObject(obj);
-    // loadObjectFile(vernon_base_dir + "assets/models/trees/trees9.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/mary/Marry.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/floor/floor.obj");
-    // loadObjectFile(vernon_base_dir + "assets/resources/objects/backpack/backpack.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/sphere/sphere.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/bunny.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/David328.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/Cat_head.obj");
-    // loadObjectFile(vernon_base_dir + "assets/models/Nefertiti_face.obj");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_hip_pitch_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_hip_roll_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_thigh_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_calf_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/left_ankle_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/base_link.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_hip_pitch_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_hip_roll_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_thigh_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_calf_1.stl");
-    // loadObjectFile(vernon_base_dir + "../frontend/python/examples/riolu/assets/urdf/meshes/right_ankle_1.stl");
-
-    // setup window handler
-    visual_window_->addMouseEventHandler([this](const MouseEvent &event) { fsm_.step<MouseEvent>(event); });
-    visual_window_->addKeyboardEventHandler([this](const KeyboardEvent &event) { fsm_.step<KeyboardEvent>(event); });
-    visual_window_->addWheelEventHandler([this](const WheelEvent &event) { fsm_.step<WheelEvent>(event); });
-
-    visual_window_->subscribe<ResizeEvent>([this](const ResizeEvent &event) {
-        float width = event.new_size.x();
-        float height = event.new_size.y();
-        auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(scene_.getActiveCamera());
-        camera->setPerspective(M_PI / 4, width, height, camera->zNear(), camera->zFar());
-        Eigen::Vector2f resolution = event.new_size.cwiseProduct(getGUI()->dpi());
-        scene_.resize(resolution.x(), resolution.y());
-        // gbuffer_pass->resize(resolution.x(), resolution.y());
-        // ao_pass->resize(resolution.x(), resolution.y());
-    });
-    VisualEffect &win_visual = visual_window_->visual();
-
-    // display framebuffer texture
-    win_visual.addVisualCallback([this](const Painter &painter) {
-        Rectangle rect;
-        rect.uv_min = Eigen::Vector2f(0, 1);
-        rect.uv_max = Eigen::Vector2f(1, 0);
-        painter.fillRectImage(rect, scene_.framebuffer().texture(GL_COLOR_ATTACHMENT0));
-        // painter.fillRectImage(rect, ao_pass->ssaoTexture());
-        // painter.fillRectImage(rect, ao_pass->ssaoBlurTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->normalTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->positionTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->visibilityTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->depthTexture());
-        // painter.fillRectImage(rect, gbuffer_pass->albedoTexture());
-        // painter.fillRectImage(rect, bloom_pass->bloomTexture());
-        // painter.fillRectImage(rect, scene_system->shadow_pass->getShadowTexture(0));
-        Rectangle text_rect(Eigen::Vector2f(90_pct, 2_pct), Eigen::Vector2f(100_pct, 8_pct));
-        painter.fillRectText(text_rect, utils::format("fps: {}", getGUI()->fps()));
-    });
-}
-
-void RobotSim::loadRobotDescriptionFile(const std::string &path) {
-    // simulation_system->loadRobotDescriptionFile(path);
-    // updateHierarchy();
-    loadProject();
-    // SphereMeshCreator creator(0.2);
-    // auto mesh = std::make_shared<NonDeformableMesh>("Sphere instance");
-    // auto material = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    // creator.build(mesh.get());
-    // int grid_size = 20;
-    // for (int i = 0; i < grid_size; ++i) {
-    //     for (int j = 0; j < grid_size; ++j) {
-    //         auto obj = std::make_shared<Object>(utils::format("Object {}{}", i, j));
-    //         auto *comp = obj->addGeometryComponent<NonDeformableMeshComponent>(utils::format("Sphere {}{}", i, j));
-    //         comp->setMesh(mesh);
-    //         comp->translate(Eigen::Vector3f(-grid_size / 2 + i, 0, -grid_size / 2 + j));
-    //         comp->setMaterial(material);
-    //         scene_.addObject(obj);
-    //     }
-    // }
-}
-
-void RobotSim::loadSceneDescriptionFile(const std::string &path) {
-    // load gltf scene
-    GLTFParser parser(path);
-    GLTFSceneAdaptor adaptor(parser.data());
-    adaptor.addToScene(&scene_);
-}
-
-void RobotSim::loadObjectFile(const std::string &path) {
-    Importer importer(path);
-    std::vector<std::shared_ptr<Object>> objects;
-    importer >> objects;
-    for (auto &obj : objects) {
-        scene_.addObject(obj);
+        world.set(robot->root(), next).expect("a simulated robot is alive");
     }
 }
 
-void RobotSim::loadProject() {
-    auto little_dog = std::make_shared<LittleDog>();
-    scene_.addObject(little_dog);
-    // add plane as ground
-    std::shared_ptr<Object> ground = std::make_shared<Object>("ground");
-    auto plane = std::make_shared<DeformableMesh>("plane");
-    PlaneMeshCreator plane_creator(10, 10);
-    plane_creator.build(plane.get());
-
-    auto *plane_comp = ground->addGeometryComponent<DeformableMeshComponent>("plane_component");
-    plane_comp->setMesh(plane);
-    plane_comp->rotate(M_PI / 2, Eigen::Vector3f(1, 0, 0), utils::Transform3f::ImplUpdate);
-    plane_comp->translate(Eigen::Vector3f(0, 0, -0.146), utils::Transform3f::FrameUpdate);
-    auto cld = std::make_shared<BoxCollider3f>(Eigen::Vector3f(10, 10, 4), Eigen::Vector3f(0, 0, -2.146));
-    auto *cld_comp = ground->addColliderComponent<BoxColliderComponent<float, 3>>("box_collider");
-    cld_comp->setCollider(cld);
-    // auto *rigid_body = ground->setPhysicsBody<physics::RigidBody>(ground.get());
-    auto *particle = ground->setPhysicsBody<physics::Particle>(ground.get());
-    auto tile = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-    tile.sharedWrite()->setDiffuseMap(vernon_base_dir + "assets/models/cube/checker.png");
-    plane_comp->setMaterial(tile);
-    // // collidable but no update
-    ground->freeze() = true;
-
-    scene_.addObject(ground);
-    simulation_system_->addRobot(little_dog.get());
+Result<Option<world::Entity>, std::string> EditorSystem::entityAt(const ui::ViewportInput &input) {
+    const Eigen::Vector2f pixel = input.pointer.cwiseProduct(input.scale);
+    const std::array<u32, 2> extent = viewport_.extent();
+    if (pixel.x() < 0.0F || pixel.y() < 0.0F || pixel.x() >= static_cast<f32>(extent[0]) ||
+        pixel.y() >= static_cast<f32>(extent[1])) {
+        return Ok(Option<world::Entity>());
+    }
+    auto picked = viewport_.pick({static_cast<u32>(pixel.x()), static_cast<u32>(pixel.y())});
+    if (!picked) {
+        return Err("failed to pick in the editor viewport: " + picked.unwrap_err());
+    }
+    return picked;
 }
 
-void RobotSim::createBasicGeometry(BasicObjectType type) {
-    std::shared_ptr<Object> object = std::make_shared<Object>();
-    switch (type) {
-    case BasicObjectType::MeshPlane: {
-        PlaneMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto plane = std::make_shared<DeformableMesh>();
-        creator.build(plane.get());
-        comp->setMesh(plane);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
-        break;
-    }
-    case BasicObjectType::MeshSphere: {
-        SphereMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto sphere = std::make_shared<DeformableMesh>();
-        creator.build(sphere.get());
-        comp->setMesh(sphere);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
-        break;
-    }
-    case BasicObjectType::MeshCone: {
-        ConeMeshCreator creator(0.2);
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto cone = std::make_shared<DeformableMesh>();
-        creator.build(cone.get());
-        comp->setMesh(cone);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
-        break;
-    }
-    case BasicObjectType::MeshCube: {
-        BoxMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto box = std::make_shared<DeformableMesh>();
-        creator.build(box.get());
-        comp->setMesh(box);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
-        break;
-    }
-    case BasicObjectType::MeshCylinder: {
-        CylinderMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto cylinder = std::make_shared<DeformableMesh>();
-        creator.build(cylinder.get());
-        comp->setMesh(cylinder);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
-        break;
-    }
-    case BasicObjectType::MeshCapsule: {
-        CapsuleMeshCreator creator(1.0, 0.2);
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto capsule = std::make_shared<DeformableMesh>();
-        creator.build(capsule.get());
-        comp->setMesh(capsule);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
-        break;
-    }
-    case BasicObjectType::MeshArrow: {
-        ArrowMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto arrow = std::make_shared<DeformableMesh>();
-        creator.build(arrow.get());
-        comp->setMesh(arrow);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
-        break;
-    }
-    case BasicObjectType::MeshDoubleArrow: {
-        DoubleArrowMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto double_arrow = std::make_shared<DeformableMesh>();
-        creator.build(double_arrow.get());
-        comp->setMesh(double_arrow);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
-        break;
-    }
-    case BasicObjectType::MeshTorus: {
-        TorusMeshCreator creator;
-        auto *comp = object->addGeometryComponent<DeformableMeshComponent>();
-        auto torus = std::make_shared<DeformableMesh>();
-        creator.build(torus.get());
-        comp->setMesh(torus);
-        auto basic = utils::makeCopyOnWrite<render::BlinnPhongMaterial>();
-        comp->setMaterial(basic);
-        break;
-    }
-    default:
-        break;
-    }
-    if (object->geometries().size()) {
-        scene_.addObject(object);
-        updateHierarchy();
-    }
+RobotControlSystem::RobotControlSystem(world::World &) : System(Duration{step}) {}
+
+RobotControlSystem::~RobotControlSystem() = default;
+
+void RobotControlSystem::add(std::unique_ptr<robotics::Robot> robot, std::unique_ptr<physics::GroundPatch> ground) {
+    simulated_.push_back({std::move(ground), std::move(robot), {}});
 }
 
-void RobotSim::createTreeNode(Window *parent, Primitive3f *prim) {
-    GUI &gui = *getGUI();
-    parent->closeChildren();
-    auto *property = gui.buildElement<TreeNode>(prim->name(), TreeNode::DefaultOpen | TreeNode::Framed);
-    parent->addChild(property);
-    inspector_.createUIElement(prim, gui, property);
+std::vector<robotics::Robot *> RobotControlSystem::robots() const {
+    std::vector<robotics::Robot *> robots;
+    robots.reserve(simulated_.size());
+    for (const Simulated &simulated : simulated_) {
+        robots.push_back(simulated.robot.get());
+    }
+    return robots;
 }
 
-void RobotSim::recursiveBuildHierarchy(const Primitive3f *obj, TreeNode *parent_node) {
-    for (const auto &child : obj->children()) {
-        if (const auto *prim = dynamic_cast<const Primitive3f *>(child)) {
-            auto *node = getGUI()->buildElement<TreeNode>(prim->name());
-            parent_node->addChild(node);
-            auto *raw_prim = const_cast<Primitive3f *>(prim);
-            // setup handler
-            node->subscribe<MouseEvent>([raw_prim, this](const MouseEvent &event) {
-                if (event.buttons == LeftButton) {
-                    createTreeNode(property_window_, raw_prim);
+Result<Unit, std::string> RobotControlSystem::run(world::World &, const world::Clock &clock) {
+    for (Simulated &simulated : simulated_) {
+        if (simulated.ground != nullptr) {
+            auto followed = simulated.ground->follow(simulated.robot->centerOfMass().head<2>());
+            if (followed) {
+                simulated.error.clear();
+            } else if (followed.unwrap_err() != simulated.error) {
+                simulated.error = followed.unwrap_err();
+                VLogging.getLogger("Editor").VWarning("the ground under a robot stays behind: {}", simulated.error);
+            }
+        }
+        simulated.robot->update(clock.step.count());
+    }
+    return Ok(unit);
+}
+
+Result<Unit, std::string> EditorView::view(const Context &world, ui::Ui &ui) {
+    const EditorState &state = world.get<EditorState>(editor_).expect("the editor keeps its state").get();
+    const bool simulating = !world.get<world::TimeControl>(editor_).expect("the editor keeps the time").get().paused;
+
+    ui::WindowOptions toolbar_options;
+    toolbar_options.title_bar = false;
+    toolbar_options.tab_bar = false;
+    toolbar_options.scrollbar = false;
+    toolbar_options.menu_bar = true;
+    if (const ui::Ui::Scope toolbar = ui.window("ToolBar", toolbar_options)) {
+        if (const ui::Ui::Scope menu_bar = ui.menuBar()) {
+            if (const ui::Ui::Scope file = ui.menu("File")) {
+                ui.menuItem("Save", "", ui::Message(SaveScene{}));
+                ui.menuItem("Save as", "", ui::Message(SaveSceneAs{}));
+            }
+            {
+                const ui::Ui::Scope edit = ui.menu("Edit");
+            }
+            {
+                const ui::Ui::Scope view = ui.menu("View");
+            }
+            if (const ui::Ui::Scope demo = ui.menu("Demo")) {
+                ui.menuItem("LittleDog", "", ui::Message(OpenDemo{DemoGround::Plane}));
+                ui.menuItem("LittleDog on the planet", "", ui::Message(OpenDemo{DemoGround::Planet}));
+                ui.menuItem("Falling bodies", "", ui::Message(OpenBodyDrop{}));
+                if (const ui::Ui::Scope deformables = ui.menu("Deformables")) {
+                    for (const auto &[label, demo] :
+                         {std::pair{"Hammock", DeformableDemo::Hammock},
+                          std::pair{"LittleDog through a strip curtain", DeformableDemo::StripCurtain},
+                          std::pair{"Jelly cube", DeformableDemo::JellyCube}, std::pair{"Cable", DeformableDemo::Cable},
+                          std::pair{"Curtain", DeformableDemo::Curtain},
+                          std::pair{"LittleDog on sand", DeformableDemo::SandBed}}) {
+                        ui.menuItem(label, "", ui::Message(OpenDeformableDemo{demo}));
+                    }
+                }
+            }
+            if (const ui::Ui::Scope help = ui.menu("Help")) {
+                ui.menuItem("Version", "", none);
+            }
+        }
+        for (const auto &[label, shape] :
+             {std::pair{"Cube", proceduralMesh(MeshShape::Box)}, std::pair{"Sphere", proceduralMesh(MeshShape::Sphere)},
+              std::pair{"Plane", proceduralMesh(MeshShape::Plane)},
+              std::pair{"Cylinder", proceduralMesh(MeshShape::Cylinder)},
+              std::pair{"Capsule", proceduralMesh(MeshShape::Capsule)},
+              std::pair{"Cone", ProceduralMesh{MeshShape::Cone, {0.2F, 1.0F}}},
+              std::pair{"Arrow", proceduralMesh(MeshShape::Arrow)},
+              std::pair{"DoubleArrow", proceduralMesh(MeshShape::DoubleArrow)},
+              std::pair{"Torus", proceduralMesh(MeshShape::Torus)}}) {
+            ui.button(label, label, CreateShape{shape});
+            ui.sameLine();
+        }
+        ui.button("Terrain", "Terrain", CreateTerrain{vernon_base_dir + "applications/robot/terrain_data"});
+        ui.sameLine();
+        for (const auto &[label, operation] :
+             {std::pair{"Move", GizmoOperation::Translate}, std::pair{"Rotate", GizmoOperation::Rotate},
+              std::pair{"Scale", GizmoOperation::Scale}}) {
+            ui.button(label, label, SetGizmo{operation});
+            ui.sameLine();
+        }
+        ui.text(simulating ? "simulating (U stops)" : "editing (Y simulates)");
+    }
+
+    ui::WindowOptions hierarchy_options;
+    hierarchy_options.scrollbar = false;
+    if (const ui::Ui::Scope hierarchy = ui.window("Scene Hierarchy", hierarchy_options)) {
+        // Records are not placed, so the hierarchy shows the placed entities only.
+        std::vector<world::Entity> roots;
+        world.each<world::Name, ParentFromLocal>(
+            [&](world::Entity entity, const world::Name &, const ParentFromLocal &) {
+                if (!world.has<world::OwnedBy>(entity)) {
+                    roots.push_back(entity);
                 }
             });
-            recursiveBuildHierarchy(prim, node);
-        }
-    }
-}
-
-void RobotSim::updateHierarchy() {
-    // clear chidlren nodes
-    heirarchy_root_->closeChildren();
-    for (const auto &obj : scene_.getObjects()) {
-        auto *node = getGUI()->buildElement<TreeNode>(obj->name());
-        Object *raw_obj = obj.get();
-        // setup handler
-        node->subscribe<MouseEvent>([raw_obj, this](const MouseEvent &event) {
-            if (event.buttons == LeftButton) {
-                createTreeNode(property_window_, raw_obj);
-            }
-        });
-        heirarchy_root_->addChild(node);
-        recursiveBuildHierarchy(obj.get(), node);
-    }
-}
-
-RobotSimState RobotSim::mouseEventHandler(const MouseEvent &event) {
-    if (event.buttons == LeftButton) {
-        if (event.modifiers == ControlModifier) {
-            if (event.action == MousePress) {
-                cur_cursor_pos = event.position;
-                return BaseState;
-            } else if (event.action == MouseMove) {
-                cameraFocusMove(event.position);
-                return BaseState;
-            } else if (event.action == MouseRelease) {
-                cur_cursor_pos = event.position;
-                return BaseState;
-            }
-        } else if (event.modifiers == ShiftModifier) {
-            if (event.action == MousePress) {
-                cur_cursor_pos = event.position;
-                addToSelectObject(event.position);
-                return BaseState;
-            } else if (event.action == MouseMove) {
-                cur_cursor_pos = event.position;
-                return BaseState;
-            } else if (event.action == MouseRelease) {
-                cur_cursor_pos = event.position;
-                return BaseState;
-            }
-        } else {
-            // select object
-            if (event.action == MousePress) {
-                cur_cursor_pos = event.position;
-                selectObject(event.position);
-                return BaseState;
-            } else if (event.action == MouseMove) {
-                // nothing
-                cur_cursor_pos = event.position;
-                return BaseState;
-            } else if (event.action == MouseRelease) {
-                cur_cursor_pos = event.position;
-                return BaseState;
+        if (const ui::Ui::Scope root = ui.tree("Transform Tree", "Transform Tree")) {
+            for (const world::Entity entity : roots) {
+                showHierarchy(world, ui, entity);
             }
         }
-    } else if (event.buttons == RightButton) {
-        if (event.modifiers == ControlModifier) {
-            // nothing
-        } else if (event.modifiers == NoModifier) {
-            if (event.action == MousePress) {
-                cur_cursor_pos = event.position;
-                return BaseState;
-            } else if (event.action == MouseMove) {
-                cameraRotateByFocus(event.position);
-                return BaseState;
-            } else if (event.action == MouseRelease) {
-                cur_cursor_pos = event.position;
-                return BaseState;
+    }
+
+    if (const ui::Ui::Scope assets = ui.window("Assets")) {
+        if (const ui::Ui::Scope prefabs = ui.tree("Prefabs", "Prefabs")) {
+            if (auto provider = asset::AssetService::provider<PrefabAssetProvider>()) {
+                const std::vector<asset::AssetId> ids = provider.unwrap().get().mountedIds();
+                if (ids.empty()) {
+                    ui.text("(no mounted prefabs)");
+                } else {
+                    std::map<std::string, std::vector<std::string>> groups;
+                    for (const asset::AssetId &id : ids) {
+                        const std::string &str = id.string();
+                        const usize slash = str.find('/');
+                        const std::string group = slash == std::string::npos ? "other" : str.substr(0, slash);
+                        groups[group].push_back(str);
+                    }
+                    for (const auto &[group, entries] : groups) {
+                        if (const ui::Ui::Scope folder = ui.tree("prefab_group/" + group, group)) {
+                            for (const std::string &id : entries) {
+                                ui.button("prefab/" + id, id, SpawnPrefab{id});
+                            }
+                        }
+                    }
+                }
             }
         }
-    } else {
-        // No Button
-        if (event.modifiers == NoModifier) {
-            return BaseState;
+        if (const ui::Ui::Scope scenes = ui.tree("Scenes", "Scenes")) {
+            ui.fileBrowser("Browser", vernon_base_dir, {scene_file_suffix},
+                           [](const std::filesystem::path &path) { return ui::Message(OpenFile{path.string()}); });
         }
     }
-    return BaseState;
-}
 
-RobotSimState RobotSim::keyboardEventHandler(const KeyboardEvent &event) {
-    if (event.action == KeyPress) {
-        switch (event.key) {
-        case Key_W:
-            cameraPositionMove(FORWARD);
-            break;
-        case Key_A:
-            cameraPositionMove(LEFT);
-            break;
-        case Key_S:
-            cameraPositionMove(BACKWARD);
-            break;
-        case Key_D:
-            cameraPositionMove(RIGHT);
-            break;
-        case Key_Q:
-            cameraPositionMove(UP);
-            break;
-        case Key_E:
-            cameraPositionMove(DOWN);
-            break;
-        case Key_Y:
-            simulatorBegin();
-            return InSimState;
-        case Key_Space:
-            openOptionMenu();
-            break;
-        default:
-            // VLogging.getLogger("Editor").VWarning("key {} not support",
-            // event.key());
-            break;
-        }
-    } else if (event.action == KeyRelease) {
-        switch (event.key) {
-        case Key_Space:
-            closeOptionMenu();
-            break;
-        default:
-            break;
+    const std::vector<world::Entity> selected = selection(world);
+    if (const ui::Ui::Scope property = ui.window("Property")) {
+        if (!selected.empty()) {
+            inspect(world, ui, selected.back());
         }
     }
-    return BaseState;
-}
 
-void RobotSim::selectObject(const Eigen::Vector2f &screen_pos) {
-    auto &camera = scene_.getActiveCamera();
-    Eigen::Vector3f ndc_pos;
-    ndc_pos.x() = (screen_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
-    ndc_pos.y() = -(screen_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
-    ndc_pos.z() = 1.0f;
-    Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
-    Eigen::Vector3f dir = (position - camera->position()).normalized();
-
-    geometry::Ray3f ray(camera->position(), dir);
-    if (dynamic_cast<OrthographicCamera *>(camera.get())) {
-        ray.position() = position - camera->zFar() * camera->direction();
-        ray.setDirection(camera->direction());
-    }
-    std::cout << "ray position=" << ray.position() << std::endl;
-    std::cout << "ray dir=" << ray.direction() << std::endl;
-    ObjRayIntersection intersection;
-    intersection.info = ObjRayIntersection::FaceInfo;
-    scene_.rayIntersect(ray, intersection);
-    // clear selected group
-    selected_objects.clear();
-    if (intersection.is_hit) {
-        // add to selected group
-        std::cout << "hit comp:" << intersection.comp->name() << std::endl;
-        std::cout << "hit prim:" << intersection.obj->name() << std::endl;
-        std::cout << "hit face:" << intersection.getFaceInfo().unwrap() << std::endl;
-        selected_objects.insert(intersection.obj);
-        // create panel
-        createTreeNode(property_window_, intersection.obj);
-    }
-}
-
-void RobotSim::addToSelectObject(const Eigen::Vector2f &screen_pos) {
-    auto &camera = scene_.getActiveCamera();
-    Eigen::Vector3f ndc_pos;
-    ndc_pos.x() = (screen_pos.x() - (visual_window_->width() >> 1)) / (visual_window_->width() >> 1);
-    ndc_pos.y() = -(screen_pos.y() - (visual_window_->height() >> 1)) / (visual_window_->height() >> 1);
-    ndc_pos.z() = 1.0f;
-    Eigen::Vector3f position = camera->NDCSpaceToWorldSpace(ndc_pos);
-    Eigen::Vector3f dir = (position - camera->position()).normalized();
-
-    geometry::Ray3f ray{camera->position(), dir};
-    if (dynamic_cast<OrthographicCamera *>(camera.get())) {
-        ray.position() = position - camera->zFar() * camera->direction();
-        ray.setDirection(camera->direction());
-    }
-
-    ObjRayIntersection intersection;
-    scene_.rayIntersect(ray, intersection);
-    if (intersection.is_hit) {
-        // append to selected group
-        selected_objects.insert(intersection.obj);
-        // only show the last hit node
-        createTreeNode(property_window_, intersection.obj);
-    }
-}
-
-void RobotSim::cameraPositionMove(Direction dir) {
-    std::shared_ptr<Camera> camera = scene_.getActiveCamera();
-    auto aabb = scene_.getBoundBox();
-    float avg_len = aabb.size().norm() / 2;
-    float move_rate = avg_len / getGUI()->fps();
-    Eigen::Vector3f move_vec(0.0, 0.0, 0.0);
-    switch (dir) {
-    case FORWARD:
-        move_vec = move_rate * camera->direction();
-        break;
-    case BACKWARD:
-        move_vec = -move_rate * camera->direction();
-        break;
-    case LEFT:
-        move_vec = move_rate * camera->u();
-        break;
-    case RIGHT:
-        move_vec = -move_rate * camera->u();
-        break;
-    case UP:
-        move_vec = move_rate * camera->v();
-        break;
-    case DOWN:
-        move_vec = -move_rate * camera->v();
-        break;
-    }
-    camera->translateInRefFrame(move_vec);
-    // light_transport_coeff.clear();
-    // for (auto &obj : objects) {
-    //     vector<Vector3f> normals;
-    //     vector<Vector3f> vertex;
-    //     obj->get_mesh()->getNormal(normals);
-    //     obj->get_mesh()->getVertex(vertex);
-    //     light_transport_coeff[obj->get_mesh()] =
-    //     prt.evalLightTransport(normals, vertex, camera.position);
-    // }
-}
-
-void RobotSim::cameraFocusMove(const Eigen::Vector2f &screen_pos) {
-    std::shared_ptr<Camera> actived_camera = scene_.getActiveCamera();
-    prev_cursor_pos = cur_cursor_pos;
-    cur_cursor_pos = screen_pos;
-    if (auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(actived_camera)) {
-        Eigen::Vector2f offset = cur_cursor_pos - prev_cursor_pos;
-        Eigen::Vector2f move(offset.x() / visual_window_->width(), -offset.y() / visual_window_->height());
-        if (move.norm() < 1e-6)
-            return;
-
-        FPSCameraControl fps_control(visual_window_->width(), visual_window_->height());
-        fps_control.moveCamera(camera.get(), prev_cursor_pos, screen_pos);
-    }
-}
-
-void RobotSim::cameraViewScale(const Eigen::Vector2f &delta) {
-    std::shared_ptr<Camera> actived_camera = scene_.getActiveCamera();
-    if (auto camera = std::dynamic_pointer_cast<OrthographicCamera>(actived_camera)) {
-        float scale_factor = 1.0;
-        scale_factor = std::max(0.1, 1.0 + delta.y() / visual_window_->height());
-        float left = camera->left() * scale_factor;
-        float right = camera->right() * scale_factor;
-        float bottom = camera->bottom() * scale_factor;
-        float top = camera->top() * scale_factor;
-        camera->setOrth(left, right, bottom, top, camera->zNear(), camera->zFar());
-    } else if (auto camera =
-                   std::dynamic_pointer_cast<PerspectiveCamera>(actived_camera)) { // move on xOy plane of camera
-        float scale_factor = 5.0;
-        float dist = scale_factor * delta.y() / visual_window_->height();
-        // should not move to focus
-        if (dist < camera->focusDist()) {
-            camera->translateInRefFrame(dist * camera->direction());
+    if (state.saving_as) {
+        if (const ui::Ui::Scope window = ui.window("Save Scene As")) {
+            ui.inputText("path", "Path", *state.saving_as,
+                         [](const std::string &path) { return ui::Message(SaveAsEdited{path}); });
+            ui.button("save", "Save", CloseSaveAs{true});
+            ui.sameLine();
+            ui.button("cancel", "Cancel", CloseSaveAs{false});
         }
     }
+
+    viewport(world, ui, state, simulating, selected);
+    return Ok(unit);
 }
 
-void RobotSim::cameraRotateByFocus(const Eigen::Vector2f &screen_pos) {
-    std::shared_ptr<Camera> actived_camera = scene_.getActiveCamera();
-    prev_cursor_pos = cur_cursor_pos;
-    cur_cursor_pos = screen_pos;
-    if (auto camera = std::dynamic_pointer_cast<PerspectiveCamera>(actived_camera)) {
-        Eigen::Vector2f offset = cur_cursor_pos - prev_cursor_pos;
-        Eigen::Vector2f move(offset.x() / visual_window_->width(), -offset.y() / visual_window_->height());
-        if (move.norm() < 1e-6)
-            return;
-
-        ArcballCameraControl arcball(visual_window_->width(), visual_window_->height());
-        arcball.moveCamera(camera.get(), prev_cursor_pos, screen_pos);
+void EditorView::viewport(const Context &world, ui::Ui &ui, const EditorState &state, bool simulating,
+                          const std::vector<world::Entity> &selected) {
+    ui::WindowOptions options;
+    options.tab_bar = false;
+    const ui::Ui::Scope window = ui.window("Visualizer", options);
+    ui::ViewportOptions viewport_options;
+    viewport_options.overlay = utils::format("fps: {:.0f}", ui.fps());
+    viewport_options.pointer_taken = gizmoHoldsMouse();
+    const Option<geometry::AxisAlignedBound2f> rect = ui.viewport("Visualizer", viewport_.display(), viewport_options);
+    if (!rect || simulating || selected.empty()) {
+        return;
+    }
+    const auto pivot = world.get<WorldFromLocal>(selected.back());
+    if (!pivot) {
+        return;
+    }
+    const auto [width, height] = viewport_.extent();
+    const render::FrameView view =
+        world.cast<Camera>(camera_).expect("the editor camera is placed").frameView(static_cast<f64>(width) / height);
+    if (Option<GizmoDrag> drag = manipulateGizmo(state.gizmo, pivot->get().transform, view, *rect)) {
+        ui.post(GizmoDragged{std::move(*drag)});
     }
 }
 
-void RobotSim::openOptionMenu() {
-    /// TODO: open popup menu
-    // if (menu) {
-    //     menu->close();
-    // }
-    // menu = visual_window->addChildElement<PopupMenu>();
-    // menu->addItem("Vertex Mode")
-    //     ->subscribe<TriggerEvent>(
-    //         [this](const TriggerEvent &event) { utils::println("vertex mode"); });
-    // menu->addItem("Edge Mode")->subscribe<TriggerEvent>([this](const TriggerEvent &event) {
-    //     utils::println("edge mode");
-    // });
-    // menu->addItem("Face Mode")->subscribe<TriggerEvent>([this](const TriggerEvent &event) {
-    //     utils::println("face mode");
-    // });
-    // menu->addItem("Normal")->subscribe<TriggerEvent>(
-    //     [this](const TriggerEvent &event) { utils::println("normal mode"); });
+ApplicationConfig RobotSim::defaultConfig() {
+    GUIConfig window;
+    window.ini_path = vernon_base_dir + "applications/robot_simulator/imgui.ini";
+    window.dock_space = true;
+    ApplicationConfig config;
+    config.window = std::move(window);
+    return config;
 }
 
-void RobotSim::closeOptionMenu() {
-    /// TODO: close popup menu
+RobotSim::RobotSim(ApplicationConfig config) : Application(std::move(config)) {
+    world_.addDerivation<TransformHierarchy>();
+    world_.addDerivation<RenderProxies>();
+
+    // The sun shines down and away from the camera.
+    const world::Entity sun =
+        spawnPart(world_, "sun", {},
+                  Camera::lookAt(Eigen::Vector3d::Zero(), Eigen::Vector3d(0, 1, -1), Eigen::Vector3d::UnitZ())
+                      .expect("the sun's direction is not along up"));
+    world_.set(sun, Sunlight{Eigen::Vector3f::Constant(0.5F)}).expect("the sun is alive");
+    const world::Entity camera = EditorCamera::spawn(world_, "camera", Eigen::Vector3d(0, -6, 2),
+                                                     Eigen::Vector3d(0, 0, 1), Eigen::Vector3d::UnitZ())
+                                     .expect("the camera looks across up")
+                                     .entity();
+    world_.set(camera, world::Transient{}).expect("the camera is alive");
+    const world::Entity editor = world_.create();
+    editor_ = editor;
+    world_.set(editor, world::Transient{}).expect("the editor is alive");
+    world_.set(editor, EditorState{}).expect("the editor is alive");
+    world_.set(editor, world::TimeControl{1.0, true}).expect("the editor is alive");
+    schedule().setTimeControl(world_, editor).expect("the editor is alive");
+    // Half a 60 Hz frame; a scene too heavy to simulate in real time then plays in slow motion at a steady frame rate.
+    // The budget rather than a count of steps bounds a frame, so a slow frame's millisecond steps all run.
+    schedule().setFixedBudget(Duration{0.008});
+    schedule().setMaxFixedSteps(100);
+
+    auto viewport = EditorViewport::create(world_, initial_viewport_extent, "cubemaps/skybox");
+    if (!viewport) {
+        VERNON_PANIC("Failed to create the editor viewport: {}", viewport.unwrap_err());
+    }
+    EditorViewport &editor_viewport = schedule()
+                                          .add<ViewportSystem>(world_, std::move(viewport).unwrap(), camera)
+                                          .expect("the editor viewport reads views the world has")
+                                          .get()
+                                          .viewport();
+    physics::PhysicsOptions physics_options;
+    // The deformables are cooked for these graphics backends alone.
+    const backend::SharedDeviceRuntime graphics =
+        backend::Runtime::initialized() ? backend::Runtime::graphicsDeviceRuntime() : nullptr;
+    if (graphics != nullptr &&
+        (graphics->backend() == VERNON_RUNTIME_VULKAN || graphics->backend() == VERNON_RUNTIME_DIRECTX12 ||
+         graphics->backend() == VERNON_RUNTIME_METAL)) {
+        physics_options.deformable_device = backend::DeviceRole::Graphics;
+        physics_options.continuum_device = backend::DeviceRole::Graphics;
+    }
+    schedule()
+        .add<physics::PhysicsSystem>(world_, std::move(physics_options), Duration{RobotControlSystem::step})
+        .expect("the physics writes what nothing else does");
+    schedule().add<DeformablePoses>(world_).expect("the deformables' poses write what nothing else does");
+    RobotControlSystem &control = schedule().add<RobotControlSystem>(world_).expect("the robots' control is a barrier");
+    const TerrainSystem &terrains =
+        schedule().add<TerrainSystem>(world_, editor_viewport, camera).expect("the terrains are a barrier").get();
+    schedule()
+        .add<EditorSystem>(world_, editor_viewport, control, terrains, camera, editor)
+        .expect("the editor is a barrier");
+    schedule()
+        .add<EditorView>(world_, getGUI()->host(), editor_viewport, camera, editor)
+        .expect("the editor's view reads views the world has");
 }
 
-void RobotSim::simulatorBegin() { simulation_system_->simulatorBegin(); }
+// The systems draw and simulate the world, so they must go before it does.
+RobotSim::~RobotSim() { schedule().clear(); }
 
-void RobotSim::simulatorEnd() { simulation_system_->simulatorStop(); }
-
-void RobotSim::clearResource() {
-    // vernon::render::MaterialLibrary::instance().clearMaterialLibrary();
+void RobotSim::simulate(bool on) {
+    world::TimeControl time = world_.get<world::TimeControl>(editor_).expect("the editor keeps the time").get();
+    time.paused = !on;
+    world_.set(editor_, time).expect("the editor is alive");
 }
 
-RobotSim::~RobotSim() { clearResource(); }
+void RobotSim::orbit(f64 speed) {
+    EditorState state = world_.get<EditorState>(editor_).expect("the editor keeps its state").get();
+    state.orbit_speed = speed;
+    world_.set(editor_, state).expect("the editor is alive");
+}
 
 } // namespace vernon

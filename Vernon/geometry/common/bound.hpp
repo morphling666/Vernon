@@ -1,203 +1,131 @@
 #ifndef VERNON_BOUND_H
 #define VERNON_BOUND_H
 
-#include "box.hpp"
-#include "sphere.hpp"
-#include "utils/rec_base.hpp"
+#include "common.hpp"
 
 #include <Eigen/Eigen>
-#include <typeindex>
-#include <variant>
-#include <vector>
+#include <array>
+#include <limits>
+#include <type_traits>
 
 namespace vernon {
 namespace geometry {
 
-template <typename T, int DIM> class AxisAlignedBound;
 template <typename T, int DIM> class SphereBound;
 
-/// \brief bound set for storing aabb, sbb,..., each type can only exist zero or one object in set
-template <typename T, int DIM> class BoundSet : public utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>> {
+/// \brief Axis-aligned box stored as its two extreme corners. The default bound is empty: `valid()` is false, it
+/// contains nothing, and a union with it yields the other operand.
+template <typename T, int DIM> class AxisAlignedBound {
 public:
-    using base_t = utils::TypeSet<AxisAlignedBound<T, DIM>, SphereBound<T, DIM>>;
-    void Union(const BoundSet &bound) {
-        Union<AxisAlignedBound<T, DIM>>(bound.template get<AxisAlignedBound<T, DIM>>());
-        Union<SphereBound<T, DIM>>(bound.template get<SphereBound<T, DIM>>());
-    }
-    template <typename BoundT> void Union(const BoundT &bound) {
-        BoundT *b1 = base_t::template get<BoundT>();
-        if (!b1) {
-            base_t::template emplace<BoundT>(bound);
-        } else {
-            b1->Union(bound);
-        }
-    }
-    template <typename BoundT> RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
-        if (auto bound = base_t::template get<BoundT>()) {
-            return bound->rayIntersection(ray);
-        }
-        // BoundT not exist, return not hit
-        return RayIntersection<T>{false, 0};
-    }
+    using Vector = Eigen::Vector<T, DIM>;
 
-protected:
-    template <typename BoundT> void Union(const BoundT *bound) {
-        if (bound) {
-            Union(*bound);
-        }
-    }
-};
-
-template <typename T, int DIM> class AxisAlignedBound : public Box<T, DIM> {
-public:
-    AxisAlignedBound() : Box<T, DIM>(Eigen::Vector<T, DIM>::Zero(), Eigen::Vector<T, DIM>::Zero()) {
-        min_vertex = std::numeric_limits<T>::max() * Eigen::Vector<T, DIM>::Ones();
-        max_vertex = std::numeric_limits<T>::lowest() * Eigen::Vector<T, DIM>::Ones();
-    }
-    AxisAlignedBound(Eigen::Vector<T, DIM> min_v, Eigen::Vector<T, DIM> max_v)
-        : Box<T, DIM>(max_v - min_v, (min_v + max_v) / 2), min_vertex(std::move(min_v)), max_vertex(std::move(max_v)) {}
+    AxisAlignedBound()
+        : min_vertex_(Vector::Constant(std::numeric_limits<T>::max())),
+          max_vertex_(Vector::Constant(std::numeric_limits<T>::lowest())) {}
+    AxisAlignedBound(Vector min_v, Vector max_v) : min_vertex_(std::move(min_v)), max_vertex_(std::move(max_v)) {}
     template <typename Iterator, typename ValueFunc>
-    AxisAlignedBound(Iterator begin, Iterator end, ValueFunc func) : Box<T, DIM>(Eigen::Vector<T, DIM>::Zero()) {
+    AxisAlignedBound(Iterator begin, Iterator end, ValueFunc func) : AxisAlignedBound() {
         buildBound(begin, end, func);
     }
-    template <typename Iterator>
-    AxisAlignedBound(Iterator begin, Iterator end) : Box<T, DIM>(Eigen::Vector<T, DIM>::Zero()) {
+    // Corner expressions such as `min + offset` convert to Vector and take the corner constructor instead.
+    template <typename Iterator, typename = std::enable_if_t<!std::is_convertible_v<Iterator, Vector>>>
+    AxisAlignedBound(Iterator begin, Iterator end) : AxisAlignedBound() {
         buildBound(begin, end);
     }
-    /// \brief build bound from iteratable container
+    static AxisAlignedBound fromCenter(const Vector &center, const Vector &half_extent) {
+        return AxisAlignedBound(center - half_extent, center + half_extent);
+    }
+
     template <typename Iterator> void buildBound(Iterator begin, Iterator end) {
-        std::vector<T> min_dim(DIM, std::numeric_limits<T>::max());
-        std::vector<T> max_dim(DIM, std::numeric_limits<T>::lowest());
-        for (Iterator it = begin; it != end; ++it) {
-            Eigen::Vector<T, DIM> point = *it;
-            for (int i = 0; i < DIM; ++i) {
-                min_dim[i] = min_dim[i] < point(i) ? min_dim[i] : point(i);
-                max_dim[i] = max_dim[i] > point(i) ? max_dim[i] : point(i);
-            }
-        }
-        for (int i = 0; i < DIM; ++i) {
-            min_vertex(i) = min_dim[i];
-            max_vertex(i) = max_dim[i];
-        }
-        Box<T, DIM>::center_ = (min_vertex + max_vertex) / 2;
-        Box<T, DIM>::size_ = max_vertex - min_vertex;
+        buildBound(begin, end, [](Iterator it) -> Vector { return *it; });
     }
     template <typename Iterator, typename ValueFunc> void buildBound(Iterator begin, Iterator end, ValueFunc func) {
-        std::vector<T> min_dim(DIM, std::numeric_limits<T>::max());
-        std::vector<T> max_dim(DIM, std::numeric_limits<T>::lowest());
+        *this = AxisAlignedBound();
         for (Iterator it = begin; it != end; ++it) {
-            Eigen::Vector<T, DIM> point = func(it);
-            for (int i = 0; i < DIM; ++i) {
-                min_dim[i] = min_dim[i] < point(i) ? min_dim[i] : point(i);
-                max_dim[i] = max_dim[i] > point(i) ? max_dim[i] : point(i);
-            }
+            Union(Vector(func(it)));
         }
+    }
+    void buildBound(Vector min_v, Vector max_v) {
+        min_vertex_ = std::move(min_v);
+        max_vertex_ = std::move(max_v);
+    }
+
+    bool valid() const { return (min_vertex_.array() <= max_vertex_.array()).all(); }
+    Vector center() const { return (min_vertex_ + max_vertex_) / 2; }
+    Vector sizes() const { return max_vertex_ - min_vertex_; }
+    Vector halfExtent() const { return sizes() / 2; }
+    T length(int dim) const { return max_vertex_(dim) - min_vertex_(dim); }
+    /// \brief the measure of the boundary (the perimeter in 2D), 0 for an empty bound
+    T surfaceArea() const {
+        const Vector extent = sizes().cwiseMax(T(0));
+        T area = 0;
         for (int i = 0; i < DIM; ++i) {
-            min_vertex(i) = min_dim[i];
-            max_vertex(i) = max_dim[i];
+            T face = 1;
+            for (int j = 0; j < DIM; ++j) {
+                face *= j == i ? T(1) : extent(j);
+            }
+            area += face;
         }
-        Box<T, DIM>::center_ = (min_vertex + max_vertex) / 2;
-        Box<T, DIM>::size_ = max_vertex - min_vertex;
+        return 2 * area;
     }
-    /// \brief build bound directly with min and max vertex
-    void buildBound(Eigen::Vector<T, DIM> min_v, Eigen::Vector<T, DIM> max_v) {
-        min_vertex = std::move(min_v);
-        max_vertex = std::move(max_v);
-        Box<T, DIM>::center_ = (min_vertex + max_vertex) / 2;
-        Box<T, DIM>::size_ = max_vertex - min_vertex;
-    }
-    bool valid() const {
-        for (int i = 0; i < DIM; ++i)
-            if (max_vertex(i) < min_vertex(i))
-                return false;
-        return true;
-    }
-    T length(int dim) const { return Box<T, DIM>::size_(dim); }
     int longestDim() const {
-        T tmp_len = 0;
         int index = 0;
-        for (int i = 0; i < DIM; ++i) {
-            if (length(i) > tmp_len) {
-                index = i;
-                tmp_len = length(i);
-            }
-        }
+        sizes().maxCoeff(&index);
         return index;
     }
+
     void Union(const AxisAlignedBound &aabb) {
-        if (!aabb.valid())
+        if (!aabb.valid()) {
             return;
-        for (int i = 0; i < DIM; ++i) {
-            min_vertex(i) = minVertex()(i) < aabb.minVertex()(i) ? minVertex()(i) : aabb.minVertex()(i);
-            max_vertex(i) = maxVertex()(i) > aabb.maxVertex()(i) ? maxVertex()(i) : aabb.maxVertex()(i);
         }
-        Box<T, DIM>::center_ = (min_vertex + max_vertex) / 2;
-        Box<T, DIM>::size_ = max_vertex - min_vertex;
+        min_vertex_ = min_vertex_.cwiseMin(aabb.min_vertex_);
+        max_vertex_ = max_vertex_.cwiseMax(aabb.max_vertex_);
     }
-    void Union(const Eigen::Vector<T, DIM> &point) {
-        for (int i = 0; i < DIM; ++i) {
-            min_vertex(i) = minVertex()(i) < point(i) ? minVertex()(i) : point(i);
-            max_vertex(i) = maxVertex()(i) > point(i) ? maxVertex()(i) : point(i);
-        }
-        Box<T, DIM>::center_ = (min_vertex + max_vertex) / 2;
-        Box<T, DIM>::size_ = max_vertex - min_vertex;
+    void Union(const Vector &point) {
+        min_vertex_ = min_vertex_.cwiseMin(point);
+        max_vertex_ = max_vertex_.cwiseMax(point);
     }
 
     /// \brief normalize a point relative to aabb, min_v will be 0-vector, max_v will be 1-vector
-    Eigen::Vector<T, DIM> normalization(const Eigen::Vector<T, DIM> &point) const {
-        Eigen::Vector<T, DIM> offset = point - min_vertex;
-        T epsilon = 1e-8;
-        for (int i = 0; i < DIM; ++i) {
-            // avoid divide by zero
-            offset(i) /= (length(i) + epsilon);
-        }
-        return offset;
+    Vector normalization(const Vector &point) const {
+        // the epsilon keeps a flat dimension from dividing by zero
+        return (point - min_vertex_).cwiseQuotient(sizes() + Vector::Constant(static_cast<T>(1e-8)));
     }
-    bool inBound(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const { return Box<T, DIM>::contain(point); }
-    /// \brief corners of n-d aabb
-    std::array<Eigen::Vector<T, DIM>, 1 << DIM> getCorners() const {
-        std::array<Eigen::Vector<T, DIM>, 1 << DIM> corners;
+    bool inBound(const Vector &point, T tolerance = utils::epsilon<T>()) const {
+        return ((point - min_vertex_).array() >= -tolerance).all() &&
+               ((max_vertex_ - point).array() >= -tolerance).all();
+    }
+    bool contains(const AxisAlignedBound &aabb) const {
+        return (min_vertex_.array() <= aabb.min_vertex_.array()).all() &&
+               (aabb.max_vertex_.array() <= max_vertex_.array()).all();
+    }
+    /// \brief the point of the bound nearest `point`, which is `point` itself inside; the direction runs from `point`
+    /// to it, zero inside
+    ClosestPoint<T, DIM> closestPointInVolume(const Vector &point) const {
+        Vector closest = point.cwiseMax(min_vertex_).cwiseMin(max_vertex_);
+        Vector delta = closest - point;
+        if (delta.norm() < utils::epsilon<T>()) {
+            return ClosestPoint<T, DIM>{closest, Vector::Zero()};
+        }
+        return ClosestPoint<T, DIM>{closest, delta.normalized()};
+    }
+    /// \brief corner i takes the max coordinate on the dimensions whose bit is set in i
+    std::array<Vector, 1 << DIM> getCorners() const {
+        std::array<Vector, 1 << DIM> corners;
         for (int i = 0; i < (1 << DIM); ++i) {
-
             for (int dim = 0; dim < DIM; ++dim) {
-                // 检查第dim位是0还是1
-                if ((i >> dim) & 1) {
-                    corners[i](dim) = max_vertex(dim); // 位为1，取最大值
-                } else {
-                    corners[i](dim) = min_vertex(dim); // 位为0，取最小值
-                }
+                corners[i](dim) = ((i >> dim) & 1) ? max_vertex_(dim) : min_vertex_(dim);
             }
         }
         return corners;
     }
     AxisAlignedBound getTransformed(const Eigen::Matrix<T, DIM + 1, DIM + 1> &transform) const {
-        std::array<Eigen::Vector<T, DIM>, 1 << DIM> corners = getCorners();
-        Eigen::Vector<T, DIM> min_v;
-        Eigen::Vector<T, DIM> max_v;
-        for (int i = 0; i < DIM; ++i) {
-            min_v[i] = std::numeric_limits<T>::max();
-            max_v[i] = std::numeric_limits<T>::lowest();
+        AxisAlignedBound result;
+        for (const Vector &corner : getCorners()) {
+            result.Union(Vector(transform.template topLeftCorner<DIM, DIM>() * corner +
+                                transform.template topRightCorner<DIM, 1>()));
         }
-
-        // 变换每个角点
-        for (const auto &corner : corners) {
-            // 转换为齐次坐标
-            Eigen::Vector<T, DIM + 1> homo_corner = Eigen::Vector<T, DIM + 1>::Ones();
-            homo_corner.template segment<DIM>(0) = corner;
-
-            // 应用变换
-            Eigen::Vector<T, DIM + 1> trans_homo_corner = transform * homo_corner;
-
-            // 转换为非齐次坐标并更新边界
-            Eigen::Vector<T, DIM> transformed_corner;
-            for (int i = 0; i < DIM; ++i) {
-                transformed_corner[i] = trans_homo_corner[i];
-                min_v[i] = std::min(min_v[i], transformed_corner[i]);
-                max_v[i] = std::max(max_v[i], transformed_corner[i]);
-            }
-        }
-
-        return AxisAlignedBound(min_v, max_v);
+        return result;
     }
     /// \brief Ray-AABB intersection via slab method; robust for any ray direction and box.
     RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
@@ -215,12 +143,12 @@ public:
             T d = dir(i);
             T o = pos(i);
             if (std::abs(d) < eps) {
-                if (o < min_vertex(i) || o > max_vertex(i))
+                if (o < min_vertex_(i) || o > max_vertex_(i))
                     return RayIntersection<T>{false, 0};
                 continue;
             }
-            T t0 = (min_vertex(i) - o) / d;
-            T t1 = (max_vertex(i) - o) / d;
+            T t0 = (min_vertex_(i) - o) / d;
+            T t1 = (max_vertex_(i) - o) / d;
             if (t0 > t1) {
                 std::swap(t0, t1);
             }
@@ -233,119 +161,115 @@ public:
         T hit_t = t_min >= 0 ? t_min : t_max;
         return RayIntersection<T>{hit_t >= 0, hit_t >= 0 ? hit_t : 0};
     }
-    bool boundIntersection(const AxisAlignedBound<T, DIM> &bound) const {
-        for (int i = 0; i < DIM; ++i) {
-            if (max_vertex(i) < bound.min_vertex(i) || bound.max_vertex(i) < min_vertex(i))
-                return false;
-        }
-        return true;
+    bool boundIntersection(const AxisAlignedBound &bound) const {
+        return (min_vertex_.array() <= bound.max_vertex_.array()).all() &&
+               (bound.min_vertex_.array() <= max_vertex_.array()).all();
     }
     bool boundIntersection(const SphereBound<T, DIM> &bound) const;
 
     template <typename DT> AxisAlignedBound<DT, DIM> cast() const {
-        return AxisAlignedBound<DT, DIM>(min_vertex.template cast<DT>().eval(), max_vertex.template cast<DT>().eval());
+        return AxisAlignedBound<DT, DIM>(min_vertex_.template cast<DT>().eval(),
+                                         max_vertex_.template cast<DT>().eval());
     }
+    bool operator==(const AxisAlignedBound &other) const {
+        return min_vertex_ == other.min_vertex_ && max_vertex_ == other.max_vertex_;
+    }
+    bool operator!=(const AxisAlignedBound &other) const { return !(*this == other); }
 
-    const Eigen::Vector<T, DIM> &minVertex() const { return min_vertex; }
-    const Eigen::Vector<T, DIM> &maxVertex() const { return max_vertex; }
+    const Vector &minVertex() const { return min_vertex_; }
+    const Vector &maxVertex() const { return max_vertex_; }
 
 private:
-    Eigen::Vector<T, DIM> min_vertex;
-    Eigen::Vector<T, DIM> max_vertex;
+    Vector min_vertex_;
+    Vector max_vertex_;
 };
 
-template <typename T, int DIM> class SphereBound : public Sphere<T, DIM> {
+/// \brief Ball stored as center and radius. The default bound is empty: a negative radius, `valid()` false.
+template <typename T, int DIM> class SphereBound {
 public:
-    SphereBound() : Sphere<T, DIM>(std::numeric_limits<T>::lowest()) {}
-    SphereBound(T radius, Eigen::Vector<T, DIM> center = Eigen::Vector<T, DIM>::Zero())
-        : Sphere<T, DIM>(radius, std::move(center)) {}
-    template <typename Iterator> SphereBound(Iterator begin, Iterator end) : Sphere<T, DIM>(0) {
-        buildBound(begin, end);
-    }
+    using Vector = Eigen::Vector<T, DIM>;
+
+    SphereBound() : center_(Vector::Zero()), radius_(std::numeric_limits<T>::lowest()) {}
+    SphereBound(T radius, Vector center = Vector::Zero()) : center_(std::move(center)), radius_(radius) {}
+    template <typename Iterator> SphereBound(Iterator begin, Iterator end) : SphereBound() { buildBound(begin, end); }
     template <typename Iterator, typename ValueFunc>
-    SphereBound(Iterator begin, Iterator end, ValueFunc func) : Sphere<T, DIM>(0) {
+    SphereBound(Iterator begin, Iterator end, ValueFunc func) : SphereBound() {
         buildBound(begin, end, func);
     }
+
+    /// \brief the ball around the points' axis-aligned bound
     template <typename Iterator> void buildBound(Iterator begin, Iterator end) {
-        Eigen::Vector<T, DIM> min_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::max();
-        Eigen::Vector<T, DIM> max_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::lowest();
-        for (Iterator it = begin; it != end; ++it) {
-            Eigen::Vector<T, DIM> point = *it;
-            for (int i = 0; i < DIM; ++i) {
-                min_dim(i) = min_dim(i) < point(i) ? min_dim(i) : point(i);
-                max_dim(i) = max_dim(i) > point(i) ? max_dim(i) : point(i);
-            }
-        }
-        T radius = 0;
-        for (int i = 0; i < DIM; ++i) {
-            radius = radius > (max_dim - min_dim)(i) ? radius : (max_dim - min_dim)(i);
-        }
-        Sphere<T, DIM>::radius_ = radius;
-        Sphere<T, DIM>::center_ = (max_dim + min_dim) / 2;
+        buildBound(begin, end, [](Iterator it) -> Vector { return *it; });
     }
     template <typename Iterator, typename ValueFunc> void buildBound(Iterator begin, Iterator end, ValueFunc func) {
-        Eigen::Vector<T, DIM> min_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::max();
-        Eigen::Vector<T, DIM> max_dim = Eigen::Vector<T, DIM>::Ones() * std::numeric_limits<T>::lowest();
-        for (Iterator it = begin; it != end; ++it) {
-            Eigen::Vector<T, DIM> point = func(it);
-            for (int i = 0; i < DIM; ++i) {
-                min_dim(i) = min_dim(i) < point(i) ? min_dim(i) : point(i);
-                max_dim(i) = max_dim(i) > point(i) ? max_dim(i) : point(i);
-            }
+        AxisAlignedBound<T, DIM> aabb(begin, end, func);
+        if (!aabb.valid()) {
+            *this = SphereBound();
+            return;
         }
-        T radius = 0;
-        for (int i = 0; i < DIM; ++i) {
-            radius = radius > (max_dim - min_dim)(i) ? radius : (max_dim - min_dim)(i);
-        }
-        Sphere<T, DIM>::radius_ = radius;
-        Sphere<T, DIM>::center_ = (max_dim + min_dim) / 2;
+        center_ = aabb.center();
+        radius_ = aabb.sizes().norm() / 2;
     }
 
-    bool valid() const { return !(Sphere<T, DIM>::radius_ < 0); }
+    bool valid() const { return !(radius_ < 0); }
+    const Vector &center() const { return center_; }
+    T radius() const { return radius_; }
 
     void Union(const SphereBound &sbb) {
         if (!sbb.valid())
             return;
         if (!valid()) {
-            // not initialized
             *this = sbb;
-        } else {
-            Eigen::Vector<T, DIM> dir = sbb.center() - Sphere<T, DIM>::center_;
-            T dist = dir.norm();
-            if ((dist + sbb.radius()) > Sphere<T, DIM>::radius_) {
-                T old_radius = Sphere<T, DIM>::radius_;
-                Sphere<T, DIM>::radius_ = (old_radius + sbb.radius() + dist) / 2;
-                Sphere<T, DIM>::center_ += (Sphere<T, DIM>::radius_ - old_radius) * dir.normalized();
-            }
+            return;
+        }
+        Vector dir = sbb.center_ - center_;
+        T dist = dir.norm();
+        if (dist + sbb.radius_ <= radius_) {
+            return;
+        }
+        if (dist + radius_ <= sbb.radius_) {
+            *this = sbb;
+            return;
+        }
+        T old_radius = radius_;
+        radius_ = (old_radius + sbb.radius_ + dist) / 2;
+        center_ += (radius_ - old_radius) * dir.normalized();
+    }
+    void Union(const Vector &point) {
+        if (!valid()) {
+            center_ = point;
+            radius_ = 0;
+            return;
+        }
+        Vector dir = point - center_;
+        T dist = dir.norm();
+        if (dist > radius_) {
+            radius_ = (radius_ + dist) / 2;
+            center_ = point - radius_ * dir.normalized();
         }
     }
-    void Union(const Eigen::Vector<T, DIM> &point) {
-        if (Sphere<T, DIM>::radius_ < 0) {
-            // not initialized
-            Sphere<T, DIM>::center_ = point;
-            Sphere<T, DIM>::radius_ = 0;
-        } else {
-            Eigen::Vector<T, DIM> dir = point - Sphere<T, DIM>::center_;
-            T dist = dir.norm();
-            if (dist > Sphere<T, DIM>::radius_) {
-                Sphere<T, DIM>::radius_ = (Sphere<T, DIM>::radius_ + dist) / 2;
-                Sphere<T, DIM>::center_ = point - Sphere<T, DIM>::radius_ * dir.normalized();
-            }
-        }
+    bool inBound(const Vector &point, T tolerance = utils::epsilon<T>()) const {
+        return (point - center_).norm() < (radius_ + tolerance);
     }
-    bool inBound(const Eigen::Vector<T, DIM> &point, T tolerance = 1e-6) const {
-        return Sphere<T, DIM>::contain(point, tolerance);
+    /// \brief the point of the ball nearest `point`, which is `point` itself inside; the direction runs from the
+    /// center outward, zero inside
+    ClosestPoint<T, DIM> closestPointInVolume(const Vector &point) const {
+        Vector dir = point - center_;
+        if (dir.norm() < radius_ + utils::epsilon<T>()) {
+            return ClosestPoint<T, DIM>{point, Vector::Zero()};
+        }
+        return ClosestPoint<T, DIM>{center_ + radius_ * dir.normalized(), dir.normalized()};
     }
     RayIntersection<T> rayIntersection(const Ray<T, DIM> &ray) const {
         if (inBound(ray.position())) {
             return RayIntersection<T>{true, 0};
         }
-        Eigen::Vector<T, DIM> center_to_pos = Sphere<T, DIM>::center_ - ray.position();
+        Vector center_to_pos = center_ - ray.position();
         T projection_len = center_to_pos.dot(ray.direction());
         T dist_square = center_to_pos.squaredNorm() - projection_len * projection_len;
-        if (dist_square < Sphere<T, DIM>::radius_ * Sphere<T, DIM>::radius_) {
+        if (dist_square < radius_ * radius_) {
             // Line hits sphere at t = projection_len ± sqrt(r^2 - dist_square). Use entry (smaller t).
-            T t = projection_len - std::sqrt(Sphere<T, DIM>::radius_ * Sphere<T, DIM>::radius_ - dist_square);
+            T t = projection_len - std::sqrt(radius_ * radius_ - dist_square);
             // t < 0 when the ray points away from the sphere: the line hits the sphere behind the origin,
             // so the ray (half-line t >= 0) does not hit. Only report hit when intersection is in front.
             if (t >= 0) {
@@ -354,32 +278,24 @@ public:
         }
         return RayIntersection<T>{false, 0};
     }
-    bool boundIntersection(const SphereBound<T, DIM> &bound) const {
-        return (Sphere<T, DIM>::center_ - bound.center()).squaredNorm() <=
-               (Sphere<T, DIM>::radius_ + bound.radius()) * (Sphere<T, DIM>::radius_ + bound.radius());
+    bool boundIntersection(const SphereBound &bound) const {
+        return (center_ - bound.center_).squaredNorm() <= (radius_ + bound.radius_) * (radius_ + bound.radius_);
     }
     bool boundIntersection(const AxisAlignedBound<T, DIM> &bound) const { return bound.boundIntersection(*this); }
     template <typename DT> SphereBound<DT, DIM> cast() const {
-        return SphereBound<DT, DIM>(static_cast<DT>(Sphere<T, DIM>::radius_),
-                                    Sphere<T, DIM>::center_.template cast<DT>().eval());
+        return SphereBound<DT, DIM>(static_cast<DT>(radius_), center_.template cast<DT>().eval());
     }
+
+private:
+    Vector center_;
+    T radius_;
 };
 
 template <typename T, int DIM>
 bool AxisAlignedBound<T, DIM>::boundIntersection(const SphereBound<T, DIM> &bound) const {
-    Eigen::Vector<T, DIM> nearest = bound.center().cwiseMax(min_vertex).cwiseMin(max_vertex);
+    Vector nearest = bound.center().cwiseMax(min_vertex_).cwiseMin(max_vertex_);
     return (nearest - bound.center()).squaredNorm() <= bound.radius() * bound.radius();
 }
-
-// template <typename T, int DIM> using Bounds = BoundSet<T, DIM, AxisAlignedBound<T, DIM>, SphereBound<T, DIM>>;
-template <typename T, int DIM> using Bounds = BoundSet<T, DIM>;
-template <typename T> using Bounds3 = Bounds<T, 3>;
-template <typename T> using Bounds2 = Bounds<T, 2>;
-using Bounds2f = Bounds2<float>;
-using Bounds2d = Bounds2<double>;
-
-using Bounds3f = Bounds3<float>;
-using Bounds3d = Bounds3<double>;
 
 template <typename T> using AxisAlignedBound3 = AxisAlignedBound<T, 3>;
 template <typename T> using AxisAlignedBound2 = AxisAlignedBound<T, 2>;

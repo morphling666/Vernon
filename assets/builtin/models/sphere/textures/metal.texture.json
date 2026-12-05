@@ -1,0 +1,9 @@
+{
+  "schema_version": 3,
+  "type": "texture",
+  "id": "models/sphere/textures/metal",
+  "dimension": "2d",
+  "usage": "color",
+  "source": "metal.jpg",
+  "flip_y": true
+}

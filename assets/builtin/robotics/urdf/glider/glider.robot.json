@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "robot",
+  "id": "robots/glider",
+  "source": "glider.urdf"
+}

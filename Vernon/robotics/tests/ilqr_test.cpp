@@ -1,9 +1,8 @@
 #include "env.h"
 #include "math/integrator/numeric_integrator.hpp"
-#include "math/solvers/nlopt_solver.h"
+#include "math/optimization/mathematical_program.h"
 #include "robotics/controller/finite_horizon_linear_quadratic_regulator.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
-#include "robotics/planning/mathematical_program.h"
 #include "test_dynamics.h"
 #include <gtest/gtest.h>
 

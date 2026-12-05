@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "robots/cartpole/meshes/box_1",
+  "source": "box_1.vmesh"
+}

@@ -1,0 +1,278 @@
+{
+  "schema_version": 1,
+  "type": "skeleton",
+  "id": "robots/littledog/skeletons/skeleton",
+  "bones": [
+    {
+      "name": "body",
+      "joint": {
+        "name": "world_to_body",
+        "type": "free"
+      }
+    },
+    {
+      "name": "front_left_hip",
+      "parent": "body",
+      "translation": [
+        0.101,
+        0.03625,
+        0.0
+      ],
+      "joint": {
+        "name": "front_left_hip_roll",
+        "type": "revolute",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "range": [
+          -0.6,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "front_left_upper_leg",
+      "parent": "front_left_hip",
+      "translation": [
+        0.0,
+        0.0236,
+        0.0
+      ],
+      "joint": {
+        "name": "front_left_hip_pitch",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -3.5,
+          2.4
+        ]
+      }
+    },
+    {
+      "name": "front_left_lower_leg",
+      "parent": "front_left_upper_leg",
+      "translation": [
+        0.0,
+        0.0,
+        -0.0751
+      ],
+      "joint": {
+        "name": "front_left_knee",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -3.1,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "front_right_hip",
+      "parent": "body",
+      "translation": [
+        0.101,
+        -0.03625,
+        0.0
+      ],
+      "joint": {
+        "name": "front_right_hip_roll",
+        "type": "revolute",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "range": [
+          -0.6,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "front_right_upper_leg",
+      "parent": "front_right_hip",
+      "translation": [
+        0.0,
+        -0.0236,
+        0.0
+      ],
+      "joint": {
+        "name": "front_right_hip_pitch",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -3.5,
+          2.4
+        ]
+      }
+    },
+    {
+      "name": "front_right_lower_leg",
+      "parent": "front_right_upper_leg",
+      "translation": [
+        0.0,
+        0.0,
+        -0.0751
+      ],
+      "joint": {
+        "name": "front_right_knee",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -3.1,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "back_left_hip",
+      "parent": "body",
+      "translation": [
+        -0.101,
+        0.03625,
+        0.0
+      ],
+      "joint": {
+        "name": "back_left_hip_roll",
+        "type": "revolute",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "range": [
+          -0.6,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "back_left_upper_leg",
+      "parent": "back_left_hip",
+      "translation": [
+        0.0,
+        0.0236,
+        0.0
+      ],
+      "joint": {
+        "name": "back_left_hip_pitch",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -2.4,
+          3.5
+        ]
+      }
+    },
+    {
+      "name": "back_left_lower_leg",
+      "parent": "back_left_upper_leg",
+      "translation": [
+        0.0,
+        0.0,
+        -0.0751
+      ],
+      "joint": {
+        "name": "back_left_knee",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -1.0,
+          3.1
+        ]
+      }
+    },
+    {
+      "name": "back_right_hip",
+      "parent": "body",
+      "translation": [
+        -0.101,
+        -0.03625,
+        0.0
+      ],
+      "joint": {
+        "name": "back_right_hip_roll",
+        "type": "revolute",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "range": [
+          -0.6,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "back_right_upper_leg",
+      "parent": "back_right_hip",
+      "translation": [
+        0.0,
+        -0.0207,
+        0.0
+      ],
+      "joint": {
+        "name": "back_right_hip_pitch",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -2.4,
+          3.5
+        ]
+      }
+    },
+    {
+      "name": "back_right_lower_leg",
+      "parent": "back_right_upper_leg",
+      "translation": [
+        0.0,
+        0.0,
+        -0.0751
+      ],
+      "joint": {
+        "name": "back_right_knee",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "range": [
+          -1.0,
+          3.1
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "models/marry/meshes/Body_MC003_Kozakura_Mari_face",
+  "source": "Body_MC003_Kozakura_Mari_face.vmesh",
+  "materials": {
+    "MC003_Kozakura_Mari": "models/marry/materials/MC003_Kozakura_Mari"
+  }
+}

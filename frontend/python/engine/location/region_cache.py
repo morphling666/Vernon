@@ -60,6 +60,27 @@ class OsmRegionDbService:
             True,
         )
 
+    def road_context_for_tile(self, cache_key: str) -> list[GISFeature]:
+        """The highways of the eight tiles around `cache_key`'s on its face,
+        which a road network needs to meet its neighbours' at the seams."""
+        match = _TILE_CACHE_KEY_RE.match(cache_key)
+        if match is None:
+            return []
+        face, lod = int(match["face"]), int(match["lod"])
+        u, v = int(match["u"]), int(match["v"])
+        seen: set[int] = set()
+        context: list[GISFeature] = []
+        for du in (-1, 0, 1):
+            for dv in (-1, 0, 1):
+                if (du, dv) == (0, 0) or u + du < 0 or v + dv < 0:
+                    continue
+                key = f"face{face}_lod{lod}_u{u + du}_v{v + dv}"
+                for feature in self.features_for_tile(key).features:
+                    if "highway" in feature.tags and feature.osm_id not in seen:
+                        seen.add(feature.osm_id)
+                        context.append(feature)
+        return context
+
     def is_cached(self, cache_key: str) -> bool:
         cursor = self._connection.execute(
             """
@@ -109,6 +130,15 @@ class PostgresTileCacheStore:
                 CREATE UNIQUE INDEX IF NOT EXISTS
                     terrain_osm_tiles_cache_key_idx
                 ON terrain_osm_tiles (cache_key)
+                """
+            )
+            # Readers hash tile content on every bake; a stored digest keeps
+            # that an index lookup instead of re-serializing the JSONB.
+            self._connection.execute(
+                """
+                ALTER TABLE terrain_osm_tiles
+                ADD COLUMN IF NOT EXISTS features_md5 TEXT
+                GENERATED ALWAYS AS (md5(features_json::text)) STORED
                 """
             )
 

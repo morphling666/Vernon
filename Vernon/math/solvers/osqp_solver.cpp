@@ -1,5 +1,9 @@
 #include "osqp_solver.h"
-#include "osqp.h"
+
+#include <limits>
+
+#include "math/solvers/program_model.h"
+#include "math/solvers/sparse_qp.h"
 
 namespace vernon {
 
@@ -14,112 +18,105 @@ void OSQPSolverInternal::setQuatraticCost(Eigen::MatrixXd Q, Eigen::MatrixXd q) 
 void OSQPSolverInternal::setConstraint(Constraint constraint) { constraint_ = std::move(constraint); }
 
 OSQPSolverInternal::Result OSQPSolverInternal::solve() {
-    // 变量维度
-    int n = Q_.rows();                                           // 变量数
-    int m = constraint_.has_value() ? constraint_->C.rows() : n; // 约束数
-
-    // 目标函数矩阵 P (半正定)
-    Eigen::SparseMatrix<double> P_sparse = Q_.triangularView<Eigen::Upper>().toDenseMatrix().sparseView();
-    P_sparse.makeCompressed(); // 压缩存储格式
-    // Eigen::SparseMatrix<double> P_sparse(Q_.rows(), Q_.cols());
-    // P_sparse.reserve(Q_.triangularView<Eigen::Upper>().nonZeros()); // 预分配内存
-
-    // // 遍历上三角部分并填充稀疏矩阵
-    // for (int col = 0; col < Q_.cols(); ++col) {
-    //     for (int row = 0; row <= col; ++row) {
-    //         double val = Q_(row, col);
-    //         if (val != 0) {
-    //             P_sparse.insert(row, col) = val;
-    //         }
-    //     }
-    // }
-    // P_sparse.makeCompressed();
-
-    // 构造约束矩阵A = C的稀疏形式
-    Eigen::MatrixXd C;
-    Eigen::VectorXd lb;
-    Eigen::VectorXd ub;
-
+    const auto n = Q_.rows();
+    SparseQp qp;
+    qp.P = Q_.sparseView();
+    qp.q = q_;
     if (constraint_.has_value()) {
-        C = constraint_->C;
-        lb = constraint_->lb;
-        ub = constraint_->ub;
-        for (int i = 0; i < lb.size(); ++i) {
-            if (lb(i) == -std::numeric_limits<double>::infinity()) {
-                lb(i) = -OSQP_INFTY;
-            }
-        }
-        for (int i = 0; i < ub.size(); ++i) {
-            if (ub(i) == std::numeric_limits<double>::infinity()) {
-                ub(i) = OSQP_INFTY;
-            }
-        }
-        // utils::println("lb=\n{}", lb);
-        // utils::println("ub=\n{}", ub);
+        qp.A = constraint_->C.sparseView();
+        qp.l = constraint_->lb;
+        qp.u = constraint_->ub;
     } else {
-        C = Eigen::MatrixXd::Identity(n, n);
-        lb = Eigen::VectorXd::Constant(n, -OSQP_INFTY);
-        ub = Eigen::VectorXd::Constant(n, OSQP_INFTY);
+        qp.A.resize(0, n);
+        qp.l.resize(0);
+        qp.u.resize(0);
     }
+    // OSQP's own defaults: the real-time callers (convex MPC, Jacobian IK) trade accuracy for speed.
+    SparseQpSettings settings;
+    settings.eps_abs = 1e-3;
+    settings.eps_rel = 1e-3;
+    settings.max_iter = 4000;
+    settings.polish = false;
 
-    Eigen::SparseMatrix<double> A_sparse = C.sparseView();
-    A_sparse.makeCompressed();
-
-    // ============================== 转换为 OSQP 输入格式 ==============================
-    // 将 Eigen 稀疏矩阵转换为 OSQP 的 CSC 格式
-    // 注意: OSQP 需要完整的 P 和 A 矩阵（包括上三角和下三角）
-    // 这里假设 P 已经是对称的，只存储上三角部分
-    // ============================== 手动转换索引类型 ==============================
-    // 将 Eigen 的 int 索引数组转换为 c_int (long long) 数组
-    std::vector<OSQPInt> P_outer_indices(P_sparse.outerIndexPtr(), P_sparse.outerIndexPtr() + P_sparse.outerSize() + 1);
-    std::vector<OSQPInt> P_inner_indices(P_sparse.innerIndexPtr(), P_sparse.innerIndexPtr() + P_sparse.nonZeros());
-
-    std::vector<OSQPInt> A_outer_indices(A_sparse.outerIndexPtr(), A_sparse.outerIndexPtr() + A_sparse.outerSize() + 1);
-    std::vector<OSQPInt> A_inner_indices(A_sparse.innerIndexPtr(), A_sparse.innerIndexPtr() + A_sparse.nonZeros());
-
-    // 转换 P 矩阵为 CSC 格式
-    OSQPCscMatrix P_csc;
-    P_csc.nzmax = P_sparse.nonZeros();
-    P_csc.m = n;
-    P_csc.n = n;
-    P_csc.p = P_outer_indices.data();
-    P_csc.i = P_inner_indices.data();
-    P_csc.x = P_sparse.valuePtr();
-    P_csc.nz = -1; // 表示 CSC 格式
-
-    // 转换 A 矩阵为 CSC 格式
-    OSQPCscMatrix A_csc;
-    A_csc.nzmax = A_sparse.nonZeros();
-    A_csc.m = m;
-    A_csc.n = n;
-    A_csc.p = A_outer_indices.data();
-    A_csc.i = A_inner_indices.data();
-    A_csc.x = A_sparse.valuePtr();
-    A_csc.nz = -1;
-
-    // ============================== 配置 OSQP 求解器 ==============================
-    OSQPSolver *solver;
-    OSQPSettings settings;
-
-    // 设置参数（使用默认参数）
-    osqp_set_default_settings(&settings);
-    settings.verbose = 0;
-    // 创建求解器
-    osqp_setup(&solver, &P_csc, q_.data(), &A_csc, lb.data(), ub.data(), m, n, &settings);
-
-    // ============================== 求解问题 ==============================
-    osqp_solve(solver);
-
-    OSQPSolverInternal::Result result;
-    // ============================== 输出结果 ==============================
-    if (solver->info->status_val == OSQP_SOLVED) {
-        result.x = Eigen::Map<Eigen::VectorXd>(solver->solution->x, n);
+    Result result;
+    const SparseQpSolution solution = solveSparseQp(qp, settings);
+    if (solution.status == SparseQpStatus::Solved) {
+        result.x = solution.x;
     }
-
-    // ============================== 清理内存 ==============================
-    osqp_cleanup(solver);
-
     return result;
+}
+
+OsqpSolver::OsqpSolver() : SolverBase(id(), &is_available) {}
+
+OsqpSolver::~OsqpSolver() = default;
+
+SolverId OsqpSolver::id() {
+    static const SolverId singleton("OSQP");
+    return singleton;
+}
+
+bool OsqpSolver::is_available() { return true; }
+
+void OsqpSolver::solveImpl(const MathematicalProgram &prog, const Eigen::VectorXd &initial_guess,
+                           const SolverOptions *options, MathematicalProgramResult *result) const {
+    const internal::ProgramModel model(prog);
+    if (!model.isConvexQuadraticProgram()) {
+        result->set_solution_result(SolutionResult::InvalidInput);
+        return;
+    }
+    const int n = model.numVars();
+    SparseQpSettings settings;
+    const auto &values = options->getOptions(id());
+    auto read = [&values](const std::string &key, auto &target) {
+        auto it = values.find(key);
+        if (it != values.end() && std::holds_alternative<std::decay_t<decltype(target)>>(it->second)) {
+            target = std::get<std::decay_t<decltype(target)>>(it->second);
+        }
+    };
+    read("eps_abs", settings.eps_abs);
+    read("eps_rel", settings.eps_rel);
+    read("max_iter", settings.max_iter);
+
+    // Every row of a convex QP is linear, so linearizing at x = 0 gives the exact problem.
+    const Eigen::VectorXd zero = Eigen::VectorXd::Zero(n);
+    internal::ProgramModel::Linearization lin = model.linearize(zero, true);
+    SparseQp qp;
+    qp.P = model.convexQuadraticHessian();
+    qp.q = lin.cost_gradient;
+    model.assembleRows(zero, lin, &qp.A, &qp.l, &qp.u);
+
+    Option<SparseQpWarmStart> warm_start;
+    if (!initial_guess.hasNaN()) {
+        warm_start = SparseQpWarmStart{initial_guess, Eigen::VectorXd()};
+    }
+    const SparseQpSolution solution = solveSparseQp(qp, settings, warm_start);
+    switch (solution.status) {
+    case SparseQpStatus::Solved:
+    case SparseQpStatus::SolvedInaccurate: {
+        const Eigen::VectorXd x = model.clampToBounds(solution.x);
+        result->set_x_val(x);
+        result->set_optimal_cost(model.cost(x));
+        result->set_solution_result(SolutionResult::SolutionFound);
+        return;
+    }
+    case SparseQpStatus::PrimalInfeasible:
+        result->set_optimal_cost(MathematicalProgram::kGlobalInfeasibleCost);
+        result->set_solution_result(SolutionResult::InfeasibleConstraints);
+        return;
+    case SparseQpStatus::DualInfeasible:
+        result->set_optimal_cost(MathematicalProgram::UnboundedCost);
+        result->set_solution_result(SolutionResult::Unbounded);
+        return;
+    case SparseQpStatus::IterationLimit:
+        result->set_solution_result(SolutionResult::IterationLimit);
+        return;
+    case SparseQpStatus::InvalidInput:
+        result->set_solution_result(SolutionResult::InvalidInput);
+        return;
+    case SparseQpStatus::Failed:
+        result->set_solution_result(SolutionResult::SolverSpecificError);
+        return;
+    }
 }
 
 } // namespace vernon

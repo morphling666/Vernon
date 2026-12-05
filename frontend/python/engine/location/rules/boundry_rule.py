@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import numpy as np
 
 from engine.location import placement as p
@@ -9,14 +11,10 @@ class BoundaryRule:
     def place(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
     ) -> tuple[list[p.PlacedMesh], list[p.RuntimeSpawnField]]:
-        from engine.location.placement.registries import (
-            build_registered_boundary_policies,
-        )
-
         policy_ctx = p.PlacementPolicyContext(ctx, region)
         policies = [
             *self.policies(ctx, region),
-            *build_registered_boundary_policies(region.kind),
+            *ctx.cfg.build_boundary_policies(region.kind),
         ]
         if policies:
             for policy in policies:
@@ -53,46 +51,40 @@ class BoundaryRule:
         return []
 
     def apply_layer_weights(
-        self, grid: p.LayerWeightGrid, region: p.SemanticRegion
+        self, grid: p.LayerWeightGrid, regions: list[p.SemanticRegion]
     ) -> None:
+        """Paint this kind's boundary band, once per grid. `regions` are all
+        regions of the kind near the grid, so a rule can paint per region or
+        from their union."""
         return
 
-
-class BoundaryRuleFactory:
-    _registry: dict[str, type[BoundaryRule]] = {}
-
-    @classmethod
-    def register(cls, *kinds: str):
-        def decorator(rule_cls: type[BoundaryRule]) -> type[BoundaryRule]:
-            for kind in kinds:
-                cls._registry[str(kind)] = rule_cls
-            return rule_cls
-
-        return decorator
-
-    @classmethod
-    def registered_keys(cls) -> set[str]:
-        return set(cls._registry)
-
-    @classmethod
-    def build(cls) -> dict[str, BoundaryRule]:
-        return {kind: rule_cls() for kind, rule_cls in cls._registry.items()}
+    def reach_m(self, cfg: p.PlacementConfig) -> float:
+        """How far past its regions' ground `apply_layer_weights` paints."""
+        return 0.0
 
 
-@BoundaryRuleFactory.register(p.SemanticKind.RESIDENTIAL)
+def _ring_edges(
+    regions: list[p.SemanticRegion],
+) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    for region in regions:
+        if region.ring is not None and region.ring_segment_starts.shape[0]:
+            yield region.ring_segment_starts, region.ring_segment_ends
+
+
 class ResidentialBoundaryRule(BoundaryRule):
+    BAND_M = 7.0
+
+    def reach_m(self, cfg: p.PlacementConfig) -> float:
+        return self.BAND_M
+
     def apply_layer_weights(
-        self, grid: p.LayerWeightGrid, region: p.SemanticRegion
+        self, grid: p.LayerWeightGrid, regions: list[p.SemanticRegion]
     ) -> None:
-        if region.ring is None:
-            return
-        starts, ends = p._ring_boundary_segments([region.ring])
-        if starts.shape[0] == 0:
-            return
-        dist = p._segment_distances(grid.cell_en, starts, ends)
-        mask = dist < 7.0
         target = np.array([85.0, 45.0, 125.0, 0.0, 0.0], dtype=np.float32)
-        grid.blend(mask, target, 0.35)
+        for starts, ends in _ring_edges(regions):
+            grid.blend(
+                grid.near_segments(starts, ends, self.BAND_M), target, 0.35
+            )
 
     def policies(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
@@ -100,21 +92,21 @@ class ResidentialBoundaryRule(BoundaryRule):
         return [p.BoundaryBandPolicy("residential_edge")]
 
 
-@BoundaryRuleFactory.register(p.SemanticKind.WATER)
 class WaterBoundaryRule(BoundaryRule):
+    BANK_M = 9.0
+
+    def reach_m(self, cfg: p.PlacementConfig) -> float:
+        return self.BANK_M
+
     def apply_layer_weights(
-        self, grid: p.LayerWeightGrid, region: p.SemanticRegion
+        self, grid: p.LayerWeightGrid, regions: list[p.SemanticRegion]
     ) -> None:
-        if region.ring is None:
-            return
-        starts, ends = p._ring_boundary_segments([region.ring])
-        if starts.shape[0] == 0:
-            return
-        dist = p._segment_distances(grid.cell_en, starts, ends)
-        water_mask = grid.weights[p.LAYER_KIND_WATER] > 220.0
-        bank = (dist < 9.0) & ~water_mask
         target = np.array([95.0, 0.0, 95.0, 65.0, 0.0], dtype=np.float32)
-        grid.blend(bank, target, 0.45)
+        for starts, ends in _ring_edges(regions):
+            # Re-read per ring: an earlier bank blend lowers the water weight.
+            water_mask = grid.weights[p.LAYER_KIND_WATER] > 220.0
+            bank = grid.near_segments(starts, ends, self.BANK_M) & ~water_mask
+            grid.blend(bank, target, 0.45)
 
     def policies(
         self, ctx: p.PlacementContext, region: p.SemanticRegion
@@ -122,17 +114,26 @@ class WaterBoundaryRule(BoundaryRule):
         return [p.BoundaryBandPolicy("water_bank")]
 
 
-@BoundaryRuleFactory.register(p.SemanticKind.ROAD)
 class RoadBoundaryRule(BoundaryRule):
+    SHOULDER_M = 7.0
+
+    def reach_m(self, cfg: p.PlacementConfig) -> float:
+        return self.SHOULDER_M
+
     def apply_layer_weights(
-        self, grid: p.LayerWeightGrid, region: p.SemanticRegion
+        self, grid: p.LayerWeightGrid, regions: list[p.SemanticRegion]
     ) -> None:
-        road_a, road_b, _ = grid.region.line_segments(p.SemanticKind.ROAD)
-        if road_a.shape[0] == 0:
+        # One band around the whole network: a blend per road would darken
+        # shoulders wherever roads are dense.
+        lines = [r for r in regions if r.line_segment_starts.shape[0] > 0]
+        if not lines:
             return
-        dist = p._segment_distances(grid.cell_en, road_a, road_b)
+        road_a = np.concatenate([r.line_segment_starts for r in lines])
+        road_b = np.concatenate([r.line_segment_ends for r in lines])
         road_mask = grid.weights[p.LAYER_KIND_PAVEMENT] > 220.0
-        shoulder = (dist < 7.0) & ~road_mask
+        shoulder = (
+            grid.near_segments(road_a, road_b, self.SHOULDER_M) & ~road_mask
+        )
         target = np.array([80.0, 55.0, 120.0, 0.0, 0.0], dtype=np.float32)
         grid.blend(shoulder, target, 0.40)
 
@@ -143,4 +144,9 @@ class RoadBoundaryRule(BoundaryRule):
 
 
 def build_boundary_rules() -> dict[str, BoundaryRule]:
-    return BoundaryRuleFactory.build()
+    """The engine's boundary rules by kind."""
+    return {
+        p.SemanticKind.RESIDENTIAL.value: ResidentialBoundaryRule(),
+        p.SemanticKind.WATER.value: WaterBoundaryRule(),
+        p.SemanticKind.ROAD.value: RoadBoundaryRule(),
+    }

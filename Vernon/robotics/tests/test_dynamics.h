@@ -2,7 +2,7 @@
 #define TEST_DYNAMICS_H
 
 #include "math/autodiff.h"
-#include "utils/utils.h"
+#include "utils/numeric.h"
 
 using namespace vernon;
 
@@ -41,8 +41,10 @@ Eigen::VectorX<T> dynamics(const CartpoleParam &params, const Eigen::VectorX<T> 
 
     x_dot.segment(0, 2) = qd;
 
-    T s = std::sin(q(1));
-    T c = std::cos(q(1));
+    using std::cos;
+    using std::sin;
+    T s = sin(q(1));
+    T c = cos(q(1));
 
     Eigen::MatrixX<T> H(2, 2);
     H << mc + mp, mp * l * c, mp * l * c, mp * l * l;
@@ -65,7 +67,8 @@ template <typename T> Eigen::Matrix3<T> dcmFromMrp(const Eigen::Vector3<T> &p) {
     T p1 = p(0);
     T p2 = p(1);
     T p3 = p(2);
-    T den = std::pow(p.squaredNorm() + 1, 2);
+    const T norm_plus_one = p.squaredNorm() + 1;
+    T den = norm_plus_one * norm_plus_one;
     T a = 4 * p.squaredNorm() - 4;
 
     Eigen::Matrix3<T> DCM;
@@ -112,10 +115,10 @@ Eigen::VectorX<T> quadrotorDynamics(const QuadrotorParam &model, const Eigen::Ve
     T w4 = u(3);
 
     // 计算力和力矩
-    T F1 = std::max(0.0, kf * w1);
-    T F2 = std::max(0.0, kf * w2);
-    T F3 = std::max(0.0, kf * w3);
-    T F4 = std::max(0.0, kf * w4);
+    T F1 = std::max<T>(T(kf * w1), T(0.0));
+    T F2 = std::max<T>(T(kf * w2), T(0.0));
+    T F3 = std::max<T>(T(kf * w3), T(0.0));
+    T F4 = std::max<T>(T(kf * w4), T(0.0));
 
     Eigen::Vector3<T> F_body(0.0, 0.0, F1 + F2 + F3 + F4);
 

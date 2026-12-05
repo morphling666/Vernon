@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "models/sphere",
+  "nodes": [
+    {
+      "name": "sphere",
+      "renderers": [
+        {
+          "name": "Sphere_Sphere_Material",
+          "mesh": "models/sphere/meshes/Sphere_Sphere_Material"
+        }
+      ]
+    }
+  ],
+  "import": {
+    "source": "sphere.obj",
+    "content_hash": "907776f6761fba6a",
+    "importer": "obj",
+    "options": null
+  }
+}

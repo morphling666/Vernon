@@ -2,9 +2,9 @@ import tempfile
 import unittest
 from collections import OrderedDict
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
+from engine.location.local_frame import LocalFrame
 from engine.location.osm_gis import GISFeature, GlobalPosition
 from engine.location.placement import (
     GENERIC_REGION,
@@ -19,10 +19,23 @@ from engine.location.placement import (
     RegionMap,
     RuntimeSpawnField,
     SemanticRegion,
+    empty_occupancy,
     register_mesh,
 )
+from engine.pcg.module import Module
 from engine.scene.planet import Planet, TileIndex
+from engine.scene.world import TileRegion
 from engine.utils.serialization import F32, I32, Serialization
+
+
+class _Fixed(Module):
+    """A dressing that returns `result` whatever it is given."""
+
+    def __init__(self, result: PlacementResult):
+        self.result = result
+
+    def forward(self, *args, **kwargs) -> PlacementResult:
+        return self.result
 
 
 @Serialization.register("shop_village_general")
@@ -164,15 +177,11 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
             ],
         )
 
-        with (
-            patch("engine.scene.planet.scatter_region", return_value=result),
-            patch("engine.scene.planet.build_tile_data", return_value=[]),
-        ):
-            planet.place_osm_region(
-                [],
-                GlobalPosition(30.0, 120.0, 0.0),
-                TileIndex(fid=0, lod=2, u_idx=0, v_idx=0, k_idx=0),
-            )
+        planet.place_osm_region(
+            [],
+            TileIndex(fid=0, lod=2, u_idx=0, v_idx=0, k_idx=0),
+            dressing=_Fixed(result),
+        )
 
         self.assertEqual(len(planet._impl.meshes), 2)
         payload_args = planet._impl.meshes[1]
@@ -222,9 +231,11 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             planet._storage_path = Path(directory)
             planet._radius = 6371000.0
+            planet._lod_num = 17
+            planet._resolution_power = 8
             planet.region_cache = OrderedDict()
             planet._max_region_cache_entries = 1
-            anchor = GlobalPosition(30.0, 120.0, 0.0)
+            frame = LocalFrame(GlobalPosition(30.0, 120.0, 0.0), planet._radius)
             tile_a = TileIndex(fid=2, lod=13, u_idx=6619, v_idx=7007, k_idx=0)
             tile_b = TileIndex(fid=2, lod=13, u_idx=6620, v_idx=7007, k_idx=0)
             generic = SemanticRegion(
@@ -248,7 +259,7 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
                     dtype=np.float64,
                 ),
             )
-            region_a = RegionMap([], anchor, generic)
+            region_a = RegionMap([], frame, generic)
             ctx = PlacementContext(region_a, PlacementConfig())
             mesh = PlacedMesh(
                 label="cached_tree",
@@ -267,22 +278,24 @@ class PlanetSpawnFieldBridgeTest(unittest.TestCase):
                     box_size=None,
                 ),
             )
-            region_b = RegionMap([], anchor, generic)
+            region_b = RegionMap([], frame, generic)
 
-            planet._remember_region_map(tile_a, region_a)
-            planet._remember_region_map(tile_b, region_b)
+            planet._remember_tile_region(
+                tile_a, TileRegion(region_a, ctx.claims.close())
+            )
+            planet._remember_tile_region(
+                tile_b, TileRegion(region_b, empty_occupancy(region_b))
+            )
 
             self.assertNotIn(tile_a, planet.region_cache)
             footprint_path = planet._footprint_cache_path(tile_a)
             self.assertTrue(footprint_path.exists())
             self.assertTrue(planet._footprint_commit_path(tile_a).exists())
 
-            reloaded = planet.load_region_map([], anchor, tile_a)
+            reloaded = planet.load_tile_region([], tile_a).occupancy
 
-            self.assertEqual(reloaded.footprint_index.count, 1)
-            self.assertEqual(
-                reloaded.footprint_index.footprints[0].label, "cached_tree"
-            )
+            self.assertEqual(reloaded.count, 1)
+            self.assertEqual(reloaded.footprints[0].label, "cached_tree")
 
 
 if __name__ == "__main__":

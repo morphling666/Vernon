@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "type": "skeleton",
+  "id": "robots/acrobot/skeletons/skeleton",
+  "bones": [
+    {
+      "name": "base_link",
+      "joint": {
+        "name": "base_weld",
+        "type": "fixed",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "upper_link",
+      "parent": "base_link",
+      "translation": [
+        0.0,
+        0.15,
+        0.0
+      ],
+      "joint": {
+        "name": "shoulder",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "damping": 0.1
+      }
+    },
+    {
+      "name": "lower_link",
+      "parent": "upper_link",
+      "translation": [
+        0.0,
+        0.1,
+        -1.0
+      ],
+      "joint": {
+        "name": "elbow",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "damping": 0.1
+      }
+    }
+  ]
+}

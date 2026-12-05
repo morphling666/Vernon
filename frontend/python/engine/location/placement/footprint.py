@@ -1,59 +1,40 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
-from functools import lru_cache
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
 
 from engine.location.placement.config import PlacementConfig
-from engine.location.placement.geometry import (
-    _points_in_polygon,
-    _segment_distances,
-)
 from engine.location.placement.models import (
     MeshFootprint,
     MeshFootprintSpec,
     PlacedMesh,
 )
+from engine.location.placement.occupancy import Claims, empty_occupancy
 
 if TYPE_CHECKING:
     from engine.location.placement.region_map import RegionMap
 
 _DEFAULT_FOOTPRINT_SPEC = MeshFootprintSpec(0.75)
-_FOOTPRINT_CATEGORY_SPECS: dict[str, MeshFootprintSpec] = {
-    "building": MeshFootprintSpec(6.0, (12.0, 12.0)),
-    "tree": MeshFootprintSpec(2.4),
-    "plant": MeshFootprintSpec(0.9),
-    "rock": MeshFootprintSpec(1.1),
-    "fence": MeshFootprintSpec(1.7, (3.0, 0.45)),
-    "hedge": MeshFootprintSpec(1.8, (3.2, 0.8)),
-    "prop": MeshFootprintSpec(1.0),
-    "ruin": MeshFootprintSpec(2.2, (3.6, 1.2)),
-    "none": _DEFAULT_FOOTPRINT_SPEC,
-}
-
-
-@lru_cache(maxsize=1)
-def _default_theme_library():
-    return PlacementConfig().theme_library
 
 
 def mesh_footprint(
     mesh: PlacedMesh,
     *,
+    cfg: PlacementConfig,
     radius: float | None = None,
     box_size: tuple[float, float] | None = None,
-    cfg: PlacementConfig | None = None,
 ) -> MeshFootprint:
-    library = cfg.theme_library if cfg is not None else _default_theme_library()
-    footprint = library.assets.get(mesh.label)
+    """`mesh`'s footprint by its asset's footprint category in `cfg`."""
+    footprint = cfg.theme_library.assets.get(mesh.label)
     category = "building" if mesh.label == "building" else None
     if footprint is not None:
         category = footprint.footprint
-    spec = _FOOTPRINT_CATEGORY_SPECS.get(
-        category or "none", _DEFAULT_FOOTPRINT_SPEC
+    specs = cfg.footprint_specs
+    spec = specs.get(category or "none") or specs.get(
+        "none", _DEFAULT_FOOTPRINT_SPEC
     )
     scale = max(float(mesh.size_scale), 0.01)
     footprint_radius = float(
@@ -90,102 +71,6 @@ def _box_corners(footprint: MeshFootprint) -> np.ndarray:
         ],
         dtype=np.float64,
     )
-
-
-def _footprint_aabb(footprint: MeshFootprint) -> tuple[np.ndarray, np.ndarray]:
-    if footprint.box_size is not None:
-        corners = _box_corners(footprint)
-        return corners.min(axis=0), corners.max(axis=0)
-    return (
-        footprint.center - footprint.radius,
-        footprint.center + footprint.radius,
-    )
-
-
-class MeshFootprintIndex:
-    def __init__(
-        self,
-        clip_bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        grid_size: int = 32,
-    ):
-        self.clip_bounds = clip_bounds
-        self.grid_size = grid_size
-        self.cells: dict[tuple[int, int], list[MeshFootprint]] = {}
-        self.footprints: list[MeshFootprint] = []
-        self.count = 0
-        if clip_bounds is None:
-            self.bounds_min = None
-            self.bounds_max = None
-            self.cell_size = np.array([24.0, 24.0], dtype=np.float64)
-        else:
-            self.bounds_min = np.asarray(clip_bounds[0], dtype=np.float64)
-            self.bounds_max = np.asarray(clip_bounds[1], dtype=np.float64)
-            extent = self.bounds_max - self.bounds_min
-            extent[extent <= 1e-9] = 1.0
-            self.cell_size = extent / float(grid_size)
-
-    def _cell_range(
-        self, min_xy: np.ndarray, max_xy: np.ndarray
-    ) -> tuple[range, range]:
-        if self.bounds_min is None or self.bounds_max is None:
-            min_cell = np.floor(min_xy / self.cell_size).astype(np.int64)
-            max_cell = np.floor(max_xy / self.cell_size).astype(np.int64)
-        else:
-            clipped_min = np.clip(min_xy, self.bounds_min, self.bounds_max)
-            clipped_max = np.clip(max_xy, self.bounds_min, self.bounds_max)
-            lo = np.minimum(clipped_min, clipped_max)
-            hi = np.maximum(clipped_min, clipped_max)
-            min_cell = np.floor((lo - self.bounds_min) / self.cell_size).astype(
-                np.int64
-            )
-            max_cell = np.floor((hi - self.bounds_min) / self.cell_size).astype(
-                np.int64
-            )
-            min_cell = np.clip(min_cell, 0, self.grid_size - 1)
-            max_cell = np.clip(max_cell, 0, self.grid_size - 1)
-        return (
-            range(int(min_cell[0]), int(max_cell[0]) + 1),
-            range(int(min_cell[1]), int(max_cell[1]) + 1),
-        )
-
-    def insert(self, footprint: MeshFootprint) -> None:
-        min_xy, max_xy = _footprint_aabb(footprint)
-        xs, ys = self._cell_range(min_xy, max_xy)
-        self.footprints.append(footprint)
-        self.count += 1
-        for ix in xs:
-            for iy in ys:
-                self.cells.setdefault((ix, iy), []).append(footprint)
-
-    def query(self, footprint: MeshFootprint) -> list[MeshFootprint]:
-        min_xy, max_xy = _footprint_aabb(footprint)
-        xs, ys = self._cell_range(min_xy, max_xy)
-        out: list[MeshFootprint] = []
-        seen: set[int] = set()
-        for ix in xs:
-            for iy in ys:
-                for placed in self.cells.get((ix, iy), ()):
-                    placed_id = id(placed)
-                    if placed_id in seen:
-                        continue
-                    seen.add(placed_id)
-                    out.append(placed)
-        return out
-
-    def validate(self) -> None:
-        if self.count != len(self.footprints):
-            raise AssertionError("footprint index count does not match records")
-        indexed: set[int] = set()
-        for cell_footprints in self.cells.values():
-            for footprint in cell_footprints:
-                indexed.add(id(footprint))
-        missing = [
-            footprint.label
-            for footprint in self.footprints
-            if id(footprint) not in indexed
-        ]
-        if missing:
-            raise AssertionError(f"footprints missing from cells: {missing}")
 
 
 def _project_points(
@@ -240,46 +125,38 @@ def footprints_overlap(a: MeshFootprint, b: MeshFootprint) -> bool:
 
 @dataclass
 class PlacementContext:
+    """What one placement stage reads, and the `claims` it writes: its
+    meshes keep clear of the occupancy the claims were opened on and of
+    each other. Without claims a context opens an empty occupancy over the
+    region's generic bounds, unbudgeted."""
+
     region: "RegionMap"
     cfg: PlacementConfig
     clip_bounds: tuple[np.ndarray, np.ndarray] | None = None
-    footprint_index: MeshFootprintIndex = field(init=False)
+    claims: Claims | None = None
 
     def __post_init__(self) -> None:
-        self.footprint_index = self.region.footprint_index
+        if self.claims is None:
+            self.claims = empty_occupancy(self.region).open()
 
     def exclude_all(self, points: np.ndarray) -> np.ndarray:
         return self.region.exclude_all(points)
 
 
-def _nearby_footprints(
-    ctx: PlacementContext, footprint: MeshFootprint
-) -> list[MeshFootprint]:
-    if ctx.footprint_index.count == 0:
-        return []
-    return ctx.footprint_index.query(footprint)
-
-
 def _inside_clip_polygon(
-    polygon: np.ndarray,
-    footprint: MeshFootprint,
+    ctx: PlacementContext, footprint: MeshFootprint
 ) -> bool:
-    if polygon.shape[0] < 3:
+    """Whether the footprint lies inside the partition's ring, the generic
+    region's, a disc clear of its edges."""
+    generic = ctx.region.generic_region
+    if generic.ring is None or generic.ring.shape[0] < 3:
         return True
     if footprint.box_size is not None:
-        corners = _box_corners(footprint)
-        return bool(_points_in_polygon(corners, polygon).all())
-    center = footprint.center.reshape(1, 2)
-    if not bool(_points_in_polygon(center, polygon)[0]):
-        return False
-    starts = polygon[:-1] if np.allclose(polygon[0], polygon[-1]) else polygon
-    ends = np.roll(starts, -1, axis=0)
-    distance = float(_segment_distances(center, starts, ends)[0])
-    return distance >= footprint.radius
-
-
-def _generic_clip_polygon(ctx: PlacementContext) -> np.ndarray | None:
-    return ctx.region.generic_region.ring
+        return bool(ctx.region.inside(_box_corners(footprint), generic).all())
+    center = footprint.center
+    return bool(ctx.region.inside(center, generic)[0]) and (
+        float(ctx.region.edge_distance(center, generic)[0]) >= footprint.radius
+    )
 
 
 def can_place_mesh(
@@ -299,24 +176,20 @@ def can_place_mesh(
             corners = _box_corners(candidate)
             if np.any(corners < min_xy) or np.any(corners > max_xy):
                 return False
-    clip_polygon = _generic_clip_polygon(ctx)
-    if clip_polygon is not None and not _inside_clip_polygon(
-        clip_polygon, candidate
-    ):
+    if not _inside_clip_polygon(ctx, candidate):
         return False
-    return not any(
-        footprints_overlap(candidate, placed)
-        for placed in _nearby_footprints(ctx, candidate)
-    )
+    return not ctx.claims.overlaps(candidate)
 
 
 def register_mesh(
     ctx: PlacementContext,
     mesh: PlacedMesh,
     footprint: MeshFootprint | None = None,
-) -> None:
+) -> bool:
+    """Claims `mesh`'s footprint; False, claiming nothing, when the stage's
+    budget is spent."""
     candidate = footprint or mesh_footprint(mesh, cfg=ctx.cfg)
-    ctx.footprint_index.insert(candidate)
+    return ctx.claims.place(candidate)
 
 
 def try_place_mesh(
@@ -325,6 +198,8 @@ def try_place_mesh(
     mesh: PlacedMesh,
     footprint: MeshFootprint | None = None,
 ) -> bool:
+    if ctx.claims.full:
+        return False
     candidate = footprint or mesh_footprint(mesh, cfg=ctx.cfg)
     if not can_place_mesh(ctx, mesh, candidate):
         return False

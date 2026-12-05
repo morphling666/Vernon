@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "robots/double_pendulum/meshes/sphere",
+  "source": "sphere.vmesh"
+}

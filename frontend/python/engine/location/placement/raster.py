@@ -12,7 +12,6 @@ from engine.location.placement.models import (
     RegionLayerRaster,
     SemanticKind,
 )
-from engine.location.placement.registries import get_transition_rules
 
 if TYPE_CHECKING:
     from engine.location.placement.region_map import RegionMap
@@ -81,5 +80,5 @@ def rasterize_region_layer_details(
 def _apply_transition_rules(
     region: "RegionMap", cell_en: np.ndarray, raster: RegionLayerRaster
 ) -> None:
-    for rule in get_transition_rules().values():
+    for rule in region.cfg.rules.transition.values():
         rule.classify_layer(region, cell_en, raster)

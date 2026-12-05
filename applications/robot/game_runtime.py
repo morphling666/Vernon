@@ -8,12 +8,13 @@ from engine.location import placement as p
 from engine.location.osm_gis import GlobalLocation, GlobalPosition
 from engine.location.region_cache import OsmRegionDbService
 from engine.scene.planet import Planet
-from engine.utils.serialization import I32, Serialization
+from engine.scene.world import TileRegion
+
+from pcg.payloads import NpcDefinition, NpcPayload, load_npc_definition
+from placement_content import load_placement_content
 
 _ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 _MONSTER_DIR = _ASSETS_DIR / "monsters"
-_NPC_DIR = _ASSETS_DIR / "npcs"
-_POLICIES_REGISTERED = False
 
 
 @dataclass(frozen=True)
@@ -41,24 +42,6 @@ class MonsterDefinition:
     max_count: int
     min_spacing: float
     spawn_types: tuple[MonsterSpawnType, ...]
-
-
-@dataclass(frozen=True)
-class NpcDefinition:
-    label: str
-    archetype: str
-    name: str
-    dialogue_id: str
-    shop_item_count: int
-    scale: float
-    yaw: float
-
-
-@Serialization.register("npc_shopkeeper_mika")
-class NpcPayload:
-    name: str
-    dialogue_id: str
-    shop_item_count: I32
 
 
 def _load_json(path: Path) -> dict[str, Any]:
@@ -89,19 +72,6 @@ def load_monster_definition(name: str) -> MonsterDefinition:
         max_count=int(data["max_count"]),
         min_spacing=float(data["min_spacing"]),
         spawn_types=tuple(spawn_types),
-    )
-
-
-def load_npc_definition(name: str) -> NpcDefinition:
-    data = _load_json(_NPC_DIR / f"{name}.json")
-    return NpcDefinition(
-        label=str(data["label"]),
-        archetype=str(data["archetype"]),
-        name=str(data["name"]),
-        dialogue_id=str(data["dialogue_id"]),
-        shop_item_count=int(data["shop_item_count"]),
-        scale=float(data.get("scale", 1.0)),
-        yaw=float(data.get("yaw", 0.0)),
     )
 
 
@@ -163,29 +133,90 @@ class MonsterSpawnPolicy(p.PlacementPolicy):
         return p.PlacementContribution(spawn_fields=[field])
 
 
-class NpcPlacementPolicy(p.PlacementPolicy):
-    def __init__(self, definition: NpcDefinition):
-        self.definition = definition
+FLOWER_LABELS = ("flower_red", "flower_yellow", "flower_blue")
+
+
+class MeadowPolicy(p.PlacementPolicy):
+    """Flower patches in a green region, as vegetation spawn fields the
+    client grows as dense ground cover (PlanetActor): one per
+    `area_per_patch` square meters up to `max_patches`, discs apart from one
+    another inside the region's ring. A patch is mostly one color, as flower
+    beds in the monster games are, so a field reads as one splash from afar.
+    """
+
+    def __init__(
+        self,
+        area_per_patch: float = 900.0,
+        max_patches: int = 6,
+        radius_range: tuple[float, float] = (3.5, 7.0),
+        density: float = 1.6,
+        dominant_weight: float = 0.75,
+    ):
+        self.area_per_patch = area_per_patch
+        self.max_patches = max_patches
+        self.radius_range = radius_range
+        # Flower clumps per square meter at a patch's heart.
+        self.density = density
+        self.dominant_weight = dominant_weight
 
     def apply(self, ctx: p.PlacementPolicyContext) -> p.PlacementContribution:
-        center = _semantic_center(ctx.semantic)
-        if center is None:
+        ring = ctx.semantic.ring
+        if ring is None or ring.shape[0] < 3:
             return p.PlacementContribution()
-        definition = self.definition
-        payload = NpcPayload(
-            name=definition.name,
-            dialogue_id=definition.dialogue_id,
-            shop_item_count=definition.shop_item_count,
-        )
-        mesh = p.PlacedMesh(
-            label=definition.label,
-            center=center,
-            size_scale=definition.scale,
-            yaw=definition.yaw,
-            archetype=definition.archetype,
-            payload=payload,
-        )
-        return p.PlacementContribution(meshes=[mesh])
+        area, _ = p._ring_area_centroid(ring)
+        count = min(self.max_patches, int(area // self.area_per_patch))
+        if count == 0 and area >= self.area_per_patch * 0.25:
+            count = 1
+        if count == 0:
+            return p.PlacementContribution()
+
+        osm_id = ctx.semantic.feature.osm_id
+        rng = np.random.default_rng(p._seed_from_id(osm_id, 0xF10E))
+        low, high = ctx.semantic.bounds_min, ctx.semantic.bounds_max
+        candidates = rng.uniform(low, high, size=(count * 24, 2))
+        radii = rng.uniform(*self.radius_range, size=candidates.shape[0])
+        inside = p._points_in_polygon(candidates, ring)
+        centers: list[tuple[np.ndarray, float]] = []
+        for center, radius in zip(candidates[inside], radii[inside]):
+            if all(
+                np.linalg.norm(center - other) >= radius + other_radius
+                for other, other_radius in centers
+            ):
+                centers.append((center, float(radius)))
+            if len(centers) == count:
+                break
+
+        fields = []
+        for index, (center, radius) in enumerate(centers):
+            dominant = int(rng.integers(len(FLOWER_LABELS)))
+            rest = (1.0 - self.dominant_weight) / (len(FLOWER_LABELS) - 1)
+            fields.append(
+                p.RuntimeSpawnField(
+                    category=p.SpawnCategory.VEGETATION.value,
+                    region_kind="flower_meadow",
+                    config=p.FieldConfig(
+                        shape=p.FieldShape(
+                            points=center.reshape(1, 2), radius=radius
+                        ),
+                        seed=p._seed_from_id(osm_id, 0xF10E + index + 1),
+                        spawn_types=[
+                            p.FieldEntry(
+                                label=label,
+                                weight=(
+                                    self.dominant_weight
+                                    if i == dominant
+                                    else rest
+                                ),
+                                scale_range=(0.8, 1.2),
+                            )
+                            for i, label in enumerate(FLOWER_LABELS)
+                        ],
+                        density=self.density,
+                        max_count=int(self.density * np.pi * radius**2) + 1,
+                    ),
+                )
+            )
+        return p.PlacementContribution(spawn_fields=fields)
 
 
 @dataclass(frozen=True)
@@ -219,20 +250,24 @@ class MileStonePolicy(p.PlacementPolicy):
         return p.PlacementContribution(meshes=[mesh])
 
 
-def register_policies() -> None:
-    global _POLICIES_REGISTERED
-    if _POLICIES_REGISTERED:
-        return
-
-    @p.register_region_policy(p.SemanticKind.RESIDENTIAL, p.SemanticKind.PARK)
-    def monster_policy():
-        return MonsterSpawnPolicy(load_monster_definition("slime_green"))
-
-    @p.register_boundary_policy(p.SemanticKind.RESIDENTIAL)
-    def npc_policy():
-        return NpcPlacementPolicy(load_npc_definition("shopkeeper_mika"))
-
-    _POLICIES_REGISTERED = True
+def placement_config() -> p.PlacementConfig:
+    """The robot's placement content plus its monster spawn fields and
+    flower meadows."""
+    cfg = load_placement_content()
+    monster = load_monster_definition("slime_green")
+    cfg.add_region_policy(
+        lambda: MonsterSpawnPolicy(monster),
+        p.SemanticKind.RESIDENTIAL,
+        p.SemanticKind.PARK,
+    )
+    cfg.add_region_policy(
+        MeadowPolicy,
+        p.SemanticKind.PARK,
+        p.SemanticKind.MEADOW,
+        p.SemanticKind.GRASS,
+        p.SemanticKind.GARDEN,
+    )
+    return cfg
 
 
 @dataclass
@@ -258,11 +293,6 @@ class GameplayOrchestrator:
             condition=lambda event: event.type == "start_up",
             action=self.start_up,
         )
-        # register policies
-        self.register_policies()
-
-    def register_policies(self) -> None:
-        register_policies()
 
     def load_game_state(self, connection) -> GameState:
         # TODO: load game state from database
@@ -272,13 +302,11 @@ class GameplayOrchestrator:
         # TODO: save game state to database
         pass
 
-    def _runtime_region(
-        self, anchor: GlobalPosition
-    ) -> tuple[p.RegionMap, object]:
+    def _runtime_region(self, anchor: GlobalPosition) -> TileRegion:
         tile = self.planet.get_tile_index(anchor, 13)
         cache_key = f"face{tile.fid}_lod{tile.lod}_u{tile.u_idx}_v{tile.v_idx}"
         result = self.osm_service.features_for_tile(cache_key)
-        return self.planet.load_region_map(result.features, anchor, tile), tile
+        return self.planet.load_tile_region(result.features, tile)
 
     @staticmethod
     def _nearby_runtime_candidates(radius_m: float) -> list[np.ndarray]:
@@ -317,35 +345,60 @@ class GameplayOrchestrator:
         *,
         radius_m: float = 30.0,
     ) -> p.PlacementContribution:
-        region_map, _tile = self._runtime_region(anchor)
+        """Mesh centers are in the tile's `Planet.local_frame`, like every
+        other placement on that tile."""
+        tile_region = self._runtime_region(anchor)
+        region_map = tile_region.region
+        user_en = region_map.frame.to_local(
+            [[anchor.latitude, anchor.longitude]]
+        )[0]
         ctx = p.PlacementContext(
             region_map,
             region_map.cfg,
             clip_bounds=self._runtime_clip_bounds(region_map),
+            claims=tile_region.occupancy.open(budget=1),
         )
+        try:
+            return self._place_runtime_npc(ctx, user_en, definition, radius_m)
+        finally:
+            tile_region.occupancy = ctx.claims.close()
+
+    def _place_runtime_npc(
+        self,
+        ctx: p.PlacementContext,
+        user_en: np.ndarray,
+        definition: NpcDefinition,
+        radius_m: float,
+    ) -> p.PlacementContribution:
+        region_map = ctx.region
         payload = NpcPayload(
             name=definition.name,
             dialogue_id=definition.dialogue_id,
             shop_item_count=definition.shop_item_count,
         )
-        for center in self._nearby_runtime_candidates(radius_m):
-            point = center.reshape(1, 2)
-            if region_map.exclude_kind(point, p.SemanticKind.ROAD)[0]:
-                continue
-            if region_map.exclude_kind(point, p.SemanticKind.WATER)[0]:
-                continue
-            mesh = p.PlacedMesh(
-                label=definition.label,
-                center=center,
-                size_scale=definition.scale,
-                yaw=definition.yaw,
-                archetype=definition.archetype,
-                payload=payload,
-            )
-            placed: list[p.PlacedMesh] = []
-            if p.try_place_mesh(ctx, placed, mesh):
-                return p.PlacementContribution(meshes=placed)
-        return p.PlacementContribution()
+
+        def proposals():
+            for offset in self._nearby_runtime_candidates(radius_m):
+                center = user_en + offset
+                point = center.reshape(1, 2)
+                if region_map.exclude_kind(point, p.SemanticKind.ROAD)[0]:
+                    continue
+                if region_map.exclude_kind(point, p.SemanticKind.WATER)[0]:
+                    continue
+                yield p.Proposal(
+                    p.PlacedMesh(
+                        label=definition.label,
+                        center=center,
+                        size_scale=definition.scale,
+                        yaw=definition.yaw,
+                        archetype=definition.archetype,
+                        payload=payload,
+                    )
+                )
+
+        return p.PlacementContribution(
+            meshes=p.claim(ctx, proposals(), limit=1)
+        )
 
     def start_up(self, anchor: GlobalPosition) -> None:
         # Place the first special NPC near the player, avoiding roads, water,

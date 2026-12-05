@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from engine.location.osm_gis import GISFeature, GlobalPosition
+from engine.location.osm_gis import FEATURE_KINDS, GISFeature, GlobalPosition
 from engine.location.pbf_gis import LocalPbfGISClient
 from engine.location.region_cache import (
     DEFAULT_OSM_DATABASE_URL,
@@ -15,7 +15,7 @@ from engine.location.region_cache import (
 )
 
 DEFAULT_LOD = 13
-DEFAULT_FEATURE_KINDS = ("road", "water", "building", "landuse")
+DEFAULT_FEATURE_KINDS = FEATURE_KINDS
 DEFAULT_FLUSH_INTERVAL = 1_000
 DEFAULT_LOCATION_STORAGE = "flex_mem"
 LOCATION_STORAGE_CHOICES = (

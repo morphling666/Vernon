@@ -7,10 +7,12 @@ Why this exists: terrain OSM data is generated from local extracts so cache
 generation does not depend on network availability or rate limits.
 
 Geometry sourcing:
-- roads (`highway`) and watercourses (`waterway`) come from raw ways as lines;
-- water/landuse/building polygons come from pyosmium's assembled *areas*
-  (closed ways + multipolygon relations). A closed water way is therefore
-  taken as an area, not a way, to avoid double-counting.
+- roads (`highway`), watercourses (`waterway`) and open `railway` ways come
+  from raw ways as lines;
+- POI nodes (see `engine.pcg.tags.POI_PRIMARY_KEYS`) are points;
+- all polygons come from pyosmium's assembled *areas* (closed ways +
+  multipolygon relations). A closed water way is therefore taken as an area,
+  not a way, to avoid double-counting.
 Coordinates are (lat, lon) tuples, matching `GISFeature` everywhere else.
 
 `osmium` is required by this module because parsing is now only done through
@@ -24,10 +26,11 @@ import os
 import osmium
 
 from engine.location.osm_gis import (
+    FEATURE_KINDS,
     Coordinate,
     Geometry,
     GISFeature,
-    classify_osm_tags,
+    classify_osm_feature,
 )
 
 # Feature bbox stored alongside each parsed feature for fast query filtering:
@@ -75,18 +78,24 @@ class LocalPbfGISClient:
         feature_kinds: set[str] | None = None,
     ) -> None:
         """Process parsed features directly inside the pyosmium loops."""
-        selected = feature_kinds or {"road", "water", "building", "landuse"}
+        selected = set(feature_kinds or FEATURE_KINDS)
         processor = (
             osmium.FileProcessor(self._pbf_path)
             .with_locations(self._location_storage)
             .with_areas()
         )
         for obj in processor:
+            # Most nodes are untagged way vertices; skip them before
+            # materializing a tag dict.
+            if len(obj.tags) == 0:
+                continue
             tags = {tag.k: tag.v for tag in obj.tags}
-            kind = classify_osm_tags(tags)
+            kind = classify_osm_feature(tags)
             if kind not in selected:
                 continue
-            if obj.is_way():
+            if obj.is_node():
+                feature = self._node_feature(obj, tags, kind)
+            elif obj.is_way():
                 feature = self._way_feature(obj, tags, kind)
             elif obj.is_area():
                 feature = self._area_feature(obj, tags, kind)
@@ -94,6 +103,14 @@ class LocalPbfGISClient:
                 feature = None
             if feature is not None:
                 callback(feature, _coords_bbox(feature.coordinates))
+
+    def _node_feature(self, node, tags, kind) -> GISFeature | None:
+        # Only POIs are point features; tagged vertices of roads (crossings,
+        # traffic signals) are part of their ways.
+        if kind != "poi" or not node.location.valid():
+            return None
+        coords = [(node.location.lat, node.location.lon)]
+        return GISFeature(kind, "node", node.id, tags, "point", coords)
 
     def _way_feature(self, way, tags, kind) -> GISFeature | None:
         coords = [
@@ -112,6 +129,8 @@ class LocalPbfGISClient:
             return GISFeature(kind, "way", way.id, tags, geom_type, coords)
         if "waterway" in tags and not closed:
             return GISFeature("water", "way", way.id, tags, "line", coords)
+        if kind == "railway" and not closed:
+            return GISFeature(kind, "way", way.id, tags, "line", coords)
         return None
 
     def _area_feature(self, area, tags, kind) -> GISFeature | None:

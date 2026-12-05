@@ -1,40 +1,43 @@
-#ifndef VERNON_GEOMETRY_CONVEX_Decomposition_H
-#define VERNON_GEOMETRY_CONVEX_Decomposition_H
+#ifndef VERNON_GEOMETRY_CONVEX_DECOMPOSE_H
+#define VERNON_GEOMETRY_CONVEX_DECOMPOSE_H
 
+#include "geometry/common/convex_hull.hpp"
 #include "geometry/surface_mesh/surface_mesh.h"
-#include <cstdint>
+#include "utils/option.hpp"
+#include "utils/result.hpp"
+
+#include <string>
+#include <vector>
 
 namespace vernon::geometry {
 
-class ConvexDecomposition {
-public:
-    enum FillMode : uint8_t { FloodFill, RaycastFill, SurfaceOnly };
-    struct Parameters {
-        // resolution must be GE 10000, LE 10000000
-        uint32_t resolution{400000};
-        // max_convex_hulls must GE 1 and LE 100000
-        uint32_t max_convex_hulls{64};
-        // max_recursive_depth must GE 2 and LE 64
-        uint32_t max_recursive_depth{10};
-        // max_vertices_per_ch must be GE 8, LE 2048
-        uint32_t max_vertices_per_ch{64};
-        // min_edge_length must GE 1 and LE 32
-        uint32_t min_edge_length{2};
-
-        // minimum_volume_percent_error_tol must GE 0.001 and LE 10
-        double minimum_volume_percent_error_tol{1};
-        // fill mode must be FloodFill, RaycastFill and SurfaceOnly
-        FillMode fill_mode{FloodFill};
-        // shrink_wrap enable or not
-        bool shrink_wrap{true};
-        bool find_best_plane{false};
-    };
-    ConvexDecomposition(const Parameters &params);
-    void decompose(const SurfaceMesh &mesh);
-
-private:
-    Parameters params_;
+/// How `convexDecompose` splits a mesh. See specs/geometry/design.md, "Convex decomposition".
+struct ConvexDecomposition {
+    /// A piece is kept whole once the volume it covers fills all but this fraction of its hull.
+    f64 max_volume_error{0.1};
+    /// At least 1.
+    u32 max_pieces{16};
+    /// The voxels filling the mesh's bound, from 10000 to 10000000: more find thinner parts and take longer.
+    u32 voxels{100000};
+    /// The most points a piece keeps, from 8 to 2048.
+    u32 max_piece_points{64};
+    /// A mesh whose hull bounds no volume is spread to this thickness along its principal axes thinner than it; 0
+    /// leaves such a mesh an error.
+    f64 min_thickness{0.0};
 };
 
+struct ConvexPieces {
+    std::vector<ConvexHullf> hulls;
+    /// The thickness a flat or thin mesh's hull was spread to, if it was.
+    Option<f64> thickened;
+};
+
+/// \brief Convex pieces covering what `mesh` encloses: its hull alone when that is within `max_volume_error` of the
+/// mesh's volume, else V-HACD 4's pieces. A mesh that is not closed encloses no volume to compare, so it is its hull.
+/// An error when the mesh has fewer than 4 points, its hull bounds no volume and cannot be thickened, or V-HACD
+/// leaves no piece.
+Result<ConvexPieces, std::string> convexDecompose(const SurfaceMesh &mesh, const ConvexDecomposition &options = {});
+
 } // namespace vernon::geometry
+
 #endif

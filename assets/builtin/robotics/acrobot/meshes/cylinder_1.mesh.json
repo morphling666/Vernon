@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "robots/acrobot/meshes/cylinder_1",
+  "source": "cylinder_1.vmesh"
+}

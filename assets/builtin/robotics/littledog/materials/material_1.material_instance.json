@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "type": "material_instance",
+  "id": "robots/littledog/materials/material_1",
+  "parent": "materials/default_lit",
+  "parameters": {
+    "params": {
+      "base_color": [
+        1.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "metallic": 0.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 1.0,
+      "roughness": 1.0
+    }
+  }
+}

@@ -1,7 +1,3 @@
-//
-// Created by teh on 1/12/2025.
-//
-
 #include "trajectory.h"
 #include "utils/format.hpp"
 

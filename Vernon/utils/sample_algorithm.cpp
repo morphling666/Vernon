@@ -1,5 +1,5 @@
 #include "sample_algorithm.h"
-#include "macro.h"
+#include "env.h"
 using namespace std;
 using namespace Eigen;
 
@@ -127,10 +127,6 @@ vector<Vector2f> SampleAlgorithm::PoissonDiskSampling2D(const Vector2f &range_x,
     std::vector<Vector2f> samplePoints;
     int x = (int)((firstPoint.x() - range_x.x()) / cellSize);
     int y = (int)((firstPoint.y() - range_y.x()) / cellSize);
-    cout << "width=" << width << ",height=" << height << endl;
-    cout << "random=" << generator.randomFloat() << endl;
-    cout << "p=" << firstPoint << endl;
-    cout << "x=" << x << ",y=" << y << endl;
     active_list.push_back(firstPoint);
     samplePoints.push_back(firstPoint);
     grid.insert(firstPoint);

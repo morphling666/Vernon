@@ -21,32 +21,20 @@ class TransitionRule:
     def apply_layer_weights(self, grid: p.LayerWeightGrid) -> None:
         return
 
-
-class TransitionRuleFactory:
-    _registry: dict[frozenset[str], type[TransitionRule]] = {}
-
-    @classmethod
-    def register(cls, *kinds: str):
-        key = frozenset(str(kind) for kind in kinds)
-
-        def decorator(rule_cls: type[TransitionRule]) -> type[TransitionRule]:
-            cls._registry[key] = rule_cls
-            return rule_cls
-
-        return decorator
-
-    @classmethod
-    def registered_keys(cls) -> set[frozenset[str]]:
-        return set(cls._registry)
-
-    @classmethod
-    def build(cls) -> dict[frozenset[str], TransitionRule]:
-        return {key: rule_cls() for key, rule_cls in cls._registry.items()}
+    def reach_m(self, cfg: p.PlacementConfig) -> float:
+        """How far past the ground of the regions it blends
+        `apply_layer_weights` paints."""
+        return 0.0
 
 
-@TransitionRuleFactory.register(p.SemanticKind.PARK, p.SemanticKind.ROAD)
 class ParkRoadTransitionRule(TransitionRule):
+    """Grass where a green region's edge and a road's edge are both within
+    `cfg.transition_radius`."""
+
     transition_pair = p.TRANSITION_PARK_ROAD
+
+    def reach_m(self, cfg: p.PlacementConfig) -> float:
+        return cfg.transition_radius
 
     def classify_layer(
         self,
@@ -75,14 +63,12 @@ class ParkRoadTransitionRule(TransitionRule):
             return
 
         pts = cell_en[candidates]
-        green_dist = p._segment_distances(pts, green_a, green_b)
-        road_center_dist = p._segment_distances(pts, road_a, road_b)
-        road_edge_dist = np.maximum(
-            road_center_dist - float(road_buffer.max()), 0.0
-        )
-        near_transition = (green_dist <= region.cfg.transition_radius) & (
-            road_edge_dist <= region.cfg.transition_radius
-        )
+        radius = region.cfg.transition_radius
+        # A road's edge within `radius` is its centre line within radius and
+        # its own buffer.
+        near_transition = p._points_near_segments(
+            pts, green_a, green_b, np.full(green_a.shape[0], radius)
+        ) & p._points_near_segments(pts, road_a, road_b, radius + road_buffer)
         if not np.any(near_transition):
             return
 
@@ -108,13 +94,9 @@ class ParkRoadTransitionRule(TransitionRule):
         green_a, green_b = p._ring_boundary_segments(green_rings)
         if green_a.shape[0] == 0:
             return
-        green_dist = p._segment_distances(grid.cell_en, green_a, green_b)
-        road_center_dist = p._segment_distances(grid.cell_en, road_a, road_b)
-        road_edge_dist = np.maximum(
-            road_center_dist - float(road_buffer.max()), 0.0
-        )
-        mask = (green_dist <= region.cfg.transition_radius) & (
-            road_edge_dist <= region.cfg.transition_radius
+        radius = region.cfg.transition_radius
+        mask = grid.near_segments(green_a, green_b, radius) & (
+            grid.near_segments(road_a, road_b, radius + road_buffer)
         )
         target = np.array([60.0, 25.0, 170.0, 0.0, 0.0], dtype=np.float32)
         grid.blend(mask, target, 0.45)
@@ -266,4 +248,9 @@ def _baked_scatter_field(
 
 
 def build_transition_rules() -> dict[frozenset[str], TransitionRule]:
-    return TransitionRuleFactory.build()
+    """The engine's transition rules by the pair of kinds they blend."""
+    return {
+        frozenset(
+            (p.SemanticKind.PARK.value, p.SemanticKind.ROAD.value)
+        ): ParkRoadTransitionRule()
+    }

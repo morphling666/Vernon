@@ -1,0 +1,82 @@
+assets:
+  tree:
+    scale_range: [0.55, 0.95]
+    footprint: tree
+  plant:
+    scale_range: [0.55, 0.95]
+    footprint: none
+  building:
+    scale_range: [1.0, 1.0]
+    footprint: building
+  tree_large_round_a:
+    scale_range: [1.0, 1.35]
+    footprint: tree
+  tree_large_pine_b:
+    scale_range: [1.0, 1.35]
+    footprint: tree
+  tree_small_sapling_c:
+    scale_range: [0.55, 0.95]
+    footprint: tree
+  rock_small_a:
+    scale_range: [0.55, 0.95]
+    footprint: rock
+  rock_medium_b:
+    scale_range: [0.8, 1.15]
+    footprint: rock
+  rock_stack_c:
+    scale_range: [0.55, 0.95]
+    footprint: rock
+  flower_red_single:
+    scale_range: [0.55, 0.95]
+    footprint: none
+  flower_yellow_single:
+    scale_range: [0.55, 0.95]
+    footprint: none
+  flower_blue_single:
+    scale_range: [0.55, 0.95]
+    footprint: none
+  grass_patch_a:
+    scale_range: [0.55, 0.95]
+    footprint: none
+  grass_patch_b:
+    scale_range: [0.55, 0.95]
+    footprint: none
+  wooden_bench:
+    scale_range: [0.8, 1.15]
+    footprint: prop
+  lamp_round_top:
+    scale_range: [0.8, 1.15]
+    footprint: prop
+  wooden_direction_sign:
+    scale_range: [0.55, 0.95]
+    footprint: prop
+  low_fence_segment:
+    scale_range: [0.55, 0.95]
+    footprint: fence
+  hedge_segment:
+    scale_range: [0.55, 0.95]
+    footprint: hedge
+  reeds_cluster:
+    scale_range: [0.55, 0.95]
+    footprint: none
+  creature_nest:
+    scale_range: [0.55, 0.95]
+    footprint: prop
+  simple_cottage:
+    scale_range: [1.0, 1.35]
+    footprint: building
+  cubit_center:
+    scale_range: [1.0, 1.0]
+    footprint: building
+  mart:
+    scale_range: [1.0, 1.0]
+    footprint: building
+  friendly_ruin_arch:
+    scale_range: [1.0, 1.35]
+    footprint: ruin
+  glow_crystal_cluster:
+    scale_range: [1.0, 1.35]
+    footprint: prop
+  small_portal_stone:
+    scale_range: [0.8, 1.15]
+    footprint: prop

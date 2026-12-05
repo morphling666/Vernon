@@ -1,47 +1,83 @@
 #include "geometry/common/frustum.hpp"
 #include <gtest/gtest.h>
-#include <iostream>
+
 using namespace Eigen;
 using namespace vernon::geometry;
 
-TEST(FrustumTest, CheckRelation) {
+namespace {
+
+/// \brief z in [-10, 0], x and y in [-10, 10]
+Frustum3f boxRegion() {
     Frustum3f region;
-    region.near_plane = PlaneSurface3f(Vector3f(0.0, 0.0, 0.0), Vector3f(0.0, 0.0, 1.0));
-    region.far_plane = PlaneSurface3f(Vector3f(0.0, 0.0, -10.0), Vector3f(0.0, 0.0, -1.0));
-    region.left_plane = PlaneSurface3f(Vector3f(-10.0, 0.0, 0.0), Vector3f(-1.0, 0.0, 0.0));
-    region.right_plane = PlaneSurface3f(Vector3f(10.0, 0.0, 0.0), Vector3f(1.0, 0.0, 0.0));
-    region.top_plane = PlaneSurface3f(Vector3f(0.0, 10.0, 0.0), Vector3f(0.0, 1.0, 0.0));
-    region.bottom_plane = PlaneSurface3f(Vector3f(0.0, -10.0, 0.0), Vector3f(0.0, -1.0, 0.0));
+    region.planes = {PlaneSurface3f(Vector3f(-10, 0, 0), Vector3f(-1, 0, 0)),
+                     PlaneSurface3f(Vector3f(10, 0, 0), Vector3f(1, 0, 0)),
+                     PlaneSurface3f(Vector3f(0, -10, 0), Vector3f(0, -1, 0)),
+                     PlaneSurface3f(Vector3f(0, 10, 0), Vector3f(0, 1, 0)),
+                     PlaneSurface3f(Vector3f(0, 0, 0), Vector3f(0, 0, 1)),
+                     PlaneSurface3f(Vector3f(0, 0, -10), Vector3f(0, 0, -1))};
+    return region;
+}
 
-    // Test frustum with aabb
-    AxisAlignedBound3f box1(Vector3f(-5.0, 0.0, -5.0), Vector3f(5.0, 5.0, -3.0));
-    EXPECT_EQ(region.checkRelation(box1), ShapeRelation::Contain);
+/// \brief a perspective looking down -z, onto normalized device depth [0, 1]
+Matrix4d perspective(double vertical_fov, double aspect, double z_near, double z_far) {
+    const double focal = 1 / std::tan(vertical_fov / 2);
+    Matrix4d projection = Matrix4d::Zero();
+    projection(0, 0) = focal / aspect;
+    projection(1, 1) = focal;
+    projection(2, 2) = z_far / (z_near - z_far);
+    projection(2, 3) = z_far * z_near / (z_near - z_far);
+    projection(3, 2) = -1;
+    return projection;
+}
 
-    AxisAlignedBound3f box2(Vector3f(-5.0, 0.0, -5.0), Vector3f(5.0, 5.0, 3.0));
-    EXPECT_EQ(region.checkRelation(box2), ShapeRelation::Intersect);
+} // namespace
 
-    AxisAlignedBound3f box3(Vector3f(0.0, 0.0, 1.0), Vector3f(5.0, 5.0, 3.0));
-    EXPECT_EQ(region.checkRelation(box3), ShapeRelation::Disjoint);
-    // Test frustum with point
-    Vector3f pos1(0.0, 0.0, 0.0);
-    EXPECT_EQ(region.checkRelation(pos1), ShapeRelation::Intersect);
+TEST(FrustumTest, CheckRelation) {
+    const Frustum3f region = boxRegion();
 
-    Vector3f pos2(0.0, 0.0, -5.0);
-    EXPECT_EQ(region.checkRelation(pos2), ShapeRelation::Contain);
+    EXPECT_EQ(region.checkRelation(AxisAlignedBound3f(Vector3f(-5, 0, -5), Vector3f(5, 5, -3))),
+              ShapeRelation::Contain);
+    EXPECT_EQ(region.checkRelation(AxisAlignedBound3f(Vector3f(-5, 0, -5), Vector3f(5, 5, 3))),
+              ShapeRelation::Intersect);
+    EXPECT_EQ(region.checkRelation(AxisAlignedBound3f(Vector3f(0, 0, 1), Vector3f(5, 5, 3))), ShapeRelation::Disjoint);
 
-    Vector3f pos3(0.0, 0.0, 1.0);
-    EXPECT_EQ(region.checkRelation(pos3), ShapeRelation::Disjoint);
-    // Test frustum with SphereBound: volume is z in (-10,0], x,y in (-10,10)
-    SphereBound3f sphere_inside(1.0f, Vector3f(0.0f, 0.0f, -5.0f));
-    EXPECT_EQ(region.checkRelation(sphere_inside), ShapeRelation::Contain);
+    EXPECT_EQ(region.checkRelation(Vector3f(0, 0, 0)), ShapeRelation::Intersect);
+    EXPECT_EQ(region.checkRelation(Vector3f(0, 0, -5)), ShapeRelation::Contain);
+    EXPECT_EQ(region.checkRelation(Vector3f(0, 0, 1)), ShapeRelation::Disjoint);
 
-    SphereBound3f sphere_intersect(2.0f, Vector3f(0.0f, 0.0f, 0.0f));
-    EXPECT_EQ(region.checkRelation(sphere_intersect), ShapeRelation::Intersect);
+    EXPECT_EQ(region.checkRelation(SphereBound3f(1, Vector3f(0, 0, -5))), ShapeRelation::Contain);
+    EXPECT_EQ(region.checkRelation(SphereBound3f(2, Vector3f(0, 0, 0))), ShapeRelation::Intersect);
+    EXPECT_EQ(region.checkRelation(SphereBound3f(1, Vector3f(0, 0, 5))), ShapeRelation::Disjoint);
+}
 
-    SphereBound3f sphere_disjoint(1.0f, Vector3f(0.0f, 0.0f, 5.0f));
-    EXPECT_EQ(region.checkRelation(sphere_disjoint), ShapeRelation::Disjoint);
+TEST(FrustumTest, PlanesNeedNotBeUnitLength) {
+    Frustum3f region = boxRegion();
+    for (PlaneSurface3f &plane : region.planes) {
+        plane.normal *= 7;
+        plane.distance *= 7;
+    }
+    EXPECT_EQ(region.checkRelation(AxisAlignedBound3f(Vector3f(-5, 0, -5), Vector3f(5, 5, -3))),
+              ShapeRelation::Contain);
+    EXPECT_EQ(region.checkRelation(AxisAlignedBound3f(Vector3f(-5, 0, -5), Vector3f(5, 5, 3))),
+              ShapeRelation::Intersect);
+    EXPECT_EQ(region.checkRelation(SphereBound3f(2, Vector3f(0, 0, -5))), ShapeRelation::Contain);
+    EXPECT_EQ(region.checkRelation(SphereBound3f(6, Vector3f(0, 0, -5))), ShapeRelation::Intersect);
+}
 
-    // Test frustum center() (corners not set in this test, so center is default zero)
-    Eigen::Vector3f c = region.center();
-    EXPECT_TRUE(std::isfinite(c(0)) && std::isfinite(c(1)) && std::isfinite(c(2)));
+TEST(FrustumTest, ViewProjectionPlanesBoundWhatTheCameraSees) {
+    const Frustum3d frustum = Frustum3d::fromViewProjection(perspective(EIGEN_PI / 2, 1, 1, 100));
+    EXPECT_EQ(frustum.checkRelation(Vector3d(0, 0, -50)), ShapeRelation::Contain);
+    EXPECT_EQ(frustum.checkRelation(Vector3d(0, 0, -0.5)), ShapeRelation::Disjoint);
+    EXPECT_EQ(frustum.checkRelation(Vector3d(0, 0, -101)), ShapeRelation::Disjoint);
+    // a 90 degree field of view sees x up to the depth
+    EXPECT_EQ(frustum.checkRelation(Vector3d(9, 0, -10)), ShapeRelation::Contain);
+    EXPECT_EQ(frustum.checkRelation(Vector3d(11, 0, -10)), ShapeRelation::Disjoint);
+    EXPECT_EQ(frustum.checkRelation(Vector3d(0, -11, -10)), ShapeRelation::Disjoint);
+    EXPECT_EQ(frustum.checkRelation(AxisAlignedBound3d(Vector3d(9, -1, -11), Vector3d(11, 1, -9))),
+              ShapeRelation::Intersect);
+
+    const Vector3d eye(1e6, -2e6, 3e6);
+    const Frustum3d placed = frustum.translated(eye);
+    EXPECT_EQ(placed.checkRelation(Vector3d(eye + Vector3d(9, 0, -10))), ShapeRelation::Contain);
+    EXPECT_EQ(placed.checkRelation(Vector3d(eye + Vector3d(11, 0, -10))), ShapeRelation::Disjoint);
 }

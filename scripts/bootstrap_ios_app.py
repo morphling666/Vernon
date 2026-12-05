@@ -6,8 +6,9 @@ default_project_dir = lib_base_dir / "applications"
 build_dir = lib_base_dir / "ios_build"
 
 
-def generate_ios_app(app_name: str, bundle_id: str, sdk: str, arch: str,
-                     project_dir: Path):
+def generate_ios_app(
+    app_name: str, bundle_id: str, sdk: str, arch: str, project_dir: Path
+):
     project_root = project_dir / app_name
     project_root.mkdir(parents=True, exist_ok=True)
 
@@ -52,12 +53,14 @@ def generate_ios_app(app_name: str, bundle_id: str, sdk: str, arch: str,
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #define IMGUI_IMPL_OPENGL_ES3
-#include "arch/ui_system/application.h"
+#include "app/ui/application.h"
 
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
-    *appstate = new vernon::Application("iOS app", 800, 600);
+    vernon::ApplicationConfig config;
+    config.window = vernon::GUIConfig{"iOS app", 800, 600};
+    *appstate = new vernon::Application(std::move(config));
     return SDL_APP_CONTINUE;
 }
 
@@ -111,20 +114,12 @@ set(CMAKE_OSX_ARCHITECTURES {arch})
 set(CMAKE_FIND_ROOT_PATH ${{CMAKE_OSX_SYSROOT}})
 set(CMAKE_FRAMEWORK_PATH ${{CMAKE_OSX_SYSROOT}}/System/Library/Frameworks)
 
-set(CMAKE_TOOLCHAIN_FILE "{build_dir}/build/${{CMAKE_BUILD_TYPE}}/generators/conan_toolchain.cmake")
-
-# Ensure CMake can find Conan-generated packages
-list(APPEND CMAKE_PREFIX_PATH "{build_dir}/build/${{CMAKE_BUILD_TYPE}}/generators")
-
 # internal include
 include_directories({lib_base_dir}/Vernon)
-include_directories({lib_base_dir}/Vernon/external/imgui)
-include_directories({lib_base_dir}/Vernon/external/imgui/backends)
 include_directories({lib_base_dir}/Vernon/backends/OpenGL/gles3/include)
 
-# external include
+# external include (populated by CPM in the engine build)
 include_directories({build_dir}/_deps/eigen-src)
-include_directories(/Users/yuanxinyu/.conan2/p/b/openc90b8013a2ba16/p/include/opencv4)
 
 
 # Add framework search path
@@ -158,7 +153,7 @@ set_target_properties({app_name} PROPERTIES
     XCODE_ATTRIBUTE_EMBED_FRAMEWORKS "${{APP_FRAMEWORKS_DIR}}/VCore.framework"
 )
 
-target_include_directories({app_name} PUBLIC {lib_base_dir}/third_party/SDL/include)
+target_include_directories({app_name} PUBLIC {build_dir}/_deps/sdl3-src/include)
 
 target_link_libraries({app_name} PRIVATE
     "-F${{APP_FRAMEWORKS_DIR}}"
@@ -188,25 +183,29 @@ xcrun simctl launch booted personal.{app_name}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Generate iOS SDL3 CMake project skeleton.")
-    parser.add_argument("--app",
-                        default="VernonIOS",
-                        help="App name (default: VernonIOS)")
-    parser.add_argument("--bundle",
-                        default="personal",
-                        help="Bundle ID (default: personal")
-    parser.add_argument("--sdk",
-                        default="iphonesimulator",
-                        help="SDK expected to use")
+        description="Generate iOS SDL3 CMake project skeleton."
+    )
+    parser.add_argument(
+        "--app", default="VernonIOS", help="App name (default: VernonIOS)"
+    )
+    parser.add_argument(
+        "--bundle", default="personal", help="Bundle ID (default: personal"
+    )
+    parser.add_argument(
+        "--sdk", default="iphonesimulator", help="SDK expected to use"
+    )
     parser.add_argument(
         "--arch",
         default="x86_64",
-        help="Arch expected to build (Intel Mac use x86_64, M series use arm64)"
+        help="Arch expected to build (Intel Mac use x86_64, M series use arm64)",
     )
-    parser.add_argument("--projectdir",
-                        default=default_project_dir,
-                        help="Project directory (default: current directory)")
+    parser.add_argument(
+        "--projectdir",
+        default=default_project_dir,
+        help="Project directory (default: current directory)",
+    )
     args = parser.parse_args()
 
-    generate_ios_app(args.app, args.bundle, args.sdk, args.arch,
-                     Path(args.projectdir))
+    generate_ios_app(
+        args.app, args.bundle, args.sdk, args.arch, Path(args.projectdir)
+    )

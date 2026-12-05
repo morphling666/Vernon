@@ -1,16 +1,21 @@
 import time
 
 import numpy as np
-from engine.system import System
+from engine.system import Clock, Phase, System
 
 
 class TrajectoryGenerator(System):
-    def __init__(self, robot, dump_file, traj_num=200, dt=0.02) -> None:
-        super().__init__(dt)
+    """Drives the robot's joints to random targets each fixed step, records
+    the trajectory, and dumps it once it has `traj_num` steps."""
+
+    phase = Phase.Fixed
+    structural = True
+
+    def __init__(self, robot, dump_file, traj_num=200) -> None:
+        super().__init__()
         self.robot = robot
         self.dump_file = dump_file
         self.traj_num = traj_num
-        self.dt = dt
         param_num = 14
         self.traj_q = np.zeros([param_num, traj_num])
         self.traj_v = np.zeros([param_num, traj_num])
@@ -19,11 +24,12 @@ class TrajectoryGenerator(System):
         self.idx = 0
         self._last_ts = None
 
-    def fixed_update(self):
+    def run(self, world, clock: Clock) -> None:
+        dt = clock.step
         current_ts = time.time()
         if self._last_ts is not None:
             gap_ms = (current_ts - self._last_ts) * 1000
-            print(f"Time gap since last fixed_update: {gap_ms:.3f} ms")
+            print(f"Time gap since the last step: {gap_ms:.3f} ms")
         self._last_ts = current_ts
         if self.idx < self.traj_num:
             joint_states = self.robot.get_joint_states()
@@ -43,14 +49,12 @@ class TrajectoryGenerator(System):
                 self.traj_q[id - 1, self.idx] = pos
                 self.traj_v[id - 1, self.idx] = vel
                 print(
-                    f"pos: {pos:.3f}, vel: {vel:.3f}, est vel:{(pos - prev_pos) / self.dt:.3f}, acc: {(vel - prev_vel) / self.dt:.3f}"
+                    f"pos: {pos:.3f}, vel: {vel:.3f}, est vel:{(pos - prev_pos) / dt:.3f}, acc: {(vel - prev_vel) / dt:.3f}"
                 )
-                self.traj_vdot[id - 1, self.idx] = (vel - prev_vel) / self.dt
+                self.traj_vdot[id - 1, self.idx] = (vel - prev_vel) / dt
                 self.traj_tau[id - 1, self.idx] = joint_forces[id]
             self.robot.set_joint_cmd(cmd)
             self.idx = self.idx + 1
-
-    def update(self):
         if self.idx == self.traj_num:
             # write out all trajectories into a single file
             np.savez(

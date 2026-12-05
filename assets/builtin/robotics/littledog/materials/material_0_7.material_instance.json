@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "type": "material_instance",
+  "id": "robots/littledog/materials/material_0_7",
+  "parent": "materials/default_lit",
+  "parameters": {
+    "base_color_map": "robots/littledog/textures/leg",
+    "base_color_sampler": {
+      "address_u": "repeat",
+      "address_v": "repeat",
+      "mag_filter": "linear",
+      "max_anisotropy": 1.0,
+      "min_filter": "linear",
+      "mipmap_mode": "linear"
+    },
+    "params": {
+      "base_color": [
+        0.5843139886856079,
+        0.5843139886856079,
+        0.5843139886856079,
+        1.0
+      ],
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "metallic": 0.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 1.0,
+      "roughness": 1.0
+    }
+  }
+}

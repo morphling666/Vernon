@@ -39,6 +39,20 @@ _OSM = """<?xml version='1.0' encoding='UTF-8'?>
     <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
     <tag k="landuse" v="grass"/>
   </way>
+  <node id="7" lat="31.0002" lon="121.0002">
+    <tag k="amenity" v="hospital"/>
+  </node>
+  <node id="8" lat="31.0003" lon="121.0003">
+    <tag k="highway" v="traffic_signals"/>
+  </node>
+  <way id="106">
+    <nd ref="5"/><nd ref="6"/>
+    <tag k="railway" v="rail"/>
+  </way>
+  <way id="107">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+    <tag k="amenity" v="school"/>
+  </way>
 </osm>
 """
 
@@ -97,6 +111,15 @@ class LocalPbfGISClientTest(unittest.TestCase):
             if feature.tags.get("landcover") == "grass"
         ]
         self.assertEqual(unsupported_tagged, [])
+
+    def test_processes_poi_nodes_poi_areas_and_railways(self):
+        feats = self._collect_features()
+        pois = {(f.osm_type, f.geometry_type) for f in feats if f.kind == "poi"}
+        self.assertEqual(pois, {("node", "point"), ("way", "polygon")})
+        rail = [f for f in feats if f.kind == "railway"]
+        self.assertEqual([f.geometry_type for f in rail], ["line"])
+        # Tagged road vertices are not point features.
+        self.assertFalse(any(f.osm_id == 8 for f in feats))
 
     def test_feature_kinds_filter_is_respected(self):
         feats = self._collect_features({"road"})

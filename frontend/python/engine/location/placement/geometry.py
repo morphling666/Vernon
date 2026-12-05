@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 
 def _ring_boundary_segments(
@@ -33,8 +34,8 @@ def _points_in_polygon(points: np.ndarray, polygon: np.ndarray) -> np.ndarray:
     inside = np.zeros(points.shape[0], dtype=bool)
     x_j = polygon[:, 0]
     y_j = polygon[:, 1]
-    x_i = np.roll(x_j, -1)
-    y_i = np.roll(y_j, -1)
+    x_i = np.concatenate((x_j[1:], x_j[:1]))
+    y_i = np.concatenate((y_j[1:], y_j[:1]))
     if points.shape[0] <= 16:
         px = x[:, None]
         py = y[:, None]
@@ -267,6 +268,89 @@ def _clustered_candidates(
     if not points:
         return np.zeros((0, 2), dtype=np.float64)
     return np.asarray(points, dtype=np.float64)
+
+
+def _point_segment_distances(
+    points: np.ndarray, a: np.ndarray, b: np.ndarray
+) -> np.ndarray:
+    """(N, S) distances from each point to each segment a->b. Unchunked:
+    callers keep N * S small."""
+    ab = b - a
+    ab_len2 = np.einsum("ij,ij->i", ab, ab) + 1e-18
+    ap = points[:, None, :] - a[None, :, :]
+    t = np.clip(np.einsum("nsj,sj->ns", ap, ab) / ab_len2, 0.0, 1.0)
+    d = ap - t[:, :, None] * ab[None, :, :]
+    return np.sqrt(np.einsum("nsj,nsj->ns", d, d))
+
+
+def _ring_parity(
+    points: np.ndarray, a: np.ndarray, b: np.ndarray, offsets: np.ndarray
+) -> np.ndarray:
+    """(N, R) point-in-ring flags for R rings whose edges a->b are
+    concatenated, ring r starting at edge `offsets[r]`. Same crossing rule as
+    `_points_in_polygon`, so both agree on boundary points."""
+    px = points[:, :1]
+    py = points[:, 1:]
+    xj, yj = a[:, 0], a[:, 1]
+    xi, yi = b[:, 0], b[:, 1]
+    cond = ((yj > py) != (yi > py)) & (
+        px < (xi - xj) * (py - yj) / (yi - yj + 1e-18) + xj
+    )
+    return np.bitwise_xor.reduceat(cond, offsets, axis=1)
+
+
+# Segments are split into pieces at most this long before the radius query,
+# so a long straight road does not pull in every point of the tile.
+_NEAR_PIECE_M = 16.0
+
+
+def _points_near_segments(
+    points: np.ndarray,
+    a: np.ndarray,
+    b: np.ndarray,
+    buffers: np.ndarray,
+    *,
+    tree: cKDTree | None = None,
+) -> np.ndarray:
+    """Bool (N,): point within `buffers[s]` of some segment a[s]->b[s].
+
+    kd-tree over the points, one radius query per (split) segment, exact
+    distance on the candidates: O(S log N + pairs) instead of O(N * S).
+    Pass `tree` (built over `points`) to reuse it across calls.
+    """
+    near = np.zeros(points.shape[0], dtype=bool)
+    if points.shape[0] == 0 or a.shape[0] == 0:
+        return near
+    lengths = np.linalg.norm(b - a, axis=1)
+    pieces = np.maximum(np.ceil(lengths / _NEAR_PIECE_M), 1).astype(np.int64)
+    seg = np.repeat(np.arange(a.shape[0]), pieces)
+    first = np.cumsum(pieces) - pieces
+    k = np.arange(seg.shape[0]) - np.repeat(first, pieces)
+    t0 = (k / pieces[seg])[:, None]
+    t1 = ((k + 1) / pieces[seg])[:, None]
+    ab = b[seg] - a[seg]
+    pa = a[seg] + t0 * ab
+    pb = a[seg] + t1 * ab
+    buf = buffers[seg]
+    reach = 0.5 * np.linalg.norm(pb - pa, axis=1) + buf
+    tree = cKDTree(points) if tree is None else tree
+    hits = tree.query_ball_point(0.5 * (pa + pb), reach)
+    counts = np.fromiter(map(len, hits), dtype=np.int64, count=len(hits))
+    if counts.sum() == 0:
+        return near
+    idx = np.concatenate([np.asarray(h, dtype=np.int64) for h in hits])
+    piece = np.repeat(np.arange(len(hits)), counts)
+    ap = points[idx] - pa[piece]
+    ab = pb[piece] - pa[piece]
+    t = np.clip(
+        np.einsum("ij,ij->i", ap, ab) / (np.einsum("ij,ij->i", ab, ab) + 1e-18),
+        0.0,
+        1.0,
+    )
+    d = ap - t[:, None] * ab
+    inside = np.einsum("ij,ij->i", d, d) <= buf[piece] ** 2
+    near[idx[inside]] = True
+    return near
 
 
 def _segment_distances(points: np.ndarray, a: np.ndarray, b: np.ndarray):

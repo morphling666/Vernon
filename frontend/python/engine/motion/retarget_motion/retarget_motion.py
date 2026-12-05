@@ -1,31 +1,27 @@
 """Run from motion_imitation/retarget_motion to find data correctly."""
 
-from __future__ import absolute_import
-from __future__ import division
-from __future__ import print_function
+from __future__ import absolute_import, division, print_function
 
-import os
 import inspect
+import os
 
 currentdir = os.path.dirname(
-    os.path.abspath(inspect.getfile(inspect.currentframe())))
+    os.path.abspath(inspect.getfile(inspect.currentframe()))
+)
 parentdir = os.path.dirname(currentdir)
 os.sys.path.insert(0, parentdir)
 
-import time
-
-import numpy as np
-
-from engine.motion.motion_imitation.utilities import pose3d
-from pybullet_utils import transformations
-import pybullet
-import pybullet_data as pd
-from engine.motion.motion_imitation.utilities import motion_util
-
-import retarget_config_mudkip as config
 # import retarget_config_laikago as config
 # import retarget_config_vision60 as config
 import os
+import time
+
+import numpy as np
+import pybullet
+import pybullet_data as pd
+import retarget_config_mudkip as config
+from engine.motion.motion_imitation.utilities import motion_util, pose3d
+from pybullet_utils import transformations
 
 POS_SIZE = 3
 ROT_SIZE = 4
@@ -55,9 +51,9 @@ mocap_motions = [
 ]
 
 # right turn0
-#JOINT_POS_FILENAME = "data/dog_walk09_joint_pos.txt"
-#FRAME_START = 2404
-#FRAME_END = 2450
+# JOINT_POS_FILENAME = "data/dog_walk09_joint_pos.txt"
+# FRAME_START = 2404
+# FRAME_END = 2450
 motion_data_dir = os.path.abspath(os.path.dirname(__file__))
 
 
@@ -66,22 +62,27 @@ def build_markers(num_markers):
 
     markers = []
     for i in range(num_markers):
-        if (i == REF_NECK_JOINT_ID) or (i == REF_PELVIS_JOINT_ID)\
-            or (i in REF_HIP_JOINT_IDS):
+        if (
+            (i == REF_NECK_JOINT_ID)
+            or (i == REF_PELVIS_JOINT_ID)
+            or (i in REF_HIP_JOINT_IDS)
+        ):
             col = [0, 0, 1, 1]
-        elif (i in REF_TOE_JOINT_IDS):
+        elif i in REF_TOE_JOINT_IDS:
             col = [1, 0, 0, 1]
         else:
             col = [0, 1, 0, 1]
 
         virtual_shape_id = pybullet.createVisualShape(
-            shapeType=pybullet.GEOM_SPHERE, radius=marker_radius, rgbaColor=col)
+            shapeType=pybullet.GEOM_SPHERE, radius=marker_radius, rgbaColor=col
+        )
         body_id = pybullet.createMultiBody(
             baseMass=0,
             baseCollisionShapeIndex=-1,
             baseVisualShapeIndex=virtual_shape_id,
             basePosition=[0, 0, 0],
-            useMaximalCoordinates=True)
+            useMaximalCoordinates=True,
+        )
         markers.append(body_id)
 
     return markers
@@ -96,8 +97,10 @@ def get_joint_limits(robot):
         joint_info = pybullet.getJointInfo(robot, i)
         joint_type = joint_info[2]
 
-        if (joint_type == pybullet.JOINT_PRISMATIC or
-                joint_type == pybullet.JOINT_REVOLUTE):
+        if (
+            joint_type == pybullet.JOINT_PRISMATIC
+            or joint_type == pybullet.JOINT_REVOLUTE
+        ):
             joint_limit_low.append(joint_info[8])
             joint_limit_high.append(joint_info[9])
 
@@ -109,11 +112,11 @@ def get_root_pos(pose):
 
 
 def get_root_rot(pose):
-    return pose[POS_SIZE:(POS_SIZE + ROT_SIZE)]
+    return pose[POS_SIZE : (POS_SIZE + ROT_SIZE)]
 
 
 def get_joint_pose(pose):
-    return pose[(POS_SIZE + ROT_SIZE):]
+    return pose[(POS_SIZE + ROT_SIZE) :]
 
 
 def set_root_pos(root_pos, pose):
@@ -122,12 +125,12 @@ def set_root_pos(root_pos, pose):
 
 
 def set_root_rot(root_rot, pose):
-    pose[POS_SIZE:(POS_SIZE + ROT_SIZE)] = root_rot
+    pose[POS_SIZE : (POS_SIZE + ROT_SIZE)] = root_rot
     return
 
 
 def set_joint_pose(joint_pose, pose):
-    pose[(POS_SIZE + ROT_SIZE):] = joint_pose
+    pose[(POS_SIZE + ROT_SIZE) :] = joint_pose
     return
 
 
@@ -145,8 +148,8 @@ def set_pose(robot, pose):
         j_pose_size = len(j_state[0])
         j_vel_size = len(j_state[1])
 
-        if (j_pose_size > 0):
-            j_pose = pose[j_pose_idx:(j_pose_idx + j_pose_size)]
+        if j_pose_size > 0:
+            j_pose = pose[j_pose_idx : (j_pose_idx + j_pose_size)]
             j_vel = np.zeros(j_vel_size)
             pybullet.resetJointStateMultiDof(robot, j, j_pose, j_vel)
 
@@ -155,7 +158,7 @@ def set_pose(robot, pose):
 
 def set_maker_pos(marker_pos, marker_ids):
     num_markers = len(marker_ids)
-    assert (num_markers == marker_pos.shape[0])
+    assert num_markers == marker_pos.shape[0]
 
     for i in range(num_markers):
         curr_id = marker_ids[i]
@@ -207,13 +210,17 @@ def retarget_root_pose(ref_joint_pos):
     left_dir[2] = 0.0  # make the base more stable
     left_dir = left_dir / np.linalg.norm(left_dir)
 
-    rot_mat = np.array([[forward_dir[0], left_dir[0], up_dir[0], 0],
-                        [forward_dir[1], left_dir[1], up_dir[1], 0],
-                        [forward_dir[2], left_dir[2], up_dir[2], 0],
-                        [0, 0, 0, 1]])
+    rot_mat = np.array(
+        [
+            [forward_dir[0], left_dir[0], up_dir[0], 0],
+            [forward_dir[1], left_dir[1], up_dir[1], 0],
+            [forward_dir[2], left_dir[2], up_dir[2], 0],
+            [0, 0, 0, 1],
+        ]
+    )
 
     root_pos = 0.5 * (pelvis_pos + neck_pos)
-    #root_pos = 0.25 * (left_shoulder_pos + right_shoulder_pos + left_hip_pos + right_hip_pos)
+    # root_pos = 0.25 * (left_shoulder_pos + right_shoulder_pos + left_hip_pos + right_hip_pos)
     root_rot = transformations.quaternion_from_matrix(rot_mat)
     root_rot = transformations.quaternion_multiply(root_rot, config.INIT_ROT)
     root_rot = root_rot / np.linalg.norm(root_rot)
@@ -231,7 +238,8 @@ def retarget_pose(robot, default_pose, ref_joint_pos):
 
     inv_init_rot = transformations.quaternion_inverse(config.INIT_ROT)
     heading_rot = motion_util.calc_heading_rot(
-        transformations.quaternion_multiply(root_rot, inv_init_rot))
+        transformations.quaternion_multiply(root_rot, inv_init_rot)
+    )
 
     tar_toe_pos = []
     for i in range(len(REF_TOE_JOINT_IDS)):
@@ -243,13 +251,14 @@ def retarget_pose(robot, default_pose, ref_joint_pos):
         ref_toe_pos = ref_joint_pos[ref_toe_id]
         ref_hip_pos = ref_joint_pos[ref_hip_id]
 
-        hip_link_state = pybullet.getLinkState(robot,
-                                               sim_hip_id,
-                                               computeForwardKinematics=True)
+        hip_link_state = pybullet.getLinkState(
+            robot, sim_hip_id, computeForwardKinematics=True
+        )
         sim_hip_pos = np.array(hip_link_state[4])
 
-        toe_offset_world = pose3d.QuaternionRotatePoint(toe_offset_local,
-                                                        heading_rot)
+        toe_offset_world = pose3d.QuaternionRotatePoint(
+            toe_offset_local, heading_rot
+        )
 
         ref_hip_toe_delta = ref_toe_pos - ref_hip_pos
         sim_tar_toe_pos = sim_hip_pos + ref_hip_toe_delta
@@ -265,7 +274,8 @@ def retarget_pose(robot, default_pose, ref_joint_pos):
         jointDamping=config.JOINT_DAMPING,
         lowerLimits=joint_lim_low,
         upperLimits=joint_lim_high,
-        restPoses=default_pose)
+        restPoses=default_pose,
+    )
     joint_pose = np.array(joint_pose)
 
     pose = np.concatenate([root_pos, root_rot, joint_pose])
@@ -299,8 +309,9 @@ def retarget_motion(robot, joint_pos_data):
         ref_joint_pos = np.reshape(ref_joint_pos, [-1, POS_SIZE])
         ref_joint_pos = process_ref_joint_pos_data(ref_joint_pos)
 
-        curr_pose = retarget_pose(robot, config.DEFAULT_JOINT_POSE,
-                                  ref_joint_pos)
+        curr_pose = retarget_pose(
+            robot, config.DEFAULT_JOINT_POSE, ref_joint_pos
+        )
         set_pose(robot, curr_pose)
 
         if f == 0:
@@ -317,13 +328,13 @@ def retarget_motion(robot, joint_pos_data):
 def output_motion(frames, out_filename):
     with open(out_filename, "w") as f:
         f.write("{\n")
-        f.write("\"LoopMode\": \"Wrap\",\n")
-        f.write("\"FrameDuration\": " + str(FRAME_DURATION) + ",\n")
-        f.write("\"EnableCycleOffsetPosition\": true,\n")
-        f.write("\"EnableCycleOffsetRotation\": true,\n")
+        f.write('"LoopMode": "Wrap",\n')
+        f.write('"FrameDuration": ' + str(FRAME_DURATION) + ",\n")
+        f.write('"EnableCycleOffsetPosition": true,\n')
+        f.write('"EnableCycleOffsetRotation": true,\n')
         f.write("\n")
 
-        f.write("\"Frames\":\n")
+        f.write('"Frames":\n')
 
         f.write("[")
         for i in range(frames.shape[0]):
@@ -351,33 +362,40 @@ def main():
 
     p = pybullet
     p.connect(
-        p.GUI,
-        options="--width=1920 --height=1080 --mp4=\"test.mp4\" --mp4fps=60")
+        p.GUI, options='--width=1920 --height=1080 --mp4="test.mp4" --mp4fps=60'
+    )
     p.configureDebugVisualizer(p.COV_ENABLE_SINGLE_STEP_RENDERING, 1)
 
     pybullet.setAdditionalSearchPath(pd.getDataPath())
 
     while True:
-
         for mocap_motion in mocap_motions:
             pybullet.resetSimulation()
             pybullet.setGravity(0, 0, 0)
 
             ground = pybullet.loadURDF(GROUND_URDF_FILENAME)
-            robot = pybullet.loadURDF(config.URDF_FILENAME, config.INIT_POS,
-                                      config.INIT_ROT)
+            robot = pybullet.loadURDF(
+                config.URDF_FILENAME, config.INIT_POS, config.INIT_ROT
+            )
             # Set robot to default pose to bias knees in the right direction.
             set_pose(
                 robot,
-                np.concatenate([
-                    config.INIT_POS, config.INIT_ROT, config.DEFAULT_JOINT_POSE
-                ]))
+                np.concatenate(
+                    [
+                        config.INIT_POS,
+                        config.INIT_ROT,
+                        config.DEFAULT_JOINT_POSE,
+                    ]
+                ),
+            )
 
             p.removeAllUserDebugItems()
             print("mocap_name=", mocap_motion[0])
             joint_pos_data = load_ref_data(
-                os.path.join(motion_data_dir, mocap_motion[1]), mocap_motion[2],
-                mocap_motion[3])
+                os.path.join(motion_data_dir, mocap_motion[1]),
+                mocap_motion[2],
+                mocap_motion[3],
+            )
 
             num_markers = joint_pos_data.shape[-1] // POS_SIZE
             marker_ids = build_markers(num_markers)
@@ -404,8 +422,9 @@ def main():
                 set_maker_pos(ref_joint_pos, marker_ids)
 
                 update_camera(robot)
-                p.configureDebugVisualizer(p.COV_ENABLE_SINGLE_STEP_RENDERING,
-                                           1)
+                p.configureDebugVisualizer(
+                    p.COV_ENABLE_SINGLE_STEP_RENDERING, 1
+                )
                 f += 1
 
                 time_end = time.time()
@@ -413,7 +432,7 @@ def main():
                 sleep_dur = max(0, sleep_dur)
 
                 time.sleep(sleep_dur)
-                #time.sleep(0.5) # jp hack
+                # time.sleep(0.5) # jp hack
             for m in marker_ids:
                 p.removeBody(m)
             marker_ids = []

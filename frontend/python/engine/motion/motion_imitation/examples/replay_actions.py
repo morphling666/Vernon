@@ -1,19 +1,18 @@
 """Replays pre-recorded actions on the robot."""
-from absl import app
-from absl import flags
+
+import time
 
 import numpy as np
 import pybullet  # pytype:disable=import-error
 import pybullet_data
+from absl import app, flags
 from pybullet_utils import bullet_client
-import time
 
 # from motion_imitation.robots import a1
-from motion_imitation.robots import a1_robot
 # from motion_imitation.envs import env_builder
-from motion_imitation.robots import robot_config
+from motion_imitation.robots import a1_robot, robot_config
 
-flags.DEFINE_string('traj_dir', None, 'directory of trajectory file.')
+flags.DEFINE_string("traj_dir", None, "directory of trajectory file.")
 FLAGS = flags.FLAGS
 
 
@@ -32,7 +31,8 @@ def main(_):
         p,
         motor_control_mode=robot_config.MotorControlMode.HYBRID,
         enable_action_interpolation=False,
-        reset_time=2)
+        reset_time=2,
+    )
 
     # env = env_builder.build_regular_env(
     #     a1.A1,
@@ -42,7 +42,7 @@ def main(_):
     #     wrap_trajectory_generator=False)
     # robot = env.robot
     input("Press Enter Key to Start...")
-    for action in traj['action'][:100]:
+    for action in traj["action"][:100]:
         robot.Step(action)
         time.sleep(0.01)
     robot.Terminate()

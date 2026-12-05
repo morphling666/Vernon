@@ -1,0 +1,77 @@
+name: macOS CI
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches:
+      - master
+  workflow_dispatch: # allow to trigger by hand
+  push:
+    branches:
+      - master # trigger when merging into master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-macos:
+    runs-on: macos-15  # macOS build
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup SSH Agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Set up environment
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          brew install cmake pkg-config openblas
+
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cpm
+          key: ${{ runner.os }}-cpm-${{ hashFiles('cmake/package-lock.cmake') }}
+          restore-keys: |
+            ${{ runner.os }}-cpm-
+
+      - name: Create build directory
+        run: |
+          mkdir build
+          cd build
+          cmake -DCMAKE_BUILD_TYPE=Release ..  # Configure the project
+      
+      - name: Build project
+        run: |
+          cd build
+          make lib  # Build VCore
+          make veditor # Build Editor
+
+      - name: Build tests
+        run: |
+          cd build
+          make tests
+
+      # CI runners have no graphics device or visible desktop: tests labelled `gpu` (one per device,
+      # `vernon_add_gpu_tests`) and `gui` (open a window), and the physics tests on a GPU device, are skipped.
+      - name: Run tests
+        run: |
+          cd build
+          ctest --output-on-failure --timeout 1800 -j 4 -LE "gpu|gui" -E "/(Vulkan|DirectX|Metal|Cuda)( |$)"
+
+      # Python tests that open a window carry the `gui` marker and those on a graphics device the `gpu` one; CI has
+      # neither a visible desktop nor a graphics device. engine and legged_lab
+      # both have a tests/test_sensors.py outside any package, so they run as separate pytest sessions.
+      - name: Run Python tests
+        if: ${{ !cancelled() }}
+        run: |
+          .venv/bin/python -m pytest frontend/python/engine -m "not gui and not gpu" -q
+          .venv/bin/python -m pytest frontend/python/legged_lab -m "not gui and not gpu" -q

@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/undamped_cartpole",
+  "skeletons": [
+    {
+      "skeleton": "robots/undamped_cartpole/skeletons/skeleton",
+      "node": "UndampedCartPole"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "UndampedCartPole"
+    },
+    {
+      "name": "base_visual_0",
+      "bone": "base",
+      "renderers": [
+        {
+          "name": "base_visual_0",
+          "mesh": "robots/undamped_cartpole/meshes/box",
+          "materials": {
+            "0": "robots/undamped_cartpole/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base_visual_1",
+      "bone": "base",
+      "translation": [
+        0.15,
+        0.0,
+        -0.15
+      ],
+      "renderers": [
+        {
+          "name": "base_visual_1",
+          "mesh": "robots/undamped_cartpole/meshes/sphere",
+          "materials": {
+            "0": "robots/undamped_cartpole/materials/material_1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base_visual_2",
+      "bone": "base",
+      "translation": [
+        -0.15,
+        0.0,
+        -0.15
+      ],
+      "renderers": [
+        {
+          "name": "base_visual_2",
+          "mesh": "robots/undamped_cartpole/meshes/sphere",
+          "materials": {
+            "0": "robots/undamped_cartpole/materials/material_1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pendulum_visual_0",
+      "bone": "pendulum",
+      "translation": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "renderers": [
+        {
+          "name": "pendulum_visual_0",
+          "mesh": "robots/undamped_cartpole/meshes/sphere",
+          "materials": {
+            "0": "robots/undamped_cartpole/materials/material_2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pendulum_visual_1",
+      "bone": "pendulum",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "pendulum_visual_1",
+          "mesh": "robots/undamped_cartpole/meshes/cylinder",
+          "materials": {
+            "0": "robots/undamped_cartpole/materials/material_3"
+          }
+        }
+      ]
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "base",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "pendulum",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    }
+  ],
+  "actuators": [
+    {
+      "name": "force",
+      "joint": "x",
+      "motor": "robots/undamped_cartpole/motors/x"
+    }
+  ],
+  "import": {
+    "source": "undamped_cartpole.urdf",
+    "content_hash": "9785026a7f1ee3c7",
+    "importer": "urdf",
+    "options": {
+      "manifest": "undamped_cartpole.robot.json"
+    }
+  }
+}

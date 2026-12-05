@@ -2,14 +2,14 @@
 
 #include "env.h"
 #include "math/integrator/numeric_integrator.hpp"
-#include "math/solvers/nlopt_solver.h"
+#include "math/optimization/mathematical_program.h"
+#include "math/solvers/osqp_solver.h"
 #include "robotics/controller/finite_horizon_linear_quadratic_regulator.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
-#include "robotics/planning/mathematical_program.h"
 #include "test_dynamics.h"
 #include "utils/format.hpp"
-#include "utils/transform.hpp"
-#include "utils/utils.h"
+#include "utils/numeric.h"
+#include "utils/typed_transform.hpp"
 #include <gtest/gtest.h>
 
 using namespace vernon;
@@ -472,20 +472,19 @@ std::pair<Eigen::MatrixXd, Eigen::MatrixXd> convexTrajopt(const Eigen::MatrixXd 
     // x[N-1] = xg
     prog.addBoundingBoxConstraint(xg, xg, X.col(N - 1));
 
+    // x[i+1] - A*x[i] - B*u[i] = 0
+    Eigen::MatrixXd dynamics(nx, 2 * nx + nu);
+    dynamics << Eigen::MatrixXd::Identity(nx, nx), -A, -B;
     for (int i = 0; i < N - 1; ++i) {
         // u_min <= u[i]<=u_max
         prog.addBoundingBoxConstraint(u_min, u_max, U.col(i));
-        // symbolic x[i+1] = A*x[i]+B*u[i];
-        prog.addConstraint(X.col(i + 1) - A * X.col(i) - B * U.col(i), Eigen::VectorXd::Zero(nx),
-                           Eigen::VectorXd::Zero(nx));
+        prog.addLinearEqualityConstraint(dynamics, Eigen::VectorXd::Zero(nx), {X.col(i + 1), X.col(i), U.col(i)});
     }
     // x[i](1) <= xg(1)
     prog.addBoundingBoxConstraint(-std::numeric_limits<double>::infinity(), xg(1), X.row(1));
 
-    NloptSolver solver;
-    SolverOptions solver_options;
-    solver_options.setOption(solver.id(), NloptSolver::algorithmName(), "LD_SLSQP");
-    MathematicalProgramResult result = solver.solve(prog, std::nullopt, solver_options);
+    OsqpSolver solver;
+    MathematicalProgramResult result = solver.solve(prog);
 
     VERNON_EXPECT(result.is_success(), "Sovler failed!");
     return {result.getSolution(X), result.getSolution(U)};
@@ -548,19 +547,19 @@ std::pair<Eigen::MatrixXd, Eigen::MatrixXd> convexMpc(const Eigen::MatrixXd &A, 
     // x[0] = x_icp
     prog.addBoundingBoxConstraint(xic, xic, X.col(0));
 
+    // x[i+1] - A*x[i] - B*u[i] = 0
+    Eigen::MatrixXd dynamics(nx, 2 * nx + nu);
+    dynamics << Eigen::MatrixXd::Identity(nx, nx), -A, -B;
     for (int i = 0; i < N_mpc - 1; ++i) {
         // u_min <= u[i]<=u_max
         prog.addBoundingBoxConstraint(u_min, u_max, U.col(i));
-        // symbolic x[i+1] = A*x[i]+B*u[i];
-        prog.addConstraint(X.col(i + 1) - A * X.col(i) - B * U.col(i), Eigen::VectorXd::Zero(nx),
-                           Eigen::VectorXd::Zero(nx));
+        prog.addLinearEqualityConstraint(dynamics, Eigen::VectorXd::Zero(nx), {X.col(i + 1), X.col(i), U.col(i)});
     }
-    // x[i](1) <= xg(1)
-    prog.addBoundingBoxConstraint(-std::numeric_limits<double>::infinity(), xg(1), X.row(1));
-    NloptSolver solver;
-    SolverOptions solver_options;
-    solver_options.setOption(solver.id(), NloptSolver::algorithmName(), "LD_SLSQP");
-    MathematicalProgramResult result = solver.solve(prog, std::nullopt, solver_options);
+    // x[i](1) <= xg(1) for i >= 1: x[0] is the noisy state estimate and may already be past the bound, which
+    // would make the QP infeasible.
+    prog.addBoundingBoxConstraint(-std::numeric_limits<double>::infinity(), xg(1), X.block(1, 1, 1, N_mpc - 1));
+    OsqpSolver solver;
+    MathematicalProgramResult result = solver.solve(prog);
 
     return {result.getSolution(X), result.getSolution(U)};
 }

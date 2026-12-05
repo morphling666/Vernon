@@ -1,0 +1,11 @@
+# The real-world earth the server bakes around players. The domain and
+# partition_lod must match the server's Planet and COARSE_OSM_LOD.
+world_id: earth
+seed: 1
+real_world: true
+domain: {type: planet, radius_m: 6371000.0, lod_num: 17}
+partition_lod: 13
+graphs: [sites]
+source:
+  type: osm_postgres # database_url comes from VERNON_OSM_DATABASE_URL
+  capabilities: [pois, walkability, landuse, buildings]

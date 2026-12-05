@@ -1,0 +1,77 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Authored flat-world fixture centered on (31.0, 121.0); ~111 m per 0.001 deg lat. -->
+<osm version="0.6" generator="vernon-pcg-test">
+  <!-- Main street along lat 31.000; node 3 is shared with the footway. -->
+  <node id="1" lat="31.0000" lon="120.9970"/>
+  <node id="2" lat="31.0000" lon="120.9985"/>
+  <node id="3" lat="31.0000" lon="121.0000"/>
+  <node id="4" lat="31.0000" lon="121.0015"/>
+  <node id="5" lat="31.0000" lon="121.0030"/>
+  <!-- Footway along lon 121.000 crossing the street at node 3 (interior to both). -->
+  <node id="10" lat="30.9980" lon="121.0000"/>
+  <node id="11" lat="31.0020" lon="121.0000"/>
+  <!-- Motorway along lat 31.0025. -->
+  <node id="20" lat="31.0025" lon="120.9970"/>
+  <node id="21" lat="31.0025" lon="121.0030"/>
+  <!-- Private service road hanging off node 2. -->
+  <node id="30" lat="30.9990" lon="120.9985"/>
+  <!-- Railway along lat 30.9975. -->
+  <node id="40" lat="30.9975" lon="120.9970"/>
+  <node id="41" lat="30.9975" lon="121.0030"/>
+  <!-- School area. -->
+  <node id="50" lat="30.9985" lon="121.0010"/>
+  <node id="51" lat="30.9985" lon="121.0020"/>
+  <node id="52" lat="30.9992" lon="121.0020"/>
+  <node id="53" lat="30.9992" lon="121.0010"/>
+  <!-- House. -->
+  <node id="60" lat="31.0005" lon="121.0020"/>
+  <node id="61" lat="31.0005" lon="121.0022"/>
+  <node id="62" lat="31.0007" lon="121.0022"/>
+  <node id="63" lat="31.0007" lon="121.0020"/>
+  <!-- Park. -->
+  <node id="70" lat="31.0005" lon="120.9975"/>
+  <node id="71" lat="31.0005" lon="120.9990"/>
+  <node id="72" lat="31.0015" lon="120.9990"/>
+  <node id="73" lat="31.0015" lon="120.9975"/>
+  <!-- Hospital POI node and a cafe POI node. -->
+  <node id="80" lat="31.0010" lon="121.0010">
+    <tag k="amenity" v="hospital"/>
+    <tag k="name" v="Town Hospital"/>
+  </node>
+  <node id="81" lat="30.9995" lon="120.9978">
+    <tag k="amenity" v="cafe"/>
+  </node>
+  <way id="100">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="5"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="101">
+    <nd ref="10"/><nd ref="3"/><nd ref="11"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="102">
+    <nd ref="20"/><nd ref="21"/>
+    <tag k="highway" v="motorway"/>
+  </way>
+  <way id="103">
+    <nd ref="2"/><nd ref="30"/>
+    <tag k="highway" v="service"/>
+    <tag k="access" v="private"/>
+  </way>
+  <way id="104">
+    <nd ref="40"/><nd ref="41"/>
+    <tag k="railway" v="rail"/>
+  </way>
+  <way id="105">
+    <nd ref="50"/><nd ref="51"/><nd ref="52"/><nd ref="53"/><nd ref="50"/>
+    <tag k="amenity" v="school"/>
+  </way>
+  <way id="106">
+    <nd ref="60"/><nd ref="61"/><nd ref="62"/><nd ref="63"/><nd ref="60"/>
+    <tag k="building" v="house"/>
+  </way>
+  <way id="107">
+    <nd ref="70"/><nd ref="71"/><nd ref="72"/><nd ref="73"/><nd ref="70"/>
+    <tag k="leisure" v="park"/>
+  </way>
+</osm>

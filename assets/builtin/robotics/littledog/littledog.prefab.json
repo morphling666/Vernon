@@ -1,0 +1,875 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/littledog",
+  "skeletons": [
+    {
+      "skeleton": "robots/littledog/skeletons/skeleton",
+      "node": "LittleDog"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "LittleDog"
+    },
+    {
+      "name": "body_visual_0",
+      "bone": "body",
+      "scale": [
+        0.0254,
+        0.0254,
+        0.0254
+      ]
+    },
+    {
+      "name": "body",
+      "parent": "body_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/littledog/models/body/meshes/mesh",
+          "materials": {
+            "0": "robots/littledog/materials/black",
+            "1": "robots/littledog/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "front_left_upper_leg_visual_0",
+      "bone": "front_left_upper_leg",
+      "scale": [
+        0.0254,
+        0.0254,
+        0.0254
+      ]
+    },
+    {
+      "name": "front_left_upper",
+      "parent": "front_left_upper_leg_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/littledog/models/front_left_upper/meshes/mesh",
+          "materials": {
+            "0": "robots/littledog/materials/black",
+            "1": "robots/littledog/materials/black",
+            "2": "robots/littledog/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "front_left_lower_leg_visual_0",
+      "bone": "front_left_lower_leg",
+      "scale": [
+        0.0254,
+        0.0254,
+        0.0254
+      ]
+    },
+    {
+      "name": "front_left_lower",
+      "parent": "front_left_lower_leg_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/littledog/models/front_left_lower/meshes/mesh",
+          "materials": {
+            "0": "robots/littledog/materials/black",
+            "1": "robots/littledog/materials/black",
+            "2": "robots/littledog/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "front_right_upper_leg_visual_0",
+      "bone": "front_right_upper_leg",
+      "scale": [
+        0.0254,
+        0.0254,
+        0.0254
+      ]
+    },
+    {
+      "name": "front_right_upper",
+      "parent": "front_right_upper_leg_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/littledog/models/front_right_upper/meshes/mesh",
+          "materials": {
+            "0": "robots/littledog/materials/black",
+            "1": "robots/littledog/materials/black",
+            "2": "robots/littledog/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "front_right_lower_leg_visual_0",
+      "bone": "front_right_lower_leg",
+      "scale": [
+        0.0254,
+        0.0254,
+        0.0254
+      ]
+    },
+    {
+      "name": "front_right_lower",
+      "parent": "front_right_lower_leg_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/littledog/models/front_right_lower/meshes/mesh",
+          "materials": {
+            "0": "robots/littledog/materials/black",
+            "1": "robots/littledog/materials/black",
+            "2": "robots/littledog/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "back_left_upper_leg_visual_0",
+      "bone": "back_left_upper_leg",
+      "scale": [
+        0.0254,
+        0.0254,
+        0.0254
+      ]
+    },
+    {
+      "name": "back_left_upper",
+      "parent": "back_left_upper_leg_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/littledog/models/back_left_upper/meshes/mesh",
+          "materials": {
+            "0": "robots/littledog/materials/black",
+            "1": "robots/littledog/materials/black",
+            "2": "robots/littledog/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "back_left_lower_leg_visual_0",
+      "bone": "back_left_lower_leg",
+      "scale": [
+        0.0254,
+        0.0254,
+        0.0254
+      ]
+    },
+    {
+      "name": "back_left_lower",
+      "parent": "back_left_lower_leg_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/littledog/models/back_left_lower/meshes/mesh",
+          "materials": {
+            "0": "robots/littledog/materials/black",
+            "1": "robots/littledog/materials/black",
+            "2": "robots/littledog/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "back_right_upper_leg_visual_0",
+      "bone": "back_right_upper_leg",
+      "scale": [
+        0.0254,
+        0.0254,
+        0.0254
+      ]
+    },
+    {
+      "name": "back_right_upper",
+      "parent": "back_right_upper_leg_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/littledog/models/back_right_upper/meshes/mesh",
+          "materials": {
+            "0": "robots/littledog/materials/black",
+            "1": "robots/littledog/materials/black",
+            "2": "robots/littledog/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "back_right_lower_leg_visual_0",
+      "bone": "back_right_lower_leg",
+      "scale": [
+        0.0254,
+        0.0254,
+        0.0254
+      ]
+    },
+    {
+      "name": "back_right_lower",
+      "parent": "back_right_lower_leg_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/littledog/models/back_right_lower/meshes/mesh",
+          "materials": {
+            "0": "robots/littledog/materials/black",
+            "1": "robots/littledog/materials/black",
+            "2": "robots/littledog/materials/black"
+          }
+        }
+      ]
+    },
+    {
+      "name": "front_left_foot_center",
+      "bone": "front_left_lower_leg",
+      "translation": [
+        -0.0265,
+        0.0,
+        -0.0985
+      ]
+    },
+    {
+      "name": "front_right_foot_center",
+      "bone": "front_right_lower_leg",
+      "translation": [
+        -0.0265,
+        0.0,
+        -0.0985
+      ]
+    },
+    {
+      "name": "back_left_foot_center",
+      "bone": "back_left_lower_leg",
+      "translation": [
+        0.0265,
+        0.0,
+        -0.0985
+      ]
+    },
+    {
+      "name": "back_right_foot_center",
+      "bone": "back_right_lower_leg",
+      "translation": [
+        0.0265,
+        0.0,
+        -0.0985
+      ]
+    }
+  ],
+  "collisions": [
+    {
+      "name": "body_collision_0",
+      "bone": "body",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                0.25999999046325684,
+                0.07999999821186066,
+                0.07000000029802322
+              ]
+            },
+            "translation": [
+              0.0,
+              0.0,
+              0.015
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "front_left_lower_leg_collision_0",
+      "bone": "front_left_lower_leg",
+      "collider": {
+        "shapes": [
+          {
+            "capsule": {
+              "length": 0.09000000357627869,
+              "radius": 0.012000000104308128
+            },
+            "translation": [
+              -0.0265,
+              0.0,
+              -0.048
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "front_left_lower_leg_collision_1",
+      "bone": "front_left_lower_leg",
+      "collider": {
+        "shapes": [
+          {
+            "sphere": {
+              "radius": 0.010300000198185444
+            },
+            "translation": [
+              -0.0265,
+              0.0,
+              -0.0985
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "front_right_lower_leg_collision_0",
+      "bone": "front_right_lower_leg",
+      "collider": {
+        "shapes": [
+          {
+            "capsule": {
+              "length": 0.09000000357627869,
+              "radius": 0.012000000104308128
+            },
+            "translation": [
+              -0.0265,
+              0.0,
+              -0.048
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "front_right_lower_leg_collision_1",
+      "bone": "front_right_lower_leg",
+      "collider": {
+        "shapes": [
+          {
+            "sphere": {
+              "radius": 0.010300000198185444
+            },
+            "translation": [
+              -0.0265,
+              0.0,
+              -0.0985
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "back_left_lower_leg_collision_0",
+      "bone": "back_left_lower_leg",
+      "collider": {
+        "shapes": [
+          {
+            "capsule": {
+              "length": 0.09000000357627869,
+              "radius": 0.012000000104308128
+            },
+            "translation": [
+              0.0265,
+              0.0,
+              -0.048
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "back_left_lower_leg_collision_1",
+      "bone": "back_left_lower_leg",
+      "collider": {
+        "shapes": [
+          {
+            "sphere": {
+              "radius": 0.010300000198185444
+            },
+            "translation": [
+              0.0265,
+              0.0,
+              -0.0985
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "back_right_lower_leg_collision_0",
+      "bone": "back_right_lower_leg",
+      "collider": {
+        "shapes": [
+          {
+            "capsule": {
+              "length": 0.09000000357627869,
+              "radius": 0.012000000104308128
+            },
+            "translation": [
+              0.0265,
+              0.0,
+              -0.048
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "back_right_lower_leg_collision_1",
+      "bone": "back_right_lower_leg",
+      "collider": {
+        "shapes": [
+          {
+            "sphere": {
+              "radius": 0.010300000198185444
+            },
+            "translation": [
+              0.0265,
+              0.0,
+              -0.0985
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "body",
+      "inertia": {
+        "mass": 1.8,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.001625,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.009178,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.008794
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "front_left_hip",
+      "inertia": {
+        "mass": 0.0623,
+        "center": [
+          0.0,
+          0.0029,
+          0.0
+        ],
+        "rotational": [
+          [
+            4e-06,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.5e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.5e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "front_left_upper_leg",
+      "inertia": {
+        "mass": 0.1279,
+        "center": [
+          0.0,
+          0.0,
+          -0.0166
+        ],
+        "rotational": [
+          [
+            8.2e-05,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            8.9e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.5e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "front_left_lower_leg",
+      "inertia": {
+        "mass": 0.0464,
+        "center": [
+          0.0,
+          0.0,
+          -0.0202
+        ],
+        "rotational": [
+          [
+            3.8e-05,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            3.5e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            4e-06
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "front_right_hip",
+      "inertia": {
+        "mass": 0.0623,
+        "center": [
+          0.0,
+          -0.0029,
+          0.0
+        ],
+        "rotational": [
+          [
+            4e-06,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.5e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.5e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "front_right_upper_leg",
+      "inertia": {
+        "mass": 0.1279,
+        "center": [
+          0.0,
+          0.0,
+          -0.0166
+        ],
+        "rotational": [
+          [
+            8.2e-05,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            8.9e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.5e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "front_right_lower_leg",
+      "inertia": {
+        "mass": 0.0464,
+        "center": [
+          0.0,
+          0.0,
+          -0.0202
+        ],
+        "rotational": [
+          [
+            3.8e-05,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            3.5e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            4e-06
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "back_left_hip",
+      "inertia": {
+        "mass": 0.0623,
+        "center": [
+          0.0,
+          0.0029,
+          0.0
+        ],
+        "rotational": [
+          [
+            4e-06,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.5e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.5e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "back_left_upper_leg",
+      "inertia": {
+        "mass": 0.1279,
+        "center": [
+          0.0,
+          0.0,
+          -0.0166
+        ],
+        "rotational": [
+          [
+            8.2e-05,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            8.9e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.5e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "back_left_lower_leg",
+      "inertia": {
+        "mass": 0.0464,
+        "center": [
+          0.0,
+          0.0,
+          -0.0202
+        ],
+        "rotational": [
+          [
+            3.8e-05,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            3.5e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            4e-06
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "back_right_hip",
+      "inertia": {
+        "mass": 0.0623,
+        "center": [
+          0.0,
+          -0.0029,
+          0.0
+        ],
+        "rotational": [
+          [
+            4e-06,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.5e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.5e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "back_right_upper_leg",
+      "inertia": {
+        "mass": 0.1279,
+        "center": [
+          0.0,
+          0.0,
+          -0.0166
+        ],
+        "rotational": [
+          [
+            8.2e-05,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            8.9e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.5e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "back_right_lower_leg",
+      "inertia": {
+        "mass": 0.0464,
+        "center": [
+          0.0,
+          0.0,
+          -0.0202
+        ],
+        "rotational": [
+          [
+            3.8e-05,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            3.5e-05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            4e-06
+          ]
+        ]
+      }
+    }
+  ],
+  "actuators": [
+    {
+      "name": "front_left_hip_roll",
+      "joint": "front_left_hip_roll",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "front_left_hip_pitch",
+      "joint": "front_left_hip_pitch",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "front_left_knee",
+      "joint": "front_left_knee",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "front_right_hip_roll",
+      "joint": "front_right_hip_roll",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "front_right_hip_pitch",
+      "joint": "front_right_hip_pitch",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "front_right_knee",
+      "joint": "front_right_knee",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "back_left_hip_roll",
+      "joint": "back_left_hip_roll",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "back_left_hip_pitch",
+      "joint": "back_left_hip_pitch",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "back_left_knee",
+      "joint": "back_left_knee",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "back_right_hip_roll",
+      "joint": "back_right_hip_roll",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "back_right_hip_pitch",
+      "joint": "back_right_hip_pitch",
+      "motor": "robots/littledog/joint_motor"
+    },
+    {
+      "name": "back_right_knee",
+      "joint": "back_right_knee",
+      "motor": "robots/littledog/joint_motor"
+    }
+  ],
+  "import": {
+    "source": "LittleDog.urdf",
+    "content_hash": "3d87b961fb3512d4",
+    "importer": "urdf",
+    "options": {
+      "manifest": "littledog.robot.json"
+    }
+  }
+}

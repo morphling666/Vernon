@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "type": "physics_material",
+  "id": "robots/go2/physics_materials/contact",
+  "contact": {
+    "static_friction": 0.0,
+    "dynamic_friction": 0.0,
+    "rolling_friction": 0.0,
+    "torsional_friction": 0.0,
+    "restitution": 0.0,
+    "contact_stiffness": 0.0,
+    "contact_damping": 0.0,
+    "hydroelastic_modulus": 0.0,
+    "hydroelastic_thickness": 0.01,
+    "hydroelastic_dissipation": 0.0,
+    "friction_combine": "max",
+    "restitution_combine": "max",
+    "priority": 0
+  }
+}

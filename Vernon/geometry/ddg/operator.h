@@ -1,54 +1,38 @@
 #ifndef VERNON_GEOMETRY_OPERATOR_H
 #define VERNON_GEOMETRY_OPERATOR_H
 
-#include <Eigen/Eigen>
+#include "geometry/surface_mesh/surface_mesh.h"
 
-#include "geometry/common.h"
+#include <Eigen/Sparse>
+#include <string>
 
 namespace vernon::geometry {
 
-class SurfaceMeshDescriptor;
-
+/// \brief Discrete exterior calculus operators of a triangle mesh. Rows and columns are the mesh's point, edge and
+/// face indices. Each edge is oriented from its first point to its second; each face by its corner order.
 class DifferentialOperator {
 public:
-    DifferentialOperator(const SurfaceMeshDescriptor *desc);
+    static Result<DifferentialOperator, std::string> build(const SurfaceMesh &mesh);
 
-    [[nodiscard]] static Eigen::SparseMatrix<double>
-    buildExteriorDerivative0Form(const SurfaceMeshDescriptor *desc,
-                                 const std::unordered_map<VertexId, size_t> &vertex_indices,
-                                 const std::unordered_map<DirectedEdge, size_t> &edge_indices);
-    [[nodiscard]] static Eigen::SparseMatrix<double>
-    buildExteriorDerivative1Form(const SurfaceMeshDescriptor *desc,
-                                 const std::unordered_map<DirectedEdge, size_t> &edge_indices,
-                                 const std::unordered_map<FaceId, size_t> &face_indices);
-    [[nodiscard]] static Eigen::SparseMatrix<double>
-    buildHodgeStar0Form(const SurfaceMeshDescriptor *desc, const std::unordered_map<VertexId, size_t> &vertex_indices);
-    [[nodiscard]] static Eigen::SparseMatrix<double>
-    buildHodgeStar1Form(const SurfaceMeshDescriptor *desc,
-                        const std::unordered_map<DirectedEdge, size_t> &edge_indices);
-    [[nodiscard]] static Eigen::SparseMatrix<double>
-    buildHodgeStar2Form(const SurfaceMeshDescriptor *desc, const std::unordered_map<FaceId, size_t> &face_indices);
+    /// \brief exterior derivative of 0-forms, |E| x |V|
+    const Eigen::SparseMatrix<f64> &d0() const { return d0_; }
+    /// \brief exterior derivative of 1-forms, |F| x |E|
+    const Eigen::SparseMatrix<f64> &d1() const { return d1_; }
+    /// \brief Hodge star of 0-forms: barycentric dual area of each vertex
+    const Eigen::SparseMatrix<f64> &h0() const { return h0_; }
+    /// \brief Hodge star of 1-forms: cotan weight (cot a + cot b) / 2 of each edge
+    const Eigen::SparseMatrix<f64> &h1() const { return h1_; }
+    /// \brief Hodge star of 2-forms: inverse area of each face
+    const Eigen::SparseMatrix<f64> &h2() const { return h2_; }
 
 private:
-    /// \brief make vertex id to 0,1,2,3,...
-    [[nodiscard]] std::unordered_map<VertexId, size_t> flattenVertexIndex(const SurfaceMeshDescriptor *desc) const;
+    DifferentialOperator() = default;
 
-    /// \brief make edge id to 0,1,2,3,..., assume key as positive direction
-    [[nodiscard]] std::unordered_map<DirectedEdge, size_t> flattenEdgeIndex(const SurfaceMeshDescriptor *desc) const;
-
-    /// \brief make face id to 0,1,2,3,...
-    [[nodiscard]] std::unordered_map<FaceId, size_t> flattenFaceIndex(const SurfaceMeshDescriptor *desc) const;
-
-    // derivative of 0-form
-    Eigen::SparseMatrix<double> d0_;
-    // derivative of 1-form
-    Eigen::SparseMatrix<double> d1_;
-    // hodge star of 0-form
-    Eigen::SparseMatrix<double> h0_;
-    // hodge star  of 1-form
-    Eigen::SparseMatrix<double> h1_;
-    // hodge star  of 2-form
-    Eigen::SparseMatrix<double> h2_;
+    Eigen::SparseMatrix<f64> d0_;
+    Eigen::SparseMatrix<f64> d1_;
+    Eigen::SparseMatrix<f64> h0_;
+    Eigen::SparseMatrix<f64> h1_;
+    Eigen::SparseMatrix<f64> h2_;
 };
 
 } // namespace vernon::geometry

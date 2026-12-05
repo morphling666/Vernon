@@ -1,7 +1,3 @@
-//
-// Created by teh on 11/2/2024.
-//
-
 #ifndef VERNON_BINDING_H
 #define VERNON_BINDING_H
 
@@ -16,7 +12,6 @@
 #include <utility>
 
 #include "math/decision_variable.h"
-#include "math/symbolic/expression.h"
 
 namespace vernon {
 
@@ -47,7 +42,7 @@ public:
     [[nodiscard]] const VectorXDecisionVariable &variables() const { return vars_; }
 
     /// \brief Returns true if the given \param var is included in this Binding.
-    [[nodiscard]] bool containsVariable(const vernon::symbolic::Symbol &var) const {
+    [[nodiscard]] bool containsVariable(const DecisionVariable &var) const {
         for (int i = 0; i < vars_.rows(); ++i) {
             if (vars_(i).equalTo(var)) {
                 return true;

@@ -1,0 +1,100 @@
+name: Windows CI
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches:
+      - master
+  workflow_dispatch: # allow to trigger by hand
+  push:
+    branches:
+      - master # trigger when merging into master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup SSH Agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      
+      - name: Set up Visual Studio Build Tools
+        uses: microsoft/setup-msbuild@v2
+        with:
+          vs-version: '[17.0,18.0)'
+          msbuild-architecture: 'x64'
+
+      - name: Install uv
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy Bypass -Scope Process
+          irm https://astral.sh/uv/install.ps1 | iex
+
+      - name: Add uv to PATH
+        shell: pwsh
+        run: $env:Path = "C:\Users\runneradmin\.local\bin;$env:Path"
+
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cpm
+          key: ${{ runner.os }}-cpm-${{ hashFiles('cmake/package-lock.cmake') }}
+          restore-keys: |
+            ${{ runner.os }}-cpm-
+
+      - name: Create build directory
+        run: |
+          mkdir build
+          cd build
+          cmake -DCMAKE_BUILD_TYPE=Release ..  # Configure the project
+
+      - name: Build project
+        run: |
+          cd build
+          cmake --build . --config Release --target veditor --parallel 4  # Build Editor
+          cmake --build . --config Release --target lib --parallel 4  # Build libvcore, the Python binding
+      
+      # The tests start the engine's application services, which create a Vulkan device even when only physics or
+      # assets are tested. The runner has no GPU, so Lavapipe (Mesa's Vulkan on the CPU) gives it one; the `gpu`
+      # tests stay skipped, as a software device is far too slow for them. Installed before building tests so
+      # `Run Python tests` still has Vulkan even if `Build tests` fails.
+      - name: Install a software Vulkan driver
+        uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          install_runtime: true
+          install_lavapipe: true
+          cache: true
+          stripdown: true
+
+      - name: Build tests
+        run: |
+          cd build
+          cmake --build . --config Release --target tests --parallel 4
+
+      # CI runners have no graphics device or visible desktop: tests labelled `gpu` (one per device,
+      # `vernon_add_gpu_tests`) and `gui` (open a window), and the physics tests on a GPU device, are skipped.
+      - name: Run tests
+        run: |
+          cd build
+          ctest -C Release --output-on-failure --timeout 1800 -j 4 -LE "gpu|gui" -E "/(Vulkan|DirectX|Metal|Cuda)( |$)"
+
+      # Python tests that open a window carry the `gui` marker and those on a graphics device the `gpu` one; CI has
+      # neither a visible desktop nor a graphics device. engine and legged_lab
+      # both have a tests/test_sensors.py outside any package, so they run as separate pytest sessions.
+      - name: Run Python tests
+        if: ${{ !cancelled() }}
+        run: |
+          .venv\Scripts\python.exe -m pytest frontend/python/engine -m "not gui and not gpu" -q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .venv\Scripts\python.exe -m pytest frontend/python/legged_lab -m "not gui and not gpu" -q

@@ -1,37 +1,29 @@
-from __future__ import absolute_import
-from __future__ import division
-#from __future__ import google_type_annotations
-from __future__ import print_function
+# from __future__ import google_type_annotations
+from __future__ import absolute_import, division, print_function
 
-import os
 import inspect
+import os
 
 currentdir = os.path.dirname(
-    os.path.abspath(inspect.getfile(inspect.currentframe())))
+    os.path.abspath(inspect.getfile(inspect.currentframe()))
+)
 parentdir = os.path.dirname(os.path.dirname(currentdir))
 os.sys.path.insert(0, parentdir)
 
-from absl import app
-from absl import flags
-import scipy.interpolate
-import numpy as np
-import pybullet_data as pd
-from pybullet_utils import bullet_client
 
-import time
-import pybullet
-import random
+import scipy.interpolate
+from absl import app, flags
+from mpc_controller import (
+    com_velocity_estimator,
+    locomotion_controller,
+    openloop_gait_generator,
+    raibert_swing_leg_controller,
+    torque_stance_leg_controller,
+)
+from mpc_controller import gait_generator as gait_generator_lib
 
 from motion_imitation.envs import env_builder as env_builder
 from motion_imitation.robots import robot_config
-
-from mpc_controller import com_velocity_estimator
-from mpc_controller import gait_generator as gait_generator_lib
-from mpc_controller import locomotion_controller
-from mpc_controller import openloop_gait_generator
-from mpc_controller import raibert_swing_leg_controller
-from mpc_controller import torque_stance_leg_controller
-from mpc_controller import laikago_sim
 
 FLAGS = flags.FLAGS
 
@@ -59,14 +51,23 @@ def _generate_example_linear_angular_speed(t):
     vy = 0.2
     wz = 0.8
     time_points = (0, 5, 10, 15, 20, 25, 30)
-    speed_points = ((0, 0, 0, 0), (0, 0, 0, wz), (vx, 0, 0, 0), (0, 0, 0, -wz),
-                    (0, -vy, 0, 0), (0, 0, 0, 0), (0, 0, 0, wz))
+    speed_points = (
+        (0, 0, 0, 0),
+        (0, 0, 0, wz),
+        (vx, 0, 0, 0),
+        (0, 0, 0, -wz),
+        (0, -vy, 0, 0),
+        (0, 0, 0, 0),
+        (0, 0, 0, wz),
+    )
 
-    speed = scipy.interpolate.interp1d(time_points,
-                                       speed_points,
-                                       kind="previous",
-                                       fill_value="extrapolate",
-                                       axis=0)(t)
+    speed = scipy.interpolate.interp1d(
+        time_points,
+        speed_points,
+        kind="previous",
+        fill_value="extrapolate",
+        axis=0,
+    )(t)
 
     return speed[0:3], speed[3]
 
@@ -80,7 +81,8 @@ def _setup_controller(robot):
         robot,
         stance_duration=_STANCE_DURATION_SECONDS,
         duty_factor=_DUTY_FACTOR,
-        initial_leg_phase=_INIT_PHASE_FULL_CYCLE)
+        initial_leg_phase=_INIT_PHASE_FULL_CYCLE,
+    )
     state_estimator = com_velocity_estimator.COMVelocityEstimator(robot)
     sw_controller = raibert_swing_leg_controller.RaibertSwingLegController(
         robot,
@@ -89,7 +91,8 @@ def _setup_controller(robot):
         desired_speed=desired_speed,
         desired_twisting_speed=desired_twisting_speed,
         desired_height=_BODY_HEIGHT,
-        foot_clearance=0.01)
+        foot_clearance=0.01,
+    )
     st_controller = torque_stance_leg_controller.TorqueStanceLegController(
         robot,
         gait_generator,
@@ -107,7 +110,8 @@ def _setup_controller(robot):
         state_estimator=state_estimator,
         swing_leg_controller=sw_controller,
         stance_leg_controller=st_controller,
-        clock=robot.GetTimeSinceReset)
+        clock=robot.GetTimeSinceReset,
+    )
     return controller
 
 
@@ -123,7 +127,8 @@ def _run_example(max_time=_MAX_TIME_SECONDS):
 
     env = env_builder.build_laikago_env(
         motor_control_mode=robot_config.MotorControlMode.HYBRID,
-        enable_rendering=True)
+        enable_rendering=True,
+    )
     env.reset()
     controller = _setup_controller(env.robot)
     controller.reset()
@@ -132,7 +137,8 @@ def _run_example(max_time=_MAX_TIME_SECONDS):
     while current_time < max_time:
         # Updates the controller behavior parameters.
         lin_speed, ang_speed = _generate_example_linear_angular_speed(
-            current_time)
+            current_time
+        )
         _update_controller_params(controller, lin_speed, ang_speed)
 
         # Needed before every call to get_action().

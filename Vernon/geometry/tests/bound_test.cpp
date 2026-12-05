@@ -120,26 +120,26 @@ TEST(BoundTest, SphereBound) {
 }
 
 TEST(BoundTest, AxisAlignedSphereBoundMixed) {
-    // test boundset
-    Bounds3f bounds;
-    bounds.emplace<AxisAlignedBound3f>(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(3, 4, 3));
-    bounds.emplace<SphereBound3f>(4);
-    Ray3f ray{Eigen::Vector3f(0, 0, 5), Eigen::Vector3f(0, 0, -1)};
-    // 1. test ray intersection with aabb
-    RayIntersectionf aabb_res = bounds.rayIntersection<AxisAlignedBound3f>(ray);
-    EXPECT_EQ(aabb_res.is_hit, true);
-    EXPECT_FLOAT_EQ(aabb_res.t, 2);
-    // 2. test ray intersection with sbb
-    RayIntersectionf sbb_res = bounds.rayIntersection<SphereBound3f>(ray);
-    EXPECT_EQ(sbb_res.is_hit, true);
-    EXPECT_FLOAT_EQ(sbb_res.t, 1);
-    // 3. test aabb-sbb, aabb-aabb, sbb-sbb intersection
-    AxisAlignedBound3f *aabb = bounds.get<AxisAlignedBound3f>();
-    SphereBound3f *sbb = bounds.get<SphereBound3f>();
-    EXPECT_EQ(aabb->boundIntersection(*aabb), true);
-    EXPECT_EQ(aabb->boundIntersection(*sbb), true);
-    EXPECT_EQ(sbb->boundIntersection(*sbb), true);
-    EXPECT_EQ(sbb->boundIntersection(*aabb), true);
+    const AxisAlignedBound3f aabb(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(3, 4, 3));
+    const SphereBound3f sbb(4);
+    EXPECT_TRUE(aabb.boundIntersection(aabb));
+    EXPECT_TRUE(aabb.boundIntersection(sbb));
+    EXPECT_TRUE(sbb.boundIntersection(sbb));
+    EXPECT_TRUE(sbb.boundIntersection(aabb));
+    const SphereBound3f apart(1, Eigen::Vector3f(5, 6, 5));
+    EXPECT_FALSE(aabb.boundIntersection(apart));
+    EXPECT_FALSE(apart.boundIntersection(aabb));
+}
+
+TEST(BoundTest, AABBIsTwoCornersAndContainsWhatItEncloses) {
+    static_assert(sizeof(AxisAlignedBound3f) == 2 * sizeof(Eigen::Vector3f));
+    const AxisAlignedBound3f aabb = AxisAlignedBound3f::fromCenter(Eigen::Vector3f(1, 2, 3), Eigen::Vector3f(1, 1, 2));
+    EXPECT_EQ(aabb.minVertex(), Eigen::Vector3f(0, 1, 1));
+    EXPECT_EQ(aabb.maxVertex(), Eigen::Vector3f(2, 3, 5));
+    EXPECT_EQ(aabb.center(), Eigen::Vector3f(1, 2, 3));
+    EXPECT_EQ(aabb.sizes(), Eigen::Vector3f(2, 2, 4));
+    EXPECT_TRUE(aabb.contains(AxisAlignedBound3f(Eigen::Vector3f(0.5F, 1, 2), Eigen::Vector3f(2, 3, 4))));
+    EXPECT_FALSE(aabb.contains(AxisAlignedBound3f(Eigen::Vector3f(0.5F, 1, 2), Eigen::Vector3f(2, 3, 6))));
 }
 
 // --- Property / invariant tests: no exact numbers, only "for any valid input, P holds" ---
@@ -459,15 +459,6 @@ TEST(BoundTest, SphereBoundBuildBoundFromRange) {
     }
 }
 
-TEST(BoundTest, BoundSetRayIntersectionMissingTypeReturnsNoHit) {
-    Bounds3f bounds;
-    bounds.emplace<AxisAlignedBound3f>(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1));
-    Ray3f ray(Eigen::Vector3f(2, 2, 2), Eigen::Vector3f(-1, -1, -1).normalized());
-    auto sbb_hit = bounds.rayIntersection<SphereBound3f>(ray);
-    EXPECT_FALSE(sbb_hit.is_hit);
-    EXPECT_FLOAT_EQ(sbb_hit.t, 0.f);
-}
-
 TEST(BoundTest, AABBRayMissNoHit) {
     AxisAlignedBound3f aabb(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1));
     Ray3f ray(Eigen::Vector3f(2, 2, 2), Eigen::Vector3f(1, 1, 1).normalized());
@@ -526,18 +517,4 @@ TEST(BoundTest, SphereBoundBuildBoundWithValueFunc) {
                       [&points](std::vector<int>::const_iterator it) { return points[*it]; });
     EXPECT_TRUE(sbb.valid());
     EXPECT_GE(sbb.radius(), 0.f);
-}
-
-TEST(BoundTest, BoundSetUnionBoundSet) {
-    Bounds3f a;
-    a.emplace<AxisAlignedBound3f>(Eigen::Vector3f(0, 0, 0), Eigen::Vector3f(1, 1, 1));
-    a.emplace<SphereBound3f>(2.f, Eigen::Vector3f(0, 0, 0));
-    Bounds3f b;
-    b.emplace<AxisAlignedBound3f>(Eigen::Vector3f(-1, -1, -1), Eigen::Vector3f(2, 2, 2));
-    b.emplace<SphereBound3f>(3.f, Eigen::Vector3f(1, 0, 0));
-    a.Union(b);
-    auto *aabb = a.get<AxisAlignedBound3f>();
-    ASSERT_NE(aabb, nullptr);
-    EXPECT_NEAR(aabb->minVertex()(0), -1.f, k_tolerance);
-    EXPECT_NEAR(aabb->maxVertex()(0), 2.f, k_tolerance);
 }

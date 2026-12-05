@@ -2,49 +2,70 @@
 #ifndef VERNON_ROBOT_H
 #define VERNON_ROBOT_H
 
-#include "physics_engine/multibody.h"
-#include "scene/collision_system.h"
+#include "physics/articulation.h"
+#include "physics/multibody.h"
+#include "physics/physics_components.h"
+
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace vernon {
 namespace robotics {
 
-struct ReferenceFrame {
-    std::string name;
-    std::string link;
-    Eigen::Vector3d xyz;
+using LinkPose = utils::RigidTransform<f64, 3>;
+
+/// The articulation's equations of motion at a state: the kinematics, whose `tau` is the bias force of gravity and
+/// Coriolis terms, and the mass matrix.
+struct RobotDynamics {
+    physics::IKResult<f64> kinematics;
+    Eigen::MatrixXd mass;
 };
 
-/// \brief robot
-class Robot : public Object {
+/// The controller's view of the articulation at `root` in a world, which must outlive it. The robot's parts are the
+/// entities `root` owns (`world::OwnedBy`): its links and what they carry, such as colliders and named reference
+/// frames.
+class Robot {
 public:
-    Robot(std::string name = "");
+    /// `root` must be the root of an articulation.
+    Robot(world::World &world, world::Entity root);
+    virtual ~Robot() = default;
 
-    int degreeOfFreedom() const { return skeleton_.degreeOfFreedom(); }
-    int configLength() const;
+    world::World &world() const { return *world_; }
+    world::Entity root() const { return root_; }
+    const physics::Articulation &articulation() const;
+    const physics::kinematics::LinkTree &skeleton() const { return *skeleton_; }
 
-    void addLink(const std::shared_ptr<physics::kinematics::Link> &link);
-    void addJoint(const std::shared_ptr<physics::kinematics::Joint> &joint);
-    void addActuator(const std::shared_ptr<physics::kinematics::Actuator> &actuator);
-    void addReferenceFrame(const ReferenceFrame &ref_frame);
-    void build();
+    int degreeOfFreedom() const { return skeleton().degreeOfFreedom(); }
+    int configLength() const { return skeleton().configLength(); }
 
-    /// \brief state vector x which composed with q(configuration) and v(generalized velocity)
+    /// \brief state vector x which composed with q(configuration) and v(generalized velocity); places the links.
     void setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv);
-
-    /// \brief joint space force u
+    /// \brief joint space force u for the next step
     void setInputForce(const Eigen::VectorXd &input);
     [[nodiscard]] Eigen::VectorXd getStateVector() const;
-    /// \brief get reference frame
-    [[nodiscard]] const ReferenceFrame &getReferenceFrame(const std::string &name) const;
     /// \brief linearize on given state and input
     /// \return A matrix (\partial{f}/\partial{X}) and B matrix(\partial{f}/\partial{u})
     [[nodiscard]] std::array<Eigen::MatrixXd, 2> linearize(const Eigen::VectorXd &state,
                                                            const Eigen::VectorXd &input) const;
+    [[nodiscard]] physics::MultiBodyAutoDiff *getModel() const { return autodiff_model_.get(); }
+    [[nodiscard]] RobotDynamics dynamics() const;
 
-    [[nodiscard]] physics::MultiBodyAutoDiff *getModel() const;
+    /// The first configuration and velocity entries of joint `joint_name`.
+    [[nodiscard]] std::pair<int, int> stateOffset(const std::string &joint_name) const;
+    /// The bone of the link joint `joint_name` moves.
+    [[nodiscard]] int jointBone(const std::string &joint_name) const;
+    /// Every part, nearer owners first: a link's colliders are owned by the link, not by the root.
+    [[nodiscard]] std::vector<world::Entity> parts() const;
+    /// The part named `name`; none when no part has the name.
+    [[nodiscard]] Option<world::Entity> part(const std::string &name) const;
+    /// The bone of the link that `part` moves with: its nearest spatial ancestor, itself included, among the links.
+    [[nodiscard]] Option<int> boneOf(world::Entity part) const;
+    /// Where `entity` is in world space; none unless it is placed by a rigid transform.
+    [[nodiscard]] Option<LinkPose> worldPose(world::Entity entity) const;
+    /// The world pose of bone `bone`'s link.
+    [[nodiscard]] LinkPose linkPose(int bone) const;
 
-    [[nodiscard]] const physics::kinematics::Joint *getJoint(const std::string &name) const;
-    [[nodiscard]] const physics::kinematics::Link *getLink(const std::string &name) const;
     /// \brief compute joint torque regressor (Y regressor)
     /// \param q: configuration
     /// \param v: velocity
@@ -53,17 +74,21 @@ public:
     Eigen::MatrixXd computeJointTorqueRegressor(const Eigen::VectorXd &q, const Eigen::VectorXd &v,
                                                 const Eigen::VectorXd &v_dot);
 
-    virtual void update(const std::vector<ObjectCollision> &collisions) {}
+    /// Runs the robot's controller before the next physics step, `time_step` seconds long.
+    virtual void update(f64) {}
 
     double mass() const;
+    /// About the center of mass, along world axes.
     Eigen::Matrix3d inertia() const;
     Eigen::Vector3d centerOfMass() const;
 
 private:
-    physics::kinematics::Skeleton skeleton_;
-    std::unique_ptr<physics::MultiBodyAutoDiff> model_;
-    Eigen::MatrixXd input_matrix_;
-    std::unordered_map<std::string, ReferenceFrame> ref_frames_;
+    world::World *world_;
+    world::Entity root_;
+    /// The articulation's model when the robot was made, which the dynamics models point into.
+    std::shared_ptr<const physics::kinematics::LinkTree> skeleton_;
+    physics::MultibodyMinimalCoordinates<f64> model_;
+    std::unique_ptr<physics::MultiBodyAutoDiff> autodiff_model_;
 };
 
 } // namespace robotics

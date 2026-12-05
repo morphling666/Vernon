@@ -1,117 +1,130 @@
 #include "robot.h"
-#include "logger/logger.h"
 #include "math/autodiff.h"
 #include "utils/format.hpp"
+#include "world/name.h"
+#include "world/owned_by.h"
+#include "world/transform_hierarchy.h"
+
+#include <vector>
 
 using namespace vernon::physics;
 
 namespace vernon {
 namespace robotics {
 
-Robot::Robot(std::string name) : Object(std::move(name)) {}
-
-void Robot::addLink(const std::shared_ptr<physics::kinematics::Link> &link) { skeleton_.addLink(link); }
-
-void Robot::addJoint(const std::shared_ptr<physics::kinematics::Joint> &joint) { skeleton_.addJoint(joint); }
-
-void Robot::addActuator(const std::shared_ptr<physics::kinematics::Actuator> &actuator) {
-    skeleton_.addActuator(actuator);
+Robot::Robot(world::World &world, world::Entity root) : world_(&world), root_(root) {
+    VERNON_EXPECT(world.has<Articulation>(root), "a robot's root {} is the root of an articulation",
+                  world::describe(root));
+    skeleton_ = articulation().model;
+    model_.setSkeleton(skeleton_.get());
+    autodiff_model_ = std::make_unique<MultiBodyAutoDiff>(skeleton_.get());
 }
 
-void Robot::addReferenceFrame(const ReferenceFrame &ref_frame) { ref_frames_[ref_frame.name] = ref_frame; }
-
-const ReferenceFrame &Robot::getReferenceFrame(const std::string &name) const { return ref_frames_.at(name); }
-
-void Robot::build() {
-    skeleton_.finalize();
-    // after finalize, maybe some extra links (world link)/joints (floating-base joint) will be added
-    for (auto &link : skeleton_.links()) {
-        packIntoGroup(link.second.get(), false);
-    }
-
-    for (auto &joint : skeleton_.joints()) {
-        packIntoGroup(joint.second.get(), false);
-    }
-    // set robot as world link's parent
-    skeleton_.getLinkById(0)->setTransformParent(this);
-    // set robot as base joint's(fixed/floating joint) parent
-    kinematics::Joint *base_joint = skeleton_.getJointById(1);
-    base_joint->setTransformParent(this);
-
-    utils::println("robot={}, DoF={}", name(), degreeOfFreedom());
-    physics_body_ = std::make_unique<physics::MultiBody>(&skeleton_);
-    model_ = std::make_unique<physics::MultiBodyAutoDiff>(&skeleton_);
-
-    int dof = skeleton_.degreeOfFreedom();
-    int config_len = skeleton_.configLength();
-    Eigen::VectorXd configuration = Eigen::VectorXd::Zero(config_len);
-    if (auto *floating_base = dynamic_cast<kinematics::FloatingJoint *>(base_joint)) {
-        // make the orientation of floating base joint is identity
-        configuration(0) = 1;
-    }
-    setStateVector(configuration, Eigen::VectorXd::Zero(dof));
-    /// TODO: consider the actuator number
-    input_matrix_ = Eigen::MatrixXd::Identity(dof, dof);
-}
-
-int Robot::configLength() const { return skeleton_.configLength(); }
+const Articulation &Robot::articulation() const { return world_->get<Articulation>(root_)->get(); }
 
 void Robot::setStateVector(const Eigen::VectorXd &configuration, const Eigen::VectorXd &gv) {
-    int dof = skeleton_.degreeOfFreedom();
-    if (auto *multibody = dynamic_cast<physics::MultiBody *>(physicsBody())) {
-        multibody->updateConfiguration(gv, configuration);
-        multibody->updateCurrentState();
-    }
+    Articulation &state = world_->write<Articulation>(root_)->get();
+    state.q = configuration;
+    state.v = gv;
+    poseLinks(*world_, root_).expect("a robot's articulation places its links");
 }
 
-void Robot::setInputForce(const Eigen::VectorXd &input) {
-    if (auto *multibody = dynamic_cast<physics::MultiBody *>(physicsBody())) {
-        multibody->generalizedForce() = input_matrix_ * input;
-    }
-}
+void Robot::setInputForce(const Eigen::VectorXd &input) { world_->write<Articulation>(root_)->get().tau = input; }
 
 Eigen::VectorXd Robot::getStateVector() const {
-    int config_len = skeleton_.configLength();
-    int dof = skeleton_.degreeOfFreedom();
-    Eigen::VectorXd state_vector(config_len + dof);
-    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_body_.get());
-    state_vector.segment(0, config_len) = multibody->configurationState();
-    state_vector.segment(config_len, dof) = multibody->generalizedVelocity();
+    const Articulation &state = articulation();
+    Eigen::VectorXd state_vector(state.q.size() + state.v.size());
+    state_vector << state.q, state.v;
     return state_vector;
 }
 
-/// \brief linearize on given state and input
-/// \return A matrix (\partial{f}/\partial{X}) and B matrix(\partial{f}/\partial{u})
 std::array<Eigen::MatrixXd, 2> Robot::linearize(const Eigen::VectorXd &state, const Eigen::VectorXd &input) const {
     return ForwardDiff::jacobian(
         [this](const AutoDiffVectord &state, const AutoDiffVectord &u) {
-            int dof = skeleton_.degreeOfFreedom();
-            int config_len = skeleton_.configLength();
+            int dof = degreeOfFreedom();
+            int config_len = configLength();
             // note: composed with [gv, gv_dot] instead of [q_dot, gv_dot]
             AutoDiffVectord result(dof + dof);
             result.segment(0, dof) = state.segment(config_len, dof);
             /// TODO: consider the actuator number
             result.segment(dof, dof) =
-                model_
-                    ->forwardKinematics(input_matrix_ * u, state.segment(config_len, dof), state.segment(0, config_len))
+                autodiff_model_->forwardKinematics(u, state.segment(config_len, dof), state.segment(0, config_len))
                     .gv_dot;
             return result;
         },
         state, input);
 }
 
-physics::MultiBodyAutoDiff *Robot::getModel() const { return model_.get(); }
-
-const physics::kinematics::Joint *Robot::getJoint(const std::string &name) const {
-    return skeleton_.getJointByName(name);
+RobotDynamics Robot::dynamics() const {
+    const Articulation &state = articulation();
+    IKResult<f64> kinematics = model_.inverseKinematics(Eigen::VectorXd::Zero(state.v.size()), state.v, state.q);
+    Eigen::MatrixXd mass = model_.calcInertiaTerm(kinematics.X, kinematics.joint_param, state.q);
+    return {std::move(kinematics), std::move(mass)};
 }
 
-const physics::kinematics::Link *Robot::getLink(const std::string &name) const { return skeleton_.getLinkByName(name); }
+std::pair<int, int> Robot::stateOffset(const std::string &joint_name) const { return model_.stateOffset(joint_name); }
+
+int Robot::jointBone(const std::string &joint_name) const {
+    const kinematics::KinematicGraph &graph = skeleton().kinematicGraph();
+    return graph.succBoneOfJoint(graph.getJointId(joint_name));
+}
+
+std::vector<world::Entity> Robot::parts() const {
+    std::vector<world::Entity> found;
+    std::vector<world::Entity> owners{root_};
+    for (usize next = 0; next < owners.size(); ++next) {
+        for (const world::Entity owned : world_->sources<world::OwnedBy>(owners[next])) {
+            found.push_back(owned);
+            owners.push_back(owned);
+        }
+    }
+    return found;
+}
+
+Option<world::Entity> Robot::part(const std::string &name) const {
+    for (const world::Entity owned : parts()) {
+        const auto owned_name = world_->get<world::Name>(owned);
+        if (owned_name && owned_name->get().value == name) {
+            return owned;
+        }
+    }
+    return none;
+}
+
+Option<int> Robot::boneOf(world::Entity part) const {
+    const std::vector<world::Entity> &links = articulation().links;
+    for (world::Entity entity = part; world_->alive(entity);) {
+        if (const auto found = std::find(links.begin(), links.end(), entity); found != links.end()) {
+            return static_cast<int>(found - links.begin());
+        }
+        const auto local = world_->get<ParentFromLocal>(entity);
+        if (!local) {
+            break;
+        }
+        entity = local->get().parent;
+    }
+    return none;
+}
+
+Option<LinkPose> Robot::worldPose(world::Entity entity) const {
+    const auto world_from_local = world_->get<WorldFromLocal>(entity);
+    if (!world_from_local) {
+        return none;
+    }
+    const auto pose = transformAs<LinkPose>(world_from_local->get().transform);
+    if (!pose) {
+        return none;
+    }
+    return pose->get();
+}
+
+LinkPose Robot::linkPose(int bone) const {
+    return worldPose(articulation().links.at(bone)).expect("a robot's links are placed by rigid transforms");
+}
 
 Eigen::MatrixXd Robot::computeJointTorqueRegressor(const Eigen::VectorXd &q, const Eigen::VectorXd &v,
                                                    const Eigen::VectorXd &v_dot) {
-    int link_num = skeleton_.links().size();
-    int dof = degreeOfFreedom();
+    int link_num = skeleton().kinematicGraph().boneCount();
     constexpr int param_num = 10;
     // [m, m*c_x, m*c_y, m*c_z, I_xx, I_yy, I_zz, I_xy, I_xz, I_yz]
     int total_param_num = (link_num - 1) * param_num;
@@ -143,31 +156,46 @@ Eigen::MatrixXd Robot::computeJointTorqueRegressor(const Eigen::VectorXd &q, con
                 sp_inertia[i].block(3, 0, 3, 3) = -hx;
                 sp_inertia[i].block(3, 3, 3, 3) = param(base_idx) * Eigen::Matrix3<AutoDiffXd>::Identity();
             }
-            auto ik_result = model_->inverseKinematics(sp_inertia, v_dot, v, q);
+            auto ik_result = autodiff_model_->inverseKinematics(sp_inertia, v_dot, v, q);
             return ik_result.tau;
         },
         theta);
-    // utils::println("link num={}", link_num);
-    // utils::println("q={}", q);
-    // utils::println("v={}", v);
-    // utils::println("vdot={}", v_dot);
-    // utils::println("Y={}", result[0]);
     return result[0];
 }
 
 double Robot::mass() const {
-    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_body_.get());
-    return multibody->mass();
+    double m = 0;
+    for (int bone = 1; bone < skeleton().kinematicGraph().boneCount(); ++bone) {
+        m += skeleton().boneInertia(bone).mass;
+    }
+    return m;
 }
 
 Eigen::Matrix3d Robot::inertia() const {
-    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_body_.get());
-    return multibody->inertia();
+    Eigen::Matrix3d I(Eigen::Matrix3d::Zero());
+    const Eigen::Vector3d com = centerOfMass();
+    for (int bone = 1; bone < skeleton().kinematicGraph().boneCount(); ++bone) {
+        const BodyInertia &link = skeleton().boneInertia(bone);
+        const LinkPose pose = linkPose(bone);
+        const Eigen::Vector3d d = pose.mapPoint(link.center) - com;
+        const Eigen::Matrix3d orient = pose.linear();
+        I += orient * link.rotational * orient.transpose() +
+             link.mass * (d.dot(d) * Eigen::Matrix3d::Identity() - d * d.transpose());
+    }
+    return I;
 }
 
 Eigen::Vector3d Robot::centerOfMass() const {
-    const auto *multibody = dynamic_cast<const physics::MultiBody *>(physics_body_.get());
-    return multibody->centerOfMass();
+    Eigen::Vector3d com(0, 0, 0);
+    double total_mass = 0;
+    for (int bone = 1; bone < skeleton().kinematicGraph().boneCount(); ++bone) {
+        const BodyInertia &link = skeleton().boneInertia(bone);
+        com += link.mass * linkPose(bone).mapPoint(link.center);
+        total_mass += link.mass;
+    }
+    if (total_mass > 0)
+        return com / total_mass;
+    return com;
 }
 
 } // namespace robotics

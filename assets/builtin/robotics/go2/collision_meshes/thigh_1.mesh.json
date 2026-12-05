@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "robots/go2/collision_meshes/thigh_1",
+  "source": "thigh_1.vmesh",
+  "draw": false
+}

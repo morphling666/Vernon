@@ -1,15 +1,11 @@
-//
-// Created by teh on 3/8/2025.
-//
-
 #ifndef VERNON_MP_CONTROLLER_H
 #define VERNON_MP_CONTROLLER_H
 
 #pragma once
 
-#include "math/solvers/constraint_general.h"
-#include "math/solvers/nlopt_solver.h"
-#include "robotics/planning/mathematical_program.h"
+#include "math/optimization/mathematical_program.h"
+#include "math/solvers/interior_point_solver.h"
+#include "robotics/planning/robot_constraints.h"
 #include <Eigen/Dense>
 #include <memory>
 
@@ -39,7 +35,7 @@ private:
     Eigen::MatrixXd guess_u;
     MatrixDecisionVariable<Eigen::Dynamic, Eigen::Dynamic> x, u;
     Binding<BoundingBoxConstraint> start_constraint, target_constraint;
-    NloptSolver solver;
+    InteriorPointSolver solver;
     SolverOptions solver_options;
 };
 

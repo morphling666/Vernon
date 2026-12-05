@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "type": "robot",
+  "id": "robots/compass_gait_limit_cycle",
+  "source": "compass_gait_limit_cycle.urdf"
+}

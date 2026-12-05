@@ -1,0 +1,22 @@
+{
+  "schema_version": 3,
+  "type": "texture",
+  "id": "textures/landscape/layers",
+  "dimension": "2d_array",
+  "usage": "color",
+  "layers": [
+    "dirt/dirt.png",
+    "pavement/pavement.png",
+    "grass/grass.png",
+    "sand/sand.png",
+    "water/water.png"
+  ],
+  "streaming": "resident",
+  "sampler": {
+    "address_u": "repeat",
+    "address_v": "repeat",
+    "min_filter": "linear",
+    "mag_filter": "linear",
+    "mipmap_mode": "linear"
+  }
+}

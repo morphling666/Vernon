@@ -1,6 +1,6 @@
-#include "env.h"
 #include "utils/serialization.h"
 #include <array>
+#include <filesystem>
 #include <gtest/gtest.h>
 #include <iostream>
 
@@ -127,14 +127,15 @@ TEST(SerializeTest, SerializerAndDeserializer) {
     std::cout << qua_new << std::endl;
     EXPECT_EQ(qua, qua_new);
     // 2. json serializer and deserializer test
-    vernon::JsonSerializer json_serializer(vernon::vernon_base_dir + "test_serial");
+    const std::string json_path = (std::filesystem::temp_directory_path() / "vernon_serialize_test").string();
+    vernon::JsonSerializer json_serializer(json_path);
     // serialize 3-level stl vector
     std::vector<std::vector<std::vector<i32>>> vector_level_3(2);
     vector_level_3[0] = vector_level_2;
     vector_level_3[1] = vector_level_2;
     json_serializer.transferToJson("vector_level_3", vector_level_3);
     // deserialize 3-level stl vector
-    vernon::JsonDeserializer json_deserializer(vernon::vernon_base_dir + "test_serial");
+    vernon::JsonDeserializer json_deserializer(json_path);
     std::vector<std::vector<std::vector<i32>>> vector_level_3_new;
     json_deserializer.transferToObject("vector_level_3", vector_level_3_new);
     for (u32 i = 0; i < vector_level_3_new.size(); ++i) {
@@ -185,11 +186,12 @@ TEST(SerializeTest, SerializerAndDeserializer) {
 TEST(SerializeTest, StableSerializer) {
     StableSerializer serializer;
     Eigen::MatrixXf sender_data = Eigen::MatrixXf::Random(256, 256);
-    serializer.write(vernon::vernon_base_dir + "height_map.bin", sender_data);
+    const std::string path = (std::filesystem::temp_directory_path() / "vernon_stable_serializer_test.bin").string();
+    serializer.write(path, sender_data);
     StableDeserializer deserializer;
 
     Eigen::MatrixXf reciever_data;
-    deserializer.read(vernon::vernon_base_dir + "height_map.bin", reciever_data);
+    deserializer.read(path, reciever_data);
     EXPECT_EQ(sender_data, reciever_data);
 }
 
@@ -235,4 +237,47 @@ TEST(SerializeTest, MatrixSerializeColMajorByteLayout) {
     Eigen::MatrixX<u8> bytes_back;
     bd >> bytes_back;
     EXPECT_EQ(bytes, bytes_back);
+}
+
+TEST(SerializeTest, FailsOnBytesItCannotHoldInsteadOfReadingOn) {
+    BinarySerializer s;
+    s << std::vector<f64>{1.0, 2.0};
+    BinaryDeserializer whole(s.str());
+    std::vector<f64> values;
+    whole >> values;
+    EXPECT_FALSE(whole.failed());
+    EXPECT_EQ(values, (std::vector<f64>{1.0, 2.0}));
+
+    s.reset();
+    s << std::string("vernon");
+    std::string cut = s.str();
+    cut.pop_back();
+    BinaryDeserializer string_reader(cut);
+    std::string text;
+    string_reader >> text;
+    EXPECT_TRUE(string_reader.failed());
+
+    s.reset();
+    s << i32{1 << 30};
+    BinaryDeserializer vector_reader(s.str());
+    values.clear();
+    vector_reader >> values;
+    EXPECT_TRUE(vector_reader.failed());
+    EXPECT_TRUE(values.empty());
+
+    s.reset();
+    s << Eigen::Vector4f(1.F, 2.F, 3.F, 4.F);
+    BinaryDeserializer matrix_reader(s.str());
+    Eigen::Vector3f vector3 = Eigen::Vector3f::Zero();
+    matrix_reader >> vector3;
+    EXPECT_TRUE(matrix_reader.failed());
+    EXPECT_EQ(vector3, Eigen::Vector3f::Zero());
+
+    s.reset();
+    s << std::vector<i32>{1, 2} << std::vector<i32>{3};
+    BinaryDeserializer map_reader(s.str());
+    std::map<i32, i32> map;
+    map_reader >> map;
+    EXPECT_TRUE(map_reader.failed());
+    EXPECT_TRUE(map.empty());
 }

@@ -1,0 +1,461 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/kneed_compass_gait",
+  "skeletons": [
+    {
+      "skeleton": "robots/kneed_compass_gait/skeletons/skeleton",
+      "node": "kneed_compass_gait"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "kneed_compass_gait"
+    },
+    {
+      "name": "ground_visual_0",
+      "bone": "ground",
+      "translation": [
+        0.0,
+        0.0,
+        -0.25
+      ],
+      "renderers": [
+        {
+          "name": "ground_visual_0",
+          "mesh": "robots/kneed_compass_gait/meshes/box",
+          "materials": {
+            "0": "robots/kneed_compass_gait/materials/desert_sand"
+          }
+        }
+      ]
+    },
+    {
+      "name": "stance_leg_visual_0",
+      "bone": "stance_leg",
+      "translation": [
+        0.0,
+        0.0,
+        0.5
+      ],
+      "renderers": [
+        {
+          "name": "stance_leg_visual_0",
+          "mesh": "robots/kneed_compass_gait/meshes/sphere",
+          "materials": {
+            "0": "robots/kneed_compass_gait/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "stance_leg_visual_1",
+      "bone": "stance_leg",
+      "translation": [
+        0.0,
+        0.0,
+        0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "stance_leg_visual_1",
+          "mesh": "robots/kneed_compass_gait/meshes/cylinder",
+          "materials": {
+            "0": "robots/kneed_compass_gait/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "stance_hip_visual_0",
+      "bone": "stance_hip",
+      "translation": [
+        0.0,
+        0.0,
+        0.5
+      ],
+      "renderers": [
+        {
+          "name": "stance_hip_visual_0",
+          "mesh": "robots/kneed_compass_gait/meshes/sphere",
+          "materials": {
+            "0": "robots/kneed_compass_gait/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "stance_hip_visual_1",
+      "bone": "stance_hip",
+      "translation": [
+        0.0,
+        0.0,
+        0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "stance_hip_visual_1",
+          "mesh": "robots/kneed_compass_gait/meshes/cylinder",
+          "materials": {
+            "0": "robots/kneed_compass_gait/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "body_visual_0",
+      "bone": "body",
+      "renderers": [
+        {
+          "name": "body_visual_0",
+          "mesh": "robots/kneed_compass_gait/meshes/sphere_1",
+          "materials": {
+            "0": "robots/kneed_compass_gait/materials/material_1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "swing_hip_visual_0",
+      "bone": "swing_hip",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "renderers": [
+        {
+          "name": "swing_hip_visual_0",
+          "mesh": "robots/kneed_compass_gait/meshes/sphere",
+          "materials": {
+            "0": "robots/kneed_compass_gait/materials/material_2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "swing_hip_visual_1",
+      "bone": "swing_hip",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "swing_hip_visual_1",
+          "mesh": "robots/kneed_compass_gait/meshes/cylinder",
+          "materials": {
+            "0": "robots/kneed_compass_gait/materials/material_2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "swing_leg_visual_0",
+      "bone": "swing_leg",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "renderers": [
+        {
+          "name": "swing_leg_visual_0",
+          "mesh": "robots/kneed_compass_gait/meshes/sphere",
+          "materials": {
+            "0": "robots/kneed_compass_gait/materials/material_2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "swing_leg_visual_1",
+      "bone": "swing_leg",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "swing_leg_visual_1",
+          "mesh": "robots/kneed_compass_gait/meshes/cylinder",
+          "materials": {
+            "0": "robots/kneed_compass_gait/materials/material_2"
+          }
+        }
+      ]
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "ground",
+      "inertia": {
+        "mass": 0.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "floating_base_x",
+      "inertia": {
+        "mass": 0.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "floating_base_z",
+      "inertia": {
+        "mass": 0.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "stance_leg",
+      "inertia": {
+        "mass": 0.1,
+        "center": [
+          0.0,
+          0.0,
+          0.5
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "stance_hip",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          0.5
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "body",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "swing_hip",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          -0.5
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "swing_leg",
+      "inertia": {
+        "mass": 0.1,
+        "center": [
+          0.0,
+          0.0,
+          -0.5
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    }
+  ],
+  "actuators": [
+    {
+      "name": "actuator_swing_hip",
+      "joint": "body_to_swing_hip",
+      "motor": "robots/kneed_compass_gait/motors/body_to_swing_hip"
+    },
+    {
+      "name": "actuator_swing_knee",
+      "joint": "swing_knee_joint",
+      "motor": "robots/kneed_compass_gait/motors/swing_knee_joint"
+    }
+  ],
+  "import": {
+    "source": "kneed_compass_gait.urdf",
+    "content_hash": "6d668801a4022e3d",
+    "importer": "urdf",
+    "options": {
+      "manifest": "kneed_compass_gait.robot.json"
+    }
+  }
+}

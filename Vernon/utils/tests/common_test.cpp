@@ -1,9 +1,9 @@
 #include "utils/common.hpp"
 #include "utils/format.hpp"
+#include "utils/numeric.h"
 #include "utils/option.hpp"
 #include "utils/result.hpp"
 #include "utils/types.h"
-#include "utils/utils.h"
 #include <gtest/gtest.h>
 #include <iostream>
 #include <memory>

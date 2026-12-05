@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/cartpole",
+  "skeletons": [
+    {
+      "skeleton": "robots/cartpole/skeletons/skeleton",
+      "node": "CartPole"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "CartPole"
+    },
+    {
+      "name": "world_visual_0",
+      "parent": "CartPole",
+      "translation": [
+        0.0,
+        0.0,
+        -5.0
+      ],
+      "renderers": [
+        {
+          "name": "world_visual_0",
+          "mesh": "robots/cartpole/meshes/box",
+          "materials": {
+            "0": "robots/cartpole/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cart_visual_0",
+      "bone": "cart",
+      "translation": [
+        0.0,
+        0.0,
+        0.25
+      ],
+      "renderers": [
+        {
+          "name": "cart_visual_0",
+          "mesh": "robots/cartpole/meshes/box_1",
+          "materials": {
+            "0": "robots/cartpole/materials/material_1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cart_visual_1",
+      "bone": "cart",
+      "translation": [
+        0.15,
+        0.0,
+        0.025
+      ],
+      "renderers": [
+        {
+          "name": "cart_visual_1",
+          "mesh": "robots/cartpole/meshes/sphere",
+          "materials": {
+            "0": "robots/cartpole/materials/material_2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cart_visual_2",
+      "bone": "cart",
+      "translation": [
+        -0.15,
+        0.0,
+        0.025
+      ],
+      "renderers": [
+        {
+          "name": "cart_visual_2",
+          "mesh": "robots/cartpole/meshes/sphere",
+          "materials": {
+            "0": "robots/cartpole/materials/material_2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pole_visual_0",
+      "bone": "pole",
+      "translation": [
+        0.0,
+        0.0,
+        -0.25
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "pole_visual_0",
+          "mesh": "robots/cartpole/meshes/cylinder",
+          "materials": {
+            "0": "robots/cartpole/materials/material_3"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pole_visual_1",
+      "bone": "pole",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "renderers": [
+        {
+          "name": "pole_visual_1",
+          "mesh": "robots/cartpole/meshes/sphere",
+          "materials": {
+            "0": "robots/cartpole/materials/material_4"
+          }
+        }
+      ]
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "cart",
+      "inertia": {
+        "mass": 10.0,
+        "center": [
+          0.0,
+          0.0,
+          0.25
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "pole",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          -0.5
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    }
+  ],
+  "actuators": [
+    {
+      "name": "force",
+      "joint": "x",
+      "motor": "robots/cartpole/motors/x"
+    }
+  ],
+  "import": {
+    "source": "cartpole.urdf",
+    "content_hash": "883ade69f4d05d50",
+    "importer": "urdf",
+    "options": {
+      "manifest": "cartpole.robot.json"
+    }
+  }
+}

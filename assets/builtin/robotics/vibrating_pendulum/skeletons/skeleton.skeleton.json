@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "type": "skeleton",
+  "id": "robots/vibrating_pendulum/skeletons/skeleton",
+  "bones": [
+    {
+      "name": "base",
+      "joint": {
+        "name": "x",
+        "type": "prismatic",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "pendulum",
+      "parent": "base",
+      "joint": {
+        "name": "theta",
+        "type": "revolute",
+        "axis": [
+          0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    }
+  ]
+}

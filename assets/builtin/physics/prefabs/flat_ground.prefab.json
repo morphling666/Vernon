@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "physics/prefabs/flat_ground",
+  "nodes": [
+    {"name": "ground"}
+  ],
+  "collisions": [
+    {"name": "ground", "node": "ground", "collider": {"shapes": [{"plane": {}}]}}
+  ]
+}

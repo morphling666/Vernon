@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "type": "material_instance",
+  "id": "materials/demo/canvas",
+  "parent": "materials/default_lit",
+  "parameters": {"params": {"base_color": [0.85, 0.35, 0.2, 1.0], "roughness": 0.4924790605054523}}
+}

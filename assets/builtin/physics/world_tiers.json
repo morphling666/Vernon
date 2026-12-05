@@ -1,0 +1,18 @@
+{
+  "substeps": 1,
+  "cone": 6,
+  "row_loops": 4,
+  "row_couplings": 6,
+  "row_tendons": 2,
+  "solver": {
+    "f64": {"newton_iterations": 100, "relative_tolerance": 1e-6, "absolute_tolerance": 1e-14, "search_iterations": 100, "search_tolerance": 1e-8},
+    "f32": {"newton_iterations": 20, "relative_tolerance": 1e-4, "absolute_tolerance": 1e-7, "search_iterations": 30, "search_tolerance": 1e-4}
+  },
+  "tiers": [
+    {"bodies": 16, "shapes": 32, "pairs": 64, "sdf_pairs": 8, "worlds": 1, "articulations": [[16, 1]]},
+    {"bodies": 32, "shapes": 64, "pairs": 128, "sdf_pairs": 8, "worlds": 2, "articulations": [[16, 1], [32, 1]]},
+    {"bodies": 128, "shapes": 256, "pairs": 512, "sdf_pairs": 32, "worlds": 8, "articulations": [[16, 4], [32, 2], [64, 1]]},
+    {"bodies": 256, "shapes": 512, "pairs": 1024, "sdf_pairs": 32, "worlds": 16, "articulations": [[16, 12], [32, 2], [64, 1]]},
+    {"bodies": 1024, "shapes": 2048, "pairs": 4096, "sdf_pairs": 128, "worlds": 64, "articulations": [[16, 16], [32, 8], [64, 8]]}
+  ]
+}

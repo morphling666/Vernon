@@ -3,18 +3,15 @@
 
 #include "animation/animation.h"
 #include "animation/skeleton.h"
-#include "arch/ecs/system.h"
+#include "world/schedule.h"
+#include "world/transform_hierarchy.h"
 
 namespace vernon {
 
-class Scene;
-
-/// Drives per-frame keyframe evaluation for all objects that own a
-/// SkinComponent.  Uses a Skeleton asset to resolve joint indices to
-/// live scene joint pointers.
-class SkinAnimationSystem : public SystemBase {
+/// Plays the active clip on the skeletons' joints, writing their `ParentFromLocal`.
+class SkinAnimationSystem : public world::System<SkinAnimationSystem, world::Reads<>, world::Writes<ParentFromLocal>> {
 public:
-    SkinAnimationSystem(Scene *scene);
+    explicit SkinAnimationSystem(world::World &);
 
     void setSkeleton(std::vector<std::shared_ptr<Skeleton>> skeletons);
     Skeleton *getSkeleton(i32 id = 0) const;
@@ -23,6 +20,9 @@ public:
     void setAnimationClips(std::vector<AnimationClip> clips);
     void addAnimationClips(std::vector<AnimationClip> clips);
 
+    const std::vector<AnimationClip> &clips() const { return clips_; }
+    /// The first clip named `name`; null when there is none.
+    AnimationClip *findClip(const std::string &name);
     int clipCount() const;
     int activeClipIndex() const;
     const std::string &activeClipName() const;
@@ -32,20 +32,20 @@ public:
     bool looping() const;
     void setLooping(bool loop);
 
-    void update() override;
+    Result<Unit, std::string> run(const Context &world, const world::Clock &clock);
 
     void reset();
 
-private:
-    void evaluateSkin(float time_stamp);
+    /// Poses the skeletons' joints `time_stamp` seconds into the active clip, wrapped by its duration when looping. A
+    /// player outside a schedule keeps its own clock and calls this.
+    void evaluateSkin(const Context &world, float time_stamp);
 
-    Scene *scene_{nullptr};
+private:
     std::vector<std::shared_ptr<Skeleton>> skeletons_;
     std::vector<AnimationClip> clips_;
     int active_clip_{0};
     bool looping_{true};
-    TimePoint start_time_;
-    bool started_{false};
+    Option<Duration> start_time_;
 };
 
 } // namespace vernon

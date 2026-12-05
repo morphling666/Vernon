@@ -1,0 +1,56 @@
+{
+ "semantics": [
+  "7f56581e6e67f70cf85cdb19d88b2202"
+ ],
+ "placement.buildings": [
+  "c0d91ab1cc8ca72661c445f70f88978b"
+ ],
+ "placement.lots": [
+  "5328c5f2243c8609585ce46d06c078fe"
+ ],
+ "placement.regions.budgets": [
+  "0d7e9aa300098ff719ffefc5ec216948"
+ ],
+ "placement.regions": [
+  "48bea816d5baa0196815238d5f20e1b5"
+ ],
+ "placement.boundaries": [
+  "143b8c9828a7597acdc596c6a6b29cbe"
+ ],
+ "placement.fill": [
+  "cf9e4eb8e6a57c72c485e55eb30a4be8"
+ ],
+ "placement": [
+  "5c2e7de59d5a1a66075fa2632ef2d0b5"
+ ],
+ "surface": [
+  "02b3225779f6fbd97f4c7c36fb348490"
+ ],
+ "network": [
+  "f751070e5c72cb34fed357e4feff5f31"
+ ],
+ "tiles.ground": [
+  "9daa80e7c253733f85d813edcd51a62c"
+ ],
+ "tiles.roads": [
+  "2f293e462f53e0dd84885c8d8cf6621d"
+ ],
+ "tiles.fields": [
+  "11d29d74b54c6dbcd42c6fcadc3091c8"
+ ],
+ "tiles.vegetation": [
+  "cb86d74aa829330c6daa8b9d94406dbd"
+ ],
+ "tiles.paint": [
+  "5ea85d899d28624012f298c50d4944f4"
+ ],
+ "tiles.relief": [
+  "6d8a576b95faa72b5db08fd89ab3a6fe"
+ ],
+ "tiles": [
+  "8db0bbc77197b539783aac8551c32e0e"
+ ],
+ "Dressing": [
+  "11014bd5d4a983fb10b5218dec184c83"
+ ]
+}

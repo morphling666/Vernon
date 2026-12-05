@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "type": "material",
+  "id": "materials/unlit_additive",
+  "domain": "surface",
+  "blend": "additive",
+  "surface": "frontend.python.engine.render.shader.surfaces:UnlitSurface",
+  "parameters": {
+    "params": {
+      "color": [1.0, 1.0, 1.0, 1.0]
+    },
+    "color_map": "textures/white",
+    "color_sampler": {
+      "address_u": "repeat",
+      "address_v": "repeat",
+      "min_filter": "linear",
+      "mag_filter": "linear",
+      "mipmap_mode": "linear",
+      "max_anisotropy": 1.0
+    }
+  }
+}

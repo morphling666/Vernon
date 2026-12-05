@@ -1,39 +1,59 @@
 #ifndef VERNON_UTILS_TYPED_TRANSFORM_HPP
 #define VERNON_UTILS_TYPED_TRANSFORM_HPP
 
-#include "option.hpp"
 #include "result.hpp"
 #include "types.h"
 
 #include <Eigen/Core>
 #include <Eigen/LU>
+#include <Eigen/SVD>
 
-#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <type_traits>
-#include <unordered_set>
 #include <utility>
 #include <variant>
-#include <vector>
 
 namespace vernon {
 namespace utils {
+
+template <typename T> constexpr T radians(T degrees) {
+    static_assert(std::is_floating_point_v<T>, "radians requires a floating-point angle");
+    return degrees * static_cast<T>(EIGEN_PI) / T(180);
+}
 
 enum class TransformError : u8 {
     InvalidRotation,
     NonFiniteTranslation,
     NonFiniteScale,
     NonPositiveScale,
+    ZeroScale,
     NonFiniteLinear,
     NonFiniteDeterminant,
-    NonPositiveDeterminant,
+    SingularLinear,
 };
 
-enum class FrameGraphError : u8 {
-    SelfParent,
-    CycleDetected,
-};
+inline const char *describe(TransformError error) {
+    switch (error) {
+    case TransformError::InvalidRotation:
+        return "the rotation is not orthonormal with determinant 1";
+    case TransformError::NonFiniteTranslation:
+        return "the translation is not finite";
+    case TransformError::NonFiniteScale:
+        return "the scale is not finite";
+    case TransformError::NonPositiveScale:
+        return "the scale is not positive";
+    case TransformError::ZeroScale:
+        return "a scale is zero";
+    case TransformError::NonFiniteLinear:
+        return "the linear map is not finite";
+    case TransformError::NonFiniteDeterminant:
+        return "the linear map's determinant is not finite";
+    case TransformError::SingularLinear:
+        return "the linear map is singular";
+    }
+    return "an unknown transform error";
+}
 
 template <typename T, int N> class AffineTransform;
 
@@ -80,6 +100,33 @@ public:
             return Err(TransformError::InvalidRotation);
         }
         return Ok(std::move(result));
+    }
+
+    /// The rotation nearest `matrix` in the Frobenius norm, for a matrix that holds one up to rounding or a scale. A
+    /// mirroring or singular matrix holds none.
+    [[nodiscard]] static Result<Rotation, TransformError> nearest(const Matrix &matrix) {
+        if (!matrix.allFinite() || !(matrix.determinant() > T(0))) {
+            return Err(TransformError::InvalidRotation);
+        }
+        const Eigen::JacobiSVD<Matrix> svd(matrix, Eigen::ComputeFullU | Eigen::ComputeFullV);
+        return from(svd.matrixU() * svd.matrixV().transpose());
+    }
+
+    /// Roll `rpy.x()` about x, then pitch `rpy.y()` about y, then yaw `rpy.z()` about z, in radians, all about the
+    /// fixed axes: Rz(yaw) Ry(pitch) Rx(roll), as URDF's `rpy`. Non-finite angles are an error.
+    template <int M = N, std::enable_if_t<M == 3, int> = 0>
+    [[nodiscard]] static Result<Rotation, TransformError> fromRollPitchYaw(const Eigen::Vector<T, 3> &rpy) {
+        const T cr = std::cos(rpy.x());
+        const T sr = std::sin(rpy.x());
+        const T cp = std::cos(rpy.y());
+        const T sp = std::sin(rpy.y());
+        const T cy = std::cos(rpy.z());
+        const T sy = std::sin(rpy.z());
+        Matrix matrix;
+        matrix << cy * cp, (cy * sp * sr) - (sy * cr), (cy * sp * cr) + (sy * sr), //
+            sy * cp, (sy * sp * sr) + (cy * cr), (sy * sp * cr) - (cy * sr),       //
+            -sp, cp * sr, cp * cr;
+        return from(std::move(matrix));
     }
 
     const Matrix &matrix() const { return matrix_; }
@@ -224,7 +271,9 @@ private:
 };
 
 // R * diag(scale) has orthogonal columns and is useful for editable local state,
-// but this set is not closed under composition or inversion.
+// but this set is not closed under composition or inversion. A negative scale mirrors; a zero scale is no affine map,
+// since it has no inverse. Signs are canonical, so equal maps store equal values: only the first scale may be
+// negative, and `from` moves other signs into the rotation.
 template <typename T, int N> class VectorScaleTransform {
 public:
     using Scalar = T;
@@ -245,12 +294,13 @@ public:
         if (!result.scale_.allFinite()) {
             return Err(TransformError::NonFiniteScale);
         }
-        if (!(result.scale_.array() > T(0)).all()) {
-            return Err(TransformError::NonPositiveScale);
+        if (!result.invertible()) {
+            return Err(TransformError::ZeroScale);
         }
         if (!result.translation_.allFinite()) {
             return Err(TransformError::NonFiniteTranslation);
         }
+        result.canonicalizeSigns();
         return Ok(std::move(result));
     }
 
@@ -264,7 +314,8 @@ public:
     HomogeneousMatrix matrix() const { return detail::homogeneousMatrix<T, N>(linear(), translation_); }
 
     bool validate() const {
-        return rotation_.validate() && scale_.allFinite() && (scale_.array() > T(0)).all() && translation_.allFinite();
+        return rotation_.validate() && scale_.allFinite() && invertible() && translation_.allFinite() &&
+               (scale_.tail(N - 1).array() > T(0)).all();
     }
 
     AffineTransform<T, N> inverse() const;
@@ -275,6 +326,29 @@ private:
 
     VectorScaleTransform(Rotation<T, N> rotation, Vector scale, Vector translation)
         : rotation_(std::move(rotation)), scale_(std::move(scale)), translation_(std::move(translation)) {}
+
+    // `Eigen::FullPivLU`'s default rank threshold, so a vector-scale transform is accepted exactly when its affine
+    // form is.
+    bool invertible() const {
+        const Vector magnitude = scale_.cwiseAbs();
+        return magnitude.minCoeff() > T(N) * std::numeric_limits<T>::epsilon() * magnitude.maxCoeff();
+    }
+
+    // Negating column `axis` of the rotation and `scale_[axis]` keeps the map; negating it with column 0 keeps the
+    // rotation proper, so the first axis ends up holding the parity of the mirrors.
+    void canonicalizeSigns() {
+        typename Rotation<T, N>::Matrix rotation = rotation_.matrix();
+        for (int axis = 1; axis < N; ++axis) {
+            if (scale_[axis] > T(0)) {
+                continue;
+            }
+            scale_[axis] = -scale_[axis];
+            scale_[0] = -scale_[0];
+            rotation.col(axis) = -rotation.col(axis);
+            rotation.col(0) = -rotation.col(0);
+        }
+        rotation_ = detail::makeUnchecked<Rotation<T, N>>(std::move(rotation));
+    }
 
     Rotation<T, N> rotation_{};
     Vector scale_{Vector::Ones()};
@@ -300,12 +374,11 @@ public:
         if (!result.translation_.allFinite()) {
             return Err(TransformError::NonFiniteTranslation);
         }
-        const T determinant = result.linear_.determinant();
-        if (!std::isfinite(determinant)) {
+        if (!std::isfinite(result.linear_.determinant())) {
             return Err(TransformError::NonFiniteDeterminant);
         }
-        if (determinant <= T(0)) {
-            return Err(TransformError::NonPositiveDeterminant);
+        if (!Eigen::FullPivLU<LinearMatrix>(result.linear_).isInvertible()) {
+            return Err(TransformError::SingularLinear);
         }
         return Ok(std::move(result));
     }
@@ -318,8 +391,8 @@ public:
     HomogeneousMatrix matrix() const { return detail::homogeneousMatrix<T, N>(linear_, translation_); }
 
     bool validate() const {
-        const T determinant = linear_.determinant();
-        return linear_.allFinite() && translation_.allFinite() && std::isfinite(determinant) && determinant > T(0);
+        return linear_.allFinite() && translation_.allFinite() && std::isfinite(linear_.determinant()) &&
+               Eigen::FullPivLU<LinearMatrix>(linear_).isInvertible();
     }
 
     AffineTransform inverse() const {
@@ -499,162 +572,27 @@ template <typename T, int N> bool validate(const TransformVariant<T, N> &transfo
     return std::visit([](const auto &value) { return value.validate(); }, transform);
 }
 
-// A node is the coordinate frame. These transforms are directed edges:
-// parentFromLocal maps this frame's coordinates to its parent's coordinates,
-// while worldFromLocal is the same relationship composed to the root.
-template <typename T, int N> class FrameNode {
-public:
-    using Transform = TransformVariant<T, N>;
-
-    FrameNode() = default;
-    explicit FrameNode(Transform parent_from_local) : parent_from_local_(std::move(parent_from_local)) {
-        recomputeWorldSubtree();
-    }
-
-    FrameNode(const FrameNode &) = delete;
-    FrameNode &operator=(const FrameNode &) = delete;
-    FrameNode(FrameNode &&) = delete;
-    FrameNode &operator=(FrameNode &&) = delete;
-
-    ~FrameNode() {
-        detachFromParent();
-        const std::vector<FrameNode *> children = children_;
-        children_.clear();
-        for (FrameNode *child : children) {
-            child->parent_ = nullptr;
-            child->recomputeWorldSubtree();
-        }
-    }
-
-    FrameNode *parent() { return parent_; }
-    const FrameNode *parent() const { return parent_; }
-    const std::vector<FrameNode *> &children() const { return children_; }
-
-    const Transform &parentFromLocal() const { return parent_from_local_; }
-    const Transform &worldFromLocal() const { return world_from_local_; }
-
-    template <typename TransformType> [[nodiscard]] ConstOptionRef<TransformType> localAs() const {
-        if (const TransformType *value = std::get_if<TransformType>(&parent_from_local_)) {
-            return std::cref(*value);
-        }
-        return none;
-    }
-
-    template <typename TransformType> [[nodiscard]] ConstOptionRef<TransformType> worldAs() const {
-        if (const TransformType *value = std::get_if<TransformType>(&world_from_local_)) {
-            return std::cref(*value);
-        }
-        return none;
-    }
-
-    template <typename TransformType> bool localIs() const {
-        return std::holds_alternative<TransformType>(parent_from_local_);
-    }
-
-    template <typename TransformType> bool worldIs() const {
-        return std::holds_alternative<TransformType>(world_from_local_);
-    }
-
-    void setParentFromLocal(Transform transform) {
-        parent_from_local_ = std::move(transform);
-        recomputeWorldSubtree();
-    }
-
-    [[nodiscard]] Result<Unit, FrameGraphError> setParent(FrameNode *new_parent) {
-        if (new_parent == parent_) {
-            return Ok(unit);
-        }
-        if (new_parent == this) {
-            return Err(FrameGraphError::SelfParent);
-        }
-        for (FrameNode *ancestor = new_parent; ancestor != nullptr; ancestor = ancestor->parent_) {
-            if (ancestor == this) {
-                return Err(FrameGraphError::CycleDetected);
-            }
-        }
-
-        detachFromParent();
-        parent_ = new_parent;
-        if (parent_ != nullptr) {
-            parent_->children_.push_back(this);
-        }
-        recomputeWorldSubtree();
-        return Ok(unit);
-    }
-
-    bool validate() const {
-        if (!utils::validate(parent_from_local_) || !utils::validate(world_from_local_)) {
-            return false;
-        }
-        const Transform expected =
-            parent_ == nullptr ? parent_from_local_ : compose(parent_->world_from_local_, parent_from_local_);
-        if (!matrix(expected).isApprox(matrix(world_from_local_), comparisonTolerance())) {
-            return false;
-        }
-        if (parent_ != nullptr) {
-            const auto count = std::count(parent_->children_.begin(), parent_->children_.end(), this);
-            if (count != 1) {
-                return false;
-            }
-        }
-        std::unordered_set<const FrameNode *> unique_children;
-        for (const FrameNode *child : children_) {
-            if (child == nullptr || child->parent_ != this || !unique_children.insert(child).second) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    bool validateSubtree() const {
-        std::unordered_set<const FrameNode *> visited;
-        return validateSubtree(visited);
-    }
-
-private:
-    static constexpr T comparisonTolerance() {
-        constexpr int tolerance_multiplier = 500;
-        return T(tolerance_multiplier * N) * std::numeric_limits<T>::epsilon();
-    }
-
-    void detachFromParent() {
-        if (parent_ == nullptr) {
-            return;
-        }
-        auto &siblings = parent_->children_;
-        siblings.erase(std::remove(siblings.begin(), siblings.end(), this), siblings.end());
-        parent_ = nullptr;
-    }
-
-    void recomputeWorldSubtree() {
-        world_from_local_ =
-            parent_ == nullptr ? parent_from_local_ : compose(parent_->world_from_local_, parent_from_local_);
-        for (FrameNode *child : children_) {
-            child->recomputeWorldSubtree();
-        }
-    }
-
-    bool validateSubtree(std::unordered_set<const FrameNode *> &visited) const {
-        if (!visited.insert(this).second || !validate()) {
-            return false;
-        }
-        for (const FrameNode *child : children_) {
-            if (!child->validateSubtree(visited)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    FrameNode *parent_{nullptr};
-    std::vector<FrameNode *> children_;
-    Transform parent_from_local_{RigidTransform<T, N>{}};
-    Transform world_from_local_{RigidTransform<T, N>{}};
-};
-
+/// `transform` itself when it is a vector-scale transform; otherwise the rotation nearest its linear map, after a
+/// mirror moves to the first axis, with the scales that map has along the rotated axes. A shear is dropped.
 template <typename T, int N>
-TransformVariant<T, N> coordinateTransform(const FrameNode<T, N> &destination, const FrameNode<T, N> &source) {
-    return compose(inverse(destination.worldFromLocal()), source.worldFromLocal());
+Result<VectorScaleTransform<T, N>, TransformError> nearestVectorScale(const TransformVariant<T, N> &transform) {
+    if (const auto *vector_scale = std::get_if<VectorScaleTransform<T, N>>(&transform)) {
+        return Ok(*vector_scale);
+    }
+    const Eigen::Matrix<T, N + 1, N + 1> homogeneous = matrix(transform);
+    const Eigen::Matrix<T, N, N> linear = homogeneous.template block<N, N>(0, 0);
+    Eigen::Vector<T, N> mirror = Eigen::Vector<T, N>::Ones();
+    if (linear.determinant() < T(0)) {
+        mirror[0] = T(-1);
+    }
+    const Eigen::Matrix<T, N, N> unmirrored = linear * mirror.asDiagonal();
+    auto rotation = Rotation<T, N>::nearest(unmirrored);
+    if (!rotation) {
+        return Err(rotation.unwrap_err());
+    }
+    Eigen::Vector<T, N> scale = (rotation.unwrap().matrix().transpose() * unmirrored).diagonal().cwiseProduct(mirror);
+    return VectorScaleTransform<T, N>::from(std::move(rotation).unwrap(), std::move(scale),
+                                            homogeneous.template block<N, 1>(0, N));
 }
 
 } // namespace utils

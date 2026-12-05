@@ -1,0 +1,7 @@
+{
+  "schema_version": 2,
+  "type": "physics_material",
+  "id": "physics/materials/jelly",
+  "density": 1000.0,
+  "elastic": {"young": 20000.0, "poisson": 0.4, "damping": 0.002}
+}

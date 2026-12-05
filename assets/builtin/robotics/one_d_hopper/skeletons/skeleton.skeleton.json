@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "type": "skeleton",
+  "id": "robots/one_d_hopper/skeletons/skeleton",
+  "bones": [
+    {
+      "name": "body",
+      "translation": [
+        0.0,
+        0.0,
+        0.9
+      ],
+      "joint": {
+        "name": "z_b",
+        "type": "prismatic",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "ground",
+      "joint": {
+        "name": "ground_is_world",
+        "type": "fixed",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "leg_parent",
+      "parent": "body",
+      "joint": {
+        "name": "leg_parent_is_body",
+        "type": "fixed",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "leg",
+      "parent": "leg_parent",
+      "translation": [
+        0.0,
+        0.0,
+        -0.38
+      ],
+      "joint": {
+        "name": "l",
+        "type": "prismatic",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    }
+  ]
+}

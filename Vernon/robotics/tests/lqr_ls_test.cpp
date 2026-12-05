@@ -2,16 +2,14 @@
 
 #include "env.h"
 #include "math/integrator/numeric_integrator.hpp"
-#include "math/solvers/nlopt_solver.h"
-// #include "math/symbolic/symbolic.h"
-#include "physics_engine/multibody.h"
+#include "math/optimization/mathematical_program.h"
+#include "math/solvers/osqp_solver.h"
+#include "physics/multibody.h"
 #include "robotics/controller/finite_horizon_linear_quadratic_regulator.h"
 #include "robotics/controller/linear_quadratic_regulator.h"
-#include "robotics/planning/mathematical_program.h"
 #include "robotics/robot.h"
-#include "robotics/urdf_loader.h"
-#include "tests/common.h"
-#include "utils/utils.h"
+#include "testing/common.h"
+#include "utils/numeric.h"
 
 using namespace vernon;
 using namespace vernon::robotics;
@@ -74,19 +72,16 @@ std::pair<Eigen::MatrixXd, Eigen::MatrixXd> convexTrajopt(const Eigen::MatrixXd 
 
     // x[0] = x_icp
     prog.addBoundingBoxConstraint(x_ic, x_ic, X.col(0));
-    // symbolic option
-    // prog.addConstraint(X.col(0) - x_ic, Eigen::VectorXd::Zero(nx), Eigen::VectorXd::Zero(nx));
 
+    // x[i+1] - A*x[i] - B*u[i] = 0
+    Eigen::MatrixXd dynamics(nx, 2 * nx + nu);
+    dynamics << Eigen::MatrixXd::Identity(nx, nx), -A, -B;
     for (int i = 0; i < N - 1; ++i) {
-        // try symbolic x[i+1] = A*x[i]+B*u[i];
-        prog.addConstraint(X.col(i + 1) - A * X.col(i) - B * U.col(i), Eigen::VectorXd::Zero(nx),
-                           Eigen::VectorXd::Zero(nx));
+        prog.addLinearEqualityConstraint(dynamics, Eigen::VectorXd::Zero(nx), {X.col(i + 1), X.col(i), U.col(i)});
     }
 
-    NloptSolver solver;
-    SolverOptions solver_options;
-    solver_options.setOption(solver.id(), NloptSolver::algorithmName(), "LD_SLSQP");
-    MathematicalProgramResult result = solver.solve(prog, std::nullopt, solver_options);
+    OsqpSolver solver;
+    MathematicalProgramResult result = solver.solve(prog);
 
     VERNON_EXPECT(result.is_success(), "Sovler failed!");
     return {result.getSolution(X), result.getSolution(U)};
@@ -154,10 +149,8 @@ TEST(FiniteHorizonLQR, ConvexOptimization) {
         max_x_error = x_error > max_x_error ? x_error : max_x_error;
     }
     // test if these trajectories match for the times they share
-    EXPECT_LT(max_u_error, 1e-3);
-    EXPECT_GT(max_u_error, 1e-14);
-    EXPECT_LT(max_x_error, 1e-3);
-    EXPECT_GT(max_x_error, 1e-14);
+    EXPECT_LT(max_u_error, 1e-6);
+    EXPECT_LT(max_x_error, 1e-6);
 
     // Test Riccati
     auto [P, K] = discreteTimeFiniteHorizonLinearQuadraticRegulator(Ad, Bd, Q, R, Qf, N);
@@ -170,8 +163,7 @@ TEST(FiniteHorizonLQR, ConvexOptimization) {
             [&u_lqr](const Eigen::VectorXd &x_k) { return doubleIntegrator<double>(x_k, u_lqr); }, Xsim_lqr.col(i), dt);
 
         double sim_lqr_error = (Xsim_lqr.col(i + 1) - Xsim.col(i + 1)).norm();
-        EXPECT_LT(sim_lqr_error, 1e-3);
-        EXPECT_GT(sim_lqr_error, 1e-13);
+        EXPECT_LT(sim_lqr_error, 1e-6);
     }
 }
 

@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "type": "motor",
+  "id": "robots/go2/hip_motor",
+  "control": "torque",
+  "effort_limit": 23.7,
+  "dc": {"saturation_effort": 23.7, "velocity_limit": 30.1}
+}

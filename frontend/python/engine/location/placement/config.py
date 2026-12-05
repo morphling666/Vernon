@@ -1,20 +1,30 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from engine.location.placement.models import (
+    FOOTPRINT_SPECS,
     AnchorClusterTheme,
     BoundaryBandTheme,
+    MeshFootprintSpec,
     OpenGapTheme,
     PlacementAsset,
     PlacementThemeLibrary,
 )
+from engine.location.placement.osm_semantics import OSM_KINDS, OsmKinds
+from engine.location.placement.registries import RuleSet, builtin_rules
+
+if TYPE_CHECKING:
+    from engine.location.placement.policies import PlacementPolicy
+
+PolicyFactory = Callable[[], "PlacementPolicy"]
+ContentPaths = str | Path | Sequence[str | Path] | None
 
 _CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
 _DEFAULT_GLOBAL_PATH = _CONFIG_DIR / "placement.yaml"
-_DEFAULT_ASSET_PATH = _CONFIG_DIR / "placement_assets.yaml"
-_DEFAULT_THEME_PATH = _CONFIG_DIR / "placement_themes.yaml"
 _DEFAULT_MAX_REGION_MESHES = 2_500
 _DEFAULT_MAX_FILL_MESHES = 1_500
 
@@ -72,6 +82,12 @@ class PlacementConfig:
     # --- Building placement ----------------------------------------------
     building_min_footprint_m2: float = 20.0
     max_buildings: int = 5_000
+    # Cap for houses grown along residential streets OSM traces none on;
+    # outside the region mesh budget, which they would otherwise use up.
+    max_infill_houses: int = 600
+    # Whether highways grow road sites (roads.py), outside every budget, or
+    # are only painted.
+    road_meshes: bool = True
 
     # Region class -> engine terrain layer label / TerrainLayerKind ordinal.
     region_layer_label: dict[str, str] = field(
@@ -80,20 +96,60 @@ class PlacementConfig:
     region_layer_kind: dict[str, int] = field(
         default_factory=lambda: _default_map("region_layer_kind")
     )
+    # App content: the assets placement may place and the theme recipes that
+    # place them. Empty unless loaded (`load(asset_path=, theme_path=)`).
     theme_library: PlacementThemeLibrary = field(
-        default_factory=lambda: _load_theme_library()
+        default_factory=PlacementThemeLibrary
     )
+
+    # Which rule places, borders and blends each semantic kind (code, not
+    # YAML); registries.py's built-in OSM rules unless the app swaps some.
+    rules: RuleSet = field(default_factory=builtin_rules)
+    # Which OSM tags make which layer types and semantic kinds (code, not
+    # YAML); osm_semantics.py's reading of OSM unless the app maps its own.
+    osm_kinds: OsmKinds = field(default_factory=lambda: OSM_KINDS)
+    # An asset's footprint category -> the footprint placement claims for
+    # it at scale 1 (code, not YAML); unknown categories claim "none"'s.
+    footprint_specs: dict[str, MeshFootprintSpec] = field(
+        default_factory=lambda: dict(FOOTPRINT_SPECS)
+    )
+
+    # --- App policies (code, not YAML) ------------------------------------
+    # SemanticKind value -> policy factories run after the kind's own rule
+    # policies. A factory is called once per placed region.
+    region_policies: dict[str, tuple[PolicyFactory, ...]] = field(
+        default_factory=dict
+    )
+    boundary_policies: dict[str, tuple[PolicyFactory, ...]] = field(
+        default_factory=dict
+    )
+
+    def add_region_policy(self, factory: PolicyFactory, *kinds: object) -> None:
+        _add_policy(self.region_policies, factory, kinds)
+
+    def add_boundary_policy(
+        self, factory: PolicyFactory, *kinds: object
+    ) -> None:
+        _add_policy(self.boundary_policies, factory, kinds)
+
+    def build_region_policies(self, kind: object) -> list[PlacementPolicy]:
+        return _build_policies(self.region_policies, kind)
+
+    def build_boundary_policies(self, kind: object) -> list[PlacementPolicy]:
+        return _build_policies(self.boundary_policies, kind)
 
     @classmethod
     def load(
         cls,
         globals_path: str | None = None,
-        asset_path: str | None = None,
-        theme_path: str | None = None,
+        asset_path: ContentPaths = None,
+        theme_path: ContentPaths = None,
     ) -> PlacementConfig:
-        """Build a config from globals, element tables, and theme recipes.
+        """Build a config from globals, asset tables, and theme recipes.
 
-        All arguments are optional; omitted sources keep their defaults.
+        The engine ships no assets or themes: they are app content, and each
+        asset or theme file (or list of them, later files overriding earlier
+        ones) adds to an empty library. Omitted globals keep their defaults.
         Raises `ValueError` on any malformed value (strict validation).
         """
         cfg = cls()
@@ -110,6 +166,32 @@ class PlacementConfig:
     @classmethod
     def from_yaml(cls, path: str) -> PlacementConfig:
         return cls.load(globals_path=path)
+
+
+def _kind_key(kind: object) -> str:
+    return str(getattr(kind, "value", kind))
+
+
+def _add_policy(
+    storage: dict[str, tuple[PolicyFactory, ...]],
+    factory: PolicyFactory,
+    kinds: tuple[object, ...],
+) -> None:
+    if not kinds:
+        raise ValueError("at least one semantic kind is required")
+    for kind in kinds:
+        key = _kind_key(kind)
+        storage[key] = (*storage.get(key, ()), factory)
+
+
+def _build_policies(
+    storage: dict[str, tuple[PolicyFactory, ...]], kind: object
+) -> list[PlacementPolicy]:
+    policies = [factory() for factory in storage.get(_kind_key(kind), ())]
+    for policy in policies:
+        if not hasattr(policy, "apply"):
+            raise TypeError("policy factory must return a policy")
+    return policies
 
 
 # ---------------------------------------------------------------------------
@@ -431,24 +513,23 @@ def _validate_theme_library(library: PlacementThemeLibrary) -> None:
         check_assets(f"open gap theme {region_kind!r}", theme.field_labels)
 
 
+def _paths(raw: ContentPaths) -> list[Path]:
+    if raw is None:
+        return []
+    if isinstance(raw, (str, Path)):
+        return [Path(raw)]
+    return [Path(path) for path in raw]
+
+
 def _load_theme_library(
-    asset_path: str | None = None,
-    theme_path: str | None = None,
+    asset_path: ContentPaths = None,
+    theme_path: ContentPaths = None,
     base: PlacementThemeLibrary | None = None,
 ) -> PlacementThemeLibrary:
     library = base or PlacementThemeLibrary()
-    asset_files = []
-    theme_files = []
-    if base is None:
-        asset_files.append(_DEFAULT_ASSET_PATH)
-        theme_files.append(_DEFAULT_THEME_PATH)
-    if asset_path is not None:
-        asset_files.append(Path(asset_path))
-    if theme_path is not None:
-        theme_files.append(Path(theme_path))
-
+    theme_files = _paths(theme_path)
     assets = dict(library.assets)
-    for path in asset_files:
+    for path in _paths(asset_path):
         assets = _overlay_assets(assets, path)
     library = PlacementThemeLibrary(
         assets=assets,
@@ -464,7 +545,14 @@ def _load_theme_library(
 
 
 # YAML keys that are not overridable through the globals file.
-_NON_GLOBAL_FIELD_NAMES = {"theme_library"}
+_NON_GLOBAL_FIELD_NAMES = {
+    "theme_library",
+    "rules",
+    "osm_kinds",
+    "footprint_specs",
+    "region_policies",
+    "boundary_policies",
+}
 # Lookup maps whose values are strings / ints (the rest are floats).
 _STR_MAP_FIELDS = {
     "region_layer_label",

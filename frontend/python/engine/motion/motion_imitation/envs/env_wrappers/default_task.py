@@ -14,9 +14,7 @@
 # limitations under the License.
 """A simple locomotion task and termination condition."""
 
-from __future__ import absolute_import
-from __future__ import division
-from __future__ import print_function
+from __future__ import absolute_import, division, print_function
 
 
 class DefaultTask(object):
@@ -24,7 +22,7 @@ class DefaultTask(object):
 
     def __init__(self):
         """Initializes the task."""
-        self._draw_ref_model_alpha = 1.
+        self._draw_ref_model_alpha = 1.0
         self._ref_model = -1
         return
 

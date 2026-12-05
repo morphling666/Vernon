@@ -13,27 +13,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import inspect
+import os
 
 currentdir = os.path.dirname(
-    os.path.abspath(inspect.getfile(inspect.currentframe())))
+    os.path.abspath(inspect.getfile(inspect.currentframe()))
+)
 parentdir = os.path.dirname(currentdir)
 os.sys.path.insert(0, parentdir)
 
 import argparse
-from mpi4py import MPI
-import numpy as np
 import os
 import random
-import tensorflow as tf
 import time
+
+import numpy as np
+import tensorflow as tf
+from mpi4py import MPI
+from stable_baselines.common.callbacks import CheckpointCallback
 
 from motion_imitation.envs import env_builder as env_builder
 from motion_imitation.learning import imitation_policies as imitation_policies
 from motion_imitation.learning import ppo_imitation as ppo_imitation
-
-from stable_baselines.common.callbacks import CheckpointCallback
 
 TIMESTEPS_PER_ACTORBATCH = 4096
 OPTIM_BATCHSIZE = 256
@@ -54,18 +55,17 @@ def set_rand_seed(seed=None):
     return
 
 
-def build_model(env, num_procs, timesteps_per_actorbatch, optim_batchsize,
-                output_dir):
+def build_model(
+    env, num_procs, timesteps_per_actorbatch, optim_batchsize, output_dir
+):
     policy_kwargs = {
-        "net_arch": [{
-            "pi": [512, 256],
-            "vf": [512, 256]
-        }],
-        "act_fun": tf.nn.relu
+        "net_arch": [{"pi": [512, 256], "vf": [512, 256]}],
+        "act_fun": tf.nn.relu,
     }
 
     timesteps_per_actorbatch = int(
-        np.ceil(float(timesteps_per_actorbatch) / num_procs))
+        np.ceil(float(timesteps_per_actorbatch) / num_procs)
+    )
     optim_batchsize = int(np.ceil(float(optim_batchsize) / num_procs))
 
     model = ppo_imitation.PPOImitation(
@@ -79,15 +79,16 @@ def build_model(env, num_procs, timesteps_per_actorbatch, optim_batchsize,
         optim_batchsize=optim_batchsize,
         lam=0.95,
         adam_epsilon=1e-5,
-        schedule='constant',
+        schedule="constant",
         policy_kwargs=policy_kwargs,
         tensorboard_log=output_dir,
-        verbose=1)
+        verbose=1,
+    )
     return model
 
 
 def train(model, env, total_timesteps, output_dir="", int_save_freq=0):
-    if (output_dir == ""):
+    if output_dir == "":
         save_path = None
     else:
         save_path = os.path.join(output_dir, "model.zip")
@@ -96,17 +97,20 @@ def train(model, env, total_timesteps, output_dir="", int_save_freq=0):
 
     callbacks = []
     # Save a checkpoint every n steps
-    if (output_dir != ""):
-        if (int_save_freq > 0):
+    if output_dir != "":
+        if int_save_freq > 0:
             int_dir = os.path.join(output_dir, "intermedate")
             callbacks.append(
-                CheckpointCallback(save_freq=int_save_freq,
-                                   save_path=int_dir,
-                                   name_prefix='model'))
+                CheckpointCallback(
+                    save_freq=int_save_freq,
+                    save_path=int_dir,
+                    name_prefix="model",
+                )
+            )
 
-    model.learn(total_timesteps=total_timesteps,
-                save_path=save_path,
-                callback=callbacks)
+    model.learn(
+        total_timesteps=total_timesteps, save_path=save_path, callback=callbacks
+    )
 
     return
 
@@ -152,68 +156,72 @@ def main():
         "--motion_file",
         dest="motion_file",
         type=str,
-        default="motion_imitation/data/motions/dog_pace.txt")
-    arg_parser.add_argument("--visualize",
-                            dest="visualize",
-                            action="store_true",
-                            default=False)
-    arg_parser.add_argument("--output_dir",
-                            dest="output_dir",
-                            type=str,
-                            default="output")
-    arg_parser.add_argument("--num_test_episodes",
-                            dest="num_test_episodes",
-                            type=int,
-                            default=None)
-    arg_parser.add_argument("--model_file",
-                            dest="model_file",
-                            type=str,
-                            default="")
-    arg_parser.add_argument("--total_timesteps",
-                            dest="total_timesteps",
-                            type=int,
-                            default=2e8)
+        default="motion_imitation/data/motions/dog_pace.txt",
+    )
     arg_parser.add_argument(
-        "--int_save_freq", dest="int_save_freq", type=int,
-        default=0)  # save intermediate model every n policy steps
+        "--visualize", dest="visualize", action="store_true", default=False
+    )
+    arg_parser.add_argument(
+        "--output_dir", dest="output_dir", type=str, default="output"
+    )
+    arg_parser.add_argument(
+        "--num_test_episodes", dest="num_test_episodes", type=int, default=None
+    )
+    arg_parser.add_argument(
+        "--model_file", dest="model_file", type=str, default=""
+    )
+    arg_parser.add_argument(
+        "--total_timesteps", dest="total_timesteps", type=int, default=2e8
+    )
+    arg_parser.add_argument(
+        "--int_save_freq", dest="int_save_freq", type=int, default=0
+    )  # save intermediate model every n policy steps
 
     args = arg_parser.parse_args()
 
     num_procs = MPI.COMM_WORLD.Get_size()
-    os.environ["CUDA_VISIBLE_DEVICES"] = '-1'
+    os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 
     enable_env_rand = ENABLE_ENV_RANDOMIZER and (args.mode != "test")
-    env = env_builder.build_imitation_env(motion_files=[args.motion_file],
-                                          num_parallel_envs=num_procs,
-                                          mode=args.mode,
-                                          enable_randomizer=enable_env_rand,
-                                          enable_rendering=args.visualize)
+    env = env_builder.build_imitation_env(
+        motion_files=[args.motion_file],
+        num_parallel_envs=num_procs,
+        mode=args.mode,
+        enable_randomizer=enable_env_rand,
+        enable_rendering=args.visualize,
+    )
 
-    model = build_model(env=env,
-                        num_procs=num_procs,
-                        timesteps_per_actorbatch=TIMESTEPS_PER_ACTORBATCH,
-                        optim_batchsize=OPTIM_BATCHSIZE,
-                        output_dir=args.output_dir)
+    model = build_model(
+        env=env,
+        num_procs=num_procs,
+        timesteps_per_actorbatch=TIMESTEPS_PER_ACTORBATCH,
+        optim_batchsize=OPTIM_BATCHSIZE,
+        output_dir=args.output_dir,
+    )
 
     if args.model_file != "":
         model.load_parameters(args.model_file)
 
     if args.mode == "train":
-        train(model=model,
-              env=env,
-              total_timesteps=args.total_timesteps,
-              output_dir=args.output_dir,
-              int_save_freq=args.int_save_freq)
+        train(
+            model=model,
+            env=env,
+            total_timesteps=args.total_timesteps,
+            output_dir=args.output_dir,
+            int_save_freq=args.int_save_freq,
+        )
     elif args.mode == "test":
-        test(model=model,
-             env=env,
-             num_procs=num_procs,
-             num_episodes=args.num_test_episodes)
+        test(
+            model=model,
+            env=env,
+            num_procs=num_procs,
+            num_episodes=args.num_test_episodes,
+        )
     else:
         assert False, "Unsupported mode: " + args.mode
 
     return
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -32,14 +32,36 @@ Write non-obvious implementation details as code comments, not external docs:
 
 Do not write comments that merely narrate what the code does.
 
+## C++ Implementation Rule
+
+Use Option and Result instead of using exception and data type use 'utils/types.h' to make code rust-style.
+
 ## Build and Test
 
 Normal build and run on windows_build on windows, linux_build on linux and 
 osx_build on MacOs:
 ```bash
 cd <build_dir>
-cmake --build . --config Release --target tests
+cmake --build . --config Release --target tests --parallel 4
 ```
+
+## Working from WSL on the Windows checkout
+
+The checkout under `/mnt/c` uses CRLF line endings; keep CRLF when editing. `windows_build` is a Visual Studio
+build, driven from WSL through `powershell.exe` (`cmake --build . --config Release --target <target>`). Builtin
+asset cooks are the `VernonBuiltinModels-cook` and `VernonBuiltinTextures-cook` targets (`VernonBuiltinAssets` is an
+INTERFACE target with no project). Prefer `git grep` to searching `/mnt/c` directly, which is slow.
+
+## GUI and GPU Programs over SSH (Windows)
+
+SSH commands on Windows run in session 0, whose desktop is never shown, so windows opened from SSH are
+invisible. To show an application or GPU test on the logged-in desktop, launch it through
+`scripts/run_on_desktop.ps1`; it streams output back and returns the program's exit code:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\run_on_desktop.ps1 -TimeoutSeconds 60 windows_build\applications\robot_simulator\Release\Editor.exe
+powershell -ExecutionPolicy Bypass -File scripts\run_on_desktop.ps1 windows_build\Vernon\render\tests\Release\RenderUnitTests.exe --gtest_filter=CubeMap*
+```
+Options go before the program path; `-NoWait` leaves the program running on the desktop.
 
 ## Fuzz Testing(Only on MacOS)
 
@@ -52,8 +74,8 @@ are auto-discovered by CMake when `VERNON_ENABLE_FUZZER=ON`).
 Build and run fuzz targets:
 ```bash
 cmake -B fuzz_build -DVERNON_ENABLE_FUZZER=ON -DVERNON_ENABLE_SANITIZERS=ON
-cmake --build fuzz_build --target bmesh_fuzz_target
-./fuzz_build/Vernon/geometry/tests/bmesh_fuzz_target corpus/ -max_len=4096
+cmake --build fuzz_build --target surface_mesh_fuzz_target
+./fuzz_build/Vernon/geometry/tests/surface_mesh_fuzz_target corpus/ -max_len=4096
 ```
 
 ## Ambiguous Semantics
@@ -64,9 +86,10 @@ the semantics cannot be confidently determined, ask the user instead of guessing
 
 ## Test Assets
 
-Test models are available under `Vernon/assets/models/`. Use them for
-integration tests and fuzzing instead of only testing with procedurally
-generated primitives. List the directory to discover available models.
+Test models are available under `assets/tests/models/`; reusable built-in
+models are under `assets/builtin/models/`. Use them for integration tests and
+fuzzing instead of only testing with procedurally generated primitives. List
+the directories to discover available models.
 
 ---
 

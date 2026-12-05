@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Mapping
 
@@ -93,20 +94,46 @@ def _valid_mesh_location(
     )
 
 
-def _try_region_mesh(
+@dataclass
+class Proposal:
+    """A mesh a policy proposes. With `inside` it stands only inside
+    `owner`'s ring; with `clear`, only clear of the regions that exclude
+    meshes (roads, water, buildings), `owner` excepted."""
+
+    mesh: PlacedMesh
+    owner: SemanticRegion | None = None
+    inside: bool = False
+    clear: bool = False
+
+
+def claim(
     ctx: PlacementContext,
-    region: SemanticRegion,
-    meshes: list[PlacedMesh],
-    mesh: PlacedMesh,
-) -> bool:
-    if (
-        region.ring is not None
-        and not _points_in_polygon(mesh.center.reshape(1, 2), region.ring)[0]
-    ):
-        return False
-    if not _valid_mesh_location(ctx, mesh, owner=region):
-        return False
-    return try_place_mesh(ctx, meshes, mesh)
+    proposals: Iterable[Proposal],
+    limit: int | None = None,
+) -> list[PlacedMesh]:
+    """The proposals that stand, in order, each claimed from `ctx.claims`,
+    until `limit` stand or the claims' budget is spent. Policies propose;
+    this is where placement checks and budgets apply."""
+    placed: list[PlacedMesh] = []
+    for proposal in proposals:
+        if ctx.claims.full or (limit is not None and len(placed) >= limit):
+            break
+        mesh, owner = proposal.mesh, proposal.owner
+        if (
+            proposal.inside
+            and owner is not None
+            and owner.ring is not None
+            and not ctx.region.inside(mesh.center, owner)[0]
+        ):
+            continue
+        if proposal.clear and not _valid_mesh_location(ctx, mesh, owner):
+            continue
+        try_place_mesh(ctx, placed, mesh)
+    return placed
+
+
+def _in_region(mesh: PlacedMesh, region: SemanticRegion) -> Proposal:
+    return Proposal(mesh, region, inside=True, clear=True)
 
 
 def _field_config(
@@ -183,35 +210,45 @@ class AnchorClusterPolicy(PlacementPolicy):
         used_focals: set[str] = set()
         for idx, anchor in enumerate(anchors):
             theme = themes[(region.feature.osm_id + idx) % len(themes)]
-            meshes.extend(
-                self._place_theme(ctx, region, anchor, theme, idx, used_focals)
+            proposals = self._theme_proposals(
+                ctx.cfg.theme_library.assets,
+                region,
+                anchor,
+                theme,
+                idx,
+                used_focals,
             )
+            placed = claim(ctx, proposals)
+            # The next anchors prefer focals none stands for yet.
+            if placed and placed[0] is proposals[0].mesh:
+                used_focals.add(placed[0].label)
+            meshes.extend(placed)
         return meshes
 
-    def _place_theme(
+    def _theme_proposals(
         self,
-        ctx: PlacementContext,
+        assets: Mapping[str, PlacementAsset],
         region: SemanticRegion,
         anchor: np.ndarray,
         theme: AnchorClusterTheme,
         anchor_idx: int,
         used_focals: set[str],
-    ) -> list[PlacedMesh]:
+    ) -> list[Proposal]:
+        """`theme` laid out around `anchor`: its focal first, then its
+        companions, signatures, scenery and supports on rings."""
         rng = np.random.default_rng(
             _seed_from_id(region.feature.osm_id, 0xD00 + anchor_idx)
         )
-        meshes: list[PlacedMesh] = []
-        assets = ctx.cfg.theme_library.assets
         focal_labels = theme.focal_labels
         focals = [
             label for label in focal_labels if label not in used_focals
         ] or list(focal_labels)
         if not focals:
-            return meshes
+            return []
         focal = focals[(region.feature.osm_id + anchor_idx) % len(focals)]
-        focal_mesh = _mesh(focal, anchor, rng, assets=assets)
-        if _try_region_mesh(ctx, region, meshes, focal_mesh):
-            used_focals.add(focal)
+        proposals = [
+            _in_region(_mesh(focal, anchor, rng, assets=assets), region)
+        ]
 
         companion_radius = theme.anchor_radius_range
         for i, label in enumerate(theme.companion_labels):
@@ -223,11 +260,13 @@ class AnchorClusterPolicy(PlacementPolicy):
                 [math.cos(angle) * radius, math.sin(angle) * radius],
                 dtype=np.float64,
             )
-            _try_region_mesh(
-                ctx,
-                region,
-                meshes,
-                _mesh(label, center, rng, yaw=angle + math.pi, assets=assets),
+            proposals.append(
+                _in_region(
+                    _mesh(
+                        label, center, rng, yaw=angle + math.pi, assets=assets
+                    ),
+                    region,
+                )
             )
 
         signatures = [
@@ -243,11 +282,13 @@ class AnchorClusterPolicy(PlacementPolicy):
                 [math.cos(angle) * radius, math.sin(angle) * radius],
                 dtype=np.float64,
             )
-            _try_region_mesh(
-                ctx,
-                region,
-                meshes,
-                _mesh(label, center, rng, yaw=angle + math.pi, assets=assets),
+            proposals.append(
+                _in_region(
+                    _mesh(
+                        label, center, rng, yaw=angle + math.pi, assets=assets
+                    ),
+                    region,
+                )
             )
 
         for i in range(3):
@@ -265,11 +306,13 @@ class AnchorClusterPolicy(PlacementPolicy):
                 [math.cos(angle) * radius, math.sin(angle) * radius],
                 dtype=np.float64,
             )
-            _try_region_mesh(
-                ctx,
-                region,
-                meshes,
-                _mesh(label, center, rng, yaw=angle + math.pi, assets=assets),
+            proposals.append(
+                _in_region(
+                    _mesh(
+                        label, center, rng, yaw=angle + math.pi, assets=assets
+                    ),
+                    region,
+                )
             )
 
         supports = theme.support_labels
@@ -283,13 +326,15 @@ class AnchorClusterPolicy(PlacementPolicy):
                 [math.cos(angle) * radius, math.sin(angle) * radius],
                 dtype=np.float64,
             )
-            _try_region_mesh(
-                ctx,
-                region,
-                meshes,
-                _mesh(label, center, rng, yaw=angle + math.pi, assets=assets),
+            proposals.append(
+                _in_region(
+                    _mesh(
+                        label, center, rng, yaw=angle + math.pi, assets=assets
+                    ),
+                    region,
+                )
             )
-        return meshes
+        return proposals
 
     def _place_baked_scatter_fields(
         self,
@@ -409,30 +454,21 @@ class OpenGapPolicy(PlacementPolicy):
     ) -> list[PlacedMesh]:
         from engine.location.rules import transition_rule as transition
 
-        open_gap_budget = int(budget or 0)
-        meshes: list[PlacedMesh] = []
-        for gap in plan:
-            for candidate_idx, center, yaw in gap.candidates:
-                label = gap.spec.mesh_labels[
-                    candidate_idx % len(gap.spec.mesh_labels)
-                ]
-                mesh = transition._mesh(
-                    label,
-                    center,
-                    yaw,
-                    _seed_from_id(candidate_idx + 1, gap.spec.mesh_salt),
-                    _scale_for(label, ctx.cfg.theme_library.assets),
-                )
-                if not _valid_mesh_location(ctx, mesh):
-                    continue
-                try_place_mesh(
-                    ctx,
-                    meshes,
-                    mesh,
-                )
-                if len(meshes) >= open_gap_budget:
-                    return meshes[:open_gap_budget]
-        return meshes
+        def proposals() -> Iterator[Proposal]:
+            for gap in plan:
+                labels = gap.spec.mesh_labels
+                for candidate_idx, center, yaw in gap.candidates:
+                    label = labels[candidate_idx % len(labels)]
+                    mesh = transition._mesh(
+                        label,
+                        center,
+                        yaw,
+                        _seed_from_id(candidate_idx + 1, gap.spec.mesh_salt),
+                        _scale_for(label, ctx.cfg.theme_library.assets),
+                    )
+                    yield Proposal(mesh, clear=True)
+
+        return claim(ctx, proposals(), limit=int(budget or 0))
 
     def _place_baked_scatter_fields(
         self,
@@ -516,9 +552,16 @@ def bake_scatter_field_meshes(
     ctx: PlacementContext,
     region: SemanticRegion,
     field: BakedScatterField,
-    max_meshes: int | None = None,
 ) -> list[PlacedMesh]:
-    meshes: list[PlacedMesh] = []
+    return claim(ctx, _scatter_field_proposals(ctx, region, field))
+
+
+def _scatter_field_proposals(
+    ctx: PlacementContext,
+    region: SemanticRegion,
+    field: BakedScatterField,
+) -> Iterator[Proposal]:
+    """A mesh per entry of `field`, on alternating sides of its center."""
     field_yaw = 0.0
     if field.config.spawn_types:
         yaw_range = field.config.spawn_types[0].yaw_range
@@ -529,8 +572,6 @@ def bake_scatter_field_meshes(
     )
     normal = np.array([-tangent[1], tangent[0]], dtype=np.float64)
     for idx, entry in enumerate(field.config.spawn_types):
-        if max_meshes is not None and len(meshes) >= max_meshes:
-            break
         rng = np.random.default_rng(
             _seed_from_id(field.config.seed, 0x500 + idx)
         )
@@ -538,15 +579,9 @@ def bake_scatter_field_meshes(
         offset = normal * (field.config.radius * 0.72 * side)
         jitter = tangent * float(rng.uniform(-1.5, 1.5))
         center = field.config.center + offset + jitter
-        if (
-            region.ring is not None
-            and not _points_in_polygon(center.reshape(1, 2), region.ring)[0]
-        ):
+        if region.ring is not None and not ctx.region.inside(center, region)[0]:
             center = field.config.center - offset + jitter
-        if (
-            region.ring is not None
-            and not _points_in_polygon(center.reshape(1, 2), region.ring)[0]
-        ):
+        if region.ring is not None and not ctx.region.inside(center, region)[0]:
             continue
         scale_range = entry.scale_range or _scale_for(
             entry.label, ctx.cfg.theme_library.assets
@@ -557,31 +592,19 @@ def bake_scatter_field_meshes(
             size_scale=float(rng.uniform(*scale_range)),
             yaw=float(rng.uniform(*(entry.yaw_range or (0.0, 2.0 * math.pi)))),
         )
-        footprint = mesh_footprint(mesh, cfg=ctx.cfg)
-        if ctx.region.exclude_footprints(
-            footprint.center.reshape(1, 2),
-            np.array([footprint.radius], dtype=np.float64),
-            ignore_region=region,
-        )[0]:
-            continue
-        try_place_mesh(ctx, meshes, mesh)
-    return meshes
+        yield Proposal(mesh, region, clear=True)
 
 
 def bake_scatter_fields(
     ctx: PlacementContext,
     region: SemanticRegion,
     fields: list[BakedScatterField],
-    max_meshes: int | None = None,
 ) -> list[PlacedMesh]:
     meshes: list[PlacedMesh] = []
     for scatter_field in fields:
-        if max_meshes is not None and len(meshes) >= max_meshes:
+        if ctx.claims.full:
             break
-        remaining = None if max_meshes is None else max_meshes - len(meshes)
-        meshes.extend(
-            bake_scatter_field_meshes(ctx, region, scatter_field, remaining)
-        )
+        meshes.extend(bake_scatter_field_meshes(ctx, region, scatter_field))
     return meshes
 
 
@@ -635,6 +658,12 @@ class BoundaryBandPolicy(PlacementPolicy):
         self.region_kind = region_kind
 
     def apply(self, ctx: PlacementPolicyContext) -> PlacementContribution:
+        # Themes are app content; a band the app gives no theme stays bare.
+        if (
+            self.region_kind
+            not in ctx.placement.cfg.theme_library.boundary_themes
+        ):
+            return PlacementContribution()
         if self.region_kind == "residential_edge":
             return self._residential(ctx)
         if self.region_kind == "water_bank":
@@ -651,7 +680,6 @@ class BoundaryBandPolicy(PlacementPolicy):
             self.region_kind
         ]
         baked_fields: list[BakedScatterField] = []
-        boundary_mesh_count = 0
         for idx, (point, yaw) in enumerate(samples):
             if ctx.placement.region.exclude_all(
                 point.reshape(1, 2), ignore_region=ctx.semantic
@@ -676,30 +704,27 @@ class BoundaryBandPolicy(PlacementPolicy):
             baked_fields.append(field)
             if len(baked_fields) >= theme.max_count:
                 break
-        boundary_meshes: list[PlacedMesh] = []
-        for idx, (point, yaw) in enumerate(samples):
-            if ctx.placement.region.exclude_all(
-                point.reshape(1, 2), ignore_region=ctx.semantic
-            )[0]:
-                continue
-            label = theme.mesh_labels[idx % len(theme.mesh_labels)]
-            mesh = boundary_mesh(label, point, yaw, theme.mesh_scale)
-            footprint = mesh_footprint(mesh, cfg=ctx.placement.cfg)
-            inset = (
-                float(footprint.box_size[1]) * 0.5 + 0.05
-                if footprint.box_size is not None
-                else footprint.radius
-            )
-            mesh.center = _nudge_inside_region(ctx.semantic, point, yaw, inset)
-            placed = try_place_mesh(
-                ctx.placement,
-                boundary_meshes,
-                mesh,
-            )
-            if placed:
-                boundary_mesh_count += 1
-            if boundary_mesh_count >= theme.max_count:
-                break
+
+        def edge() -> Iterator[Proposal]:
+            for idx, (point, yaw) in enumerate(samples):
+                if ctx.placement.region.exclude_all(
+                    point.reshape(1, 2), ignore_region=ctx.semantic
+                )[0]:
+                    continue
+                label = theme.mesh_labels[idx % len(theme.mesh_labels)]
+                mesh = boundary_mesh(label, point, yaw, theme.mesh_scale)
+                footprint = mesh_footprint(mesh, cfg=ctx.placement.cfg)
+                inset = (
+                    float(footprint.box_size[1]) * 0.5 + 0.05
+                    if footprint.box_size is not None
+                    else footprint.radius
+                )
+                mesh.center = _nudge_inside_region(
+                    ctx.semantic, point, yaw, inset
+                )
+                yield Proposal(mesh)
+
+        boundary_meshes = claim(ctx.placement, edge(), limit=theme.max_count)
         baked_meshes = bake_scatter_fields(
             ctx.placement, ctx.semantic, baked_fields
         )
@@ -720,16 +745,19 @@ class BoundaryBandPolicy(PlacementPolicy):
         theme = ctx.placement.cfg.theme_library.boundary_themes[
             self.region_kind
         ]
-        meshes: list[PlacedMesh] = []
-        for idx, (point, yaw) in enumerate(samples):
-            label = theme.mesh_labels[idx % len(theme.mesh_labels)]
-            try_place_mesh(
-                ctx.placement,
-                meshes,
-                boundary_mesh(label, point, yaw, theme.mesh_scale),
-            )
-            if len(meshes) >= theme.max_count:
-                break
+        labels = theme.mesh_labels
+        meshes = claim(
+            ctx.placement,
+            (
+                Proposal(
+                    boundary_mesh(
+                        labels[idx % len(labels)], point, yaw, theme.mesh_scale
+                    )
+                )
+                for idx, (point, yaw) in enumerate(samples)
+            ),
+            limit=theme.max_count,
+        )
         fields = [
             boundary_baked_scatter_field(
                 ctx.semantic,
@@ -751,14 +779,21 @@ class BoundaryBandPolicy(PlacementPolicy):
         theme = ctx.placement.cfg.theme_library.boundary_themes[
             self.region_kind
         ]
-        meshes: list[PlacedMesh] = []
-        for idx, step, center, yaw in centers:
-            label = theme.mesh_labels[(idx + step) % len(theme.mesh_labels)]
-            try_place_mesh(
-                ctx.placement,
-                meshes,
-                boundary_mesh(label, center, yaw, theme.mesh_scale),
-            )
+        labels = theme.mesh_labels
+        meshes = claim(
+            ctx.placement,
+            [
+                Proposal(
+                    boundary_mesh(
+                        labels[(idx + step) % len(labels)],
+                        center,
+                        yaw,
+                        theme.mesh_scale,
+                    )
+                )
+                for idx, step, center, yaw in centers
+            ],
+        )
         fields = [
             boundary_baked_scatter_field(
                 ctx.semantic,
@@ -814,6 +849,8 @@ __all__ = [
     "PlacementContribution",
     "PlacementPolicy",
     "PlacementPolicyContext",
+    "Proposal",
     "bake_scatter_field_meshes",
     "bake_scatter_fields",
+    "claim",
 ]

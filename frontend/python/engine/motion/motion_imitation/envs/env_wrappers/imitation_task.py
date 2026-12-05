@@ -14,106 +14,105 @@
 # limitations under the License.
 """A simple locomotion taskand termination condition."""
 
-from __future__ import absolute_import
-from __future__ import division
-from __future__ import print_function
+from __future__ import absolute_import, division, print_function
 
-import os
 import inspect
+import os
 
 currentdir = os.path.dirname(
-    os.path.abspath(inspect.getfile(inspect.currentframe())))
+    os.path.abspath(inspect.getfile(inspect.currentframe()))
+)
 parentdir = os.path.dirname(os.path.dirname(currentdir))
 os.sys.path.insert(0, parentdir)
 
 import logging
 import os
+
 import numpy as np
+from pybullet_utils import transformations
 
 from motion_imitation.envs.env_wrappers import imitation_terminal_conditions
-from motion_imitation.utilities import pose3d
-from motion_imitation.utilities import motion_data
-from motion_imitation.utilities import motion_util
-from pybullet_utils import transformations
+from motion_imitation.utilities import motion_data, motion_util, pose3d
 
 
 class ImitationTask(object):
     """Imitation reference motion task."""
 
-    def __init__(self,
-                 weight=1.0,
-                 terminal_condition=imitation_terminal_conditions.
-                 imitation_terminal_condition,
-                 ref_motion_filenames=None,
-                 enable_cycle_sync=True,
-                 clip_velocity=None,
-                 tar_frame_steps=None,
-                 clip_time_min=np.inf,
-                 clip_time_max=np.inf,
-                 ref_state_init_prob=1.0,
-                 enable_rand_init_time=True,
-                 warmup_time=0.0,
-                 pose_weight=0.5,
-                 velocity_weight=0.05,
-                 end_effector_weight=0.2,
-                 root_pose_weight=0.15,
-                 root_velocity_weight=0.1,
-                 pose_err_scale=5.0,
-                 velocity_err_scale=0.1,
-                 end_effector_err_scale=40,
-                 end_effector_height_err_scale=3.0,
-                 root_pose_err_scale=20,
-                 root_velocity_err_scale=2,
-                 perturb_init_state_prob=0.0,
-                 tar_obs_noise=None,
-                 draw_ref_model_alpha=0.5):
+    def __init__(
+        self,
+        weight=1.0,
+        terminal_condition=imitation_terminal_conditions.imitation_terminal_condition,
+        ref_motion_filenames=None,
+        enable_cycle_sync=True,
+        clip_velocity=None,
+        tar_frame_steps=None,
+        clip_time_min=np.inf,
+        clip_time_max=np.inf,
+        ref_state_init_prob=1.0,
+        enable_rand_init_time=True,
+        warmup_time=0.0,
+        pose_weight=0.5,
+        velocity_weight=0.05,
+        end_effector_weight=0.2,
+        root_pose_weight=0.15,
+        root_velocity_weight=0.1,
+        pose_err_scale=5.0,
+        velocity_err_scale=0.1,
+        end_effector_err_scale=40,
+        end_effector_height_err_scale=3.0,
+        root_pose_err_scale=20,
+        root_velocity_err_scale=2,
+        perturb_init_state_prob=0.0,
+        tar_obs_noise=None,
+        draw_ref_model_alpha=0.5,
+    ):
         """Initializes the task.
 
-    Args:
-      weight: Float. The scaling factor for the reward.
-      terminal_condition: Callable object or function. Determines if the task is
-        done.
-      ref_motion_filenames: List of files containing reference motion data.
-      enable_cycle_sync: Boolean indicating if the root of the reference motion
-        should be synchronized with the root of the simulated robot at the start
-        of every cycle to mitigate drift.
-      clip_velocity: if not None, we will clip the velocity with this value.
-      tar_frame_steps: The number of steps to sample each target frame to
-        include in the target observations.
-      clip_time_min: Minimum amount of time a reference motion clip is active
-        before switching to another clip.
-      clip_time_max: Maximum amount of time a reference motion clip is active
-        before switching to another clip.
-      ref_state_init_prob: Probability of initializing the robot to a state from
-        the reference at the start of each episode. When not initializing to a
-        reference state, the robot will be initialized to the default state.
-      enable_rand_init_time: Flag for enabling randomly initializing to
-        different points in time alont a reference motion.
-      warmup_time: Amount of time for the robot to move from default pose to
-        reference pose at the start of each episode. This helps for deployment,
-        so that the robot doesn't try to move to the reference pose too quickly
-        from its default pose.
-      pose_weight: Pose reward weight.
-      velocity_weight: Velocity reward weight.
-      end_effector_weight: End effector reward weight.
-      root_pose_weight: Root position and rotation reward weight.
-      root_velocity_weight: Root linear and angular velocity reward weight.
-      pose_err_scale: Pose error scale for calculating pose reward.
-      velocity_err_scale: Velocity error scale for calculating velocity reward.
-      end_effector_err_scale: End effector error scale for calculating end
-        effector reward.
-      end_effector_height_err_scale: End effector height error scale for
-        calculating the end effector reward.
-      root_pose_err_scale: Root position and rotation error scale for
-        calculating root position and rotation reward.
-      root_velocity_err_scale: Root linear and angular velocity error scale for
-        calculating root linear and angular velocity reward.
-      perturb_init_state_prob: Probability of applying random pertubations to
-        the initial state.
-      tar_obs_noise: List of the standard deviations of the noise to be applied
-        to the target observations [base rotation std, base position std].
-      draw_ref_model_alpha: Color transparency for drawing the reference model.
-    """
+        Args:
+          weight: Float. The scaling factor for the reward.
+          terminal_condition: Callable object or function. Determines if the task is
+            done.
+          ref_motion_filenames: List of files containing reference motion data.
+          enable_cycle_sync: Boolean indicating if the root of the reference motion
+            should be synchronized with the root of the simulated robot at the start
+            of every cycle to mitigate drift.
+          clip_velocity: if not None, we will clip the velocity with this value.
+          tar_frame_steps: The number of steps to sample each target frame to
+            include in the target observations.
+          clip_time_min: Minimum amount of time a reference motion clip is active
+            before switching to another clip.
+          clip_time_max: Maximum amount of time a reference motion clip is active
+            before switching to another clip.
+          ref_state_init_prob: Probability of initializing the robot to a state from
+            the reference at the start of each episode. When not initializing to a
+            reference state, the robot will be initialized to the default state.
+          enable_rand_init_time: Flag for enabling randomly initializing to
+            different points in time alont a reference motion.
+          warmup_time: Amount of time for the robot to move from default pose to
+            reference pose at the start of each episode. This helps for deployment,
+            so that the robot doesn't try to move to the reference pose too quickly
+            from its default pose.
+          pose_weight: Pose reward weight.
+          velocity_weight: Velocity reward weight.
+          end_effector_weight: End effector reward weight.
+          root_pose_weight: Root position and rotation reward weight.
+          root_velocity_weight: Root linear and angular velocity reward weight.
+          pose_err_scale: Pose error scale for calculating pose reward.
+          velocity_err_scale: Velocity error scale for calculating velocity reward.
+          end_effector_err_scale: End effector error scale for calculating end
+            effector reward.
+          end_effector_height_err_scale: End effector height error scale for
+            calculating the end effector reward.
+          root_pose_err_scale: Root position and rotation error scale for
+            calculating root position and rotation reward.
+          root_velocity_err_scale: Root linear and angular velocity error scale for
+            calculating root linear and angular velocity reward.
+          perturb_init_state_prob: Probability of applying random pertubations to
+            the initial state.
+          tar_obs_noise: List of the standard deviations of the noise to be applied
+            to the target observations [base rotation std, base position std].
+          draw_ref_model_alpha: Color transparency for drawing the reference model.
+        """
         self._weight = weight
         self._terminal_condition = terminal_condition
         self._last_base_position = None
@@ -178,12 +177,13 @@ class ImitationTask(object):
         self._last_base_position = self._get_sim_base_position()
         self._episode_start_time_offset = 0.0
 
-        if (self._ref_motions is None or self._env.hard_reset):
+        if self._ref_motions is None or self._env.hard_reset:
             self._ref_motions = self._load_ref_motions(
-                self._ref_motion_filenames)
+                self._ref_motion_filenames
+            )
             self._active_motion_id = self._sample_ref_motion()
 
-        if (self._ref_model is None or self._env.hard_reset):
+        if self._ref_model is None or self._env.hard_reset:
             self._ref_model = self._build_ref_model()
             self._build_joint_data()
 
@@ -227,17 +227,17 @@ class ImitationTask(object):
     def get_num_motions(self):
         """Get the number of reference motions to be imitated.
 
-    Returns:
-      Number of reference motions.
-    """
+        Returns:
+          Number of reference motions.
+        """
         return len(self._ref_motions)
 
     def get_num_tar_frames(self):
         """Get the number of target frames to include in the observations.
 
-    Returns:
-      Number of target frames.
-    """
+        Returns:
+          Number of target frames.
+        """
         return len(self._tar_frame_steps)
 
     def get_ref_model(self):
@@ -247,9 +247,9 @@ class ImitationTask(object):
     def is_motion_over(self):
         """Checks if the current reference motion is over.
 
-    Returns:
-      Boolean indicating if the motion is over.
-    """
+        Returns:
+          Boolean indicating if the motion is over.
+        """
         time = self._get_motion_time()
         motion = self.get_active_motion()
         is_over = motion.is_over(time)
@@ -258,20 +258,20 @@ class ImitationTask(object):
     def get_active_motion(self):
         """Get index of the active reference motion currently being imitated.
 
-    Returns:
-      Index of the active reference motion.
-    """
+        Returns:
+          Index of the active reference motion.
+        """
         return self._ref_motions[self._active_motion_id]
 
     def build_target_obs(self):
         """Constructs the target observations, consisting of a sequence of
 
-    target frames for future timesteps. The tartet poses to include is
-    specified by self._tar_frame_steps.
+        target frames for future timesteps. The tartet poses to include is
+        specified by self._tar_frame_steps.
 
-    Returns:
-      An array containing the target frames.
-    """
+        Returns:
+          An array containing the target frames.
+        """
         tar_poses = []
 
         time0 = self._get_motion_time()
@@ -286,7 +286,8 @@ class ImitationTask(object):
         if self._tar_obs_noise is not None:
             heading += self._randn(0, self._tar_obs_noise[0])
         inv_heading_rot = transformations.quaternion_about_axis(
-            -heading, [0, 0, 1])
+            -heading, [0, 0, 1]
+        )
 
         for step in self._tar_frame_steps:
             tar_time = time0 + step * dt
@@ -296,11 +297,13 @@ class ImitationTask(object):
             tar_root_rot = motion.get_frame_root_rot(tar_pose)
 
             tar_root_pos -= ref_base_pos
-            tar_root_pos = pose3d.QuaternionRotatePoint(tar_root_pos,
-                                                        inv_heading_rot)
+            tar_root_pos = pose3d.QuaternionRotatePoint(
+                tar_root_pos, inv_heading_rot
+            )
 
             tar_root_rot = transformations.quaternion_multiply(
-                inv_heading_rot, tar_root_rot)
+                inv_heading_rot, tar_root_rot
+            )
             tar_root_rot = motion_util.standardize_quaternion(tar_root_rot)
 
             motion.set_frame_root_pos(tar_root_pos, tar_pose)
@@ -315,12 +318,12 @@ class ImitationTask(object):
     def get_target_obs_bounds(self):
         """Get bounds for target observations.
 
-    Returns:
-      low: Array containing the minimum value for each target observation
-        features.
-      high: Array containing the maximum value for each target observation
-        features.
-    """
+        Returns:
+          low: Array containing the minimum value for each target observation
+            features.
+          high: Array containing the maximum value for each target observation
+            features.
+        """
         pos_bound = 2 * np.ones(motion_data.MotionData.POS_SIZE)
         rot_bound = 1 * np.ones(motion_data.MotionData.ROT_SIZE)
 
@@ -360,11 +363,13 @@ class ImitationTask(object):
         root_pose_reward = self._calc_reward_root_pose()
         root_velocity_reward = self._calc_reward_root_velocity()
 
-        reward = self._pose_weight * pose_reward \
-                 + self._velocity_weight * velocity_reward \
-                 + self._end_effector_weight * end_effector_reward \
-                 + self._root_pose_weight * root_pose_reward \
-                 + self._root_velocity_weight * root_velocity_reward
+        reward = (
+            self._pose_weight * pose_reward
+            + self._velocity_weight * velocity_reward
+            + self._end_effector_weight * end_effector_reward
+            + self._root_pose_weight * root_pose_reward
+            + self._root_velocity_weight * root_velocity_reward
+        )
 
         return reward * self._weight
 
@@ -388,8 +393,8 @@ class ImitationTask(object):
             j_size_ref = len(j_pose_ref)
             j_size_sim = len(j_pose_sim)
 
-            if (j_size_ref > 0):
-                assert (j_size_ref == j_size_sim)
+            if j_size_ref > 0:
+                assert j_size_ref == j_size_sim
                 j_pose_diff = j_pose_ref - j_pose_sim
                 j_pose_err = j_pose_diff.dot(j_pose_diff)
                 pose_err += j_pose_err
@@ -418,8 +423,8 @@ class ImitationTask(object):
             j_size_ref = len(j_vel_ref)
             j_size_sim = len(j_vel_sim)
 
-            if (j_size_ref > 0):
-                assert (j_size_sim == j_size_ref)
+            if j_size_ref > 0:
+                assert j_size_sim == j_size_ref
                 j_vel_diff = j_vel_ref - j_vel_sim
                 j_vel_err = j_vel_diff.dot(j_vel_diff)
                 vel_err += j_vel_err
@@ -444,17 +449,19 @@ class ImitationTask(object):
         heading_rot_ref = self._calc_heading_rot(root_rot_ref)
         heading_rot_sim = self._calc_heading_rot(root_rot_sim)
         inv_heading_rot_ref = transformations.quaternion_conjugate(
-            heading_rot_ref)
+            heading_rot_ref
+        )
         inv_heading_rot_sim = transformations.quaternion_conjugate(
-            heading_rot_sim)
+            heading_rot_sim
+        )
 
         end_eff_err = 0.0
         num_joints = self._get_num_joints()
         height_err_scale = self._end_effector_height_err_scale
 
         for j in range(num_joints):
-            is_end_eff = (j in robot._foot_link_ids)
-            if (is_end_eff):
+            is_end_eff = j in robot._foot_link_ids
+            if is_end_eff:
                 end_state_ref = pyb.getLinkState(ref_model, j)
                 end_state_sim = pyb.getLinkState(sim_model, j)
                 end_pos_ref = np.array(end_state_ref[0])
@@ -462,24 +469,30 @@ class ImitationTask(object):
 
                 rel_end_pos_ref = end_pos_ref - root_pos_ref
                 rel_end_pos_ref = pose3d.QuaternionRotatePoint(
-                    rel_end_pos_ref, inv_heading_rot_ref)
+                    rel_end_pos_ref, inv_heading_rot_ref
+                )
 
                 rel_end_pos_sim = end_pos_sim - root_pos_sim
                 rel_end_pos_sim = pose3d.QuaternionRotatePoint(
-                    rel_end_pos_sim, inv_heading_rot_sim)
+                    rel_end_pos_sim, inv_heading_rot_sim
+                )
 
                 rel_end_pos_diff = rel_end_pos_ref - rel_end_pos_sim
                 end_pos_diff_height = end_pos_ref[2] - end_pos_sim[2]
 
-                end_pos_err = (rel_end_pos_diff[0] * rel_end_pos_diff[0] +
-                               rel_end_pos_diff[1] * rel_end_pos_diff[1] +
-                               height_err_scale * end_pos_diff_height *
-                               end_pos_diff_height)
+                end_pos_err = (
+                    rel_end_pos_diff[0] * rel_end_pos_diff[0]
+                    + rel_end_pos_diff[1] * rel_end_pos_diff[1]
+                    + height_err_scale
+                    * end_pos_diff_height
+                    * end_pos_diff_height
+                )
 
                 end_eff_err += end_pos_err
 
-        end_effector_reward = np.exp(-self._end_effector_err_scale *
-                                     end_eff_err)
+        end_effector_reward = np.exp(
+            -self._end_effector_err_scale * end_eff_err
+        )
 
         return end_effector_reward
 
@@ -494,10 +507,12 @@ class ImitationTask(object):
         root_pos_err = root_pos_diff.dot(root_pos_diff)
 
         root_rot_diff = transformations.quaternion_multiply(
-            root_rot_ref, transformations.quaternion_conjugate(root_rot_sim))
+            root_rot_ref, transformations.quaternion_conjugate(root_rot_sim)
+        )
         _, root_rot_diff_angle = pose3d.QuaternionToAxisAngle(root_rot_diff)
         root_rot_diff_angle = motion_util.normalize_rotation_angle(
-            root_rot_diff_angle)
+            root_rot_diff_angle
+        )
         root_rot_err = root_rot_diff_angle * root_rot_diff_angle
 
         root_pose_err = root_pos_err + 0.5 * root_rot_err
@@ -527,19 +542,20 @@ class ImitationTask(object):
         root_ang_vel_err = root_ang_vel_diff.dot(root_ang_vel_diff)
 
         root_velocity_err = root_vel_err + 0.1 * root_ang_vel_err
-        root_velocity_reward = np.exp(-self._root_velocity_err_scale *
-                                      root_velocity_err)
+        root_velocity_reward = np.exp(
+            -self._root_velocity_err_scale * root_velocity_err
+        )
 
         return root_velocity_reward
 
     def _load_ref_motions(self, filenames):
         """Load reference motions.
 
-    Args:
-      dir: Directory containing the reference motion files.
-      filenames: Names of files in dir to be loaded.
-    Returns: List of reference motions loaded from the files.
-    """
+        Args:
+          dir: Directory containing the reference motion files.
+          filenames: Names of files in dir to be loaded.
+        Returns: List of reference motions loaded from the files.
+        """
         num_files = len(filenames)
         if num_files == 0:
             raise ValueError("No reference motions specified.")
@@ -555,16 +571,18 @@ class ImitationTask(object):
 
         logging.info(
             "Loaded {:d} motion clips with {:.3f}s of motion data.".format(
-                num_files, total_time))
+                num_files, total_time
+            )
+        )
 
         return motions
 
     def _build_ref_model(self):
         """Constructs simulated model for playing back the reference motion.
 
-    Returns:
-      Handle to the simulated model for the reference motion.
-    """
+        Returns:
+          Handle to the simulated model for the reference motion.
+        """
         ref_col = [1, 1, 1, self._draw_ref_model_alpha]
 
         pyb = self._get_pybullet_client()
@@ -573,36 +591,38 @@ class ImitationTask(object):
 
         pyb.changeDynamics(ref_model, -1, linearDamping=0, angularDamping=0)
 
-        pyb.setCollisionFilterGroupMask(ref_model,
-                                        -1,
-                                        collisionFilterGroup=0,
-                                        collisionFilterMask=0)
+        pyb.setCollisionFilterGroupMask(
+            ref_model, -1, collisionFilterGroup=0, collisionFilterMask=0
+        )
 
-        pyb.changeDynamics(ref_model,
-                           -1,
-                           activationState=pyb.ACTIVATION_STATE_SLEEP +
-                           pyb.ACTIVATION_STATE_ENABLE_SLEEPING +
-                           pyb.ACTIVATION_STATE_DISABLE_WAKEUP)
+        pyb.changeDynamics(
+            ref_model,
+            -1,
+            activationState=pyb.ACTIVATION_STATE_SLEEP
+            + pyb.ACTIVATION_STATE_ENABLE_SLEEPING
+            + pyb.ACTIVATION_STATE_DISABLE_WAKEUP,
+        )
 
         pyb.changeVisualShape(ref_model, -1, rgbaColor=ref_col)
 
         num_joints = pyb.getNumJoints(ref_model)
         num_joints_sim = pyb.getNumJoints(self._env.robot.quadruped)
-        assert (
-            num_joints == num_joints_sim
-        ), "ref model must have the same number of joints as the simulated model."
+        assert num_joints == num_joints_sim, (
+            "ref model must have the same number of joints as the simulated model."
+        )
 
         for j in range(num_joints):
-            pyb.setCollisionFilterGroupMask(ref_model,
-                                            j,
-                                            collisionFilterGroup=0,
-                                            collisionFilterMask=0)
+            pyb.setCollisionFilterGroupMask(
+                ref_model, j, collisionFilterGroup=0, collisionFilterMask=0
+            )
 
-            pyb.changeDynamics(ref_model,
-                               j,
-                               activationState=pyb.ACTIVATION_STATE_SLEEP +
-                               pyb.ACTIVATION_STATE_ENABLE_SLEEPING +
-                               pyb.ACTIVATION_STATE_DISABLE_WAKEUP)
+            pyb.changeDynamics(
+                ref_model,
+                j,
+                activationState=pyb.ACTIVATION_STATE_SLEEP
+                + pyb.ACTIVATION_STATE_ENABLE_SLEEPING
+                + pyb.ACTIVATION_STATE_DISABLE_WAKEUP,
+            )
 
             pyb.changeVisualShape(ref_model, j, rgbaColor=ref_col)
 
@@ -626,19 +646,22 @@ class ImitationTask(object):
             j_pose_size = len(j_state[0])
             j_vel_size = len(j_state[1])
 
-            if (j_pose_idx < 0):
-                assert (j_vel_idx < 0)
-                assert (j_pose_size == 0)
-                assert (j_vel_size == 0)
+            if j_pose_idx < 0:
+                assert j_vel_idx < 0
+                assert j_pose_size == 0
+                assert j_vel_size == 0
 
-                if (j == 0):
+                if j == 0:
                     j_pose_idx = 0
                     j_vel_idx = 0
                 else:
-                    j_pose_idx = self._joint_pose_idx[
-                        j - 1] + self._joint_pose_size[j - 1]
-                    j_vel_idx = self._joint_vel_idx[
-                        j - 1] + self._joint_vel_size[j - 1]
+                    j_pose_idx = (
+                        self._joint_pose_idx[j - 1]
+                        + self._joint_pose_size[j - 1]
+                    )
+                    j_vel_idx = (
+                        self._joint_vel_idx[j - 1] + self._joint_vel_size[j - 1]
+                    )
 
             self._joint_pose_idx[j] = j_pose_idx
             self._joint_pose_size[j] = j_pose_size
@@ -650,18 +673,18 @@ class ImitationTask(object):
         motion_frame_vel_size = motion.get_frame_vel_size()
         pose_size = self.get_pose_size()
         vel_size = self.get_vel_size()
-        assert (motion_frame_size == pose_size)
-        assert (motion_frame_vel_size == vel_size)
+        assert motion_frame_size == pose_size
+        assert motion_frame_vel_size == vel_size
 
         return
 
     def _reset_ref_motion(self):
         """Reset reference motion.
 
-    First randomly select a new reference motion from
-    the set of available motions, and then resets to a random point along the
-    selected motion.
-    """
+        First randomly select a new reference motion from
+        the set of available motions, and then resets to a random point along the
+        selected motion.
+        """
         self._active_motion_id = self._sample_ref_motion()
         self._origin_offset_rot = np.array([0, 0, 0, 1])
         self._origin_offset_pos.fill(0.0)
@@ -684,7 +707,8 @@ class ImitationTask(object):
         sim_heading = motion_util.calc_heading(sim_root_rot)
         delta_heading = sim_heading - ref_heading
         self._origin_offset_rot = transformations.quaternion_about_axis(
-            delta_heading, [0, 0, 1])
+            delta_heading, [0, 0, 1]
+        )
 
         self._ref_pose = self._calc_ref_pose(time)
         self._ref_vel = self._calc_ref_vel(time)
@@ -698,8 +722,8 @@ class ImitationTask(object):
     def _update_ref_motion(self):
         """Updates the reference motion and synchronizes the state of the reference
 
-    model with the current motion frame.
-    """
+        model with the current motion frame.
+        """
         time = self._get_motion_time()
         change_clip = self._check_change_clip()
 
@@ -712,10 +736,12 @@ class ImitationTask(object):
         motion = self.get_active_motion()
         new_phase = motion.calc_phase(time)
 
-        if (self._enable_cycle_sync and (new_phase < self._prev_motion_phase)) \
-            or change_clip:
-            self._sync_ref_origin(sync_root_position=True,
-                                  sync_root_rotation=change_clip)
+        if (
+            self._enable_cycle_sync and (new_phase < self._prev_motion_phase)
+        ) or change_clip:
+            self._sync_ref_origin(
+                sync_root_position=True, sync_root_rotation=change_clip
+            )
 
         self._update_ref_state()
         self._update_ref_model()
@@ -734,19 +760,19 @@ class ImitationTask(object):
     def _update_ref_model(self):
         """Synchronizes the reference model to the pose and velocity of the
 
-    reference motion.
-    """
+        reference motion.
+        """
         self._set_state(self._ref_model, self._ref_pose, self._ref_vel)
         return
 
     def _sync_sim_model(self, perturb_state):
         """Synchronizes the simulated character to the pose and velocity of the
 
-    reference motion.
+        reference motion.
 
-    Args:
-      perturb_state: A flag for enabling perturbations to be applied to state.
-    """
+        Args:
+          perturb_state: A flag for enabling perturbations to be applied to state.
+        """
         pose = self._ref_pose
         vel = self._ref_vel
         if perturb_state:
@@ -759,11 +785,11 @@ class ImitationTask(object):
     def _set_state(self, phys_model, pose, vel):
         """Set the state of a character to the given pose and velocity.
 
-    Args:
-      phys_model: handle of the character
-      pose: pose to be applied to the character
-      vel: velocity to be applied to the character
-    """
+        Args:
+          phys_model: handle of the character
+          pose: pose to be applied to the character
+          vel: velocity to be applied to the character
+        """
         motion = self.get_active_motion()
         pyb = self._get_pybullet_client()
 
@@ -783,11 +809,11 @@ class ImitationTask(object):
             dq_idx = self._get_joint_vel_idx(j)
             dq_size = self._get_joint_vel_size(j)
 
-            if (q_size > 0):
-                assert (dq_size > 0)
+            if q_size > 0:
+                assert dq_size > 0
 
-                j_pose = pose[q_idx:(q_idx + q_size)]
-                j_vel = vel[dq_idx:(dq_idx + dq_size)]
+                j_pose = pose[q_idx : (q_idx + q_size)]
+                j_vel = vel[dq_idx : (dq_idx + dq_size)]
                 pyb.resetJointStateMultiDof(phys_model, j, j_pose, j_vel)
 
         return
@@ -828,37 +854,41 @@ class ImitationTask(object):
     def _get_joint_vel_idx(self, j):
         """Get the starting index of the velocity data for a give joint in a
 
-    velocity array.
-    """
+        velocity array.
+        """
         idx = self._joint_vel_idx[j]
         return idx
 
     def _get_joint_pose_size(self, j):
         """Get the size of the pose data for a give joint in a pose array."""
         pose_size = self._joint_pose_size[j]
-        assert (pose_size == 1 or
-                pose_size == 0), "Only support 1D and 0D joints at the moment."
+        assert pose_size == 1 or pose_size == 0, (
+            "Only support 1D and 0D joints at the moment."
+        )
         return pose_size
 
     def _get_joint_vel_size(self, j):
         """Get the size of the velocity data for a give joint in a velocity array."""
         vel_size = self._joint_vel_size[j]
-        assert (vel_size == 1 or
-                vel_size == 0), "Only support 1D and 0D joints at the moment."
+        assert vel_size == 1 or vel_size == 0, (
+            "Only support 1D and 0D joints at the moment."
+        )
         return vel_size
 
     def get_pose_size(self):
         """Get the total size of a pose array."""
         num_joints = self._get_num_joints()
         pose_size = self._get_joint_pose_idx(
-            num_joints - 1) + self._get_joint_pose_size(num_joints - 1)
+            num_joints - 1
+        ) + self._get_joint_pose_size(num_joints - 1)
         return pose_size
 
     def get_vel_size(self):
         """Get the total size of a velocity array."""
         num_joints = self._get_num_joints()
         vel_size = self._get_joint_vel_idx(
-            num_joints - 1) + self._get_joint_vel_size(num_joints - 1)
+            num_joints - 1
+        ) + self._get_joint_vel_size(num_joints - 1)
         return vel_size
 
     def _get_sim_base_position(self):
@@ -869,8 +899,9 @@ class ImitationTask(object):
 
     def _get_sim_base_rotation(self):
         pyb = self._get_pybullet_client()
-        rotation = pyb.getBasePositionAndOrientation(
-            self._env.robot.quadruped)[1]
+        rotation = pyb.getBasePositionAndOrientation(self._env.robot.quadruped)[
+            1
+        ]
         rotation = np.array(rotation)
         return rotation
 
@@ -889,18 +920,21 @@ class ImitationTask(object):
     def _calc_ref_pose(self, time, apply_origin_offset=True):
         """Calculates the reference pose for a given point in time.
 
-    Args:
-      time: Time elapsed since the start of the reference motion.
-      apply_origin_offset: A flag for enabling the origin offset to be applied
-        to the pose.
+        Args:
+          time: Time elapsed since the start of the reference motion.
+          apply_origin_offset: A flag for enabling the origin offset to be applied
+            to the pose.
 
-    Returns:
-      An array containing the reference pose at the given point in time.
-    """
+        Returns:
+          An array containing the reference pose at the given point in time.
+        """
 
         motion = self.get_active_motion()
-        enable_warmup_pose = self._curr_episode_warmup \
-                             and time >= -self._warmup_time and time < 0.0
+        enable_warmup_pose = (
+            self._curr_episode_warmup
+            and time >= -self._warmup_time
+            and time < 0.0
+        )
         if enable_warmup_pose:
             pose = self._calc_ref_pose_warmup()
         else:
@@ -911,9 +945,11 @@ class ImitationTask(object):
             root_rot = motion.get_frame_root_rot(pose)
 
             root_rot = transformations.quaternion_multiply(
-                self._origin_offset_rot, root_rot)
-            root_pos = pose3d.QuaternionRotatePoint(root_pos,
-                                                    self._origin_offset_rot)
+                self._origin_offset_rot, root_rot
+            )
+            root_pos = pose3d.QuaternionRotatePoint(
+                root_pos, self._origin_offset_rot
+            )
             root_pos += self._origin_offset_pos
 
             motion.set_frame_root_rot(root_rot, pose)
@@ -924,15 +960,18 @@ class ImitationTask(object):
     def _calc_ref_vel(self, time):
         """Calculates the reference velocity for a given point in time.
 
-    Args:
-      time: Time elapsed since the start of the reference motion.
+        Args:
+          time: Time elapsed since the start of the reference motion.
 
-    Returns:
-      An array containing the reference velocity at the given point in time.
-    """
+        Returns:
+          An array containing the reference velocity at the given point in time.
+        """
         motion = self.get_active_motion()
-        enable_warmup_pose = self._curr_episode_warmup \
-                             and time >= -self._warmup_time and time < 0.0
+        enable_warmup_pose = (
+            self._curr_episode_warmup
+            and time >= -self._warmup_time
+            and time < 0.0
+        )
         if enable_warmup_pose:
             vel = self._calc_ref_vel_warmup()
         else:
@@ -941,10 +980,12 @@ class ImitationTask(object):
         root_vel = motion.get_frame_root_vel(vel)
         root_ang_vel = motion.get_frame_root_ang_vel(vel)
 
-        root_vel = pose3d.QuaternionRotatePoint(root_vel,
-                                                self._origin_offset_rot)
-        root_ang_vel = pose3d.QuaternionRotatePoint(root_ang_vel,
-                                                    self._origin_offset_rot)
+        root_vel = pose3d.QuaternionRotatePoint(
+            root_vel, self._origin_offset_rot
+        )
+        root_ang_vel = pose3d.QuaternionRotatePoint(
+            root_ang_vel, self._origin_offset_rot
+        )
 
         motion.set_frame_root_vel(root_vel, vel)
         motion.set_frame_root_ang_vel(root_ang_vel, vel)
@@ -965,12 +1006,15 @@ class ImitationTask(object):
         default_heading = motion_util.calc_heading(default_root_rot)
         delta_heading = pose_heading - default_heading
         delta_heading_rot = transformations.quaternion_about_axis(
-            delta_heading, [0, 0, 1])
+            delta_heading, [0, 0, 1]
+        )
 
-        default_root_pos = pose3d.QuaternionRotatePoint(default_root_pos,
-                                                        delta_heading_rot)
+        default_root_pos = pose3d.QuaternionRotatePoint(
+            default_root_pos, delta_heading_rot
+        )
         default_root_rot = transformations.quaternion_multiply(
-            delta_heading_rot, default_root_rot)
+            delta_heading_rot, default_root_rot
+        )
 
         motion.set_frame_root_pos(default_root_pos, warmup_pose)
         motion.set_frame_root_rot(default_root_rot, warmup_pose)
@@ -989,16 +1033,16 @@ class ImitationTask(object):
     def _sync_ref_origin(self, sync_root_position, sync_root_rotation):
         """Moves the origin of the reference motion, such that the root of the
 
-    simulated and reference characters are at the same location. This is used
-    to periodically synchronize the reference motion with the simulated
-    character in order to mitigate drift.
+        simulated and reference characters are at the same location. This is used
+        to periodically synchronize the reference motion with the simulated
+        character in order to mitigate drift.
 
-    Args:
-      sync_root_position: boolean indicating if the root position should be
-        synchronized
-      sync_root_rotation: boolean indicating if the root rotation should be
-        synchronized
-    """
+        Args:
+          sync_root_position: boolean indicating if the root position should be
+            synchronized
+          sync_root_rotation: boolean indicating if the root rotation should be
+            synchronized
+        """
         time = self._get_motion_time()
         motion = self.get_active_motion()
         ref_pose = self._calc_ref_pose(time, apply_origin_offset=False)
@@ -1011,12 +1055,14 @@ class ImitationTask(object):
             heading_diff = sim_heading - ref_heading
 
             self._origin_offset_rot = transformations.quaternion_about_axis(
-                heading_diff, [0, 0, 1])
+                heading_diff, [0, 0, 1]
+            )
 
         if sync_root_position:
             ref_pos = motion.get_frame_root_pos(ref_pose)
-            ref_pos = pose3d.QuaternionRotatePoint(ref_pos,
-                                                   self._origin_offset_rot)
+            ref_pos = pose3d.QuaternionRotatePoint(
+                ref_pos, self._origin_offset_rot
+            )
             sim_pos = self._get_sim_base_position()
             self._origin_offset_pos = sim_pos - ref_pos
             self._origin_offset_pos[2] = 0  # only sync along horizontal plane
@@ -1026,9 +1072,11 @@ class ImitationTask(object):
     def _reset_clip_change_time(self):
         """Reset the time when the current motion clip is changed to a new one."""
         if np.isfinite(self._clip_time_min) and np.isfinite(
-                self._clip_time_max):
-            clip_dur = self._rand_uniform(self._clip_time_min,
-                                          self._clip_time_max)
+            self._clip_time_max
+        ):
+            clip_dur = self._rand_uniform(
+                self._clip_time_min, self._clip_time_max
+            )
             time = self._get_motion_time()
             change_time = time + clip_dur
         else:
@@ -1076,9 +1124,9 @@ class ImitationTask(object):
     def _sample_ref_motion(self):
         """Samples a motion ID randomly from the set of reference motions.
 
-    Returns:
-      ID of the selected motion.
-    """
+        Returns:
+          ID of the selected motion.
+        """
         num_motions = self.get_num_motions()
         motion_id = self._randint(0, num_motions)
         return motion_id
@@ -1086,9 +1134,9 @@ class ImitationTask(object):
     def _change_ref_motion(self, motion_id):
         """Change the current active reference motion to a specified motion.
 
-    Args:
-      motion_id: ID of new motion.
-    """
+        Args:
+          motion_id: ID of new motion.
+        """
         self._active_motion_id = motion_id
         return
 
@@ -1111,10 +1159,10 @@ class ImitationTask(object):
     def _sample_time_offset(self):
         """Sample a random time offset for the currently active motion.
 
-    Returns:
-      A random time offset between 0 and the duration of the currently active
-      motion (in seconds).
-    """
+        Returns:
+          A random time offset between 0 and the duration of the currently active
+          motion (in seconds).
+        """
         motion = self.get_active_motion()
         dur = motion.get_duration()
         offset = self._rand_uniform(0, dur)
@@ -1154,48 +1202,52 @@ class ImitationTask(object):
     def _calc_heading(self, root_rotation):
         """Returns the heading of a rotation q, specified as a quaternion.
 
-    The heading represents the rotational component of q along the vertical
-    axis (z axis). The heading is computing with respect to the robot's default
-    root orientation (self._default_root_rotation). This is because different
-    models have different coordinate systems, and some models may not have the z
-    axis as the up direction. This is similar to robot.GetTrueBaseOrientation(),
-    but is applied both to the robot and reference motion.
+        The heading represents the rotational component of q along the vertical
+        axis (z axis). The heading is computing with respect to the robot's default
+        root orientation (self._default_root_rotation). This is because different
+        models have different coordinate systems, and some models may not have the z
+        axis as the up direction. This is similar to robot.GetTrueBaseOrientation(),
+        but is applied both to the robot and reference motion.
 
-    Args:
-      root_rotation: A quaternion representing the rotation of the robot's root.
+        Args:
+          root_rotation: A quaternion representing the rotation of the robot's root.
 
-    Returns:
-      An angle representing the rotation about the z axis with respect to
-      the default orientation.
+        Returns:
+          An angle representing the rotation about the z axis with respect to
+          the default orientation.
 
-    """
+        """
         inv_default_rotation = transformations.quaternion_conjugate(
-            self._get_default_root_rotation())
+            self._get_default_root_rotation()
+        )
         rel_rotation = transformations.quaternion_multiply(
-            root_rotation, inv_default_rotation)
+            root_rotation, inv_default_rotation
+        )
         heading = motion_util.calc_heading(rel_rotation)
         return heading
 
     def _calc_heading_rot(self, root_rotation):
         """Return a quaternion representing the heading rotation of q along the vertical axis (z axis).
 
-    The heading is computing with respect to the robot's default root
-    orientation (self._default_root_rotation). This is because different models
-    have different coordinate systems, and some models may not have the z axis
-    as the up direction.
+        The heading is computing with respect to the robot's default root
+        orientation (self._default_root_rotation). This is because different models
+        have different coordinate systems, and some models may not have the z axis
+        as the up direction.
 
-    Args:
-      root_rotation: A quaternion representing the rotation of the robot's root.
+        Args:
+          root_rotation: A quaternion representing the rotation of the robot's root.
 
-    Returns:
-      A quaternion representing the rotation about the z axis with respect to
-      the default orientation.
+        Returns:
+          A quaternion representing the rotation about the z axis with respect to
+          the default orientation.
 
-    """
+        """
         inv_default_rotation = transformations.quaternion_conjugate(
-            self._get_default_root_rotation())
+            self._get_default_root_rotation()
+        )
         rel_rotation = transformations.quaternion_multiply(
-            root_rotation, inv_default_rotation)
+            root_rotation, inv_default_rotation
+        )
         heading_rot = motion_util.calc_heading_rot(rel_rotation)
         return heading_rot
 
@@ -1240,9 +1292,9 @@ class ImitationTask(object):
 
         root_vel[0] += self._randn(0, root_vel_std)
         root_vel[1] += self._randn(0, root_vel_std)
-        root_ang_vel += self._randn(0,
-                                    root_ang_vel_std,
-                                    size=root_ang_vel.shape)
+        root_ang_vel += self._randn(
+            0, root_ang_vel_std, size=root_ang_vel.shape
+        )
         joint_vel += self._randn(0, joint_vel_std, size=joint_vel.shape)
 
         motion.set_frame_root_pos(root_pos, perturb_pose)

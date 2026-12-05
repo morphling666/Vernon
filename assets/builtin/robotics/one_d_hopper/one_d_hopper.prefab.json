@@ -1,0 +1,310 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/one_d_hopper",
+  "skeletons": [
+    {
+      "skeleton": "robots/one_d_hopper/skeletons/skeleton",
+      "node": "OneDHopper"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "OneDHopper"
+    },
+    {
+      "name": "leg_visual_0",
+      "bone": "leg",
+      "renderers": [
+        {
+          "name": "leg_visual_0",
+          "mesh": "robots/one_d_hopper/meshes/box",
+          "materials": {
+            "0": "robots/one_d_hopper/materials/grey"
+          }
+        }
+      ]
+    },
+    {
+      "name": "leg_visual_1",
+      "bone": "leg",
+      "translation": [
+        0.0,
+        0.0,
+        0.5
+      ],
+      "renderers": [
+        {
+          "name": "leg_visual_1",
+          "mesh": "robots/one_d_hopper/meshes/box_1",
+          "materials": {
+            "0": "robots/one_d_hopper/materials/grey"
+          }
+        }
+      ]
+    },
+    {
+      "name": "leg_visual_2",
+      "bone": "leg",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "renderers": [
+        {
+          "name": "leg_visual_2",
+          "mesh": "robots/one_d_hopper/meshes/box_1",
+          "materials": {
+            "0": "robots/one_d_hopper/materials/grey"
+          }
+        }
+      ]
+    },
+    {
+      "name": "body_visual_0",
+      "bone": "body",
+      "renderers": [
+        {
+          "name": "body_visual_0",
+          "mesh": "robots/one_d_hopper/meshes/box_2",
+          "materials": {
+            "0": "robots/one_d_hopper/materials/MITred"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ground_visual_0",
+      "bone": "ground",
+      "translation": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "renderers": [
+        {
+          "name": "ground_visual_0",
+          "mesh": "robots/one_d_hopper/meshes/box_3",
+          "materials": {
+            "0": "robots/one_d_hopper/materials/green"
+          }
+        }
+      ]
+    }
+  ],
+  "collisions": [
+    {
+      "name": "leg_collision_0",
+      "bone": "leg",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                0.11999999731779099,
+                0.20000000298023224,
+                0.03999999910593033
+              ]
+            },
+            "translation": [
+              0.0,
+              0.0,
+              0.5
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "leg_collision_1",
+      "bone": "leg",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                0.11999999731779099,
+                0.20000000298023224,
+                0.03999999910593033
+              ]
+            },
+            "translation": [
+              0.0,
+              0.0,
+              -0.5
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "body_collision_0",
+      "bone": "body",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                0.800000011920929,
+                0.20000000298023224,
+                0.20000000298023224
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ground_collision_0",
+      "bone": "ground",
+      "collider": {
+        "shapes": [
+          {
+            "box": {
+              "size": [
+                3.0,
+                1.0,
+                2.0
+              ]
+            },
+            "translation": [
+              0.0,
+              0.0,
+              -1.0
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "leg",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "body",
+      "inertia": {
+        "mass": 10.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "ground",
+      "inertia": {
+        "mass": 0.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "leg_parent",
+      "inertia": {
+        "mass": 0.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    }
+  ],
+  "actuators": [
+    {
+      "name": "precompression_force",
+      "joint": "l",
+      "motor": "robots/one_d_hopper/motors/l"
+    }
+  ],
+  "import": {
+    "source": "one_d_hopper.urdf",
+    "content_hash": "17126ae0cedf6f4c",
+    "importer": "urdf",
+    "options": {
+      "manifest": "one_d_hopper.robot.json"
+    }
+  }
+}

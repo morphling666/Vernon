@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "robots/go2/collision_meshes/base_3",
+  "source": "base_3.vmesh",
+  "draw": false
+}

@@ -3,6 +3,7 @@
 
 #include "utils/types.h"
 #include <Eigen/Eigen>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -239,6 +240,63 @@ private:
     std::ostringstream os_;
 };
 
+class BinaryDeserializer {
+public:
+    BinaryDeserializer(std::string bin) : binary_(std::move(bin)) {}
+
+    /// \brief Read raw bytes from the current cursor and advance it. O(n) in
+    /// the bytes read, NOT in the bytes remaining (the previous implementation
+    /// used substr() per primitive read, which made deserialization O(N^2) in
+    /// the file size — a 2 MB chunk took ~70 s on the first load).
+    /// A read past the end fails the deserializer; it and every later read yield zeros.
+    void readBytes(char *dst, std::size_t n) {
+        if (failed_ || n > remaining()) {
+            failed_ = true;
+            std::memset(dst, 0, n);
+            return;
+        }
+        std::memcpy(dst, binary_.data() + pos_, n);
+        pos_ += n;
+    }
+
+    /// Whether `count` elements of at least `element_bytes` each fit in the bytes left; fails the deserializer if not,
+    /// so a corrupt length is rejected before anything is allocated by it.
+    bool expect(i64 count, std::size_t element_bytes) {
+        if (!failed_ && count >= 0 && static_cast<u64>(count) <= remaining() / element_bytes) {
+            return true;
+        }
+        failed_ = true;
+        return false;
+    }
+    /// Marks the bytes as not what the reader expects, such as a value out of its range.
+    void fail() { failed_ = true; }
+    /// Whether a read ran past the end, read a length the bytes left cannot hold, or `fail` was called.
+    bool failed() const { return failed_; }
+    std::size_t remaining() const { return pos_ < binary_.size() ? binary_.size() - pos_ : 0; }
+
+    template <typename SerializableType> void operator>>(SerializableType &obj) { deserialize(*this, obj); }
+    template <typename SerializableType> void operator>>(SerializableType *obj) { deserialize(*this, obj); }
+    template <typename SerializableType> void operator>>(std::unordered_set<SerializableType> &obj) {
+        std::vector<SerializableType> tmp;
+        *this >> tmp;
+        for (auto &elem : tmp)
+            obj.insert(elem);
+    }
+    void reset(std::string bin) {
+        binary_ = std::move(bin);
+        pos_ = 0;
+        failed_ = false;
+    }
+    std::string &str() { return binary_; }
+    std::size_t pos() const { return pos_; }
+    void setPos(std::size_t p) { pos_ = p; }
+
+private:
+    std::string binary_;
+    std::size_t pos_{0};
+    bool failed_{false};
+};
+
 template <typename SerializableType> void deserialize(BinaryDeserializer &s, SerializableType &obj) {
     obj.deserialize(s);
 }
@@ -253,10 +311,32 @@ template <typename T1, typename T2> void deserialize(BinaryDeserializer &s, std:
     deserialize(s, obj.second);
 }
 
+/// Reads a sequence length; every serialized element takes at least one byte, which bounds it by the bytes left.
+inline bool deserializeLength(BinaryDeserializer &s, i32 &len) {
+    s.readBytes(reinterpret_cast<char *>(&len), sizeof(i32));
+    len = fromLittleEndian(len, !hostIsLittleEndian());
+    return s.expect(len, 1);
+}
+
+/// Pairs the keys and values a map was serialized as; fails `s` when they differ in number.
+template <typename Map, typename Key, typename Value>
+void insertPairs(BinaryDeserializer &s, Map &obj, const std::vector<Key> &keys, const std::vector<Value> &values) {
+    if (keys.size() != values.size()) {
+        s.fail();
+        return;
+    }
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        obj.insert(std::make_pair(keys[i], values[i]));
+    }
+}
+
 template <typename SerializableType> void deserialize(BinaryDeserializer &s, std::vector<SerializableType> &obj) {
     i32 len = 0;
-    deserialize(s, len);
-    for (i32 i = 0; i < len; ++i) {
+    if (!deserializeLength(s, len)) {
+        return;
+    }
+    obj.reserve(obj.size() + static_cast<std::size_t>(len));
+    for (i32 i = 0; i < len && !s.failed(); ++i) {
         SerializableType tmp;
         deserialize(s, tmp);
         obj.emplace_back(tmp);
@@ -265,8 +345,10 @@ template <typename SerializableType> void deserialize(BinaryDeserializer &s, std
 
 template <typename SerializableType> void deserialize(BinaryDeserializer &s, std::list<SerializableType> &obj) {
     i32 len = 0;
-    deserialize(s, len);
-    for (i32 i = 0; i < len; ++i) {
+    if (!deserializeLength(s, len)) {
+        return;
+    }
+    for (i32 i = 0; i < len && !s.failed(); ++i) {
         SerializableType tmp;
         deserialize(s, tmp);
         obj.emplace_back(tmp);
@@ -286,10 +368,7 @@ void deserialize(BinaryDeserializer &s, std::map<SerializableTypeA, Serializable
     std::vector<SerializableTypeB> tmp_value;
     deserialize(s, tmp_key);
     deserialize(s, tmp_value);
-    i32 size = tmp_key.size();
-    for (i32 i = 0; i < size; ++i) {
-        obj.insert(std::make_pair(tmp_key[i], tmp_value[i]));
-    }
+    insertPairs(s, obj, tmp_key, tmp_value);
 }
 
 template <typename SerializableTypeA, typename SerializableTypeB>
@@ -298,10 +377,7 @@ void deserialize(BinaryDeserializer &s, std::unordered_map<SerializableTypeA, Se
     std::vector<SerializableTypeB> tmp_value;
     deserialize(s, tmp_key);
     deserialize(s, tmp_value);
-    i32 size = tmp_key.size();
-    for (i32 i = 0; i < size; ++i) {
-        obj.insert(std::make_pair(tmp_key[i], tmp_value[i]));
-    }
+    insertPairs(s, obj, tmp_key, tmp_value);
 }
 
 template <typename DataType, i32 Rows, i32 Cols>
@@ -331,97 +407,6 @@ template <> void deserialize(BinaryDeserializer &s, f32 &obj);
 template <> void deserialize(BinaryDeserializer &s, f64 &obj);
 
 template <> void deserialize(BinaryDeserializer &s, std::string &obj);
-
-class BinaryDeserializer {
-public:
-    BinaryDeserializer(std::string bin) : binary_(std::move(bin)) {}
-
-    /// \brief Read raw bytes from the current cursor and advance it. O(n) in
-    /// the bytes read, NOT in the bytes remaining (the previous implementation
-    /// used substr() per primitive read, which made deserialization O(N^2) in
-    /// the file size — a 2 MB chunk took ~70 s on the first load).
-    void readBytes(char *dst, std::size_t n) {
-        if (pos_ + n > binary_.size()) {
-            std::cerr << "BinaryDeserializer: read past end (pos=" << pos_ << ", n=" << n << ", size=" << binary_.size()
-                      << ")" << std::endl;
-            return;
-        }
-        std::memcpy(dst, binary_.data() + pos_, n);
-        pos_ += n;
-    }
-
-    template <typename SerializableType> void operator>>(SerializableType &obj) { deserialize(*this, obj); }
-    template <typename SerializableType> void operator>>(SerializableType *obj) { deserialize(*this, obj); }
-    template <typename SerializableType> void operator>>(std::vector<SerializableType> &obj) {
-        i32 len = obj.size();
-        deserialize(*this, len);
-
-        for (i32 i = 0; i < len; ++i) {
-            SerializableType tmp;
-            deserialize(*this, tmp);
-            obj.emplace_back(tmp);
-        }
-    }
-    template <typename SerializableType> void operator>>(std::list<SerializableType> &obj) {
-        i32 len = obj.size();
-        deserialize(*this, len);
-
-        for (i32 i = 0; i < len; ++i) {
-            SerializableType tmp;
-            deserialize(*this, tmp);
-            obj.emplace_back(tmp);
-        }
-    }
-    template <typename SerializableType> void operator>>(std::set<SerializableType> &obj) {
-        std::vector<SerializableType> tmp;
-        *this >> tmp;
-        for (auto &elem : tmp)
-            obj.insert(elem);
-    }
-    template <typename SerializableType> void operator>>(std::unordered_set<SerializableType> &obj) {
-        std::vector<SerializableType> tmp;
-        *this >> tmp;
-        for (auto &elem : tmp)
-            obj.insert(elem);
-    }
-    template <typename SerializableTypeA, typename SerializableTypeB>
-    void operator>>(std::map<SerializableTypeA, SerializableTypeB> &obj) {
-        std::vector<SerializableTypeA> tmp_key;
-        std::vector<SerializableTypeB> tmp_value;
-        *this >> tmp_key;
-        *this >> tmp_value;
-        i32 size = tmp_key.size();
-        for (i32 i = 0; i < size; ++i) {
-            obj.insert(std::make_pair(tmp_key[i], tmp_value[i]));
-        }
-    }
-    template <typename SerializableTypeA, typename SerializableTypeB>
-    void operator>>(std::unordered_map<SerializableTypeA, SerializableTypeB> &obj) {
-        std::vector<SerializableTypeA> tmp_key;
-        std::vector<SerializableTypeB> tmp_value;
-        *this >> tmp_key;
-        *this >> tmp_value;
-        i32 size = tmp_key.size();
-        for (i32 i = 0; i < size; ++i) {
-            obj.insert(std::make_pair(tmp_key[i], tmp_value[i]));
-        }
-    }
-    template <typename DataType, i32 Rows, i32 Cols> void operator>>(Eigen::Matrix<DataType, Rows, Cols> &obj) {
-        deserialize(*this, obj);
-    }
-    template <typename DataType> void operator>>(Eigen::Quaternion<DataType> &obj) { deserialize(*this, obj); }
-    void reset(std::string bin) {
-        binary_ = std::move(bin);
-        pos_ = 0;
-    }
-    std::string &str() { return binary_; }
-    std::size_t pos() const { return pos_; }
-    void setPos(std::size_t p) { pos_ = p; }
-
-private:
-    std::string binary_;
-    std::size_t pos_{0};
-};
 
 template <typename DataType, i32 Rows, i32 Cols>
 void serialize(BinarySerializer &s, const Eigen::Matrix<DataType, Rows, Cols> &obj) {
@@ -463,6 +448,13 @@ void deserialize(BinaryDeserializer &s, Eigen::Matrix<DataType, Rows, Cols> &obj
     i32 cols = 0;
     deserialize(s, rows);
     deserialize(s, cols);
+    // A fixed dimension that differs would make resize a no-op and the bulk read overrun the matrix.
+    const bool shaped = (Rows == Eigen::Dynamic || rows == Rows) && (Cols == Eigen::Dynamic || cols == Cols);
+    if (!shaped || rows < 0 || cols < 0 ||
+        !s.expect(static_cast<i64>(rows) * cols, std::is_arithmetic_v<DataType> ? sizeof(DataType) : 1)) {
+        s.fail();
+        return;
+    }
     obj.resize(rows, cols);
     const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
     if constexpr (std::is_arithmetic_v<DataType>) {
@@ -494,7 +486,7 @@ void deserialize(BinaryDeserializer &s, Eigen::Matrix<DataType, Rows, Cols> &obj
 
 /// \brief terrain data header
 struct BinaryHeader {
-    u32 magic{0x4E435456}; // 'VTCN' (Vernon Terrain Chunk)
+    u32 magic{0x4E435456}; // 'VTCN'; changing it invalidates every baked terrain tile
     u16 version{1};        // format version
     u16 endian{0};         // 0 = little, 1 = big
     u32 size{0};           // payload size (bytes)

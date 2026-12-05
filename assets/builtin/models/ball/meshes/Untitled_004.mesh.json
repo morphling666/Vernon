@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "models/ball/meshes/Untitled_004",
+  "source": "Untitled_004.vmesh",
+  "materials": {
+    "OuterMat": "models/ball/materials/OuterMat"
+  }
+}

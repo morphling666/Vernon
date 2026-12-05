@@ -1,11 +1,8 @@
-//
-// Created by teh on 11/17/2024.
-//
 #include "solver_base.h"
-#include "utils/format.hpp"
 
-#include <limits>
 #include <utility>
+
+#include "utils/format.hpp"
 
 namespace vernon {
 
@@ -18,36 +15,17 @@ MathematicalProgramResult SolverBase::solve(const MathematicalProgram &prog,
                                             const std::optional<Eigen::VectorXd> &initial_guess,
                                             const std::optional<SolverOptions> &solver_options) const {
     MathematicalProgramResult result;
-    this->solve(prog, initial_guess, solver_options, &result);
+    solve(prog, initial_guess, solver_options, &result);
     return result;
-}
-
-// Function to extract and shorten type name (removes namespaces)
-std::string ShortName(const SolverBase &solver) {
-    // Get the type name using typeid
-    const std::string type_name = typeid(solver).name();
-
-    // Find the last scope separator (e.g., "::" for namespaces) and get the substring after it
-    auto pos = type_name.rfind("::");
-    if (pos != std::string::npos) {
-        return type_name.substr(pos + 2); // Return substring after "::"
-    } else {
-        return type_name; // No namespace, return the name as is
-    }
 }
 
 void SolverBase::solve(const MathematicalProgram &prog, const std::optional<Eigen::VectorXd> &initial_guess,
                        const std::optional<SolverOptions> &solver_options, MathematicalProgramResult *result) const {
     *result = {};
-    if (!available()) {
-        const std::string name = ShortName(*this);
-        VERNON_PANIC("{} cannot Solve because {}::available() is false.", name, name);
-        return;
-    }
+    VERNON_EXPECT(available(), "Solver {} is not available.", solver_id_.name());
     result->set_solver_id(solver_id());
     result->set_decision_variable_index(prog.decision_variable_index());
     const Eigen::VectorXd &x_init = initial_guess ? *initial_guess : prog.initial_guess();
-
     VERNON_EXPECT(x_init.rows() == prog.num_vars(), "Solve expects initial guess of size {}, got {}.", prog.num_vars(),
                   x_init.rows());
     if (!solver_options) {
@@ -60,18 +38,5 @@ void SolverBase::solve(const MathematicalProgram &prog, const std::optional<Eige
 }
 
 bool SolverBase::available() const { return default_available_(); }
-
-// void SolverBase::DoSolve(const MathematicalProgram& prog,
-//                         const Eigen::VectorXd& initial_guess,
-//                         const SolverOptions& merged_options,
-//                         MathematicalProgramResult* result) const {
-//    SolverOptions mutable_copy = merged_options;
-//    DoSolve2(prog, initial_guess, &mutable_copy, result);
-//}
-
-void SolverBase::solveImpl(const MathematicalProgram &, const Eigen::VectorXd &, const SolverOptions *,
-                           MathematicalProgramResult *) const {
-    VERNON_PANIC("{} failed to override any solveImpl method", ShortName(*this));
-}
 
 } // namespace vernon

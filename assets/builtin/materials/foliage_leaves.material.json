@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "type": "material",
+  "id": "materials/foliage_leaves",
+  "domain": "surface",
+  "blend": "opaque",
+  "surface": "frontend.python.engine.render.shader.surfaces:FoliageSurface",
+  "max_vertex_offset": 0.4,
+  "parameters": {
+    "params": {
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6,
+      "normal_scale": 1.0,
+      "occlusion_strength": 1.0
+    },
+    "wind": {
+      "direction": [
+        0.8,
+        0.0,
+        0.6
+      ],
+      "strength": 0.1,
+      "bend_height": 6.0,
+      "gust": 0.6,
+      "gust_frequency": 0.25,
+      "gust_length": 32.0,
+      "flutter": 0.03,
+      "flutter_frequency": 1.5
+    },
+    "distance_fade": {
+      "start": 10000000.0,
+      "end": 20000000.0
+    },
+    "patch_tint": {
+      "color": [
+        1,
+        1,
+        1,
+        0
+      ]
+    },
+    "base_color_map": "textures/white",
+    "base_color_sampler": {
+      "address_u": "repeat",
+      "address_v": "repeat",
+      "min_filter": "linear",
+      "mag_filter": "linear",
+      "mipmap_mode": "linear",
+      "max_anisotropy": 1.0
+    },
+    "metallic_roughness_map": "textures/white",
+    "metallic_roughness_sampler": {
+      "address_u": "repeat",
+      "address_v": "repeat",
+      "min_filter": "linear",
+      "mag_filter": "linear",
+      "mipmap_mode": "linear",
+      "max_anisotropy": 1.0
+    },
+    "normal_map": "textures/flat_normal",
+    "normal_sampler": {
+      "address_u": "repeat",
+      "address_v": "repeat",
+      "min_filter": "linear",
+      "mag_filter": "linear",
+      "mipmap_mode": "linear",
+      "max_anisotropy": 1.0
+    },
+    "occlusion_map": "textures/white",
+    "occlusion_sampler": {
+      "address_u": "repeat",
+      "address_v": "repeat",
+      "min_filter": "linear",
+      "mag_filter": "linear",
+      "mipmap_mode": "linear",
+      "max_anisotropy": 1.0
+    },
+    "emissive_map": "textures/white",
+    "emissive_sampler": {
+      "address_u": "repeat",
+      "address_v": "repeat",
+      "min_filter": "linear",
+      "mag_filter": "linear",
+      "mipmap_mode": "linear",
+      "max_anisotropy": 1.0
+    }
+  }
+}

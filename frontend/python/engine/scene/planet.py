@@ -1,40 +1,19 @@
-from collections import OrderedDict
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
-
 import numpy as np
 from engine.lib_loader import libvcore
-from engine.location.osm_gis import GISFeature, GlobalPosition
-from engine.location.placement import (
-    GENERIC_REGION,
-    PlacementConfig,
-    PlacementResult,
-    RegionMap,
-    SemanticRegion,
-    build_tile_data,
-    scatter_region,
-    tile_local_polygon,
+from engine.location.local_frame import LocalFrame
+from engine.location.osm_gis import GlobalPosition
+from engine.location.placement import PlanetTile
+from engine.pcg.domains.planet import (
+    PlanetDomain,
+    canonical_to_directions,
+    directions_to_latlon,
 )
+from engine.pcg.grid import CellKey
 from engine.scene.landscape import PointsCloud
-from engine.utils.serialization import Serialization
+from engine.scene.world import TileIndex, TileWorld
 
 
-@dataclass(frozen=True)
-class TileIndex:
-    """
-    u_idx and v_idx are 2d landscape indices.
-    k_idx is reserved for different altitude.
-    """
-
-    fid: int
-    lod: int
-    u_idx: int
-    v_idx: int
-    k_idx: int
-
-
-class Planet:
+class Planet(TileWorld):
     """
     Cube-Sphere convention:
     Face    Id	 Normal	   u direction	v direction
@@ -71,45 +50,21 @@ class Planet:
         storage_path: str = "./",
     ):
         self._radius = radius
-        self._lod_num = lod_num
-        self._resolution_power = resolution_power
         self._diameter = 2 * radius
-        self._storage_path = Path(storage_path)
-        self.region_cache: OrderedDict[TileIndex, RegionMap] = OrderedDict()
-        self._max_region_cache_entries = 64
         # each tile stores a height map, max_lod is leaf node
-        self._impl = libvcore.PyPlanet(
-            radius, lod_num, resolution_power, storage_path
+        self._init_world(
+            libvcore.PyPlanet(radius, lod_num, resolution_power, storage_path),
+            lod_num,
+            resolution_power,
+            storage_path,
         )
+
+    @property
+    def radius(self) -> float:
+        return self._radius
 
     def get_leaf_tile_index(self, anchor: GlobalPosition) -> TileIndex:
         return self.get_tile_index(anchor, self._lod_num - 1)
-
-    def add_mesh_with_payload(
-        self,
-        label: str,
-        archetype: str,
-        center: np.ndarray,
-        size_scale: float,
-        yaw: float,
-        payload: bytes,
-    ) -> None:
-        self._impl.addMeshWithPayload(
-            label,
-            archetype,
-            center,
-            size_scale,
-            yaw,
-            payload,
-        )
-
-    @staticmethod
-    def _serialize_payload(archetype: str, payload: Any) -> bytes:
-        if payload is None:
-            return b""
-        if isinstance(payload, bytes):
-            return payload
-        return Serialization.serialize(payload)
 
     def generate_tiles(self, points_cloud: PointsCloud, anchor: GlobalPosition):
         """
@@ -138,247 +93,77 @@ class Planet:
             tiles.append(TileIndex(fid, lod, u_idx, v_idx, 0))
         return tiles
 
-    def place_osm_region(
-        self,
-        features: list[GISFeature],
-        anchor: GlobalPosition,
-        tile_index: TileIndex,
-        config: PlacementConfig | None = None,
-    ) -> list[TileIndex]:
-        """Scatter OSM-derived meshes + layers and bake the touched tiles.
+    @staticmethod
+    def tile_origin(tile_index: TileIndex) -> GlobalPosition:
+        """Origin of the tile's local frame: its center on the sphere.
 
-        This is the OSM counterpart to `generate_tiles`: instead of deriving
-        objects from the camera image, it scatters trees/bushes/flowers into
-        OSM plantable polygons (off roads/buildings/water), places buildings,
-        emits spawn-field metadata, and paints coarse terrain layers
-        (road -> pavement, water -> water, vegetation -> grass).
+        Every local coordinate of an OSM bake (meshes, footprint caches,
+        cached region maps, pcg structures) is relative to this origin, so the
+        output does not depend on which GPS fix triggered the bake.
         """
-        clip_polygon = tile_local_polygon(
-            anchor,
-            self._radius,
+        tiles = float(1 << tile_index.lod)
+        a = (tile_index.u_idx + 0.5) / tiles * 2.0 - 1.0
+        b = (tile_index.v_idx + 0.5) / tiles * 2.0 - 1.0
+        direction = Planet.cube_face_to_xyz(tile_index.fid, a, b)
+        direction /= np.linalg.norm(direction)
+        lat, lon = directions_to_latlon(direction)[0]
+        return GlobalPosition(float(lat), float(lon), 0.0)
+
+    def local_frame(self, tile_index: TileIndex) -> LocalFrame:
+        return LocalFrame(self.tile_origin(tile_index), self._radius)
+
+    def tile(self, tile_index: TileIndex) -> PlanetTile:
+        return PlanetTile(
             tile_index.fid,
             tile_index.lod,
             tile_index.u_idx,
             tile_index.v_idx,
+            self._lod_num,
+            self._resolution_power,
             Planet._CUBE_FACE_BASIS,
         )
-        generic_region = SemanticRegion(
-            GENERIC_REGION,
-            GISFeature(
-                GENERIC_REGION,
-                "synthetic",
-                0,
-                {},
-                "polygon",
-                [],
-            ),
-            ring=clip_polygon,
-        )
-        result: PlacementResult = scatter_region(
-            features,
-            anchor,
-            config,
-            generic_region=generic_region,
-        )
-        if result.region_map is not None:
-            self._remember_region_map(tile_index, result.region_map)
 
-        result.tile_data = build_tile_data(
-            features,
-            anchor,
-            config or PlacementConfig(),
-            result.meshes,
-            fid=tile_index.fid,
-            lod=tile_index.lod,
-            u_idx=tile_index.u_idx,
-            v_idx=tile_index.v_idx,
-            lod_num=self._lod_num,
-            resolution_power=self._resolution_power,
-            radius=self._radius,
-            cube_face_basis=Planet._CUBE_FACE_BASIS,
-        )
-        for tile in result.tile_data:
-            height = (
-                np.zeros((0, 0), dtype=np.float32)
-                if tile.height is None
-                else tile.height
-            )
-            self._impl.assignTileData(
-                tile.fid,
-                tile.lod,
-                tile.u_idx,
-                tile.v_idx,
-                tile.weights,
-                height,
-            )
-
-        for mesh in result.meshes:
-            if mesh.archetype or mesh.payload is not None:
-                self._impl.addMeshWithPayload(
-                    mesh.label,
-                    mesh.archetype,
-                    mesh.center,
-                    mesh.size_scale,
-                    mesh.yaw,
-                    self._serialize_payload(mesh.archetype, mesh.payload),
-                )
-            else:
-                self._impl.addMesh(
-                    mesh.label,
-                    mesh.center,
-                    mesh.size_scale,
-                    mesh.yaw,
-                )
-
-        for field in result.spawn_fields:
-            spawn_types = []
-            for spawn_type in field.config.spawn_types:
-                scale_min, scale_max = spawn_type.scale_range or (1.0, 1.0)
-                spawn_types.append(
-                    (
-                        spawn_type.label,
-                        float(spawn_type.weight),
-                        float(scale_min),
-                        float(scale_max),
-                        spawn_type.archetype,
-                        self._serialize_payload(
-                            spawn_type.archetype,
-                            spawn_type.payload,
-                        ),
-                    )
-                )
-            self._impl.addSpawnField(
-                field.category,
-                field.region_kind,
-                field.config.shape.points,
-                float(field.config.radius),
-                int(field.config.seed),
-                float(field.config.density),
-                (
-                    -1
-                    if field.config.max_count is None
-                    else int(field.config.max_count)
-                ),
-                float(field.config.min_spacing),
-                spawn_types,
-            )
-
-        print(
-            f"place_osm_region: {len(result.meshes)} meshes, "
-            f"{len(result.spawn_fields)} spawn fields, "
-            f"{len(result.tile_data)} tile data"
-        )
-        tiles = []
-        data = self._impl.commitTile(
-            anchor.latitude,
-            anchor.longitude,
-            anchor.altitude,
+    def _commit(
+        self, frame: LocalFrame, tile_index: TileIndex
+    ) -> list[tuple[int, int, int, int]]:
+        # Native maps `origin_ecef + enu @ center` back onto its sphere, so
+        # it must receive the same origin the meshes were placed in.
+        origin = frame.origin
+        return self._impl.commitTile(
+            origin.latitude,
+            origin.longitude,
+            origin.altitude,
             tile_index.fid,
             tile_index.lod,
             tile_index.u_idx,
             tile_index.v_idx,
         )
-        for tile in data:
-            fid, lod, u_idx, v_idx = tile
-            tiles.append(TileIndex(fid, lod, u_idx, v_idx, 0))
-        return tiles
 
-    def load_region_map(
-        self,
-        features: list[GISFeature],
-        anchor: GlobalPosition,
-        tile_index: TileIndex,
-        config: PlacementConfig | None = None,
-    ) -> RegionMap:
-        cached = self.region_cache.get(tile_index)
-        if cached is not None:
-            self.region_cache.move_to_end(tile_index)
-            return cached
-        clip_polygon = tile_local_polygon(
-            anchor,
-            self._radius,
-            tile_index.fid,
-            tile_index.lod,
-            tile_index.u_idx,
-            tile_index.v_idx,
-            Planet._CUBE_FACE_BASIS,
-        )
-        region = RegionMap(
-            features,
-            anchor,
-            SemanticRegion(
-                GENERIC_REGION,
-                GISFeature(
-                    GENERIC_REGION,
-                    "synthetic",
-                    0,
-                    {},
-                    "polygon",
-                    [],
-                ),
-                ring=clip_polygon,
-            ),
-            config,
-        )
-        footprint_path = self._footprint_cache_path(tile_index)
-        if (
-            self._footprint_commit_path(tile_index).exists()
-            and footprint_path.exists()
+    def _chart_folder(self, fid: int) -> str:
+        return f"face{fid}"
+
+    def check_domain(self, domain) -> None:
+        if not (
+            isinstance(domain, PlanetDomain) and domain.radius_m == self._radius
         ):
-            region.load_footprints(footprint_path)
-        self._remember_region_map(tile_index, region)
-        return region
+            raise ValueError(
+                f"{domain} is not a planet domain of radius {self._radius}"
+            )
 
-    def _remember_region_map(
-        self, tile_index: TileIndex, region: RegionMap
-    ) -> None:
-        self.region_cache[tile_index] = region
-        self.region_cache.move_to_end(tile_index)
-        while len(self.region_cache) > self._max_region_cache_entries:
-            evicted_tile, evicted_region = self.region_cache.popitem(last=False)
-            self._flush_region_map(evicted_tile, evicted_region)
+    @staticmethod
+    def canonical_to_local(frame: LocalFrame, q: np.ndarray) -> np.ndarray:
+        return frame.directions_to_local(canonical_to_directions(q))
 
-    def _flush_region_map(
-        self, tile_index: TileIndex, region: RegionMap
-    ) -> None:
-        path = self._footprint_cache_path(tile_index)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        region.serialize_footprints(path)
-        self._footprint_commit_path(tile_index).write_text("", encoding="utf-8")
-
-    def _footprint_cache_path(self, tile_index: TileIndex) -> Path:
-        return self._footprint_cache_dir(tile_index) / (
-            f"lod{tile_index.lod}_u{tile_index.u_idx}_v{tile_index.v_idx}.npz"
-        )
-
-    def _footprint_commit_path(self, tile_index: TileIndex) -> Path:
-        return self._footprint_cache_dir(tile_index) / (
-            f"lod{tile_index.lod}_u{tile_index.u_idx}_v{tile_index.v_idx}.commit"
-        )
-
-    def _footprint_cache_dir(self, tile_index: TileIndex) -> Path:
-        return self._storage_path / f"face{tile_index.fid}_footprint"
-
-    def bake_ancestors(
-        self, visible: list[tuple[int, int, int, int]]
-    ) -> list[TileIndex]:
-        """
-        Demand-driven ancestor LOD bake. `visible` is a list of
-        (fid, lod, u_idx, v_idx) tuples — typically the union of every
-        active client's visibility set. Leaf entries are ignored; for each
-        non-leaf entry the C++ side walks down to the leaves and rebakes
-        every ancestor whose source children versions have changed since
-        the last bake. Synchronous: returns once all stale ancestors are
-        flushed to disk and visible to /get_chunks. The returned list
-        names the ancestors that were actually rewritten this call.
-        """
-        if not visible:
-            return []
-        baked = self._impl.bakeAncestors(visible)
-        return [
-            TileIndex(fid, lod, u_idx, v_idx, 0)
-            for fid, lod, u_idx, v_idx in baked
-        ]
+    @staticmethod
+    def chart_yaw(
+        domain: PlanetDomain, partition: CellKey, frame: LocalFrame
+    ) -> float:
+        """Angle from frame east to chart east. Both planes touch the sphere
+        at the partition center (up to canonical quantization), so headings
+        differ by this single rotation."""
+        chart_east = domain.chart(partition).basis[:, 0]
+        east, north = frame.basis[:, 0], frame.basis[:, 1]
+        return float(np.arctan2(chart_east @ north, chart_east @ east))
 
     @staticmethod
     def cube_face_to_xyz(face: int, a: float, b: float) -> np.ndarray:

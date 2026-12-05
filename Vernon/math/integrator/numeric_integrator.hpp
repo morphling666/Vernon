@@ -1,10 +1,12 @@
 #ifndef VERNON_NUMERIC_INTEGRATOR_HPP
 #define VERNON_NUMERIC_INTEGRATOR_HPP
 
-#include "math/autodiff.h"
-#include <Eigen/Eigen>
 #include <functional>
-#include <iostream>
+#include <utility>
+
+#include <Eigen/Dense>
+
+#include "math/autodiff.h"
 
 namespace vernon {
 
@@ -62,6 +64,15 @@ inline Eigen::VectorXd newtonsMethod(std::function<ValueAndJacobian(const Eigen:
 }
 
 class NumericIntegrator {
+    /// x as autodiff variables, each the derivative of itself.
+    static AutoDiffVecXd seedAutoDiff(const Eigen::VectorXd &x) {
+        AutoDiffVecXd seeded(x.size());
+        for (Eigen::Index i = 0; i < x.size(); ++i) {
+            seeded(i) = AutoDiffXd(x(i), x.size(), i);
+        }
+        return seeded;
+    }
+
 public:
     // x_dot = f(x)
     template <typename T> using ODEBase = std::function<Eigen::VectorX<T>(const Eigen::VectorX<T> &)>;
@@ -82,39 +93,26 @@ public:
         return x_k + f(x_m) * dt;
     }
 
-    /// \brief rk4 explicit euler`
+    /// \brief classic fourth-order Runge-Kutta
     static Eigen::VectorXd fourthOrderRungeKutta(ODE f, const Eigen::VectorXd &x_k, double dt) {
         // k1 = dt * f(x_k)
         // k2 = dt * f(x_k + k1 / 2)
-        // k2 = dt * f(x_k + k2 / 2)
+        // k3 = dt * f(x_k + k2 / 2)
         // k4 = dt * f(x_k + k3)
-        // x_{k+1} = x_k + (1 / 6)*(k1 + 2*k2+4*k3)
+        // x_{k+1} = x_k + (k1 + 2*k2 + 2*k3 + k4) / 6
         Eigen::VectorXd k1 = dt * f(x_k);
         Eigen::VectorXd k2 = dt * f(x_k + k1 / 2);
         Eigen::VectorXd k3 = dt * f(x_k + k2 / 2);
         Eigen::VectorXd k4 = dt * f(x_k + k3);
         return x_k + (k1 + 2 * k2 + 2 * k3 + k4) / 6;
     }
-    /// \brief implicit euler`
+    /// \brief implicit (backward) euler
     static Eigen::VectorXd backwardEuler(AutoDiffODE f, const Eigen::VectorXd &x_k, double dt) {
         // f(x_k, x_{k+1}, dt) = x_k + dt * f(x_{k+1}) - x_{k+1} = 0
         auto auto_diff_func = [f, x_k, dt](const Eigen::VectorXd &x) -> ValueAndJacobian {
-            int var_num = x.size();
-            AutoDiffVecXd x_k_next(var_num);
-            for (int i = 0; i < var_num; ++i) {
-                x_k_next(i).value() = x(i);
-                x_k_next(i).derivatives().resize(var_num);
-                x_k_next(i).derivatives().setZero();
-                x_k_next(i).derivatives()(i) = 1;
-            }
+            const AutoDiffVecXd x_k_next = seedAutoDiff(x);
             AutoDiffVecXd val = x_k + dt * f(x_k_next) - x_k_next;
-            Eigen::VectorXd result(var_num);
-            Eigen::MatrixXd jacobi(var_num, var_num);
-            for (int i = 0; i < var_num; ++i) {
-                jacobi.row(i) = val(i).derivatives().transpose();
-                result(i) = val(i).value();
-            }
-            return {result, jacobi};
+            return {extractValue(val), extractGradient(val)};
         };
         return newtonsMethod(auto_diff_func, x_k);
     }
@@ -123,23 +121,10 @@ public:
         // x_{(k+1)/2} = (x_k + x_{k+1}) / 2
         // f(x_k, x_{k+1}, dt) = x_k + dt * f(x_{(k+1)/2}) - x_{k+1} = 0
         auto auto_diff_func = [f, dt, x_k](const Eigen::VectorXd &x) -> ValueAndJacobian {
-            int var_num = x.size();
-            AutoDiffVecXd x_k_next(var_num);
-            for (int i = 0; i < var_num; ++i) {
-                x_k_next(i).value() = x(i);
-                x_k_next(i).derivatives().resize(var_num);
-                x_k_next(i).derivatives().setZero();
-                x_k_next(i).derivatives()(i) = 1;
-            }
+            const AutoDiffVecXd x_k_next = seedAutoDiff(x);
             AutoDiffVecXd x_mid = (x_k + x_k_next) / 2;
             AutoDiffVecXd val = x_k + dt * f(x_mid) - x_k_next;
-            Eigen::VectorXd result(var_num);
-            Eigen::MatrixXd jacobi(var_num, var_num);
-            for (int i = 0; i < var_num; ++i) {
-                jacobi.row(i) = val(i).derivatives().transpose();
-                result(i) = val(i).value();
-            }
-            return {result, jacobi};
+            return {extractValue(val), extractGradient(val)};
         };
         return newtonsMethod(auto_diff_func, x_k);
     }
@@ -148,25 +133,12 @@ public:
         // x_{(k+1)/2} = (x_k + x_{k+1}) / 2 + (dt / 8) * (f(x_k) - f(x_{k+1}))
         // x_k + (dt / 6) * (f(x_k) + 4*f(x_{(k+1)/2}) + f(x_{k+1})) - x_{k+1} = 0
         auto auto_diff_func = [f, dt, x_k](const Eigen::VectorXd &x) -> ValueAndJacobian {
-            int var_num = x.size();
-            AutoDiffVecXd x_k_next(var_num);
-            for (int i = 0; i < var_num; ++i) {
-                x_k_next(i).value() = x(i);
-                x_k_next(i).derivatives().resize(var_num);
-                x_k_next(i).derivatives().setZero();
-                x_k_next(i).derivatives()(i) = 1;
-            }
+            const AutoDiffVecXd x_k_next = seedAutoDiff(x);
             AutoDiffVecXd x_k_dot = f(x_k);
             AutoDiffVecXd x_k_next_dot = f(x_k_next);
             AutoDiffVecXd x_mid = (x_k + x_k_next) / 2 + dt * (x_k_dot - x_k_next_dot) / 8;
             AutoDiffVecXd val = x_k + dt * (x_k_dot + 4 * f(x_mid) + x_k_next_dot) / 6 - x_k_next;
-            Eigen::VectorXd result(var_num);
-            Eigen::MatrixXd jacobi(var_num, var_num);
-            for (int i = 0; i < var_num; ++i) {
-                jacobi.row(i) = val(i).derivatives().transpose();
-                result(i) = val(i).value();
-            }
-            return {result, jacobi};
+            return {extractValue(val), extractGradient(val)};
         };
         return newtonsMethod(auto_diff_func, x_k);
     }

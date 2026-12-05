@@ -2,11 +2,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from engine.location.osm_gis import GISFeature
+from engine.location.placement.geometry import _points_near_segments
 
 if TYPE_CHECKING:
     from engine.location.placement.region_map import RegionMap
@@ -194,6 +197,11 @@ class TileData:
     v_idx: int
     weights: np.ndarray
     height: np.ndarray | None = None
+    # (3, resolution^2) uint8 coded as landscape.h's TerrainTile::water, or
+    # None where every cell is dry.
+    water: np.ndarray | None = None
+    # The road sites cut to the leaf, when its roads are built with it.
+    meshes: list[PlacedMesh] = field(default_factory=list)
 
 
 @dataclass
@@ -260,6 +268,11 @@ class PlacementResult:
     tile_data: list[TileData] = field(default_factory=list)
     spawn_fields: list[RuntimeSpawnField] = field(default_factory=list)
     region_map: "RegionMap | None" = None
+    # The water and road fields the terrain is painted and shaped from, the
+    # road meshes' own areas among them.
+    surface_fields: Any = None
+    # occupancy.py's Occupancy of every placed mesh.
+    occupancy: Any = None
 
 
 # OSM region -> ADE20K terrain label whose layer_kind_map entry is the layer
@@ -298,6 +311,20 @@ class MeshFootprintSpec:
     box_size: tuple[float, float] | None = None
 
 
+# The engine's footprint categories (`PlacementConfig.footprint_specs`).
+FOOTPRINT_SPECS: dict[str, MeshFootprintSpec] = {
+    "building": MeshFootprintSpec(6.0, (12.0, 12.0)),
+    "tree": MeshFootprintSpec(2.4),
+    "plant": MeshFootprintSpec(0.9),
+    "rock": MeshFootprintSpec(1.1),
+    "fence": MeshFootprintSpec(1.7, (3.0, 0.45)),
+    "hedge": MeshFootprintSpec(1.8, (3.2, 0.8)),
+    "prop": MeshFootprintSpec(1.0),
+    "ruin": MeshFootprintSpec(2.2, (3.6, 1.2)),
+    "none": MeshFootprintSpec(0.75),
+}
+
+
 @dataclass
 class MeshFootprint:
     label: str
@@ -312,6 +339,23 @@ class LayerWeightGrid:
     region: "RegionMap"
     cell_en: np.ndarray
     weights: np.ndarray
+
+    @cached_property
+    def _cell_tree(self) -> cKDTree:
+        return cKDTree(self.cell_en)
+
+    def near_segments(
+        self, a: np.ndarray, b: np.ndarray, band_m: float | np.ndarray
+    ) -> np.ndarray:
+        """Bool mask of cells within `band_m` (one, or one per segment) of
+        any segment a->b."""
+        return _points_near_segments(
+            self.cell_en,
+            a,
+            b,
+            np.full(a.shape[0], band_m),
+            tree=self._cell_tree,
+        )
 
     def blend(
         self, mask: np.ndarray, target: np.ndarray, strength: float

@@ -13,26 +13,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import inspect
+import os
 
 currentdir = os.path.dirname(
-    os.path.abspath(inspect.getfile(inspect.currentframe())))
+    os.path.abspath(inspect.getfile(inspect.currentframe()))
+)
 parentdir = os.path.dirname(os.path.dirname(currentdir))
 os.sys.path.insert(0, parentdir)
 """Pybullet simulation of a Laikago robot."""
 import math
 import os
 import re
+
 import numpy as np
 import pybullet as pyb  # pytype: disable=import-error
 
-from motion_imitation.robots import laikago_pose_utils
-from motion_imitation.robots import laikago_constants
-from motion_imitation.robots import laikago_motor
-from motion_imitation.robots import minitaur
-from motion_imitation.robots import robot_config
 from motion_imitation.envs import locomotion_gym_config
+from motion_imitation.robots import (
+    laikago_constants,
+    laikago_motor,
+    laikago_pose_utils,
+    minitaur,
+    robot_config,
+)
 
 NUM_MOTORS = 12
 NUM_LEGS = 4
@@ -58,7 +62,8 @@ UPPER_LEG_JOINT_OFFSET = -0.6
 KNEE_JOINT_OFFSET = 0.66
 DOFS_PER_LEG = 3
 JOINT_OFFSETS = np.array(
-    [HIP_JOINT_OFFSET, UPPER_LEG_JOINT_OFFSET, KNEE_JOINT_OFFSET] * 4)
+    [HIP_JOINT_OFFSET, UPPER_LEG_JOINT_OFFSET, KNEE_JOINT_OFFSET] * 4
+)
 PI = math.pi
 
 MAX_MOTOR_ANGLE_CHANGE_PER_STEP = 0.2
@@ -77,11 +82,14 @@ KNEE_P_GAIN = 220.0
 KNEE_D_GAIN = 2.0
 
 # Bases on the readings from Laikago's default pose.
-INIT_MOTOR_ANGLES = np.array([
-    laikago_pose_utils.LAIKAGO_DEFAULT_ABDUCTION_ANGLE,
-    laikago_pose_utils.LAIKAGO_DEFAULT_HIP_ANGLE,
-    laikago_pose_utils.LAIKAGO_DEFAULT_KNEE_ANGLE
-] * NUM_LEGS)
+INIT_MOTOR_ANGLES = np.array(
+    [
+        laikago_pose_utils.LAIKAGO_DEFAULT_ABDUCTION_ANGLE,
+        laikago_pose_utils.LAIKAGO_DEFAULT_HIP_ANGLE,
+        laikago_pose_utils.LAIKAGO_DEFAULT_KNEE_ANGLE,
+    ]
+    * NUM_LEGS
+)
 
 _CHASSIS_NAME_PATTERN = re.compile(r"\w+_chassis_\w+")
 _MOTOR_NAME_PATTERN = re.compile(r"\w+_hip_motor_\w+")
@@ -99,46 +107,71 @@ LOWER_BOUND = -6.28318548203
 
 class Laikago(minitaur.Minitaur):
     """A simulation for the Laikago robot."""
+
     MPC_BODY_MASS = 215 / 9.8
     MPC_BODY_INERTIA = (0.07335, 0, 0, 0, 0.25068, 0, 0, 0, 0.25447)
     MPC_BODY_HEIGHT = 0.42
     ACTION_CONFIG = [
-        locomotion_gym_config.ScalarField(name="motor_angle_0",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_1",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_2",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_3",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_4",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_5",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_6",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_7",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_8",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_9",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_10",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND),
-        locomotion_gym_config.ScalarField(name="motor_angle_11",
-                                          upper_bound=UPPER_BOUND,
-                                          lower_bound=LOWER_BOUND)
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_0",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_1",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_2",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_3",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_4",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_5",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_6",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_7",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_8",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_9",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_10",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
+        locomotion_gym_config.ScalarField(
+            name="motor_angle_11",
+            upper_bound=UPPER_BOUND,
+            lower_bound=LOWER_BOUND,
+        ),
     ]
 
     def __init__(
@@ -162,14 +195,32 @@ class Laikago(minitaur.Minitaur):
         self._enable_clip_motor_commands = enable_clip_motor_commands
 
         motor_kp = [
-            ABDUCTION_P_GAIN, HIP_P_GAIN, KNEE_P_GAIN, ABDUCTION_P_GAIN,
-            HIP_P_GAIN, KNEE_P_GAIN, ABDUCTION_P_GAIN, HIP_P_GAIN, KNEE_P_GAIN,
-            ABDUCTION_P_GAIN, HIP_P_GAIN, KNEE_P_GAIN
+            ABDUCTION_P_GAIN,
+            HIP_P_GAIN,
+            KNEE_P_GAIN,
+            ABDUCTION_P_GAIN,
+            HIP_P_GAIN,
+            KNEE_P_GAIN,
+            ABDUCTION_P_GAIN,
+            HIP_P_GAIN,
+            KNEE_P_GAIN,
+            ABDUCTION_P_GAIN,
+            HIP_P_GAIN,
+            KNEE_P_GAIN,
         ]
         motor_kd = [
-            ABDUCTION_D_GAIN, HIP_D_GAIN, KNEE_D_GAIN, ABDUCTION_D_GAIN,
-            HIP_D_GAIN, KNEE_D_GAIN, ABDUCTION_D_GAIN, HIP_D_GAIN, KNEE_D_GAIN,
-            ABDUCTION_D_GAIN, HIP_D_GAIN, KNEE_D_GAIN
+            ABDUCTION_D_GAIN,
+            HIP_D_GAIN,
+            KNEE_D_GAIN,
+            ABDUCTION_D_GAIN,
+            HIP_D_GAIN,
+            KNEE_D_GAIN,
+            ABDUCTION_D_GAIN,
+            HIP_D_GAIN,
+            KNEE_D_GAIN,
+            ABDUCTION_D_GAIN,
+            HIP_D_GAIN,
+            KNEE_D_GAIN,
         ]
 
         super(Laikago, self).__init__(
@@ -190,7 +241,8 @@ class Laikago(minitaur.Minitaur):
             on_rack=on_rack,
             enable_action_interpolation=enable_action_interpolation,
             enable_action_filter=enable_action_filter,
-            reset_time=reset_time)
+            reset_time=reset_time,
+        )
 
     def _LoadRobotURDF(self):
         laikago_urdf_path = self.GetURDFFile()
@@ -199,11 +251,14 @@ class Laikago(minitaur.Minitaur):
                 laikago_urdf_path,
                 self._GetDefaultInitPosition(),
                 self._GetDefaultInitOrientation(),
-                flags=self._pybullet_client.URDF_USE_SELF_COLLISION)
+                flags=self._pybullet_client.URDF_USE_SELF_COLLISION,
+            )
         else:
             self.quadruped = self._pybullet_client.loadURDF(
-                laikago_urdf_path, self._GetDefaultInitPosition(),
-                self._GetDefaultInitOrientation())
+                laikago_urdf_path,
+                self._GetDefaultInitPosition(),
+                self._GetDefaultInitOrientation(),
+            )
 
     def _SettleDownForReset(self, default_motor_angles, reset_time):
         self.ReceiveObservation()
@@ -214,20 +269,23 @@ class Laikago(minitaur.Minitaur):
         for _ in range(500):
             self._StepInternal(
                 INIT_MOTOR_ANGLES,
-                motor_control_mode=robot_config.MotorControlMode.POSITION)
+                motor_control_mode=robot_config.MotorControlMode.POSITION,
+            )
         if default_motor_angles is not None:
             num_steps_to_reset = int(reset_time / self.time_step)
             for _ in range(num_steps_to_reset):
                 self._StepInternal(
                     default_motor_angles,
-                    motor_control_mode=robot_config.MotorControlMode.POSITION)
+                    motor_control_mode=robot_config.MotorControlMode.POSITION,
+                )
 
     def GetHipPositionsInBaseFrame(self):
         return _DEFAULT_HIP_POSITIONS
 
     def GetFootContacts(self):
         all_contacts = self._pybullet_client.getContactPoints(
-            bodyA=self.quadruped)
+            bodyA=self.quadruped
+        )
 
         contacts = [False, False, False, False]
         for contact in all_contacts:
@@ -236,7 +294,8 @@ class Laikago(minitaur.Minitaur):
                 continue
             try:
                 toe_link_index = self._foot_link_ids.index(
-                    contact[_LINK_A_FIELD_NUMBER])
+                    contact[_LINK_A_FIELD_NUMBER]
+                )
                 contacts[toe_link_index] = True
             except ValueError:
                 continue
@@ -258,7 +317,8 @@ class Laikago(minitaur.Minitaur):
                 jointIndex=(joint_id),
                 controlMode=self._pybullet_client.VELOCITY_CONTROL,
                 targetVelocity=0,
-                force=0)
+                force=0,
+            )
         for name, i in zip(MOTOR_NAMES, range(len(MOTOR_NAMES))):
             if "hip_motor_2_chassis_joint" in name:
                 angle = INIT_MOTOR_ANGLES[i] + HIP_JOINT_OFFSET
@@ -268,11 +328,14 @@ class Laikago(minitaur.Minitaur):
                 angle = INIT_MOTOR_ANGLES[i] + KNEE_JOINT_OFFSET
             else:
                 raise ValueError(
-                    "The name %s is not recognized as a motor joint." % name)
-            self._pybullet_client.resetJointState(self.quadruped,
-                                                  self._joint_name_to_id[name],
-                                                  angle,
-                                                  targetVelocity=0)
+                    "The name %s is not recognized as a motor joint." % name
+                )
+            self._pybullet_client.resetJointState(
+                self.quadruped,
+                self._joint_name_to_id[name],
+                angle,
+                targetVelocity=0,
+            )
 
     def GetURDFFile(self):
         return self._urdf_filename
@@ -280,9 +343,9 @@ class Laikago(minitaur.Minitaur):
     def _BuildUrdfIds(self):
         """Build the link Ids from its name in the URDF file.
 
-    Raises:
-      ValueError: Unknown category of the joint name.
-    """
+        Raises:
+          ValueError: Unknown category of the joint name.
+        """
         num_joints = self._pybullet_client.getNumJoints(self.quadruped)
         self._chassis_link_ids = [-1]
         self._leg_link_ids = []
@@ -332,7 +395,8 @@ class Laikago(minitaur.Minitaur):
         # the Laikago initial orientation to our commonly used orientation: heading
         # towards -x direction, and z axis is the up direction.
         init_orientation = pyb.getQuaternionFromEuler(
-            [math.pi / 2.0, 0, math.pi / 2.0])
+            [math.pi / 2.0, 0, math.pi / 2.0]
+        )
         return init_orientation
 
     def GetDefaultInitPosition(self):
@@ -351,11 +415,11 @@ class Laikago(minitaur.Minitaur):
     def ApplyAction(self, motor_commands, motor_control_mode):
         """Clips and then apply the motor commands using the motor model.
 
-    Args:
-      motor_commands: np.array. Can be motor angles, torques, hybrid commands,
-        or motor pwms (for Minitaur only).N
-      motor_control_mode: A MotorControlMode enum.
-    """
+        Args:
+          motor_commands: np.array. Can be motor angles, torques, hybrid commands,
+            or motor pwms (for Minitaur only).N
+          motor_control_mode: A MotorControlMode enum.
+        """
         if self._enable_clip_motor_commands:
             motor_commands = self._ClipMotorCommands(motor_commands)
 
@@ -364,20 +428,22 @@ class Laikago(minitaur.Minitaur):
     def _ClipMotorCommands(self, motor_commands):
         """Clips motor commands.
 
-    Args:
-      motor_commands: np.array. Can be motor angles, torques, hybrid commands,
-        or motor pwms (for Minitaur only).
+        Args:
+          motor_commands: np.array. Can be motor angles, torques, hybrid commands,
+            or motor pwms (for Minitaur only).
 
-    Returns:
-      Clipped motor commands.
-    """
+        Returns:
+          Clipped motor commands.
+        """
 
         # clamp the motor command by the joint limit, in case weired things happens
         max_angle_change = MAX_MOTOR_ANGLE_CHANGE_PER_STEP
         current_motor_angles = self.GetMotorAngles()
-        motor_commands = np.clip(motor_commands,
-                                 current_motor_angles - max_angle_change,
-                                 current_motor_angles + max_angle_change)
+        motor_commands = np.clip(
+            motor_commands,
+            current_motor_angles - max_angle_change,
+            current_motor_angles + max_angle_change,
+        )
         return motor_commands
 
     @classmethod

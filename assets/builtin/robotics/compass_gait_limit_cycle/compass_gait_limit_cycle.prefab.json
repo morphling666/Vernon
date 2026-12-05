@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/compass_gait_limit_cycle",
+  "skeletons": [
+    {
+      "skeleton": "robots/compass_gait_limit_cycle/skeletons/skeleton",
+      "node": "compass_gait"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "compass_gait"
+    },
+    {
+      "name": "ground_visual_0",
+      "bone": "ground",
+      "translation": [
+        0.0,
+        0.0,
+        -0.25
+      ],
+      "renderers": [
+        {
+          "name": "ground_visual_0",
+          "mesh": "robots/compass_gait_limit_cycle/meshes/box",
+          "materials": {
+            "0": "robots/compass_gait_limit_cycle/materials/green"
+          }
+        }
+      ]
+    },
+    {
+      "name": "stance_leg_visual_0",
+      "bone": "stance_leg",
+      "translation": [
+        0.0,
+        0.0,
+        0.5
+      ],
+      "renderers": [
+        {
+          "name": "stance_leg_visual_0",
+          "mesh": "robots/compass_gait_limit_cycle/meshes/sphere",
+          "materials": {
+            "0": "robots/compass_gait_limit_cycle/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "stance_leg_visual_1",
+      "bone": "stance_leg",
+      "translation": [
+        0.0,
+        0.0,
+        0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "stance_leg_visual_1",
+          "mesh": "robots/compass_gait_limit_cycle/meshes/cylinder",
+          "materials": {
+            "0": "robots/compass_gait_limit_cycle/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "body_visual_0",
+      "bone": "body",
+      "renderers": [
+        {
+          "name": "body_visual_0",
+          "mesh": "robots/compass_gait_limit_cycle/meshes/sphere_1",
+          "materials": {
+            "0": "robots/compass_gait_limit_cycle/materials/material_1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "swing_leg_visual_0",
+      "bone": "swing_leg",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "renderers": [
+        {
+          "name": "swing_leg_visual_0",
+          "mesh": "robots/compass_gait_limit_cycle/meshes/sphere",
+          "materials": {
+            "0": "robots/compass_gait_limit_cycle/materials/material_2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "swing_leg_visual_1",
+      "bone": "swing_leg",
+      "translation": [
+        0.0,
+        0.0,
+        -0.5
+      ],
+      "rotation": [
+        0.707106781186548,
+        0.707106781186547,
+        0.0,
+        0.0
+      ],
+      "renderers": [
+        {
+          "name": "swing_leg_visual_1",
+          "mesh": "robots/compass_gait_limit_cycle/meshes/cylinder",
+          "materials": {
+            "0": "robots/compass_gait_limit_cycle/materials/material_2"
+          }
+        }
+      ]
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "ground",
+      "inertia": {
+        "mass": 0.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "floating_base_x",
+      "inertia": {
+        "mass": 0.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "floating_base_z",
+      "inertia": {
+        "mass": 0.0,
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "stance_leg",
+      "inertia": {
+        "mass": 0.1,
+        "center": [
+          0.0,
+          0.0,
+          0.5
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "body",
+      "inertia": {
+        "mass": 1.0,
+        "center": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "swing_leg",
+      "inertia": {
+        "mass": 0.1,
+        "center": [
+          0.0,
+          0.0,
+          -0.5
+        ],
+        "rotational": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    }
+  ],
+  "import": {
+    "source": "compass_gait_limit_cycle.urdf",
+    "content_hash": "0cd7e8dbc12c4424",
+    "importer": "urdf",
+    "options": {
+      "manifest": "compass_gait_limit_cycle.robot.json"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 #ifndef PERLIN_H
 #define PERLIN_H
 
-#include "utils.h"
+#include "utils/numeric.h"
 #include <stdint.h>
 
 namespace vernon {

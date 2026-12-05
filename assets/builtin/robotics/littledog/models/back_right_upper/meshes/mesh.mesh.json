@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "type": "mesh",
+  "id": "robots/littledog/models/back_right_upper/meshes/mesh",
+  "source": "mesh.vmesh",
+  "materials": {
+    "material_0": "robots/littledog/materials/material_0_7",
+    "material_1": "robots/littledog/materials/material_1_7",
+    "material_2": "robots/littledog/materials/material_2_6"
+  }
+}

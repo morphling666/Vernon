@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "type": "robot",
+  "id": "robots/littledog",
+  "source": "LittleDog.urdf",
+  "actuators": [
+    {
+      "joints": ".*_(hip_roll|hip_pitch|knee)",
+      "motor": "robots/littledog/joint_motor"
+    }
+  ]
+}

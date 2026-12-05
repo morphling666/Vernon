@@ -1,0 +1,9 @@
+{
+  "label": "cubit_center",
+  "archetype": "npc_cubit_center",
+  "name": "Aya",
+  "dialogue_id": "cubit_heal_intro",
+  "shop_item_count": 0,
+  "scale": 1.0,
+  "yaw": 0.0
+}

@@ -1,0 +1,12 @@
+world_id: flat_town
+seed: 7
+real_world: false
+domain: {type: flat, length_m: 2048.0, lod_num: 12}
+partition_lod: 2
+source:
+  type: osm_file
+  path: flat_town.osm
+  # Landscape center (1024, 1024) is 256 m NE of the town at (31.0, 121.0),
+  # which puts the town at the center of partition s0_l2_u1_v1 while its
+  # outskirts still reach the neighbors.
+  center: [31.002302, 121.002686]

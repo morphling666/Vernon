@@ -1,0 +1,364 @@
+{
+  "schema_version": 1,
+  "type": "prefab",
+  "id": "robots/glider",
+  "skeletons": [
+    {
+      "skeleton": "robots/glider/skeletons/skeleton",
+      "node": "glider"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "glider"
+    },
+    {
+      "name": "fuselage_visual_0",
+      "bone": "fuselage",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "fuselagev_main",
+      "parent": "fuselage_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/glider/models/fuselagev_main/meshes/mesh",
+          "materials": {
+            "0": "robots/glider/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fuselage_visual_1",
+      "bone": "fuselage",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "fuselagev_top",
+      "parent": "fuselage_visual_1",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/glider/models/fuselagev_top/meshes/mesh",
+          "materials": {
+            "0": "robots/glider/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fuselage_visual_2",
+      "bone": "fuselage",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "fuselagev_vstab",
+      "parent": "fuselage_visual_2",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/glider/models/fuselagev_vstab/meshes/mesh",
+          "materials": {
+            "0": "robots/glider/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fuselage_visual_3",
+      "bone": "fuselage",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "fuselageh_main",
+      "parent": "fuselage_visual_3",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/glider/models/fuselageh_main/meshes/mesh",
+          "materials": {
+            "0": "robots/glider/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fuselage_visual_4",
+      "bone": "fuselage",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "fuselageh_hstab",
+      "parent": "fuselage_visual_4",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/glider/models/fuselageh_hstab/meshes/mesh",
+          "materials": {
+            "0": "robots/glider/materials/material"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fuselage_visual_5",
+      "bone": "fuselage",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "wing_left",
+      "parent": "fuselage_visual_5",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/glider/models/wing_left/meshes/mesh",
+          "materials": {
+            "0": "robots/glider/materials/material_1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fuselage_visual_6",
+      "bone": "fuselage",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "wing_right",
+      "parent": "fuselage_visual_6",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/glider/models/wing_right/meshes/mesh",
+          "materials": {
+            "0": "robots/glider/materials/material_1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "elevator_visual_0",
+      "bone": "elevator",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "elevator",
+      "parent": "elevator_visual_0",
+      "renderers": [
+        {
+          "name": "",
+          "mesh": "robots/glider/models/elevator/meshes/mesh",
+          "materials": {
+            "0": "robots/glider/materials/material_1"
+          }
+        }
+      ]
+    }
+  ],
+  "collisions": [
+    {
+      "name": "fuselage_collision_0",
+      "bone": "fuselage",
+      "collider": {
+        "shapes": [
+          {
+            "convex_decomposition": {
+              "mesh": "robots/glider/collision_meshes/fuselagev_main"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fuselage_collision_1",
+      "bone": "fuselage",
+      "collider": {
+        "shapes": [
+          {
+            "convex_decomposition": {
+              "mesh": "robots/glider/collision_meshes/fuselagev_top"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fuselage_collision_2",
+      "bone": "fuselage",
+      "collider": {
+        "shapes": [
+          {
+            "convex_decomposition": {
+              "mesh": "robots/glider/collision_meshes/fuselagev_vstab"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fuselage_collision_3",
+      "bone": "fuselage",
+      "collider": {
+        "shapes": [
+          {
+            "convex_decomposition": {
+              "mesh": "robots/glider/collision_meshes/fuselageh_main"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fuselage_collision_4",
+      "bone": "fuselage",
+      "collider": {
+        "shapes": [
+          {
+            "convex_decomposition": {
+              "mesh": "robots/glider/collision_meshes/fuselageh_hstab"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fuselage_collision_5",
+      "bone": "fuselage",
+      "collider": {
+        "shapes": [
+          {
+            "convex_decomposition": {
+              "mesh": "robots/glider/collision_meshes/wing_left"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fuselage_collision_6",
+      "bone": "fuselage",
+      "collider": {
+        "shapes": [
+          {
+            "convex_decomposition": {
+              "mesh": "robots/glider/collision_meshes/wing_right"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "elevator_collision_0",
+      "bone": "elevator",
+      "collider": {
+        "shapes": [
+          {
+            "convex_decomposition": {
+              "mesh": "robots/glider/collision_meshes/elevator"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "bodies": [
+    {
+      "bone": "fuselage",
+      "inertia": {
+        "mass": 0.00370301987946561,
+        "center": [
+          -0.0818128241934648,
+          -1.22124532708767e-15,
+          -0.00908986598442222
+        ],
+        "rotational": [
+          [
+            2.07978185361861e-06,
+            -6.51921720268355e-22,
+            4.10535888298005e-07
+          ],
+          [
+            -6.51921720268355e-22,
+            6.8353862114488e-05,
+            3.50540764772016e-22
+          ],
+          [
+            4.10535888298005e-07,
+            3.50540764772016e-22,
+            6.62780619947118e-05
+          ]
+        ]
+      }
+    },
+    {
+      "bone": "elevator",
+      "inertia": {
+        "mass": 0.00149262442134654,
+        "center": [
+          -0.0233269083291484,
+          5.1589050238332e-05,
+          -2.16840434497101e-19
+        ],
+        "rotational": [
+          [
+            7.52285851301533e-06,
+            -1.45222492008535e-12,
+            1.75768911831126e-23
+          ],
+          [
+            -1.45222492008535e-12,
+            6.94987923385513e-07,
+            -1.92169321155844e-23
+          ],
+          [
+            1.75768911831126e-23,
+            -1.92169321155844e-23,
+            8.21624146684023e-06
+          ]
+        ]
+      }
+    }
+  ],
+  "import": {
+    "source": "glider.urdf",
+    "content_hash": "523835c70a150e40",
+    "importer": "urdf",
+    "options": {
+      "manifest": "glider.robot.json"
+    }
+  }
+}
