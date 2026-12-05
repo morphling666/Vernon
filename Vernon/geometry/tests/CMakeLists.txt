@@ -14,7 +14,7 @@ target_link_libraries(GeometryUnitTests VernonEngine GTest::gtest_main)
 
 # Add the tests to the CTest suite
 include(GoogleTest)
-gtest_discover_tests(GeometryUnitTests)
+gtest_discover_tests(GeometryUnitTests DISCOVERY_TIMEOUT 60)
 
 # Fuzz targets (requires Clang with libFuzzer)
 if(VERNON_ENABLE_FUZZER)

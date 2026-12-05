@@ -13,5 +13,16 @@ endif()
 
 include(GoogleTest)
 # The editor tests draw to a window's swapchain, so they carry the label `gui`; `ctest -LE gui` skips them.
-gtest_discover_tests(RobotSimulatorTests TEST_FILTER "-EditorTest.*")
-gtest_discover_tests(RobotSimulatorTests TEST_FILTER "EditorTest.*" PROPERTIES LABELS gui)
+gtest_discover_tests(
+    RobotSimulatorTests
+    TEST_FILTER
+    "-EditorTest.*"
+    DISCOVERY_TIMEOUT
+    60)
+gtest_discover_tests(
+    RobotSimulatorTests
+    TEST_FILTER
+    "EditorTest.*"
+    DISCOVERY_TIMEOUT
+    60
+    PROPERTIES LABELS gui)

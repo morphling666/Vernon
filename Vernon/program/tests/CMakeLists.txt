@@ -82,6 +82,6 @@ if(VERNON_ENABLE_CUDA_RUNTIME)
 endif()
 
 include(GoogleTest)
-gtest_discover_tests(ProgramCoreUnitTests)
-gtest_discover_tests(ProgramRuntimeTests)
+gtest_discover_tests(ProgramCoreUnitTests DISCOVERY_TIMEOUT 60)
+gtest_discover_tests(ProgramRuntimeTests DISCOVERY_TIMEOUT 60)
 vernon_add_gpu_tests(ProgramGraphicsTests)

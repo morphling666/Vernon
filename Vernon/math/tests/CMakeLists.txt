@@ -16,4 +16,4 @@ endif()
 
 # Add the tests to the CTest suite
 include(GoogleTest)
-gtest_discover_tests(MathUnitTests)
+gtest_discover_tests(MathUnitTests DISCOVERY_TIMEOUT 60)

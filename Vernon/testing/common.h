@@ -14,13 +14,15 @@ namespace vernon {
 
 class AppTestEnvironment : public testing::Test {
 protected:
-    AppTestEnvironment(int width = 1024, int height = 768) : test_app(testConfig(width, height)) {}
+    /// Headless by default so tests that only need the graphics device and asset service run without a display server;
+    /// tests that present to a window pass a `GUIConfig`.
+    explicit AppTestEnvironment(Option<GUIConfig> window = none) : test_app(testConfig(std::move(window))) {}
     Application test_app;
 
 private:
-    static ApplicationConfig testConfig(int width, int height) {
+    static ApplicationConfig testConfig(Option<GUIConfig> window) {
         ApplicationConfig config;
-        config.window = GUIConfig{"TestApp", width, height};
+        config.window = std::move(window);
         config.fixed_frame_step = Duration{1.0 / 60.0};
         return config;
     }

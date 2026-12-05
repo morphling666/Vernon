@@ -12,4 +12,4 @@ if(WIN32)
 endif()
 
 include(GoogleTest)
-gtest_discover_tests(AnimationUnitTests)
+gtest_discover_tests(AnimationUnitTests DISCOVERY_TIMEOUT 60)

@@ -546,13 +546,16 @@ if(VERNON_BUILD_TESTS)
 
     enable_testing()
 
+    # Defer gtest discovery to ctest time instead of POST_BUILD: running `--gtest_list_tests` concurrently with parallel
+    # links (and antivirus scans on Windows CI runners) hits CMake's discovery timeout, and Apple clang 21+ libc++ ASAN
+    # needs TEST_LAUNCHER to wrap discovery as well as execution.
+    set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE "PRE_TEST")
+
     # Apple clang 21+ libc++ ASAN annotations trigger false positive container-overflow in GoogleTest during test
-    # discovery and execution. PRE_TEST defers discovery to ctest time; TEST_LAUNCHER wraps both discovery and execution
-    # with the suppression.
+    # discovery and execution. TEST_LAUNCHER wraps both with the suppression.
     if(VERNON_ENABLE_SANITIZERS
        AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang"
        AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "21")
-        set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE "PRE_TEST")
         cmake_policy(SET CMP0178 NEW)
         set(CMAKE_TEST_LAUNCHER
             "${CMAKE_COMMAND}"

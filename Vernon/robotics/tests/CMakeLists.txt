@@ -15,4 +15,4 @@ endif()
 
 # Add the tests to the CTest suite
 include(GoogleTest)
-gtest_discover_tests(RoboticsUnitTests)
+gtest_discover_tests(RoboticsUnitTests DISCOVERY_TIMEOUT 60)

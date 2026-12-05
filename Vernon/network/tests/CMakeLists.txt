@@ -6,4 +6,4 @@ if(WIN32)
 endif()
 
 include(GoogleTest)
-gtest_discover_tests(NetworkUnitTests)
+gtest_discover_tests(NetworkUnitTests DISCOVERY_TIMEOUT 60)

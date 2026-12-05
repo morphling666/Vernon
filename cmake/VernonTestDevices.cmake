@@ -48,7 +48,7 @@ function(vernon_add_gpu_tests target)
         gtest_discover_tests(
             ${target}
             TEST_SUFFIX "@${device}" TEST_FILTER "${filter}"
-            EXTRA_ARGS "--vernon-device=${device}"
+            EXTRA_ARGS "--vernon-device=${device}" DISCOVERY_TIMEOUT 60
             PROPERTIES LABELS gpu)
     endforeach()
 endfunction()

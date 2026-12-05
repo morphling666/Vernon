@@ -22,4 +22,4 @@ endif()
 
 # Add the tests to the CTest suite
 include(GoogleTest)
-gtest_discover_tests(PhysicsUnitTests)
+gtest_discover_tests(PhysicsUnitTests DISCOVERY_TIMEOUT 60)

@@ -9,4 +9,4 @@ target_link_libraries(
 
 # Add the tests to the CTest suite
 include(GoogleTest)
-gtest_discover_tests(UtilsUnitTests)
+gtest_discover_tests(UtilsUnitTests DISCOVERY_TIMEOUT 60)

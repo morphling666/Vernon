@@ -10,7 +10,7 @@ add_executable(WorldUnitTests ${TEST_SOURCES})
 target_link_libraries(WorldUnitTests PRIVATE VernonWorld GTest::gtest_main)
 
 include(GoogleTest)
-gtest_discover_tests(WorldUnitTests)
+gtest_discover_tests(WorldUnitTests DISCOVERY_TIMEOUT 60)
 
 # Fuzz targets (requires Clang with libFuzzer)
 if(VERNON_ENABLE_FUZZER)

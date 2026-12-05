@@ -50,6 +50,7 @@ std::array<int, 2> pixelSize(SDL_Window *window) {
 
 class UiRendererTest : public AppTestEnvironment {
 protected:
+    UiRendererTest() : AppTestEnvironment(GUIConfig{"TestApp", 1024, 768}) {}
     world::World world_;
 };
 

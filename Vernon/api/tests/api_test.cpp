@@ -508,7 +508,6 @@ TEST(ApiShutdownTest, ShuttingTheGraphicsDownDestroysTheViewportsLeft) {
     VernonEngineViewport viewport{};
     {
         ApplicationConfig config;
-        config.window = GUIConfig{"TestApp", 64, 64};
         Application app(std::move(config));
         const VernonEngineExtent extent{16, 16};
         ASSERT_OK(vernon_engine_v0_viewport_create(world, &extent, str("cubemaps/skybox"), &viewport));

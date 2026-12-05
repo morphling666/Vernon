@@ -21,7 +21,7 @@ endif()
 
 # Add the tests to the CTest suite
 include(GoogleTest)
-gtest_discover_tests(SceneUnitTests)
+gtest_discover_tests(SceneUnitTests DISCOVERY_TIMEOUT 60)
 
 # Fuzz targets (requires Clang with libFuzzer)
 if(VERNON_ENABLE_FUZZER)

@@ -33,7 +33,7 @@ target_link_libraries(RenderSceneTests PRIVATE VernonRenderScene GTest::gtest_ma
 # tests.
 vernon_add_gpu_tests(RenderUnitTests FILTER_opengl33
                      "FrameGraph*:RenderGraphCompileTest.*:RenderTablesTest.*:SceneFrameTest.*:SceneViewportTest.*")
-gtest_discover_tests(RenderSceneTests)
+gtest_discover_tests(RenderSceneTests DISCOVERY_TIMEOUT 60)
 
 # Fuzz targets (requires Clang with libFuzzer)
 if(VERNON_ENABLE_FUZZER)

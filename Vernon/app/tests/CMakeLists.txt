@@ -15,5 +15,16 @@ target_link_libraries(AppUnitTests VernonEngine GTest::gtest_main)
 # Add the tests to the CTest suite
 include(GoogleTest)
 # The UI tests open a window on a visible desktop, so they carry the label `gui`; `ctest -LE gui` skips them.
-gtest_discover_tests(AppUnitTests TEST_FILTER "-UiTest.*:UiRendererTest.*")
-gtest_discover_tests(AppUnitTests TEST_FILTER "UiTest.*:UiRendererTest.*" PROPERTIES LABELS gui)
+gtest_discover_tests(
+    AppUnitTests
+    TEST_FILTER
+    "-UiTest.*:UiRendererTest.*"
+    DISCOVERY_TIMEOUT
+    60)
+gtest_discover_tests(
+    AppUnitTests
+    TEST_FILTER
+    "UiTest.*:UiRendererTest.*"
+    DISCOVERY_TIMEOUT
+    60
+    PROPERTIES LABELS gui)
